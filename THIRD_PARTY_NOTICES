@@ -623,6 +623,7 @@ dxvk-2.4.1-wow-aarch64-mem1.wcp and dxvk-2.4.1-wow-aarch64-vkcache2.wcp are DXVK
 DXVK and the libraries built into it are in licenses/ inside each archive. Both have:
 
 - tools/dxvk/share-upload-buffers.patch, adapted from https://github.com/ashmerra/wehavephones (WeHavePhones, MIT License).
+- tools/dxvk/arm-release-command-pools.patch, from a finding of the same project.
 
 The second also has tools/dxvk/vk-pipeline-cache.patch, contributed to ForeverGo by Valkhes in
 https://github.com/racha/ForeverGo/pull/8. The DXVK 2.6.2 above has the same patch. When DXVK_VK_PIPELINE_CACHE=1 is
