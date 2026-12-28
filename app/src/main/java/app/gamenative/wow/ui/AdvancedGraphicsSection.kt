@@ -155,6 +155,7 @@ private fun valueLabel(option: GraphicsOption, value: String?): Int = when (valu
     "full" -> R.string.fw_tuning_always
     "standard" -> R.string.fw_wrapper_standard
     "patched" -> R.string.fw_tuning_dxvk_patched
+    "plain" -> R.string.fw_tuning_dxvk_plain
     "1024" -> R.string.fw_tuning_memory_1024
     "1536" -> R.string.fw_tuning_memory_1536
     "2048" -> R.string.fw_tuning_memory_2048

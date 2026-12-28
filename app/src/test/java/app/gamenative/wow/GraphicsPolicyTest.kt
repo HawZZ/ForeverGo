@@ -2,6 +2,7 @@ package app.gamenative.wow
 
 import app.gamenative.ui.screen.wow.DXVK_CACHED
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
+import app.gamenative.ui.screen.wow.DXVK_PLAIN
 import app.gamenative.ui.screen.wow.DXVK_STANDARD
 import app.gamenative.ui.screen.wow.GpuProfile
 import app.gamenative.ui.screen.wow.dxwrapperConfig
@@ -155,7 +156,8 @@ class GraphicsPolicyTest {
         saved: Map<GraphicsOption, String> = emptyMap(),
         wrapper: GraphicsWrapper = GraphicsWrapper.AUTO,
         manufacturer: String = "samsung",
-    ) = planGraphics(temp.root, gpu, driver, wrapper, saved, manufacturer)
+        dev: Boolean = false,
+    ) = planGraphics(temp.root, gpu, driver, wrapper, saved, manufacturer, dev = dev)
 
     private fun GraphicsPlan.env(name: String) = EnvVars(env).get(name)
 
@@ -469,6 +471,15 @@ class GraphicsPolicyTest {
             assertTrue(gpu.label, "dxvk=${plan(gpu).dxvk} " in plan(gpu).summary)
         }
         assertTrue(GraphicsTuning.decode("dxvk=2.7.1").isEmpty())
+    }
+
+    @Test fun onlyDevBuildsOfferTheUnpatchedDxvkAndOnlyToMesaDrivers() {
+        val saved = mapOf(GraphicsOption.DXVK to "plain")
+        for (gpu in all) {
+            assertEquals(gpu.label, plan(gpu).dxvk, plan(gpu, saved = saved).dxvk)
+            assertEquals(gpu.label, plan(gpu).dxvk, plan(gpu, dev = true).dxvk)
+            assertEquals(gpu.label, if (automaticKind(gpu) == DriverKind.OTHER) plan(gpu).dxvk else DXVK_PLAIN, plan(gpu, saved = saved, dev = true).dxvk)
+        }
     }
 
     @Test fun otherGpusNeverGetThePatchedDxvkOrTheTilerFlag() {

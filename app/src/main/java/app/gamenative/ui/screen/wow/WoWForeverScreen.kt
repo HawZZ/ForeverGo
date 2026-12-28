@@ -155,6 +155,12 @@ internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
 /** A newer DXVK with the same patch and tools/dxvk/powervr-bgra8-memcap.patch, for PowerVR only. */
 internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"
 
+/**
+ * Dev builds: [DXVK_STANDARD]'s version built by tools/dxvk/build.sh without a patch, to tell what a patch changed from what our
+ * toolchain changed. Its archive is in src/dev/assets, see tools/dxvk/dev-archives.sha256.
+ */
+internal const val DXVK_PLAIN = "2.4.1-wow-aarch64-plain1"
+
 internal data class GpuProfile(
     val driver: String,
     val tuDebug: String,
