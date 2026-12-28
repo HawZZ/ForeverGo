@@ -146,19 +146,22 @@ internal const val ADRENO_8XX_DRIVER = "Turnip-V32-kgsl-RP6sched"
 
 private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
 
-/** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
-internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
+/** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. tools/dxvk/build.sh lists its patches. */
+internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-mem1"
 
 /** The same version with tools/dxvk/vk-pipeline-cache.patch, for every driver that isn't Mesa's. */
-internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
+internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache2"
 
 /** A newer DXVK with the same patch and tools/dxvk/powervr-bgra8-memcap.patch, for PowerVR only. */
 internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"
 
 /**
- * Dev builds: [DXVK_STANDARD]'s version built by tools/dxvk/build.sh without a patch, to tell what a patch changed from what our
- * toolchain changed. Its archive is in src/dev/assets, see tools/dxvk/dev-archives.sha256.
+ * Dev builds: 2.4.1 without the memory patches, to tell what they changed. The first two are what [DXVK_STANDARD] and [DXVK_CACHED]
+ * were up to Beta 5.5. The last is built by tools/dxvk/build.sh without any patch, to tell what our toolchain changed.
+ * The archives are in src/dev/assets, see tools/dxvk/dev-archives.sha256.
  */
+internal const val DXVK_RELEASED = "2.4.1-wow-aarch64-test"
+internal const val DXVK_RELEASED_CACHED = "2.4.1-wow-aarch64-vkcache1"
 internal const val DXVK_PLAIN = "2.4.1-wow-aarch64-plain1"
 
 internal data class GpuProfile(
@@ -594,10 +597,14 @@ internal fun graphicsEnvironment(
     return "$common$flags VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144"
 }
 
-/** DXVK's settings. Only the patched build gets the memory cap; Standard never had one, and other GPUs keep it that way. */
+/**
+ * DXVK's settings. Only the patched build gets the memory cap; Standard never had one, and other GPUs keep it that way.
+ * DXVKHelper turns the rest into DXVK options.
+ */
 internal fun dxwrapperConfig(plan: GraphicsPlan): String {
     val memory = if (plan.dxvk == DXVK_PATCHED) KeyValueSet(plan.config).get("maxDeviceMemory") else ""
-    return "version=${plan.dxvk}-1" + if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory"
+    return "version=${plan.dxvk}-1" + (if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory") +
+        (if (GraphicsOption.SHARE_UPLOADS in plan.overrides) ",shareUploads=1" else "")
 }
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {

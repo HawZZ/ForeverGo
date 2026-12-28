@@ -25,6 +25,13 @@ class DXVKHelperTest {
     }
 
     @Test
+    fun sharedUploadMemoryIsOffUnlessChosen() {
+        assertFalse("evictIdleDynamicBuffers" in DXVKHelper.buildConfig(KeyValueSet("version=2.4.1")))
+        val config = DXVKHelper.buildConfig(KeyValueSet("version=2.4.1,shareUploads=1"))
+        assertEquals("dxgi.maxFrameLatency = 1; d3d11.evictIdleDynamicBuffers = 30;", config)
+    }
+
+    @Test
     fun multipleOptionsAreSemicolonSeparated() {
         val config = DXVKHelper.buildConfig(
             KeyValueSet("maxDeviceMemory=1536,maxFeatureLevel=11_1,constantBufferRangeCheck=1"),

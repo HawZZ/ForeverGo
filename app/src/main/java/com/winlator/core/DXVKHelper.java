@@ -44,6 +44,9 @@ public class DXVKHelper {
             content.append("d3d11.constantBufferRangeCheck = True; ");
         }
 
+        // The number of idle frames after which an upload buffer gives its memory back, see tools/dxvk/share-upload-buffers.patch.
+        if (config.getBoolean("shareUploads")) content.append("d3d11.evictIdleDynamicBuffers = 30; ");
+
         return content.toString().trim();
     }
 

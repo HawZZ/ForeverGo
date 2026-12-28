@@ -38,4 +38,7 @@
 
     <!-- Only Dev builds show these. -->
     <string name="fw_tuning_dxvk_plain" translatable="false">Unpatched</string>
+    <string name="fw_tuning_dxvk_released" translatable="false">Beta 5.5</string>
+    <string name="fw_tuning_share_uploads" translatable="false">Share upload memory</string>
+    <string name="fw_tuning_share_uploads_detail" translatable="false">d3d11.evictIdleDynamicBuffers. Uses less memory in crowds. Look for missing or flickering objects.</string>
 </resources>

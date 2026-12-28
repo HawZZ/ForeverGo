@@ -115,7 +115,7 @@ private val GraphicsOption.icon: ImageVector
         GraphicsOption.UBWC -> FwIcons.Phone
         GraphicsOption.BCN -> FwIcons.Picture
         GraphicsOption.TEXTURE_CACHE, GraphicsOption.SHADER_CACHE -> FwIcons.Storage
-        GraphicsOption.MEMORY -> FwIcons.Chip
+        GraphicsOption.MEMORY, GraphicsOption.SHARE_UPLOADS -> FwIcons.Chip
         GraphicsOption.SHADER_HUD -> FwIcons.Stats
         GraphicsOption.DXVK -> FwIcons.Addons
     }
@@ -131,6 +131,7 @@ private val GraphicsOption.title: Int
         GraphicsOption.SHADER_CACHE -> R.string.fw_tuning_shader_cache
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice
+        GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads
     }
 
 private val GraphicsOption.detail: Int
@@ -144,17 +145,21 @@ private val GraphicsOption.detail: Int
         GraphicsOption.SHADER_CACHE -> R.string.fw_tuning_shader_cache_detail
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud_detail
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice_detail
+        GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads_detail
     }
+
+private val OFF_BY_DEFAULT = setOf(GraphicsOption.SHADER_HUD, GraphicsOption.SHARE_UPLOADS)
 
 @StringRes
 private fun valueLabel(option: GraphicsOption, value: String?): Int = when (value) {
-    null -> if (option == GraphicsOption.SHADER_HUD) R.string.fw_off else R.string.fw_wrapper_automatic
+    null -> if (option in OFF_BY_DEFAULT) R.string.fw_off else R.string.fw_wrapper_automatic
     "on" -> R.string.fw_on
     "sysmem" -> R.string.fw_tuning_sysmem
     "gmem" -> R.string.fw_tuning_gmem
     "full" -> R.string.fw_tuning_always
     "standard" -> R.string.fw_wrapper_standard
     "patched" -> R.string.fw_tuning_dxvk_patched
+    "released" -> R.string.fw_tuning_dxvk_released
     "plain" -> R.string.fw_tuning_dxvk_plain
     "1024" -> R.string.fw_tuning_memory_1024
     "1536" -> R.string.fw_tuning_memory_1536
