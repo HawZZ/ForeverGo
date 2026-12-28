@@ -25,10 +25,11 @@ class DXVKHelperTest {
     }
 
     @Test
-    fun sharedUploadMemoryIsOffUnlessChosen() {
-        assertFalse("evictIdleDynamicBuffers" in DXVKHelper.buildConfig(KeyValueSet("version=2.4.1")))
-        val config = DXVKHelper.buildConfig(KeyValueSet("version=2.4.1,shareUploads=1"))
-        assertEquals("dxgi.maxFrameLatency = 1; d3d11.evictIdleDynamicBuffers = 30;", config)
+    fun memoryPatchesAreOffUnlessChosen() {
+        fun options(config: String) = DXVKHelper.buildConfig(KeyValueSet("version=2.4.1$config")).removePrefix("dxgi.maxFrameLatency = 1;").trim()
+        assertEquals("", options(""))
+        assertEquals("d3d11.evictIdleDynamicBuffers = 30;", options(",shareUploads=1"))
+        assertEquals("dxvk.smallMemoryChunks = True;", options(",smallChunks=1"))
     }
 
     @Test

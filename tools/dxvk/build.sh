@@ -110,7 +110,7 @@ build 2.4.1-wow-aarch64-plain1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64."
 build 2.4.1-wow-aarch64-vkcache1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64 with a persistent Vulkan pipeline cache." vk-pipeline-cache.patch
-MEMORY="share-upload-buffers.patch arm-release-command-pools.patch"
+MEMORY="share-upload-buffers.patch arm-release-command-pools.patch small-memory-chunks.patch"
 build 2.4.1-wow-aarch64-mem1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64 with less memory use." $MEMORY
 build 2.4.1-wow-aarch64-vkcache2 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \

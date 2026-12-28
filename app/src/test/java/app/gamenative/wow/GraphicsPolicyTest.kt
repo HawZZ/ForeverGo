@@ -436,7 +436,7 @@ class GraphicsPolicyTest {
         val profiles = listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_840, GpuProfile.ADRENO_85X, panVkMali)
         for (gpu in profiles) {
             val normal = plan(gpu, saved = everything - GraphicsOption.MEMORY)
-            val lowRam = planGraphics(temp.root, gpu, null, GraphicsWrapper.AUTO, everything - GraphicsOption.MEMORY, "samsung", 2048)
+            val lowRam = planGraphics(temp.root, gpu, null, GraphicsWrapper.AUTO, everything - GraphicsOption.MEMORY, "samsung", 2048, dev = false)
             assertEquals(gpu.label, normal.copy(config = "${normal.config},maxDeviceMemory=2048"), lowRam)
         }
     }
@@ -474,14 +474,23 @@ class GraphicsPolicyTest {
         assertTrue(GraphicsTuning.decode("dxvk=2.7.1").isEmpty())
     }
 
-    @Test fun sharedUploadMemoryIsADevChoiceForThePatched241() {
-        val on = mapOf(GraphicsOption.SHARE_UPLOADS to "on")
+    @Test fun graphicsMemoryIsShownOnlyInDevBuilds() {
+        val saved = mapOf(GraphicsOption.MEMORY_HUD to "on")
+        assertEquals("", plan(GpuProfile.ADRENO_840, saved = saved).env("DXVK_HUD"))
+        assertEquals("memory", plan(GpuProfile.ADRENO_840, saved = saved, dev = true).env("DXVK_HUD"))
+        assertEquals("compiler,memory", plan(powerVr, saved = saved + (GraphicsOption.SHADER_HUD to "on"), dev = true).env("DXVK_HUD"))
+    }
+
+    @Test fun memoryPatchesAreDevChoicesForThePatched241() {
+        val on = mapOf(GraphicsOption.SHARE_UPLOADS to "on", GraphicsOption.SMALL_CHUNKS to "on")
         for (gpu in all) {
             val automatic = dxwrapperConfig(plan(gpu))
             assertEquals(gpu.label, automatic, dxwrapperConfig(plan(gpu, dev = true)))
             assertEquals(gpu.label, automatic, dxwrapperConfig(plan(gpu, saved = on)))
-            assertEquals(gpu.label, automatic + if (gpu.isPowerVr) "" else ",shareUploads=1", dxwrapperConfig(plan(gpu, saved = on, dev = true)))
+            assertEquals(gpu.label, automatic + if (gpu.isPowerVr) "" else ",shareUploads=1,smallChunks=1", dxwrapperConfig(plan(gpu, saved = on, dev = true)))
         }
+        val chunksOnly = plan(GpuProfile.ADRENO_840, saved = on - GraphicsOption.SHARE_UPLOADS, dev = true)
+        assertEquals("version=$DXVK_STANDARD-1,smallChunks=1", dxwrapperConfig(chunksOnly))
         val released = plan(GpuProfile.ADRENO_840, saved = on + (GraphicsOption.DXVK to "released"), dev = true)
         assertEquals("version=$DXVK_RELEASED-1", dxwrapperConfig(released))
     }

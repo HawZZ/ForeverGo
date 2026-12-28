@@ -122,7 +122,9 @@ internal enum class GraphicsOption(val key: String, vararg values: String) {
     SHADER_CACHE("shader_cache", "off"),
     SHADER_HUD("shader_hud", "on"),
     DXVK("dxvk", "standard", "patched", "released", "plain"),
-    SHARE_UPLOADS("share_uploads", "on");
+    SHARE_UPLOADS("share_uploads", "on"),
+    SMALL_CHUNKS("small_chunks", "on"),
+    MEMORY_HUD("memory_hud", "on");
 
     val overrides: List<String> = values.toList()
 }
@@ -156,7 +158,8 @@ internal fun supportedOverrides(
             // Mesa's own cache, or DXVK's for the other drivers.
             GraphicsOption.SHADER_CACHE, GraphicsOption.SHADER_HUD -> true
             GraphicsOption.DXVK -> value in dxvkChoices(gpu, kind, dev)
-            GraphicsOption.SHARE_UPLOADS -> dev && (dxvk == DXVK_STANDARD || dxvk == DXVK_CACHED)
+            GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> dev && (dxvk == DXVK_STANDARD || dxvk == DXVK_CACHED)
+            GraphicsOption.MEMORY_HUD -> dev
         }
     }
 }

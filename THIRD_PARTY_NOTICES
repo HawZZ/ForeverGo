@@ -624,6 +624,8 @@ DXVK and the libraries built into it are in licenses/ inside each archive. Both 
 
 - tools/dxvk/share-upload-buffers.patch, adapted from https://github.com/ashmerra/wehavephones (WeHavePhones, MIT License).
 - tools/dxvk/arm-release-command-pools.patch, from a finding of the same project.
+- tools/dxvk/small-memory-chunks.patch, the rule of https://github.com/Droid-Deck/DroidDeck/pull/5083 by Kurt Himebauch
+  (xXJSONDeruloXx, GPL-3.0), written again for this version.
 
 The second also has tools/dxvk/vk-pipeline-cache.patch, contributed to ForeverGo by Valkhes in
 https://github.com/racha/ForeverGo/pull/8. The DXVK 2.6.2 above has the same patch. When DXVK_VK_PIPELINE_CACHE=1 is

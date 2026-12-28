@@ -115,8 +115,8 @@ private val GraphicsOption.icon: ImageVector
         GraphicsOption.UBWC -> FwIcons.Phone
         GraphicsOption.BCN -> FwIcons.Picture
         GraphicsOption.TEXTURE_CACHE, GraphicsOption.SHADER_CACHE -> FwIcons.Storage
-        GraphicsOption.MEMORY, GraphicsOption.SHARE_UPLOADS -> FwIcons.Chip
-        GraphicsOption.SHADER_HUD -> FwIcons.Stats
+        GraphicsOption.MEMORY, GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> FwIcons.Chip
+        GraphicsOption.SHADER_HUD, GraphicsOption.MEMORY_HUD -> FwIcons.Stats
         GraphicsOption.DXVK -> FwIcons.Addons
     }
 
@@ -132,6 +132,8 @@ private val GraphicsOption.title: Int
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice
         GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads
+        GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks
+        GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud
     }
 
 private val GraphicsOption.detail: Int
@@ -146,9 +148,11 @@ private val GraphicsOption.detail: Int
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud_detail
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice_detail
         GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads_detail
+        GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks_detail
+        GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud_detail
     }
 
-private val OFF_BY_DEFAULT = setOf(GraphicsOption.SHADER_HUD, GraphicsOption.SHARE_UPLOADS)
+private val OFF_BY_DEFAULT = setOf(GraphicsOption.SHADER_HUD, GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.MEMORY_HUD)
 
 @StringRes
 private fun valueLabel(option: GraphicsOption, value: String?): Int = when (value) {

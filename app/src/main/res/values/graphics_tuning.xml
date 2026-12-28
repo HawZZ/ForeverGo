@@ -41,4 +41,8 @@
     <string name="fw_tuning_dxvk_released" translatable="false">Beta 5.5</string>
     <string name="fw_tuning_share_uploads" translatable="false">Share upload memory</string>
     <string name="fw_tuning_share_uploads_detail" translatable="false">d3d11.evictIdleDynamicBuffers. Uses less memory in crowds. Look for missing or flickering objects.</string>
+    <string name="fw_tuning_small_chunks" translatable="false">Smaller memory reserve</string>
+    <string name="fw_tuning_small_chunks_detail" translatable="false">dxvk.smallMemoryChunks. DXVK keeps less unused memory.</string>
+    <string name="fw_tuning_memory_hud" translatable="false">Show graphics memory</string>
+    <string name="fw_tuning_memory_hud_detail" translatable="false">DXVK shows how much memory it holds and how much of that is in use.</string>
 </resources>

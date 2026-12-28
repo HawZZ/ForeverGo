@@ -591,8 +591,9 @@ internal fun graphicsEnvironment(
             if (debug.isNotEmpty()) append(" TU_DEBUG=${debug.joinToString(",")}")
             if (manufacturer.equals("samsung", true) && options[GraphicsOption.UBWC] != "off") append(" FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1")
         }
-        // Only DXVK's "compiling shaders" note. The app has its own FPS display.
-        if (options[GraphicsOption.SHADER_HUD] == "on") append(" DXVK_HUD=compiler")
+        // Only DXVK's "compiling shaders" note, and its memory use in Dev builds. The app has its own FPS display.
+        val hud = listOfNotNull("compiler".takeIf { GraphicsOption.SHADER_HUD in options }, "memory".takeIf { GraphicsOption.MEMORY_HUD in options })
+        if (hud.isNotEmpty()) append(" DXVK_HUD=${hud.joinToString(",")}")
     }
     return "$common$flags VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144"
 }
@@ -604,7 +605,8 @@ internal fun graphicsEnvironment(
 internal fun dxwrapperConfig(plan: GraphicsPlan): String {
     val memory = if (plan.dxvk == DXVK_PATCHED) KeyValueSet(plan.config).get("maxDeviceMemory") else ""
     return "version=${plan.dxvk}-1" + (if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory") +
-        (if (GraphicsOption.SHARE_UPLOADS in plan.overrides) ",shareUploads=1" else "")
+        (if (GraphicsOption.SHARE_UPLOADS in plan.overrides) ",shareUploads=1" else "") +
+        (if (GraphicsOption.SMALL_CHUNKS in plan.overrides) ",smallChunks=1" else "")
 }
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {
