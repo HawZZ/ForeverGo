@@ -21,6 +21,10 @@ import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -173,7 +177,7 @@ fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
                 DetailPage(c, page, closeDetail)
                 return@Column
             }
-            AddonsBar(c, wide) { showUrlDialog = true }
+            AddonsBar(c, this@BoxWithConstraints.maxWidth, wide) { showUrlDialog = true }
 
             FilterRow(c)
 
@@ -228,13 +232,24 @@ fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AddonsBar(c: AddonsController, wide: Boolean, onAdd: () -> Unit) {
+private fun AddonsBar(c: AddonsController, width: Dp, wide: Boolean, onAdd: () -> Unit) {
     val browse = c.mode == AddonsController.Mode.BROWSE
     val tabs = listOf(FwTab(stringResource(R.string.fw_installed), count = c.installed?.size?.takeIf { !c.reading }?.toString() ?: "…"), FwTab(stringResource(R.string.fw_browse)))
-    val room = fwTabsRange(tabs).first
+    val (room, least) = fwTabsRange(tabs)
     val pick = { index: Int -> c.switchMode(if (index == 0) AddonsController.Mode.INSTALLED else AddonsController.Mode.BROWSE) }
+    val title = stringResource(R.string.fw_addons)
+    val updates = c.updates?.takeIf { it > 0 }
+    val updateAll = updates?.let { stringResource(R.string.fw_update_all_count, it) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun widthOf(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp() } + 1.dp
+    // Beside the tabs the button keeps only its icon and number where its words don't fit, and then the title goes too.
+    val titleRoom = widthOf(title, Fw.Title) + 25.dp
+    val left = width - 42.dp - least
+    val worded = wide || updateAll == null || titleRoom + widthOf(updateAll, UpdateAllStyle) + 28.dp <= left
+    val titled = worded || titleRoom + widthOf(updates.toString(), UpdateAllStyle) + 53.dp <= left
     FwTopBar(
-        stringResource(R.string.fw_addons),
+        title.takeIf { titled },
         gap = 12.dp,
         middle = {
             if (!wide) return@FwTopBar FwTabs(tabs, if (browse) 1 else 0, pick, Modifier.weight(1f))
@@ -243,7 +258,7 @@ private fun AddonsBar(c: AddonsController, wide: Boolean, onAdd: () -> Unit) {
             SearchField(c, Modifier.weight(1f).padding(start = 18.dp, end = 9.dp))
         },
     ) {
-        UpdateAllButton(c)
+        if (updateAll != null) UpdateAllButton(c, updateAll, updates.toString().takeIf { !worded })
 
         if (!wide) return@FwTopBar
         BarButton(FwIcons.Reload, stringResource(R.string.fw_reload), c::refreshInstalled)
@@ -290,10 +305,14 @@ private fun ClearButton(onClick: () -> Unit) {
     }
 }
 
+/** The text of a small [FwButton]. */
+private val UpdateAllStyle = Fw.RowTitle.copy(fontSize = 13.sp)
+
+/** [short] stands with an icon in place of [label], which a screen reader still says. */
 @Composable
-private fun UpdateAllButton(c: AddonsController) {
-    val count = c.updates?.takeIf { it > 0 } ?: return
-    FwButton(stringResource(R.string.fw_update_all_count, count), c::updateAll, kind = FwButtonKind.Ghost, enabled = c.jobs.values.none { it.active && it.update }, small = true)
+private fun UpdateAllButton(c: AddonsController, label: String, short: String?) {
+    val enabled = c.jobs.values.none { it.active && it.update }
+    FwButton(short ?: label, c::updateAll, Modifier.semantics { contentDescription = label }, FwButtonKind.Ghost, enabled, FwIcons.Download.takeIf { short != null }, small = true)
 }
 
 @Composable

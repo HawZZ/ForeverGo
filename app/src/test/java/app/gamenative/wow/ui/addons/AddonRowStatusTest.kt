@@ -10,13 +10,16 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.gamenative.R
 import app.gamenative.wow.addons.AddonAutoUpdate
 import app.gamenative.wow.addons.AddonFlavor
 import app.gamenative.wow.addons.AddonListing
@@ -120,6 +123,30 @@ class AddonRowStatusTest {
     private fun listing(name: String) = controller.listings.first { it.remote.name == name }
     private fun status(name: String) = listing(name).let { rowStatus(it, controller.jobFor(it)) }
     private fun settled() = controller.jobs.values.none { it.active } && !controller.reading
+
+    @Test
+    fun updateAllKeepsItsWordsOnAWideScreen() {
+        updateAllStandsClearOfTheTabs()
+        rule.onNodeWithText("Update all (2)").assertExists()
+        rule.onNodeWithText("Addons").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    fun updateAllStandsClearOfTheTabsOnANarrowScreen() = updateAllStandsClearOfTheTabs()
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h740dp-port-xhdpi")
+    fun updateAllStandsClearOfTheTabsOnANarrowScreenInGerman() = updateAllStandsClearOfTheTabs()
+
+    private fun updateAllStandsClearOfTheTabs() {
+        rule.setContent { ForeverGoTheme { AddonsScreen(controller, onBack = {}) } }
+        waitFor { controller.updates == 2 && !controller.reading }
+        rule.waitForIdle()
+        val browse = rule.onNodeWithText(rule.activity.getString(R.string.fw_browse)).getUnclippedBoundsInRoot()
+        val button = rule.onNodeWithContentDescription(rule.activity.getString(R.string.fw_update_all_count, 2)).getUnclippedBoundsInRoot()
+        assertTrue("$browse $button", browse.right <= button.left && button.right <= rule.onRoot().getUnclippedBoundsInRoot().right)
+    }
 
     @Test
     fun theRowSaysWhatItsAddonNeeds() {
