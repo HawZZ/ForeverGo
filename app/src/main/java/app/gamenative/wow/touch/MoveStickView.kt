@@ -11,7 +11,7 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -28,13 +28,13 @@ class MoveStickView(
 ) : View(context) {
     private val density = resources.displayMetrics.density
     // The layout scale lives on the tag, so a zone resized in the addon's Edit Mode resizes the stick without a new view.
-    private val scale get() = ((tag as? Placed)?.scale ?: 1f).let { if (FishingMode.on) min(it, 1f) else it }
+    private val scale get() = ((tag as? Placed)?.scale ?: 1f).let { if (PortraitMode.on) min(it, 1f) else it }
     private val radius get() = TouchSpec.STICK_R_DP * density * scale
     private val tapTravel = TouchSpec.TAP_MAX_TRAVEL_DP * density
     private val knobR get() = radius * TouchSpec.STICK_KNOB_FRAC
     private val travel get() = radius - knobR
     // The upright screen's zone is so narrow that its share would cut the ring off.
-    private val restX get() = width * TouchSpec.STICK_REST_X_FRAC.let { if (FishingMode.on) max(it, (radius + 6 * density) / max(width, 1)) else it }
+    private val restX get() = width * TouchSpec.STICK_REST_X_FRAC.let { if (PortraitMode.on) max(it, (radius + 6 * density) / max(width, 1)) else it }
     private val badgeR get() = TouchSpec.AUTORUN_BADGE_R_DP * density * scale
     private val badgeDist = TouchSpec.AUTORUN_BADGE_DIST
     private val gold = intArrayOf(TouchSpec.STICK_GOLD_HI, TouchSpec.STICK_GOLD_MID, TouchSpec.STICK_GOLD_LO, TouchSpec.STICK_GOLD_MID, TouchSpec.STICK_GOLD_HI)

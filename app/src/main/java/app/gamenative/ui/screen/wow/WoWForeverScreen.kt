@@ -412,7 +412,7 @@ internal suspend fun prepareLaunch(
 ): String {
     val onStatus: (String) -> Unit = { onProgress(it, -1f) }
     app.gamenative.wow.debug.DebugSessions.gameStarts(context)
-    app.gamenative.wow.FishingMode.gameStarts(context)
+    app.gamenative.wow.PortraitMode.gameStarts(context)
     app.gamenative.wow.FishingAddon.gameStarts(context)
     app.gamenative.wow.VirtualPadMode.gameStarts(context)
     // On an SD card set up as internal storage (/mnt/expand/<id>/...) the game's display socket path is too long for

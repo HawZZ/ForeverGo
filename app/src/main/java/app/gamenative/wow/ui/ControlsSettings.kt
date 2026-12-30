@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import app.gamenative.R
 import app.gamenative.ui.component.UiModeLabels
 import app.gamenative.wow.FishingAddon
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.input.ControllerPaddles
 import app.gamenative.wow.input.KeyboardAppTyping
 import app.gamenative.wow.touch.TouchLayoutStore
@@ -83,7 +83,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
-    var portrait by remember { mutableStateOf(FishingMode.wanted(context)) }
+    var portrait by remember { mutableStateOf(PortraitMode.wanted(context)) }
     var fishing by remember { mutableStateOf(FishingAddon.wanted(context)) }
     var virtualPad by remember { mutableStateOf(TouchSettings.virtualPad(context)) }
     var asking by remember { mutableStateOf(false) }
@@ -197,7 +197,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
                 portrait,
                 {
                     portrait = it
-                    FishingMode.setWanted(context, it)
+                    PortraitMode.setWanted(context, it)
                     // Room for the upright screen is made when the game starts.
                     if (it) NextPlay.pending = true
                 },
@@ -237,7 +237,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
 @Composable
 internal fun PortraitPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    var starts by remember { mutableStateOf(FishingMode.startsGame(context)) }
+    var starts by remember { mutableStateOf(PortraitMode.startsGame(context)) }
     SettingsPageHeader(stringResource(R.string.fw_portrait_mode), onBack)
 
     FwGroup {
@@ -246,10 +246,10 @@ internal fun PortraitPage(onBack: () -> Unit) {
             starts,
             {
                 starts = it
-                FishingMode.setStartsGame(context, it)
+                PortraitMode.setStartsGame(context, it)
                 NextPlay.pending = true
             },
-            enabled = FishingMode.wanted(context),
+            enabled = PortraitMode.wanted(context),
             icon = FwIcons.Play,
         )
     }

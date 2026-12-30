@@ -3,8 +3,8 @@ package app.gamenative.wow.touch
 import android.content.Context
 import android.os.Looper
 import app.gamenative.PrefManager
-import app.gamenative.wow.FishingMode
 import app.gamenative.wow.GameScreen
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import io.mockk.every
 import io.mockk.mockk
@@ -41,7 +41,7 @@ class TouchScreenKeyTest {
         TouchSession.detach()
         BeaconReader.missingRows = 0
         ready(VirtualPadMode, false)
-        ready(FishingMode, false)
+        ready(PortraitMode, false)
         pad(null)
         unmockkObject(GameScreen.Companion)
     }
@@ -116,7 +116,7 @@ class TouchScreenKeyTest {
 
     @Test
     fun portraitModeHasTheKeysOfBefore() {
-        ready(FishingMode, true)
+        ready(PortraitMode, true)
         ready(VirtualPadMode, true)
         TouchSession.onBeaconUi(BeaconUi(false, null, null, upright = false))
         TouchSession.screenChanged()
@@ -130,7 +130,7 @@ class TouchScreenKeyTest {
         var upright = false
         mockkObject(GameScreen.Companion)
         every { GameScreen.upright } answers { upright }
-        ready(FishingMode, true)
+        ready(PortraitMode, true)
         ready(VirtualPadMode, true)
         for ((up, key) in listOf(true to Control.UPRIGHT_ON, false to Control.UPRIGHT_OFF)) {
             pressed.clear()

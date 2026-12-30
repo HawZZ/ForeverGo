@@ -11,7 +11,7 @@ import app.gamenative.wow.touch.VirtualPadPrefs
 
 /**
  * The game in the top part of the screen over an on-screen controller, for "Play with" Virtual pad (or Auto when half-folded).
- * Like [FishingMode] its switch in the settings makes room for that when the game starts ([GameScreen]); the Quick Menu or
+ * Like [PortraitMode] its switch in the settings makes room for that when the game starts ([GameScreen]); the Quick Menu or
  * folding into Flex/Tabletop posture then turns it on and off while the game runs. Main thread, but for [ready].
  */
 object VirtualPadMode {
@@ -37,7 +37,7 @@ object VirtualPadMode {
 
     private fun turn(next: VirtualPadOrientation?) {
         orientation = next
-        if (on) FishingMode.set(false)
+        if (on) PortraitMode.set(false)
         PluviaApp.events.emit(AndroidEvent.SetAllowedOrientation(PrefManager.allowedOrientation))
     }
 }

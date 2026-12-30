@@ -25,7 +25,7 @@ import android.view.InputDevice
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import app.gamenative.BuildConfig
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.GameCloser
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsRecovery
@@ -511,7 +511,7 @@ fun XServerScreen(
     var hasPhysicalKeyboard by remember { mutableStateOf(false) }
     var hasPhysicalMouse by remember { mutableStateOf(false) }
     fun desktopMouseWanted() = DesktopPointer.focused && !showQuickMenu && container.isTouchscreenMode && hasPhysicalMouse &&
-        holdsMouse(TouchSession.mode, DesktopPointer.mouseMoved, typing = PluviaApp.imeInputReceiver?.hasFocus() == true, upright = FishingMode.on)
+        holdsMouse(TouchSession.mode, DesktopPointer.mouseMoved, typing = PluviaApp.imeInputReceiver?.hasFocus() == true, upright = PortraitMode.on)
 
     fun shouldShowMouseCursor(): Boolean {
         // WoW stays touchscreen, which hides the X cursor. A captured mouse keeps it drawn.
@@ -726,7 +726,7 @@ fun XServerScreen(
         }
 
         // Upright it is under the camera, between the game's frames, or below them when it is wider than that gap. Never saved.
-        if (app.gamenative.wow.FishingMode.on && host.height > host.width) {
+        if (app.gamenative.wow.PortraitMode.on && host.height > host.width) {
             val density = context.resources.displayMetrics.density
             hud.x = maxX / 2
             hud.y = (if (hud.width <= 70 * density) 39 else 226) * density
@@ -741,7 +741,7 @@ fun XServerScreen(
 
     fun savePerformanceHudPosition() {
         val host = performanceHudHost ?: return
-        if (app.gamenative.wow.FishingMode.on || app.gamenative.wow.VirtualPadMode.on) return
+        if (app.gamenative.wow.PortraitMode.on || app.gamenative.wow.VirtualPadMode.on) return
         val hud = performanceHudView ?: return
         val maxX = (host.width - hud.width).coerceAtLeast(0).toFloat()
         val maxY = (host.height - hud.height).coerceAtLeast(0).toFloat()
@@ -1363,7 +1363,7 @@ fun XServerScreen(
             if (!PluviaApp.keepAlive) {
                 // No game is left running, so there's no launch to follow, even when exit() never ran.
                 GraphicsRecovery.ended()
-                app.gamenative.wow.FishingMode.set(false)
+                app.gamenative.wow.PortraitMode.set(false)
                 runCatching { xServerView?.getxServer()?.winHandler?.stop() }
                 app.gamenative.wow.debug.SessionTelemetry.stop("game_screen_closed")
                 app.gamenative.wow.debug.WineFlightRecorder.finish("game_screen_closed")

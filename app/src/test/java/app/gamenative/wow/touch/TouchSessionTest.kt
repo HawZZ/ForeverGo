@@ -447,7 +447,7 @@ class TouchSessionTest {
     }
 
     @Test
-    fun autoFoldRequiresReadyAndRespectsFishingMode() {
+    fun autoFoldRequiresReadyAndRespectsPortraitMode() {
         val r = reducer().also {
             it.onVirtualPadEnabled(true, ready = false, now = 0)
             it.onFold(tabletop = false, halfOpened = false, now = 0)
@@ -457,15 +457,15 @@ class TouchSessionTest {
         assertFalse(r.tick(3000, null).changed)
         assertFalse(r.virtualPad)
 
-        // Ready, but Fishing mode is active: folding does not cancel fishing.
-        r.onFishing(true, 4000)
+        // Ready, but Portrait mode is active: folding does not end it.
+        r.onPortrait(true, 4000)
         r.onVirtualPadEnabled(true, ready = true, now = 4000)
         assertFalse(r.tick(6000, null).changed)
         assertFalse(r.virtualPad)
         assertEquals(SessionMode.TOUCH, r.mode)
 
-        // Exiting fishing while still folded lets Auto take over immediately.
-        val step = r.onFishing(false, 7000)
+        // Leaving it while still folded lets Auto take over immediately.
+        val step = r.onPortrait(false, 7000)
         assertTrue(step.changed)
         assertTrue(r.virtualPad)
         assertEquals(SessionMode.PAD, r.mode)

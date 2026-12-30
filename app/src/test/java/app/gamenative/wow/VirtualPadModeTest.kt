@@ -68,8 +68,8 @@ class VirtualPadModeTest {
         VirtualPadMode.end()
         TouchSettings.setVirtualPad(context, false)
         TouchSettings.setUiMode(context, UiMode.AUTO)
-        FishingMode.setWanted(context, false)
-        ready(FishingMode, false)
+        PortraitMode.setWanted(context, false)
+        ready(PortraitMode, false)
         ready(VirtualPadMode, false)
     }
 
@@ -120,26 +120,26 @@ class VirtualPadModeTest {
     }
 
     @Test
-    fun theFishingModeEndsAndStaysOff() {
-        FishingMode.setWanted(context, true)
-        FishingMode.setStartsGame(context, true)
-        ready(FishingMode, true)
-        FishingMode.set(true)
+    fun thePortraitModeEndsAndStaysOff() {
+        PortraitMode.setWanted(context, true)
+        PortraitMode.setStartsGame(context, true)
+        ready(PortraitMode, true)
+        PortraitMode.set(true)
         TouchSettings.setVirtualPad(context, true)
         choose(UiMode.VIRTUAL_PAD)
         VirtualPadMode.follow(context)
-        assertFalse(FishingMode.on)
-        FishingMode.set(true)
-        assertFalse(FishingMode.on)
+        assertFalse(PortraitMode.on)
+        PortraitMode.set(true)
+        assertFalse(PortraitMode.on)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_USER, turn())
 
         // The start switch, for a game that starts with the Virtual pad: also not once it goes back to Touch.
-        FishingMode.gameStarts(context)
-        ready(FishingMode, true)
+        PortraitMode.gameStarts(context)
+        ready(PortraitMode, true)
         choose(UiMode.TOUCH)
         VirtualPadMode.follow(context)
-        FishingMode.inWorld(BeaconState(1))
-        assertFalse(FishingMode.on)
+        PortraitMode.inWorld(BeaconState(1))
+        assertFalse(PortraitMode.on)
     }
 
     /** The real touch layer on a phone held upright: the game's view gets the top, and the whole screen back. */
@@ -231,10 +231,10 @@ class VirtualPadModeTest {
         }
     }
 
-    /** Folding while Fishing mode is active must not cancel fishing. */
+    /** Folding in Portrait mode must not end it. */
     @Test
     @Config(qualifiers = "w360dp-h800dp-port-xxhdpi")
-    fun autoFoldDoesNotCancelFishingMode() {
+    fun autoFoldDoesNotCancelPortraitMode() {
         val xServer = mockk<XServer>(relaxed = true)
         XServer::class.java.getField("screenInfo").apply { isAccessible = true }.set(xServer, ScreenInfo("1466x628"))
         val handler = mockk<WinHandler>(relaxed = true)
@@ -242,9 +242,9 @@ class VirtualPadModeTest {
         val window = Robolectric.buildActivity(Activity::class.java).setup().get()
         val host = FrameLayout(window).also(window::setContentView)
         val game = View(window).also { host.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
-        FishingMode.setWanted(context, true)
-        ready(FishingMode, true)
-        FishingMode.set(true)
+        PortraitMode.setWanted(context, true)
+        ready(PortraitMode, true)
+        PortraitMode.set(true)
         TouchSettings.setVirtualPad(context, true)
         VirtualPadPrefs.save(context, VirtualPadConfig(autoOnFold = true))
         ready(VirtualPadMode, true)
@@ -256,7 +256,7 @@ class VirtualPadModeTest {
             lay()
             TouchSession.onFold(tabletop = true, halfOpened = true)
             lay(1200)
-            assertTrue(FishingMode.on)
+            assertTrue(PortraitMode.on)
             assertFalse(TouchSession.virtualPad)
             assertFalse(VirtualPadMode.on)
             assertEquals(SessionMode.TOUCH, TouchSession.mode)

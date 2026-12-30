@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class FishingModeTest {
+class PortraitModeTest {
     private val context: Context = RuntimeEnvironment.getApplication()
 
     @Before
@@ -34,18 +34,18 @@ class FishingModeTest {
     @After
     fun tearDown() {
         context.getSharedPreferences("wow_settings", Context.MODE_PRIVATE).edit().clear().commit()
-        FishingMode.setWanted(context, false)
+        PortraitMode.setWanted(context, false)
         FishingAddon.gameStarts(context)
         ready(false)
     }
 
-    private fun ready(value: Boolean) = FishingMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, value)
+    private fun ready(value: Boolean) = PortraitMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, value)
 
     @Test
     fun offByDefaultAndTheGameStartsAsBefore() {
-        assertFalse(FishingMode.wanted(context))
-        FishingMode.gameStarts(context)
-        assertFalse(FishingMode.ready)
+        assertFalse(PortraitMode.wanted(context))
+        PortraitMode.gameStarts(context)
+        assertFalse(PortraitMode.ready)
         assertEquals("1466x628", GameScreen.startSize(context, "1466x628"))
     }
 
@@ -56,15 +56,15 @@ class FishingModeTest {
     @Test
     fun neverSwitchedOnBothStayOff() {
         saved()
-        assertFalse(FishingMode.wanted(context) || FishingAddon.wanted(context))
+        assertFalse(PortraitMode.wanted(context) || FishingAddon.wanted(context))
         saved("fishingMode" to false, "fishingBite" to false)
-        assertFalse(FishingMode.wanted(context) || FishingAddon.wanted(context) || FishingAddon.vibrates(context))
+        assertFalse(PortraitMode.wanted(context) || FishingAddon.wanted(context) || FishingAddon.vibrates(context))
     }
 
     @Test
     fun theOldSwitchIsBothAndItsOptionsStay() {
         saved("fishingMode" to true, "fishingStart" to true, "fishingBite" to false)
-        assertTrue(FishingMode.wanted(context) && FishingMode.startsGame(context))
+        assertTrue(PortraitMode.wanted(context) && PortraitMode.startsGame(context))
         assertTrue(FishingAddon.wanted(context) && !FishingAddon.vibrates(context))
         FishingAddon.gameStarts(context)
         assertTrue(FishingAddon.ready)
@@ -74,18 +74,21 @@ class FishingModeTest {
     fun afterTheOldSwitchEachGoesOffAndOnByItself() {
         saved("fishingMode" to true, "fishingStart" to true)
         FishingAddon.setWanted(context, false)
-        assertTrue("Portrait mode stays, with its start", FishingMode.wanted(context) && FishingMode.startsGame(context) && !FishingAddon.wanted(context))
+        assertTrue("Portrait mode stays, with its start", PortraitMode.wanted(context) && PortraitMode.startsGame(context) && !FishingAddon.wanted(context))
 
         saved("fishingMode" to true)
-        FishingMode.setWanted(context, false)
-        assertTrue(FishingAddon.wanted(context) && !FishingMode.wanted(context))
+        PortraitMode.setWanted(context, false)
+        assertTrue(FishingAddon.wanted(context) && !PortraitMode.wanted(context))
 
         saved()
         FishingAddon.setWanted(context, true)
-        assertTrue("Fishing alone turns no screen", FishingAddon.wanted(context) && !FishingMode.wanted(context))
-        FishingMode.setWanted(context, true)
+        assertTrue("Fishing alone turns no screen", FishingAddon.wanted(context) && !PortraitMode.wanted(context))
+        play()
+        FishingAddon.gameStarts(context)
+        assertTrue("and does not keep the Virtual pad from opening on a fold", FishingAddon.ready && !PortraitMode.active)
+        PortraitMode.setWanted(context, true)
         FishingAddon.setWanted(context, false)
-        assertTrue(FishingMode.wanted(context) && !FishingAddon.wanted(context))
+        assertTrue(PortraitMode.wanted(context) && !FishingAddon.wanted(context))
     }
 
     @Test
@@ -100,61 +103,61 @@ class FishingModeTest {
 
     /** What gameStarts leaves on a phone; the Windows program it looks for is not in the unit tests' assets. */
     private fun play() {
-        FishingMode.gameStarts(context)
-        ready(FishingMode.wanted(context))
-        FishingMode::class.java.getDeclaredField("waits").apply { isAccessible = true }.setBoolean(null, FishingMode.startsGame(context))
+        PortraitMode.gameStarts(context)
+        ready(PortraitMode.wanted(context))
+        PortraitMode::class.java.getDeclaredField("waits").apply { isAccessible = true }.setBoolean(null, PortraitMode.startsGame(context))
     }
 
     @Test
     fun theStartSwitchIsOffByDefaultAndGoesOffWithTheMode() {
-        FishingMode.setWanted(context, true)
-        assertFalse(FishingMode.startsGame(context))
+        PortraitMode.setWanted(context, true)
+        assertFalse(PortraitMode.startsGame(context))
         play()
-        FishingMode.inWorld(world)
-        assertFalse("starts as before", FishingMode.on)
+        PortraitMode.inWorld(world)
+        assertFalse("starts as before", PortraitMode.on)
 
-        FishingMode.setStartsGame(context, true)
-        assertTrue(FishingMode.startsGame(context))
-        FishingMode.setWanted(context, false)
-        FishingMode.setWanted(context, true)
-        assertFalse("off with the mode, and not back with it", FishingMode.startsGame(context))
+        PortraitMode.setStartsGame(context, true)
+        assertTrue(PortraitMode.startsGame(context))
+        PortraitMode.setWanted(context, false)
+        PortraitMode.setWanted(context, true)
+        assertFalse("off with the mode, and not back with it", PortraitMode.startsGame(context))
     }
 
     @Test
     fun theGameTurnsUprightByItselfOnceForEachPlay() {
-        FishingMode.setWanted(context, true)
-        FishingMode.setStartsGame(context, true)
+        PortraitMode.setWanted(context, true)
+        PortraitMode.setStartsGame(context, true)
         repeat(2) {
             play()
-            assertFalse("not before the world", FishingMode.on)
-            FishingMode.inWorld(BeaconState(0))
-            FishingMode.inWorld(BeaconState(1 or (1 shl 24)))
-            FishingMode.inWorld(BeaconState(1 or (1 shl 4)))
-            assertFalse("not while the addon wants a UI load, or in Edit Mode", FishingMode.on)
-            FishingMode.inWorld(world)
-            assertTrue(FishingMode.on)
+            assertFalse("not before the world", PortraitMode.on)
+            PortraitMode.inWorld(BeaconState(0))
+            PortraitMode.inWorld(BeaconState(1 or (1 shl 24)))
+            PortraitMode.inWorld(BeaconState(1 or (1 shl 4)))
+            assertFalse("not while the addon wants a UI load, or in Edit Mode", PortraitMode.on)
+            PortraitMode.inWorld(world)
+            assertTrue(PortraitMode.on)
 
-            FishingMode.set(false)
-            FishingMode.inWorld(world)
-            assertFalse("left by hand, it stays off", FishingMode.on)
+            PortraitMode.set(false)
+            PortraitMode.inWorld(world)
+            assertFalse("left by hand, it stays off", PortraitMode.on)
         }
     }
 
     @Test
     fun theTouchSessionTurnsItInTheWorldButNotWithAController() {
-        FishingMode.setWanted(context, true)
-        FishingMode.setStartsGame(context, true)
+        PortraitMode.setWanted(context, true)
+        PortraitMode.setStartsGame(context, true)
         try {
             listOf(0 to true, 1 to false).forEach { (pads, upright) ->
                 play()
                 TouchSession.onPads(pads)
                 TouchSession.attach(context, mockk(relaxed = true))
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-                assertFalse("no beacon at the login", FishingMode.on)
+                assertFalse("no beacon at the login", PortraitMode.on)
                 TouchSession.onBeacon(world.bits)
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
-                assertEquals("$pads controllers", upright, FishingMode.on)
-                FishingMode.set(false)
+                assertEquals("$pads controllers", upright, PortraitMode.on)
+                PortraitMode.set(false)
             }
         } finally {
             TouchSession.onPads(0)
@@ -171,9 +174,9 @@ class FishingModeTest {
         val before = turn()
         ready(true)
         assertEquals("the setting alone turns nothing", before, turn())
-        FishingMode.set(true)
+        PortraitMode.set(true)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, turn())
-        FishingMode.set(false)
+        PortraitMode.set(false)
         assertEquals(before, turn())
     }
 }

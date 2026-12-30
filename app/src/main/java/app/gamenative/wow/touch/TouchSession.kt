@@ -6,7 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import app.gamenative.BuildConfig
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.GameScreen
 import app.gamenative.wow.GraphicsRecovery
@@ -25,12 +25,12 @@ fun virtualPadActive(
     virtualPadEnabled: Boolean,
     virtualPadReady: Boolean,
     foldActive: Boolean,
-    fishing: Boolean,
+    portrait: Boolean,
     handoff: Boolean,
     pads: Int,
 ) = when (uiMode) {
     UiMode.VIRTUAL_PAD -> true
-    UiMode.AUTO -> virtualPadEnabled && virtualPadReady && foldActive && !fishing && !(handoff && pads > 0)
+    UiMode.AUTO -> virtualPadEnabled && virtualPadReady && foldActive && !portrait && !(handoff && pads > 0)
     UiMode.TOUCH, UiMode.PAD, UiMode.DESKTOP -> false
 }
 
@@ -50,7 +50,7 @@ fun sessionMode(uiMode: UiMode, handoff: Boolean, pads: Int, virtualPad: Boolean
  * cooldown after each automatic fold switch so hinge wobble cannot ping-pong reloads), except the first posture after
  * attach which applies immediately on the touch layer.
  * An explicit [UiMode] wins over pads and folding and applies at once; AUTO follows connected controllers first, then
- * half-opened fold posture when Virtual pad is enabled and ready (and Fishing mode is not active).
+ * half-opened fold posture when Virtual pad is enabled and ready (and Portrait mode is not active).
  */
 class SessionReducer(private val attachedAt: Long) {
     var mode = SessionMode.TOUCH
@@ -62,7 +62,7 @@ class SessionReducer(private val attachedAt: Long) {
     private var uiMode = UiMode.AUTO
     private var virtualPadEnabled = false
     private var virtualPadReady = false
-    private var fishing = false
+    private var portrait = false
     private var foldTabletop = false
     private var foldHalfOpened = false
     private var pendingTarget: Pair<SessionMode, Boolean>? = null
@@ -86,7 +86,7 @@ class SessionReducer(private val attachedAt: Long) {
     private fun foldWantsVirtualPad() = if (virtualPad) foldHalfOpened else foldTabletop
 
     private fun wantedVirtualPad() =
-        virtualPadActive(uiMode, virtualPadEnabled, virtualPadReady, foldWantsVirtualPad(), fishing, handoff, pads)
+        virtualPadActive(uiMode, virtualPadEnabled, virtualPadReady, foldWantsVirtualPad(), portrait, handoff, pads)
 
     private fun wanted() = sessionMode(uiMode, handoff, pads, wantedVirtualPad())
 
@@ -177,9 +177,9 @@ class SessionReducer(private val attachedAt: Long) {
         return settle(now, immediate = true)
     }
 
-    fun onFishing(active: Boolean, now: Long): SessionStep {
-        if (active == fishing) return SessionStep()
-        fishing = active
+    fun onPortrait(active: Boolean, now: Long): SessionStep {
+        if (active == portrait) return SessionStep()
+        portrait = active
 
         return settle(now, immediate = true)
     }
@@ -374,12 +374,12 @@ object TouchSession {
             if (current == null || ctx == null) return
             val now = SystemClock.uptimeMillis()
             apply(current.onVirtualPadEnabled(autoFoldEnabled(ctx), VirtualPadMode.ready, now))
-            apply(current.onFishing(FishingMode.active, now))
+            apply(current.onPortrait(PortraitMode.active, now))
             apply(current.onUiMode(TouchSettings.uiMode(ctx), now))
             apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now))
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
             apply(current.tick(now, fresh))
-            if (mode == SessionMode.TOUCH) fresh?.let(FishingMode::inWorld)
+            if (mode == SessionMode.TOUCH) fresh?.let(PortraitMode::inWorld)
             if (now - screenToldAt >= SCREEN_RESEND_MS) checkScreen(now, fresh != null)
             if ((mode == SessionMode.TOUCH || VirtualPadMode.on) && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
@@ -397,7 +397,7 @@ object TouchSession {
         val created = SessionReducer(now).also { reducer = it }
         created.onHandoffSetting(TouchSettings.bool(context, TouchOption.PAD_HANDOFF), now)
         created.onVirtualPadEnabled(autoFoldEnabled(context), VirtualPadMode.ready, now)
-        created.onFishing(FishingMode.active, now)
+        created.onPortrait(PortraitMode.active, now)
         apply(created.onUiMode(TouchSettings.uiMode(context), now))
         apply(created.onPads(pads, now))
         handler.postDelayed(ticker, TICK_MS)
@@ -430,7 +430,7 @@ object TouchSession {
         if (current != null && ctx != null) {
             val now = SystemClock.uptimeMillis()
             apply(current.onVirtualPadEnabled(autoFoldEnabled(ctx), VirtualPadMode.ready, now), notify = false)
-            apply(current.onFishing(FishingMode.active, now), notify = false)
+            apply(current.onPortrait(PortraitMode.active, now), notify = false)
             apply(current.onUiMode(TouchSettings.uiMode(ctx), now), notify = false)
             apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now), notify = false)
         }
@@ -522,9 +522,9 @@ object TouchSession {
     }
 
     /** The turn keys are the touch addon's; with the Virtual pad the game runs the controller's. */
-    private fun turnKey() = if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.UPRIGHT_ON else Control.UPRIGHT_OFF
+    private fun turnKey() = if (!PortraitMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.UPRIGHT_ON else Control.UPRIGHT_OFF
 
-    private fun knowsUpright() = !FishingMode.ready || ui?.upright == GameScreen.upright
+    private fun knowsUpright() = !PortraitMode.ready || ui?.upright == GameScreen.upright
 
     /** Mark problem: the addon writes its full state into the log. */
     fun markProblem() = handler.post { sink?.control(Control.DEBUG_MARK) }
@@ -575,7 +575,7 @@ object TouchSession {
             mode = reduced.mode
             virtualPad = reduced.virtualPad
             // The layout is the touch addon's.
-            if (mode != SessionMode.TOUCH) FishingMode.set(false)
+            if (mode != SessionMode.TOUCH) PortraitMode.set(false)
             target.releaseAll()
         }
         step.send?.let(target::control)

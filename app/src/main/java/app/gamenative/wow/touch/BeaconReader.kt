@@ -4,7 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.debug.DebugMark
 import app.gamenative.wow.debug.DebugStrip
 import app.gamenative.wow.debug.DebugTimeline
@@ -69,7 +69,7 @@ object BeaconReader {
 
     private val openMenu = Runnable { if (screenWidth != 0) WowTouchLayer.quickOptions() }
 
-    private val turnUpright = Runnable { if (screenWidth != 0) FishingMode.set(!FishingMode.on) }
+    private val turnUpright = Runnable { if (screenWidth != 0) PortraitMode.set(!PortraitMode.on) }
 
     private val staleCheck: Runnable = Runnable {
         if (screenWidth == 0) return@Runnable

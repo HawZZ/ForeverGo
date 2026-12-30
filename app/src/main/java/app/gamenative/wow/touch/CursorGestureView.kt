@@ -114,7 +114,7 @@ fun isMousePointer(source: Int, toolType: Int) =
 
 /**
  * Whether the game holds the mouse, so a camera turn goes on past the edge of the screen. Desktop holds it from the start,
- * Touch and Controller from its first movement on, so a mouse nobody uses changes nothing, and never in the upright fishing
+ * Touch and Controller from its first movement on, so a mouse nobody uses changes nothing, and never in the upright Portrait
  * mode. In none of them while the on-screen keyboard types: its keys need the mouse. Pure, unit tested.
  */
 fun holdsMouse(mode: SessionMode, moved: Boolean, typing: Boolean, upright: Boolean) = !typing && (mode == SessionMode.DESKTOP || (moved && !upright))

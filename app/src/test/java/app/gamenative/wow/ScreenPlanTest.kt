@@ -50,7 +50,7 @@ class ScreenPlanTest {
     }
 
     @Test
-    fun uprightForTheFishingModeOnly() {
+    fun uprightForThePortraitModeOnly() {
         var fishing = false
         val plan = ScreenPlan(fitted) { fishing }.apply { onGameWindow() }
         plan.onSurface(1080, 2520)

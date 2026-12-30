@@ -5,7 +5,7 @@ import android.content.Context
 /** Fishing: the addon ForeverGo_Fishing, whose buttons come with an equipped fishing pole. The game hears of a change when it starts. */
 object FishingAddon {
     private const val PREFS = "wow_settings"
-    /** Also what [FishingMode] was switched on by, before the two were apart. */
+    /** Also what [PortraitMode] was switched on by, before the two were apart. */
     internal const val KEY = "fishingMode"
     private const val BITE_KEY = "fishingBite"
 
@@ -16,7 +16,7 @@ object FishingAddon {
     fun wanted(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
 
     fun setWanted(context: Context, wanted: Boolean) {
-        FishingMode.keep(context)
+        PortraitMode.keep(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, wanted).apply()
     }
 

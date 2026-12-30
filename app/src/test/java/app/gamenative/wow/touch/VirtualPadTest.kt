@@ -23,26 +23,26 @@ class VirtualPadTest {
     }
 
     @Test
-    fun `auto virtual pad activates on half-opened fold only when enabled, ready, not fishing, and no physical pad takes over`() {
-        assertTrue(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
+    fun `auto virtual pad activates on half-opened fold only when enabled, ready, not portrait, and no physical pad takes over`() {
+        assertTrue(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, portrait = false, handoff = true, pads = 0))
         assertEquals(SessionMode.PAD, sessionMode(UiMode.AUTO, handoff = true, pads = 0, virtualPad = true))
 
-        // Disabled extra mode, not ready (enabled mid-run), flat screen, or fishing mode: never activates.
-        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = false, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
-        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = false, foldActive = true, fishing = false, handoff = true, pads = 0))
-        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = false, fishing = false, handoff = true, pads = 0))
-        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = true, handoff = true, pads = 0))
+        // Disabled extra mode, not ready (enabled mid-run), flat screen, or Portrait mode: never activates.
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = false, virtualPadReady = true, foldActive = true, portrait = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = false, foldActive = true, portrait = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = false, portrait = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, portrait = true, handoff = true, pads = 0))
 
         // Physical controller wins in Auto when hand-off is on (tabletop play with a real controller).
-        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 1))
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, portrait = false, handoff = true, pads = 1))
         // When physical hand-off is off, folding still activates Virtual pad.
-        assertTrue(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = false, pads = 1))
+        assertTrue(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, portrait = false, handoff = false, pads = 1))
 
         // Explicit modes ignore fold state.
-        assertFalse(virtualPadActive(UiMode.TOUCH, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
-        assertFalse(virtualPadActive(UiMode.PAD, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
-        assertFalse(virtualPadActive(UiMode.DESKTOP, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
-        assertTrue(virtualPadActive(UiMode.VIRTUAL_PAD, virtualPadEnabled = true, virtualPadReady = false, foldActive = false, fishing = true, handoff = true, pads = 1))
+        assertFalse(virtualPadActive(UiMode.TOUCH, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, portrait = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.PAD, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, portrait = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.DESKTOP, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, portrait = false, handoff = true, pads = 0))
+        assertTrue(virtualPadActive(UiMode.VIRTUAL_PAD, virtualPadEnabled = true, virtualPadReady = false, foldActive = false, portrait = true, handoff = true, pads = 1))
     }
 
     @Test

@@ -4,7 +4,7 @@ import java.util.Locale
 import android.content.Context
 import android.view.InputDevice
 import app.gamenative.wow.FishingAddon
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.debug.DebugLog
 import com.winlator.inputcontrols.ExternalController
@@ -72,7 +72,7 @@ object TouchSettingsLua {
         val beat = TouchHeartbeat.now()
         val folds = if (screen.follows) TouchScreens.others(context, screen) else emptyList()
         // The addon knows where the app's controls are there (Portrait.lua KEYS), and its windows end above them.
-        val upright = if (FishingMode.ready) (listOf(screen) + folds).map { OtherScreen(it.upright(), emptyMap()) } else emptyList()
+        val upright = if (PortraitMode.ready) (listOf(screen) + folds).map { OtherScreen(it.upright(), emptyMap()) } else emptyList()
         val pads = InputDevice.getDeviceIds().count { ExternalController.isGameController(InputDevice.getDevice(it)) }
         return render(
             AppSettingsFile(
@@ -84,7 +84,7 @@ object TouchSettingsLua {
                 sessionAt = beat,
                 debug = DebugLog.isEnabled(context),
                 others = folds.map { OtherScreen(it, rectsOf(context, it)) } + upright,
-                portrait = FishingMode.ready,
+                portrait = PortraitMode.ready,
                 fishing = FishingAddon.ready,
                 fishingBite = FishingAddon.vibrates(context),
                 pad = pad.takeIf { VirtualPadMode.ready },

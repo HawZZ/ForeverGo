@@ -12,12 +12,11 @@ import app.gamenative.wow.touch.TouchSettings
 import app.gamenative.wow.touch.UiMode
 
 /**
- * Portrait mode: the game upright. It was the fishing mode once, hence the name; what fishes is [FishingAddon]. The setting makes
- * room for that screen when the game starts ([GameScreen]); the Quick Menu's tile and the gear menu's entry then turn the mode on
- * and off while it runs. It is never saved: each game starts without it, or with [startsGame] turns upright by itself once, in the world.
- * Main thread, but for [ready].
+ * Portrait mode: the game upright. The setting makes room for that screen when the game starts ([GameScreen]); the Quick Menu's
+ * tile and the gear menu's entry then turn the mode on and off while it runs. It is never saved: each game starts without it, or
+ * with [startsGame] turns upright by itself once, in the world. Main thread, but for [ready].
  */
-object FishingMode {
+object PortraitMode {
     private const val PREFS = "wow_settings"
     private const val KEY = "portraitMode"
     private const val START_KEY = "fishingStart"

@@ -58,7 +58,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.util.ScreenEffectsConfig
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.touch.Control
 import app.gamenative.wow.touch.TouchOption
@@ -144,8 +144,8 @@ open class QuickMenuTest {
 
     /** What a game's start with the setting on leaves. */
     private fun portrait(ready: Boolean) {
-        FishingMode.setWanted(context, ready)
-        FishingMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, ready)
+        PortraitMode.setWanted(context, ready)
+        PortraitMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, ready)
     }
 
     /** By touch buttons don't take focus. */
@@ -516,11 +516,11 @@ open class QuickMenuTest {
 
     @Test
     fun thePortraitTileIsThereForAGameWithRoomForIt() {
-        FishingMode.setWanted(context, true)
+        PortraitMode.setWanted(context, true)
         show()
         text("Portrait mode").assertDoesNotExist()
-        FishingMode.set(true)
-        assertFalse("not in this game", FishingMode.on)
+        PortraitMode.set(true)
+        assertFalse("not in this game", PortraitMode.on)
     }
 
     @Test
@@ -531,14 +531,14 @@ open class QuickMenuTest {
         PluviaApp.events.on<AndroidEvent.SetAllowedOrientation, Unit>(listener)
         show()
         text("Portrait mode").assertIsOff().performClick()
-        assertTrue(FishingMode.on && turned == 1 && dismissed == 1)
+        assertTrue(PortraitMode.on && turned == 1 && dismissed == 1)
         rule.runOnIdle { open = true }
         text("Portrait mode").assertIsOn().performClick()
-        assertTrue(!FishingMode.on && turned == 2)
+        assertTrue(!PortraitMode.on && turned == 2)
 
-        FishingMode.set(true)
-        rule.runOnIdle { open = true; FishingMode.setWanted(context, false) }
-        assertFalse(FishingMode.on)
+        PortraitMode.set(true)
+        rule.runOnIdle { open = true; PortraitMode.setWanted(context, false) }
+        assertFalse(PortraitMode.on)
         PluviaApp.events.off<AndroidEvent.SetAllowedOrientation, Unit>(listener)
     }
 

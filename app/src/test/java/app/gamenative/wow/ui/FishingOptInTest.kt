@@ -27,7 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.gamenative.PrefManager
 import app.gamenative.wow.FishingAddon
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.touch.TouchSettings
 import app.gamenative.wow.touch.UiMode
 import app.gamenative.wow.ui.theme.ForeverGoTheme
@@ -58,7 +58,7 @@ class FishingOptInTest {
     @Before
     fun setUp() {
         PrefManager.init(context)
-        FishingMode.setWanted(context, false)
+        PortraitMode.setWanted(context, false)
         FishingAddon.setWanted(context, false)
     }
 
@@ -94,7 +94,7 @@ class FishingOptInTest {
         button("Turn on").performClick()
         row.assertIsOn()
         assertTrue(FishingAddon.wanted(context))
-        assertFalse("the screen has its own switch", FishingMode.wanted(context))
+        assertFalse("the screen has its own switch", PortraitMode.wanted(context))
     }
 
     @Test
@@ -103,14 +103,14 @@ class FishingOptInTest {
         var page by mutableStateOf(true)
         rule.setContent { ForeverGoTheme { if (page) PortraitPage {} } }
         start.assertIsNotEnabled().performClick()
-        assertFalse(FishingMode.startsGame(context))
+        assertFalse(PortraitMode.startsGame(context))
 
-        rule.runOnIdle { page = false; FishingMode.setWanted(context, true) }
+        rule.runOnIdle { page = false; PortraitMode.setWanted(context, true) }
         rule.runOnIdle { page = true }
         start.assertIsOff().performClick().assertIsOn()
-        assertTrue(FishingMode.startsGame(context))
-        FishingMode.setWanted(context, false)
-        assertFalse(FishingMode.startsGame(context))
+        assertTrue(PortraitMode.startsGame(context))
+        PortraitMode.setWanted(context, false)
+        assertFalse(PortraitMode.startsGame(context))
     }
 
     @Test
@@ -119,9 +119,9 @@ class FishingOptInTest {
         val portrait = rule.onNode(hasContentDescription("Portrait mode") and hasClickAction())
         portrait.performScrollTo().assertIsOff().performClick().assertIsOn()
         warning.assertDoesNotExist()
-        assertTrue(FishingMode.wanted(context) && !FishingAddon.wanted(context))
+        assertTrue(PortraitMode.wanted(context) && !FishingAddon.wanted(context))
         portrait.performClick().assertIsOff()
-        assertFalse(FishingMode.wanted(context))
+        assertFalse(PortraitMode.wanted(context))
     }
 
     @Test

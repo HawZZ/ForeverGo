@@ -17,7 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import app.gamenative.wow.FishingAddon
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import com.winlator.widget.TouchpadView
 import com.winlator.xserver.WindowManager
@@ -517,7 +517,7 @@ object WowTouchLayer {
             return super.dispatchTouchEvent(ev).also { shield.visibility = INVISIBLE }
         }
 
-        private fun placed(child: View, w: Int, h: Int) = (child.tag as? Placed)?.let { if (FishingMode.on && h > w) TouchLayoutStore.upright(it) else it }
+        private fun placed(child: View, w: Int, h: Int) = (child.tag as? Placed)?.let { if (PortraitMode.on && h > w) TouchLayoutStore.upright(it) else it }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val (w, h) = MeasureSpec.getSize(widthMeasureSpec) to MeasureSpec.getSize(heightMeasureSpec)
