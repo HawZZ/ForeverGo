@@ -1,6 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.app.fishing) then return end
--- Quieter music and a clearer splash while the fishing screen is up: the player's switch on the Fishing page, off at first (ns.db.fishQuiet).
+-- Quieter music and a clearer splash while a fishing pole is on: the player's switch on the Fishing page, off at first (ns.db.fishQuiet).
 -- Temp values only, which the client never saves: without them the player's own volumes are back, after a crash too. The master volume and
 -- what the player turned off are left alone, and with the switch off nothing here is read or set. Schmendrick Fishing Forever sets the
 -- volumes itself and writes back what it found, so beside it this does nothing.
@@ -15,14 +15,14 @@ local function volume(name) return tonumber(GetCVar(name)) end
 local function release(name)
 	-- First: the game may tell of the change at once.
 	held[name] = nil
-	ns.FishingVolume(name)
+	ns.TempCVar(name)
 end
 local function hold(name, make)
 	local own = volume(name)
 	if not own or own <= 0 then return end
 
 	held[name] = { own = own, set = make(own) }
-	ns.FishingVolume(name, ("%.3f"):format(held[name].set))
+	ns.TempCVar(name, ("%.3f"):format(held[name].set))
 end
 
 local function set(want)
@@ -50,7 +50,7 @@ function ns.FishingQuiet(want)
 	sync()
 end
 
--- The player moves a volume in the game's options: theirs from now on, until the mode is opened again.
+-- The player moves a volume in the game's options: theirs from now on, until the pole goes on again.
 ns.Listen("CVAR_UPDATE", function(name, value)
 	local mine, now = held[name], tonumber(value)
 	if not (mine and now) or math.abs(now - mine.set) < 0.002 or math.abs(now - mine.own) < 0.002 then return end
@@ -65,4 +65,4 @@ ns.Listen("FWT_READY", function()
 
 	for _, name in ipairs({ SPLASH, unpack(QUIET) }) do if not held[name] then release(name) end end
 end)
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, sync) end
+for _, event in ipairs({ "FWT_POLE", "FWT_READY", "FWT_ENABLED", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, sync) end

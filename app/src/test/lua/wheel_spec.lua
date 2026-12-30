@@ -244,7 +244,7 @@ local elements = {}
 local flags = { wheel = true, wheelFold = true, wheelRow3Hide = false, wheelEmptyFade = true }
 local dirtyCount = 0
 local ns = {
-	Fishing = function() return false end,
+	Upright = function() return false end,
 	Dirty = function(on) if on then dirtyCount = dirtyCount + 1 end end,
 	app = {},
 	Secure = CreateFrame("Frame", "ForeverywhereTouchSecure", nil, "SecureHandlerStateTemplate"),

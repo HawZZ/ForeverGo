@@ -115,7 +115,7 @@ game.key()
 game.pass(5)
 assert(game.size() == "1400x1100", "a late key always asks")
 
--- The fishing mode and back, in a game with the pad and in one without: one call each time.
+-- Portrait mode and back, in a game with the pad and in one without: one call each time.
 for _, asked in ipairs({ {}, false }) do
 	game = load(asked or nil, { 1766, 816 }, { 1766, 816 })
 	game.pass(30)

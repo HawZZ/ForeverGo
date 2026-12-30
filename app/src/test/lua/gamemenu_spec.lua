@@ -163,7 +163,7 @@ end
 -- The addon -------------------------------------------------------------------------------------------------------------------
 local layout = {}
 local ns = {
-	Fishing = function() return false end,
+	Upright = function() return false end,
 	app = { keysStamp = 0, keys = {} }, char = { quick = { n = 0, slotless = 1 }, layout = layout }, db = {}, Secure = frame("Secure", UIParent, "SecureHandlerStateTemplate"),
 	Dp = function(v) return v end, Screen = function() return 800, 400 end, Cutout = function() return 0 end, On = function() return true end, Dirty = function() end,
 	Print = function(m) printed[#printed + 1] = m end, Session = function() return true end, Elements = function() return {} end,

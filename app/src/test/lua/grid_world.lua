@@ -454,7 +454,7 @@ function world.click(f, mouse)
 	if go and f.attrs._onclick then snippet(f, f.attrs._onclick, "self, button, down", f, mouse, false) end
 	if world.item and f.attrs.type == "item" and go then world.item(f.attrs.item, f.attrs["target-slot"]) end
 	if world.macro and f.attrs.type == "macro" and go then
-		for line in (f.attrs.macrotext or ""):gmatch("[^\n]+") do world.macro(line) end
+		for line in (f.attrs.macrotext or ""):gmatch("[^\n]+") do if world.macro(line) == "stop" then break end end
 	end
 	if s.OnClick then s.OnClick(f, mouse) end
 	for _, w in ipairs(after) do snippet(w.owner, w.post, "self, message, button, down", f, true, mouse, false) end
@@ -605,6 +605,12 @@ function world.idOf(link) return link and tonumber(link:match("item:(%d+)")) end
 function GetInventoryItemLink(_, slot) return world.worn[slot] end
 function GetInventoryItemID(_, slot) return world.idOf(world.worn[slot]) end
 function GetProfessionInfo() return "Fishing", 1, 1, 75 end
+-- A fishing pole, and what goes into a hand (nil: nothing), as when the player equips it by any way.
+world.POLE, world.items[9001] = "|Hitem:9001|h[Pole]|h", { sub = 20 }
+function world.wield(link)
+	world.worn[16] = link
+	if ns then ns.Fire("PLAYER_EQUIPMENT_CHANGED", 16) end
+end
 C_Container = {
 	GetContainerNumSlots = function(bag) return world.bags[bag] and world.sizes[bag] or 0 end,
 	GetContainerItemInfo = function(bag, slot) local link = world.bags[bag][slot] return link and { hyperlink = link, itemID = world.idOf(link) } or nil end,
@@ -636,7 +642,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Fishing", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Portrait", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
 
 world.FISHING = {}
 for line in io.lines("app/src/main/assets/wow/addons/ForeverGo_Fishing/ForeverGo_Fishing.toc") do world.FISHING[#world.FISHING + 1] = line:match("^(%w+)%.lua") end
@@ -661,7 +667,7 @@ function world.boot(spec)
 	ForeverGoUI, ForeverGoDB, ForeverGoCharDB = nil, spec.db, spec.char
 	GetServerTime = function() return 1000 end
 	ForeverGoAppSettings = { v = 4, stamp = 1, heartbeat = 1000, keysStamp = 3, session = { v = "touch", at = 1000 }, appValues = { touch = true, addonUi = true },
-		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, fishing = spec.fishing, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
+		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, fishing = spec.fishing, portrait = spec.portrait == nil and spec.fishing or spec.portrait, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
 	SlashCmdList, ns = {}, {}
 	if spec.frames then spec.frames() end
 	world.ns = ns

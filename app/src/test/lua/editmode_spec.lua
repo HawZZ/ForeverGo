@@ -56,7 +56,7 @@ local defs = { wheel = def, ["key:JUMP"] = jump }
 local list = { def, jump }
 local rects = { wheel = { 1400, 500, 1600, 700 }, ["key:JUMP"] = { 1453, 704, 1495, 746 } }
 local ns = {
-	Fishing = function() return false end,
+	Upright = function() return false end,
 	app = {},
 	char = { layout = layout }, db = {},
 	Screen = function() return W, H end, Dp = function(v) return v end, Unit = function(v) return v end,

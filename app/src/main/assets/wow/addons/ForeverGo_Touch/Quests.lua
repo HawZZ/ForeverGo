@@ -655,7 +655,7 @@ function api.Place(rect)
 	if InCombatLockdown() then return ns.AfterCombat("quests:place", function() api.Place(rect) end) end
 	if not rect then return hide() end
 
-	local s = ns.Dp(TRACKER_DP) / TRACKER_W * (rect.w and ns.Fishing() and rect.w / ns.Dp(W_DP) or 1)
+	local s = ns.Dp(TRACKER_DP) / TRACKER_W * (rect.w and ns.Upright() and rect.w / ns.Dp(W_DP) or 1)
 	box:SetScale(s)
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", UIParent, "TOPLEFT", rect.l / s, -rect.t / s)
@@ -712,7 +712,7 @@ box:SetScript("OnUpdate", api.OnUpdate)
 
 -- Our Edit Mode: a drag, Visible, the background's opacity (the panel's slider) and its faded edges. Until the first drag the box
 -- is in the left column in place of the party frames and has the column's height. It does not scale.
--- "apart:quests" is the box on its own. blizz: Fishing.lua, Totems.lua and the fade already have this frame from "quests".
+-- "apart:quests" is the box on its own. blizz: Portrait.lua, Totems.lua and the fade already have this frame from "quests".
 local function element(id, on, from) return ns.Element({
 	id = id, name = "Quest box", frame = box, default = {}, from = from, blizz = on or nil, when = function() return apart() == on end,
 	note = function(place) return hasPlace(place) and "Stays where you put it." or "Follows the left column until moved." end,

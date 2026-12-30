@@ -1,6 +1,6 @@
 -- Run from the repo root: lua app/src/test/lua/totems_spec.lua
 -- The shaman's totem bar: only for shamans with a totem, one tap one action, a first place that covers nothing and then stays, the Action bars
--- switch, Edit Mode, choosing a totem out of a fight only, and its row on the fishing mode's screen.
+-- switch, Edit Mode, choosing a totem out of a fight only, and its row on portrait mode's screen.
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
 table.insert(world.FILES, "Quests")
@@ -189,7 +189,7 @@ local function turn(on)
 	world.click(world.named[target[1]], target[2])
 end
 -- The mode's own frames are never seen in landscape.
-local function skip(name) return name:find("Fishing") or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
+local function skip(name) return name:find("Fishing") or name:find("Upright") or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
 local function rects()
 	local out = {}
 	for _, list in ipairs({ T.buttons, ns.Buttons.stance, ns.Buttons.quick }) do for _, f in ipairs(list) do if f:IsVisible() then out[f] = { world.rect(f) } end end end
@@ -201,7 +201,8 @@ for _, forms in ipairs({ 0, 1, 3, 7 }) do
 		boot({ forms = forms, quick = quick, fishing = true })
 		local before, spots, savedText = world.snapshot(skip), rects(), ns.char.layout.totems.x
 		turn(true)
-		-- All the fishing buttons are there with the line in.
+		-- All the fishing buttons are there with the line out.
+		world.wield(world.POLE)
 		world.channeling = "Spell 7620" world.update()
 		eq(#shown(), 6, what)
 		local all, SW, SH = {}, ns.Screen()
@@ -214,13 +215,13 @@ for _, forms in ipairs({ 0, 1, 3, 7 }) do
 		eq(#all, 6 + 4 + (forms > 1 and forms or 0) + quick, what)
 		local cast, info = ns.HudRects().cast, { world.rect(world.named.ForeverGoFishingInfo) }
 		for i, a in ipairs(all) do
-			assert(a[1] >= 0 and a[3] <= SW + 0.01 and a[4] <= SH - ns.Dp(ns.FISHING_DP.wheel) + 0.01 and a[2] >= cast.b - 0.01, what .. ": in the rows: " .. a[5])
+			assert(a[1] >= 0 and a[3] <= SW + 0.01 and a[4] <= SH - ns.Dp(ns.UPRIGHT_DP.wheel) + 0.01 and a[2] >= cast.b - 0.01, what .. ": in the rows: " .. a[5])
 			for j = i + 1, #all do assert(not hits(a, all[j]), what .. ": " .. a[5] .. " and " .. all[j][5]) end
 			assert(not (info[1] and hits(a, info)), what .. ": the info line")
 		end
 		eq(ns.char.layout.totems.x, savedText, "nothing saved")
 		-- The way back, in a fight on every other one.
-		world.channeling = false world.update()
+		world.channeling = false world.wield() world.update()
 		local fight = quick == 2 or quick == 12
 		if fight then world.fight(true) end
 		turn(false)

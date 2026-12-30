@@ -359,7 +359,7 @@ end
 local function talentLimit(W)
 	local limit = W - ns.Grid().R
 	-- Upright the minimap and the wheel are above and below it: it would end up a third of the screen wide.
-	if ns.Fishing() then return limit end
+	if ns.Upright() then return limit end
 
 	local wheel = ns.Wheel
 	local reach = wheel and wheel.Reach and wheel.GEO and wheel.Reach(wheel.GEO)
@@ -416,7 +416,7 @@ local function dockPanel(name)
 	local left, top, bottom = sheetInsets()
 	local union = unionWidth(name, w)
 	-- Height fills the sheet. The union (a side panel included) stays within 60% of the width (upright all of it), never under the floor.
-	local s = math.max(FLOOR_SCALE, math.min((H - top - bottom) / unionHeight(name, h), (ns.Fishing() and 1 or 0.6) * W / union))
+	local s = math.max(FLOOR_SCALE, math.min((H - top - bottom) / unionHeight(name, h), (ns.Upright() and 1 or 0.6) * W / union))
 	-- The window, its open letter and its open popup have to end on the screen, even if that takes them under the floor.
 	s = math.min(s, (W - left) / math.max(union, letterWidth(name) or 0, popupWidth(name) or 0))
 	-- Same top-left dock: a short list there stays above the move stick zone (bottom-left 42% of the height). Its rows are sized for
@@ -592,7 +592,7 @@ function refresh()
 	end
 	ns.SetPanelRight(right)
 	-- Upright most windows end at the same right edge, so that alone does not tell the bags to move.
-	local down = ns.Fishing() and ns.PanelBottom() or nil
+	local down = ns.Upright() and ns.PanelBottom() or nil
 	if down ~= panelDown then
 		panelDown = down
 		if ns.LayoutBags then ns.LayoutBags() end

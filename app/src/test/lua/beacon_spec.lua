@@ -88,7 +88,7 @@ _G.ForeverGoHub = {
 }
 
 local ns = {
-	app = {}, Fishing = function() return live.fishing or false end,
+	app = {}, Upright = function() return live.upright or false end,
 	Hub = { IsOpen = function() return hubOpen end, Open = function() hubOpen = true end, Close = function() hubOpen = false end },
 	Book = { Right = function() return live.bookRight or 0 end },
 	IsDirty = function() return live.dirty or false end,

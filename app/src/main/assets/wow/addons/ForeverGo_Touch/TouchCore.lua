@@ -15,6 +15,8 @@
 --                               the screen centre from the anchor point. shape: round or square, apply reads place.square. The saved place (CharDB.layout[id] or default) is applied
 --                               out of combat, and again on FWT_LAYOUT. from: another element, whose place counts until this one has
 --                               its own. when: a function, whether Edit Mode has a box for it now. Returns def.
+--                               upright: its place on portrait mode's screen, else its default. inside: a function with the buttons
+--                               of a row, which have places in its frame.
 --   ns.Elements()               ordered list of defs. ns.Place(id) a copy of the effective place. ns.SetPlace(id, place) saves
 --                               it and fires FWT_LAYOUT(id).
 --   ns.Secure                   the session header (SecureHandlerStateTemplate): attribute "session" 1/0, shown only while the
@@ -169,9 +171,9 @@ end
 function ns.Dock()
 	local w, h = ns.Screen()
 	-- The whole width, over the stick, the wheel and the row above them.
-	if ns.Fishing() then
+	if ns.Upright() then
 		local right, top = w - MARGIN, ns.CutoutTop() + MARGIN
-		return { left = MARGIN, right = right, edge = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.FISHING_DP.controls) }
+		return { left = MARGIN, right = right, edge = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.UPRIGHT_DP.controls) }
 	end
 
 	local right = ns.WheelLeft() - MARGIN
@@ -186,8 +188,8 @@ function ns.Dock()
 	return { left = MARGIN + ns.Cutout(), right = right, edge = w - MARGIN, top = MARGIN, topWide = topWide, narrowRight = narrowRight, bottom = h - MARGIN }
 end
 
--- What a window leaves free at the bottom: on the fishing mode's screen the stick, the wheel and the row above them.
-function ns.SheetBottom() return ns.Dp(ns.Fishing() and ns.FISHING_DP.controls or GRID_B) end
+-- What a window leaves free at the bottom: on the upright screen the stick, the wheel and the row above them.
+function ns.SheetBottom() return ns.Dp(ns.Upright() and ns.UPRIGHT_DP.controls or GRID_B) end
 
 function ns.Fit(w, h, target)
 	local dock = ns.Dock()
@@ -208,7 +210,7 @@ end
 function ns.Elements() return elements end
 
 -- def.gridPlace: where the element always is with the grid on. The saved place is the wheel's and stays as it is.
-function ns.Fixed(def) return ns.char and ns.char.mode == "grid" and not ns.Fishing() and def.gridPlace or nil end
+function ns.Fixed(def) return ns.char and ns.char.mode == "grid" and not ns.Upright() and def.gridPlace or nil end
 
 function ns.Place(id)
 	local def = byId[id]
@@ -219,8 +221,8 @@ function ns.Place(id)
 	if saved == nil and def.from then saved = layout[def.from] end
 	local place = copy(ns.Fixed(def) or type(saved) == "table" and saved or def.default)
 
-	-- Files before Fishing.lua ask while they load; every element is placed again at login.
-	return ns.Fishing() and not def.blizz and ns.UprightPlace and ns.UprightPlace(def, place) or place
+	-- Files before Portrait.lua ask while they load; every element is placed again at login.
+	return ns.Upright() and not def.blizz and ns.UprightPlace and ns.UprightPlace(def, place) or place
 end
 
 local function samePlace(a, b)
@@ -234,7 +236,7 @@ end
 function ns.SetPlace(id, place)
 	if not byId[id] or not ns.char then return end
 	-- What is saved is for the other screen.
-	if ns.Fishing() then return ns.Print(ns.FishingRefuses("a new place for " .. tostring(id))) end
+	if ns.Upright() then return ns.Print(ns.UprightRefuses("a new place for " .. tostring(id))) end
 
 	if not samePlace(ns.char.layout[id], place) then ns.Dirty(true) end
 	ns.char.layout[id] = copy(place)

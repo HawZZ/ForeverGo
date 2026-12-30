@@ -177,8 +177,8 @@ function Grid.Data()
 
 	return type(grid) == "table" and grid.v == VERSION and grid or nil
 end
--- The fishing mode's upright screen has the wheel for everyone: these places are for a screen as wide as the other one.
-function Grid.On() return Grid.Data() ~= nil and ns.char.mode == "grid" and not ns.Fishing() end
+-- Portrait mode's upright screen has the wheel for everyone: these places are for a screen as wide as the other one.
+function Grid.On() return Grid.Data() ~= nil and ns.char.mode == "grid" and not ns.Upright() end
 
 function Grid.Changed()
 	local grid = Grid.Data()
@@ -286,11 +286,11 @@ function Grid.Fill(grid)
 	grid.items.bags = Grid.Pin(Grid.Nearest(Grid.Reserved(grid), want, m) or want, m)
 	if ns.Place("bags").visible == false then grid.hidden.bags = true end
 end
--- A place worked out on the fishing mode's upright screen, or while the screen changes, would be a wrong one: it waits.
+-- A place worked out on portrait mode's upright screen, or while the screen changes, would be a wrong one: it waits.
 for _, event in ipairs({ "FWT_READY", "FWT_SCREEN" }) do
 	ns.Listen(event, function()
 		local grid = Grid.Data()
-		if grid and (type(grid.items) ~= "table" or not ns.Fishing() and ns.ScreenSettled()) then Grid.Fill(grid) end
+		if grid and (type(grid.items) ~= "table" or not ns.Upright() and ns.ScreenSettled()) then Grid.Fill(grid) end
 	end)
 end
 

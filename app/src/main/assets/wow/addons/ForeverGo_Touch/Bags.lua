@@ -54,7 +54,7 @@ local function layout()
 
 		local W, H = ns.Screen()
 		local onLeft = ns.bagsLeft
-		local saved = not onLeft and not ns.Fishing() and ns.char and ns.char.bagPos
+		local saved = not onLeft and not ns.Upright() and ns.char and ns.char.bagPos
 		local top, bottom, gutter = ns.Dp(10) + ns.CutoutTop(), ns.SheetBottom(), ns.Dp(16)
 		local w, h = first:GetWidth(), first:GetHeight()
 		-- 37-unit slot, at most 40 dp, times bagScale inside that cap. The sheet takes at most 46% of the width
@@ -65,9 +65,9 @@ local function layout()
 		if ns.BagSlotsSize then side, sideH = ns.BagSlotsSize() end
 		local s = math.min(cap, cap * ns.Get("bagScale"))
 		if w > 0 and h > 0 then
-			local room = W * (ns.Fishing() and 0.9 or 0.46)
-			local panelRight = not onLeft and not ns.Fishing() and ns.PanelRight()
-			local free = onLeft and (ns.panelLeft or W) - gutter - ns.LeftInset() or panelRight and not saved and W - panelRight - gutter - gutter or ns.Fishing() and W - ns.Cutout() - 2 * gutter
+			local room = W * (ns.Upright() and 0.9 or 0.46)
+			local panelRight = not onLeft and not ns.Upright() and ns.PanelRight()
+			local free = onLeft and (ns.panelLeft or W) - gutter - ns.LeftInset() or panelRight and not saved and W - panelRight - gutter - gutter or ns.Upright() and W - ns.Cutout() - 2 * gutter
 			if free then room = math.min(room, free) end
 			s = math.min(s, (H - top - bottom) / math.max(h, sideH))
 			if room > 0 then s = math.min(s, room / w) end
@@ -77,7 +77,7 @@ local function layout()
 		end
 
 		-- Upright a window is as wide as the screen: the bags go under it, over its lower part when it is tall, never over the controls.
-		local under = ns.Fishing() and not onLeft and ns.PanelBottom and ns.PanelBottom()
+		local under = ns.Upright() and not onLeft and ns.PanelBottom and ns.PanelBottom()
 		if under then top = math.max(top, math.min(under + ns.Dp(10), H - bottom - math.max(h, sideH) * s)) end
 		local right, down = gutter, top
 		if saved then right, down = clamp(saved.right, saved.top, (w + side) * s, math.max(h, sideH) * s) end
@@ -124,7 +124,7 @@ local function cursor()
 end
 
 local function dragStep()
-	if not press or ns.bagsLeft or ns.Fishing() or InCombatLockdown() then return end
+	if not press or ns.bagsLeft or ns.Upright() or InCombatLockdown() then return end
 
 	local x, y = cursor()
 	local dx, dy = x - press.x, y - press.y

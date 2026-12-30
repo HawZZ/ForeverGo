@@ -425,7 +425,7 @@ ns.Listen("FWT_SETTING", function(key) if key == "wheel" and Grid.On() then Grid
 function Grid.SetMode(mode)
 	if not ns.char then return false, "not loaded" end
 	if InCombatLockdown() then return false, "Switch after combat." end
-	if ns.Fishing() then return false, ns.FishingRefuses("wheel or grid") end
+	if ns.Upright() then return false, ns.UprightRefuses("wheel or grid") end
 	if mode == "grid" and not Grid.Data() then
 		local grid, info = Grid.Upgrade(ns.char.grid), 0
 		if not grid then grid, info = Grid.FromWheel() end

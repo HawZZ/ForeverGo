@@ -1,5 +1,5 @@
 -- Run from the repo root: lua app/src/test/lua/fishing_spec.lua
--- The fishing mode: the whole wheel on an upright screen, Fishing on its main button while no target is picked, one action a tap and nothing
+-- Portrait mode with a fishing pole on: the whole wheel on an upright screen, Fishing on its main button while no target is picked, one action a tap and nothing
 -- by itself, and every saved place and every button as it was afterwards, in a fight and with a size that comes in two steps too.
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
@@ -67,6 +67,7 @@ local function boot(char, fishing, screen, db, frames)
 	SetOverrideBindingClick = function(_, _, key, target, button) chords[key] = { target, button } end
 	SetOverrideBinding = function() end
 	RegisterAttributeDriver = nil
+	world.worn = { [16] = screen and screen.h > screen.w and world.POLE or nil }
 	ns = world.boot({
 		char = char, db = db, forms = 3, fishing = fishing, screen = screen or flat(), pixels = screen and { screen.w, screen.h } or { 1360, 628 },
 		screens = fishing and { screen and flat() or upright() } or nil, core = { "Line", "Control", "Beacon", "Haptics" }, frames = frames,
@@ -79,9 +80,12 @@ local function chord(key)
 	local target = assert(chords[key], key)
 	world.click(world.named[target[1]], target[2])
 end
+-- With the pole on upright and off before the way back. In a fight the hands only change (pole_spec.lua has that).
 local function turn(on)
+	if not on then world.wield() end
 	world.resize(on and 628 or 1360, on and 1360 or 628)
 	chord(on and "CTRL-SHIFT-F6" or "CTRL-SHIFT-F7")
+	if on then world.wield(world.POLE) end
 end
 local function channel(what) world.channeling = what world.update() world.check() end
 
@@ -125,7 +129,7 @@ local function feel() return tostring(cvars.SoftTargetInteract) .. " " .. tostri
 -- the wheel's header and rows, so there only what shows counts.
 local function snapshot()
 	return world.snapshot(function(name)
-		return name:find("Fishing") or name == "ForeverGoChatPanel" or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or ns.char.mode == "grid" and not (name ~= "ForeverywhereTouchWheel" and world.named[name] and world.named[name]:IsVisible())
+		return name:find("Fishing") or name:find("Upright") or name == "ForeverGoChatPanel" or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or ns.char.mode == "grid" and not (name ~= "ForeverywhereTouchWheel" and world.named[name] and world.named[name]:IsVisible())
 	end)
 end
 local function same(a, b, what)
@@ -148,8 +152,8 @@ local function wheelChar() return { layout = { ["key:STICK"] = nil, wheel = { po
 
 -- The setting off: none of it is there.
 boot(wheelChar(), nil)
-assert(not world.named.ForeverGoFishing and not chords["CTRL-SHIFT-F6"] and not ns.Fishing() and not ns.UprightPlace, "nothing without the setting")
-assert(not world.named.ForeverywhereTouchRailFishing)
+assert(not world.named.ForeverGoFishing and not chords["CTRL-SHIFT-F6"] and not ns.Upright() and not ns.UprightPlace, "nothing without the setting")
+assert(not world.named.ForeverywhereTouchRailPortrait)
 
 local MAIN = "ForeverywhereTouchWheelMain"
 local function wheelButtons()
@@ -158,23 +162,23 @@ local function wheelButtons()
 	for i = 1, 4 do list[#list + 1] = "ForeverywhereTouchWheelDot" .. i end
 	return list
 end
-local function caption() return (ns.FishingLine() or {}).caption end
+local function caption() return (ns.MainLine and ns.MainLine() or {}).caption end
 
 for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	boot(char(), true)
-	assert(not ns.Fishing() and ns.Secure:IsVisible() and feel() == "nil nil nil", what .. ": a game starts without it")
+	assert(not ns.Upright() and ns.Secure:IsVisible() and feel() == "nil nil nil", what .. ": a game starts without it")
 	-- The game's picture is a rounded share of the phone's.
 	world.resize(1360, 628)
 	local before, places = saved(), snapshot()
 
 	turn(true)
-	assert(ns.Fishing() and ns.Secure:IsVisible() and ns.Wheel.Shown() and saved() == before, what .. ": the wheel is up, nothing saved going in")
+	assert(ns.Upright() and ns.Secure:IsVisible() and ns.Wheel.Shown() and saved() == before, what .. ": the wheel is up, nothing saved going in")
 	assert(feel() == "3 2 40")
 	assert(icon() == "1 1 40", what .. ": the game's own icon over the bobber, larger")
 
 	-- Every button of the wheel in the lower right, over the edge of nothing, and each takes its tap.
 	local W, H = ns.Screen()
-	local corner = { l = W - ns.Dp(ns.FISHING_DP.wheel), t = H - ns.Dp(ns.FISHING_DP.wheel) }
+	local corner = { l = W - ns.Dp(ns.UPRIGHT_DP.wheel), t = H - ns.Dp(ns.UPRIGHT_DP.wheel) }
 	local seen = 0
 	for _, name in ipairs(wheelButtons()) do
 		local f = world.named[name]
@@ -188,7 +192,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(seen >= 15, what .. ": the whole wheel, " .. seen)
 	for i = 1, 3 do
 		local l, t, r, b = world.rect(world.named["ForeverywhereTouchStance" .. i])
-		assert(l > ns.Dp(80) and r <= W and b <= corner.t and t > H - ns.Dp(ns.FISHING_DP.controls), "the stances over it")
+		assert(l > ns.Dp(80) and r <= W and b <= corner.t and t > H - ns.Dp(ns.UPRIGHT_DP.controls), "the stances over it")
 	end
 
 	-- The game's frames stay on the screen, clear of each other and of the buttons.
@@ -199,7 +203,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	end
 	for _, key in ipairs({ "player", "target", "focus", "minimap", "buff", "debuff", "tracker", "party", "cast", "loot", "chat" }) do
 		local box = rects[key].art or rects[key]
-		assert(box.l >= 0 and box.r <= W + 0.01 and box.t >= 0 and box.b <= H - ns.Dp(ns.FISHING_DP.cast) + 0.01, what .. ": " .. key .. " on the screen, over the buttons")
+		assert(box.l >= 0 and box.r <= W + 0.01 and box.t >= 0 and box.b <= H - ns.Dp(ns.UPRIGHT_DP.cast) + 0.01, what .. ": " .. key .. " on the screen, over the buttons")
 	end
 	for _, pair in ipairs({ { "player", "target" }, { "player", "minimap" }, { "target", "minimap" }, { "target", "buff" }, { "buff", "debuff" }, { "minimap", "buff" }, { "tracker", "target" }, { "tracker", "buff" }, { "party", "debuff" }, { "chat", "cast" } }) do apart(pair[1], pair[2]) end
 	local eight, player, target = ns.Dp(8), rects.player.art, rects.target.art
@@ -211,11 +215,11 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	-- The beacon gives the app the main button's place, and says the same whatever happens to the line.
 	local function beacon() return ns.BeaconBits() .. " " .. table.concat(ns.BeaconPayload(), ",") end
 	local payload, l, _, r = ns.BeaconPayload(), world.touch(world.named[MAIN])
-	assert(payload[1] == 12 and ns.BeaconBits():sub(20, 20) == "1")
+	assert(payload[1] == 76 and ns.BeaconBits():sub(20, 20) == "1")
 	assert(math.abs((payload[2] * 256 + payload[3]) / 65535 - l / W) < 0.002 and math.abs((payload[6] * 256 + payload[7]) / 65535 - r / W) < 0.002)
 
 	-- Without a target the main button is Fishing. While the player channels that, it is the game's own Interact with Target.
-	assert(world.bindings[KEY] == CAST and caption() == "Fish" and ns.Context.Kind() == "fishing")
+	assert(world.bindings[KEY] == CAST and caption() == "Fish" and ns.Context.Kind() == "line")
 	local cast, quiet = world.named.ForeverGoFishingKey, beacon()
 	assert(cast.attrs.type == "macro" and cast.attrs.macrotext == "/cast " .. FISHING and cast.attrs.useOnKeyDown == true and #cast.clicks == 1)
 	channel(FISHING)
@@ -244,7 +248,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 
 	-- With a target, and in a fight, the main button is the wheel's own, on both screens.
 	world.setTarget(true)
-	assert(world.bindings[KEY] == REEL and not caption() and ns.Context.Kind() ~= "fishing" and feel() == "nil nil nil", what .. ": a target")
+	assert(world.bindings[KEY] == REEL and not caption() and ns.Context.Kind() ~= "line" and feel() == "nil nil nil", what .. ": a target")
 	world.setTarget(false)
 	assert(world.bindings[KEY] == CAST and caption() == "Fish" and feel() == "3 2 40", what .. ": and without it again")
 	world.fight(true)
@@ -275,7 +279,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(not ns.EditMode.IsOpen() and saved() == before, "no moves")
 
 	turn(false)
-	assert(not ns.Fishing() and feel() == "nil nil nil" and icon() == "nil nil nil" and not caption(), what .. ": all back")
+	assert(not ns.Upright() and feel() == "nil nil nil" and icon() == "nil nil nil" and not caption(), what .. ": all back")
 	assert(saved() == before, what .. ": saved data unchanged, byte for byte")
 	same(places, snapshot(), what .. " afterwards")
 
@@ -283,7 +287,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	turn(true)
 	world.fight(true)
 	turn(false)
-	assert(not ns.Fishing() and saved() == before)
+	assert(not ns.Upright() and saved() == before)
 	for name in pairs(places) do
 		local f = world.named[name]
 		local ours = f and name:find("^ForeverywhereTouch[WBSQKP]") and f.protected and f:IsVisible()
@@ -307,9 +311,9 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	-- Into it in a fight: the buttons only keep their size, and take their places after it.
 	world.fight(true)
 	turn(true)
-	assert(ns.Fishing() and ns.Secure:IsVisible())
+	assert(ns.Upright() and ns.Secure:IsVisible())
 	world.fight(false)
-	assert(ns.Secure:GetScale() == 1 and world.rect(world.named[MAIN]) > ns.Screen() - ns.Dp(ns.FISHING_DP.wheel))
+	assert(ns.Secure:GetScale() == 1 and world.rect(world.named[MAIN]) > ns.Screen() - ns.Dp(ns.UPRIGHT_DP.wheel))
 	turn(false)
 	same(places, snapshot(), what .. " after a fight that began it")
 	assert(saved() == before)
@@ -351,7 +355,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	boot(copy(mine), true, nil, copy(account))
 	local plain = saved()
 	boot(copy(mine), true, upright(), copy(account))
-	assert(ns.Fishing() and ns.Wheel.Shown() and caption() == "Fish" and not ns.reloadWanted, "still there after a UI load")
+	assert(ns.Upright() and ns.Wheel.Shown() and caption() == "Fish" and not ns.reloadWanted, "still there after a UI load")
 	-- These buttons were made upright, so a fight finds them right there and too small on the other screen.
 	world.fight(true)
 	again(true, 1, "upright since the UI load")
@@ -361,7 +365,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	again(true, 1, "and upright again")
 	world.fight(false)
 	turn(false)
-	assert(not ns.Fishing() and ns.reloadWanted, "out of it, with a UI load to come")
+	assert(not ns.Upright() and ns.reloadWanted, "out of it, with a UI load to come")
 	assert(text(ForeverGoCharDB.grid) == grid, "the grid is never touched")
 	mine, account = copy(ForeverGoCharDB), copy(ForeverGoDB)
 	account.layoutDiag = { account.layoutDiag[1] }
@@ -428,7 +432,7 @@ for what, place in pairs({ column = false, moved = { point = "TOPLEFT", x = 300,
 		if visible then
 			local l, t, r, b = world.rect(world.named[QUESTS])
 			local rects, W, H = ns.HudRects(), ns.Screen()
-			assert(l >= 0 and r <= W and t >= rects.buff.b and l >= W / 2 and b <= H - ns.Dp(ns.FISHING_DP.cast), what .. ": on the right, under the auras")
+			assert(l >= 0 and r <= W and t >= rects.buff.b and l >= W / 2 and b <= H - ns.Dp(ns.UPRIGHT_DP.cast), what .. ": on the right, under the auras")
 		end
 		world.fire("QUEST_LOG_UPDATE")
 		if fight then world.fight(true) end
@@ -453,7 +457,7 @@ for _, fight in ipairs({ false, true }) do
 		end
 		return table.concat(out)
 	end
-	local function chat() return ns.BeaconPayload()[1] >= 16 end
+	local function chat() return math.floor(ns.BeaconPayload()[1] / 16) % 2 == 1 end
 	local home = spots()
 	chord("CTRL-SHIFT-F9")
 	assert(spots() == home and not panel:IsShown(), "the key does nothing in landscape")
@@ -561,13 +565,13 @@ boot(wheelChar(), true)
 profession = nil
 world.fire("SKILL_LINES_CHANGED")
 turn(true)
-assert(not caption() and world.bindings[KEY] ~= CAST and ns.Context.Kind() ~= "fishing" and tap() ~= "cast " .. FISHING)
+assert(not caption() and world.bindings[KEY] ~= CAST and ns.Context.Kind() ~= "line" and tap() ~= "cast " .. FISHING)
 profession = 4
 world.fire("SKILL_LINES_CHANGED")
 assert(caption() == "Fish" and tap() == "cast " .. FISHING)
 
 -- The gear's entry: there with the setting only, one tap asks the app, on both screens, and it shows whether the mode is on.
-local function rail() return world.named.ForeverywhereTouchRailFishing end
+local function rail() return world.named.ForeverywhereTouchRailPortrait end
 local order = { "bags", "quests", "fg" }
 local char = wheelChar()
 char.menuOrder = copy(order)
@@ -578,7 +582,7 @@ for _, on in ipairs({ false, true }) do
 	assert(ns.railOpen and rail():IsVisible(), "in the gear's list, upright " .. tostring(on))
 	local taps = ns.BeaconPayload()[11]
 	world.click(rail())
-	assert(ns.BeaconPayload()[11] == taps + 1 and ns.Fishing() == on, "the app turns the phone, not the addon")
+	assert(ns.BeaconPayload()[11] == taps + 1 and ns.Upright() == on, "the app turns the phone, not the addon")
 	if ns.railOpen then world.click(world.named.ForeverywhereTouchMenu) end
 end
 assert(text(ns.char.menuOrder) == text(order), "a saved order stays")
@@ -606,7 +610,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 		world.resize(want[1], want[2] - 22)
 		chord(key or ROWS)
 		settle()
-		assert(size() == want[1] .. "x" .. want[2] and ns.Fishing() == on, what .. ": the rows are back")
+		assert(size() == want[1] .. "x" .. want[2] and ns.Upright() == on, what .. ": the rows are back")
 	end
 	-- Where our visible buttons are, to a rounding.
 	local function rects()
@@ -644,7 +648,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	-- Back in the same fight, with rows missing there too.
 	turned(false)
 	press(false)
-	assert(not ns.Fishing() and size() == "1360x628")
+	assert(not ns.Upright() and size() == "1360x628")
 	close(flatRects, "back in the fight")
 	lost(false)
 	close(flatRects, "back in the fight, rows missing")
@@ -659,7 +663,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(ns.Secure:GetScale() == 1 and size() == "628x628", "no key, no change")
 	press(true)
 	local small = ns.Secure:GetScale()
-	assert(ns.Fishing() and size() == "628x1360" and math.abs(small - 628 / 1360) < 1e-6, what .. ": the buttons fit the upright screen")
+	assert(ns.Upright() and size() == "628x1360" and math.abs(small - 628 / 1360) < 1e-6, what .. ": the buttons fit the upright screen")
 	lost(true)
 	assert(ns.Secure:GetScale() == small)
 	world.fight(false)
@@ -674,7 +678,7 @@ local function forbid(file, words)
 	local source = assert(io.open("app/src/main/assets/wow/addons/" .. file)):read("a"):gsub("%-%-[^\n]*", "")
 	for _, word in ipairs(words) do assert(not source:find(word), file .. ": " .. word) end
 end
-for _, file in ipairs({ "ForeverGo_Touch/Fishing.lua", "ForeverGo_Fishing/Button.lua" }) do forbid(file, { "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "UNIT_SPELLCAST", "LOOT", "Click%(" }) end
+for _, file in ipairs({ "ForeverGo_Touch/Portrait.lua", "ForeverGo_Fishing/Button.lua" }) do forbid(file, { "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "UNIT_SPELLCAST", "LOOT", "Click%(" }) end
 forbid("ForeverGo_Fishing/Bite.lua", { "softinteract", "Click", "Binding", "macro", "Secure", "SetAttribute", "InteractUnit", "C_Timer" })
 
 io.write("fishing_spec ok\n")

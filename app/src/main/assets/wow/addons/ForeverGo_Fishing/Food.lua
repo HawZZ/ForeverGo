@@ -1,7 +1,7 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.app.fishing) then return end
 -- One tap eats one cooked fish that raises Fishing. With the bonus on, while eating, without such food or in a fight the tap does nothing.
--- The button is there only when the player had some as the mode opened, so the row never changes while fishing.
+-- The button is there only when the player had some as the pole went on, so the row never changes while fishing.
 local Row = ns.FishRow
 local T, root = Row.T, Row.root
 -- By the client's tables all of them give the same bonus (BONUS), after ten seconds of eating. The simplest food first.
@@ -49,10 +49,12 @@ button:SetScript("PreClick", function()
 end)
 SecureHandlerWrapScript(button, "OnClick", root, "if PlayerInCombat() then return false end")
 
-local function decide() Row.food = pick() ~= nil end
-decide()
-ns.Listen("FWT_TURN", decide)
+local function decide()
+	Row.food = pick() ~= nil
+	Row.Sync()
+end
+ns.Listen("FWT_POLE", decide)
 
 local function later() ns.AfterCombat("fishing:food", refresh) end
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED" }) do ns.Listen(event, later) end
+for _, event in ipairs({ "FWT_POLE", "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "FWT_EDIT", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED" }) do ns.Listen(event, later) end
 ns.Listen("UNIT_AURA", function(unit) if unit == "player" and ns.Fishing() then later() end end)

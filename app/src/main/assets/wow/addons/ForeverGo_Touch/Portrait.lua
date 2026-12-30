@@ -1,29 +1,27 @@
 local ns = ForeverGoUI
-if not (ns and ns.app and ns.app.fishing) then return end
--- The fishing mode: the game on an upright screen (Core ns.Fishing), with the move stick at the bottom left, the whole spellwheel at the
--- bottom right and Fishing on its main button while no target is picked. The app has the switch: it turns the phone and sends FISH_ON or
--- FISH_OFF (Control.lua) once the game's window has its new shape.
---
--- What the main button does there is ForeverGo_Fishing's.
+if not (ns and ns.app and ns.app.portrait) then return end
+-- Portrait mode: the game on an upright screen (Core ns.Upright), with the move stick at the bottom left and the whole spellwheel at the
+-- bottom right. The app has the switch: it turns the phone and sends UPRIGHT_ON or
+-- UPRIGHT_OFF (Control.lua) once the game's window has its new shape.
 --
 -- The places. Upright every button has a place of its own (ns.UprightPlace), and nothing about them is saved: TouchCore and Buttons refuse
 -- it. The way back is the normal one, a new layout from the saved places. A fight locks the buttons, so for that the places of the other
 -- screen are written down when it is left, and a restricted snippet puts them back at once. Going upright in a fight, the buttons only
 -- keep their size and take their upright places after it. The game's own frames and the Quest box (Hud.lua) follow after the fight too.
-ns.FISHING_FIRST = "Leave the fishing mode first."
+ns.UPRIGHT_FIRST = "Leave Portrait mode first."
 
-local function log(text) if ns.debugOn then ns.Debug("fishing", text) end end
+local function log(text) if ns.debugOn then ns.Debug("portrait", text) end end
 -- For what is not possible upright: says so, and returns it as a refusal.
-function ns.FishingRefuses(what)
+function ns.UprightRefuses(what)
 	log("refused: " .. what)
-	return ns.FISHING_FIRST
+	return ns.UPRIGHT_FIRST
 end
 
 -- dp from the bottom edge. The stick (TouchLayoutStore.upright) and the wheel reach up to 246, the stances and custom buttons lie over
 -- the wheel in rows, then the cast bar, then the chat's panel (Upright.lua). controls: where windows end. width: the screen the sizes at
 -- the top are for; a narrower one has them smaller.
 local L = { controls = 288, row = 250, cast = 292, chat = 312, chatH = 220, line = 30, side = 8, wheel = 246, latch = 48, gap = 4, width = 384 }
-ns.FISHING_DP = L
+ns.UPRIGHT_DP = L
 
 -- The app's own controls are at these places too: TouchLayoutStore.upright.
 local KEYS = {
@@ -44,8 +42,8 @@ local function rows()
 	local n = ns.char and ns.char.mode ~= "grid" and ns.On("quickButtons") and ns.char.quick.n or 0
 	local room = ns.Unit((ns.Screen())) - L.side - L.latch
 	local columns = math.max(1, math.floor(room / pitch))
-	-- The fishing buttons stand at the left of the first row (ForeverGo_Fishing/Row.lua).
-	local beside = room - (ns.FishingRowWidth and ns.FishingRowWidth() or 0)
+	-- ns.RowTaken: dp another addon uses at the left of the first row.
+	local beside = room - (ns.RowTaken and ns.RowTaken() or 0)
 	local first = n > 0 and n * pitch + lead > beside and 1 + own or 0
 
 	return { stance = stance, totems = totems, own = own, beside = beside, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1 + own, first + math.ceil(n / columns)) }
@@ -87,8 +85,8 @@ function ns.UprightPlace(def, saved)
 		place = at("BOTTOMRIGHT", L.side + i % r.columns * r.pitch, L.row + (r.first + math.floor(i / r.columns)) * r.pitch)
 	elseif KEYS[key] then
 		place = at(KEYS[key][1], KEYS[key][2], KEYS[key][3], key == "STICK" and math.min(saved.scale or 1, 1) or saved.scale)
-	elseif UPRIGHT[def.id] then
-		place = UPRIGHT[def.id](saved)
+	elseif UPRIGHT[def.id] or def.upright then
+		place = (UPRIGHT[def.id] or def.upright)(saved)
 	else
 		-- Linked to the wheel: where they are without a move. The Quest box has no place of its own then either (Quests.lua).
 		place = {}
@@ -100,10 +98,10 @@ function ns.UprightPlace(def, saved)
 end
 
 -- The way back in a fight ------------------------------------------------------------------------------------------------------
-local screen = CreateFrame("Frame", "ForeverGoFishingScreen", UIParent, "SecureFrameTemplate")
+local screen = CreateFrame("Frame", "ForeverGoUprightScreen", UIParent, "SecureFrameTemplate")
 screen:SetAllPoints(UIParent)
 
-local swap = CreateFrame("Button", "ForeverGoFishingSwap", UIParent, "SecureHandlerClickTemplate")
+local swap = CreateFrame("Button", "ForeverGoUprightSwap", UIParent, "SecureHandlerClickTemplate")
 swap:RegisterForClicks("AnyDown")
 swap:SetFrameRef("buttons", ns.Secure)
 swap:SetFrameRef("screen", screen)
@@ -112,7 +110,7 @@ swap:SetFrameRef("screen", screen)
 swap:SetAttribute("_onclick", [[
 	if not PlayerInCombat() then return end
 	local buttons, screen = self:GetFrameRef("buttons"), self:GetFrameRef("screen")
-	if button == "FISH_ON" then
+	if button == "UPRIGHT_ON" then
 		-- They may lie upright already: the app sends the key again when it cannot read the line.
 		buttons:SetScale(not (self:GetAttribute("laid") or self:GetAttribute("back")) and self:GetAttribute("ratio") or 1)
 		return
@@ -147,10 +145,10 @@ swap:HookScript("PostClick", function() ns.ScreenChanged() end)
 local unit
 
 local function record()
-	if not unit or ns.Fishing() or InCombatLockdown() then return end
+	if not unit or ns.Upright() or InCombatLockdown() then return end
 
 	local Wheel, grid, n = ns.Wheel, ns.Grid.On(), 0
-	local function keep(frame, rule, inside)
+	local function keep(frame, rule, inside, row)
 		n = n + 1
 		local key = "f" .. n
 		local function put(name, v) swap:SetAttribute(key .. name, v) end
@@ -164,7 +162,6 @@ local function record()
 		put("dp", placed and not sized or nil)
 		put("w", sized and frame:GetWidth() * s or nil)
 		put("in", inside)
-		local row = frame == _G.ForeverywhereTouchStance or frame == _G.ForeverywhereTouchTotems
 		put("width", row and frame:GetWidth() / unit or nil)
 		put("height", row and frame:GetHeight() / unit or nil)
 		put("point", (placed or inside) and point or nil)
@@ -183,37 +180,36 @@ local function record()
 	for _, def in ipairs(ns.Elements()) do
 		local frame = def.frame
 		local held = not def.blizz and def.id ~= "quests" and not (grid and frame == Wheel.header)
-		if held then keep(frame, grid and frame.fgOnGrid and frame.fgRule or (frame == Wheel.header or def.id:find("^target:")) and off or nil) end
+		if held then keep(frame, grid and frame.fgOnGrid and frame.fgRule or (frame == Wheel.header or def.id:find("^target:")) and off or nil, nil, def.inside ~= nil) end
+		-- Closer together upright.
+		for _, button in ipairs(def.inside and def.inside() or {}) do keep(button, nil, true) end
 	end
-	-- Closer together upright.
-	for i = 1, #ns.Buttons.stanceForms() do keep(_G["ForeverywhereTouchStance" .. i], nil, true) end
-	for _, button in ipairs(ns.Totems and ns.Totems.buttons or {}) do if button:IsShown() then keep(button, nil, true) end end
 	swap:SetAttribute("n", n)
 end
 
 -- The UI was loaded in the mode, so the buttons were made with an upright screen's measures. Back from it they get a UI load of their own.
-local loadedUpright = ns.Fishing()
+local loadedUpright = ns.Upright()
 
 local function sync()
 	local w, h = GetPhysicalScreenSize()
 	ns.Secure:SetScale(1)
 	swap:SetAttribute("ratio", math.min(w, h) / math.max(w, h))
-	swap:SetAttribute("laid", ns.Fishing() and unit ~= nil or nil)
+	swap:SetAttribute("laid", ns.Upright() and unit ~= nil or nil)
 	-- Laid out here only, by a UI load in the mode: they keep their size on the way out.
-	swap:SetAttribute("back", ns.Fishing() and not unit and math.max(w, h) / math.min(w, h) or nil)
-	if ns.Fishing() then swap:SetAttribute("unit", ns.Dp(1)) else unit = ns.Dp(1) end
-	if loadedUpright and not ns.Fishing() then
+	swap:SetAttribute("back", ns.Upright() and not unit and math.max(w, h) / math.min(w, h) or nil)
+	if ns.Upright() then swap:SetAttribute("unit", ns.Dp(1)) else unit = ns.Dp(1) end
+	if loadedUpright and not ns.Upright() then
 		ns.screenWanted = true
 		ns.UpdateReload()
 	end
 end
 
 ns.Listen("FWT_TURN", function()
-	log((ns.Fishing() and "leaving" or "entering") .. (InCombatLockdown() and ", in combat: the buttons follow after it" or ""))
+	log((ns.Upright() and "leaving" or "entering") .. (InCombatLockdown() and ", in combat: the buttons follow after it" or ""))
 	record()
 end)
 for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
-	ns.Listen(event, function() ns.AfterCombat("fishing", sync) end)
+	ns.Listen(event, function() ns.AfterCombat("portrait", sync) end)
 end
 -- The buttons can only be written down now, and may have to come back before the fight ends.
 ns.Listen("PLAYER_REGEN_DISABLED", record)

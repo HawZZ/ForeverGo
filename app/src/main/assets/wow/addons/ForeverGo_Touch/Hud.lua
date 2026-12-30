@@ -34,7 +34,7 @@ local BUFF_ROWS, DEBUFF_ROWS = 2, 1
 -- BuffFrame.lua BUFF_TOOLTIP_DISPLAY_TIME / BUFF_TOOLTIP_QUEUE_SIZE.
 local AURA_TIP_TIME, AURA_TIP_QUEUE = 4, 3
 local MINIMAP_DP, CHAT_H_DP = 96, 48
--- The fishing mode's upright screen, dp. unit: a unit frame's width by its art, which is artW x artH in the middle of the 232 x 100 frame
+-- Portrait mode's upright screen, dp. unit: a unit frame's width by its art, which is artW x artH in the middle of the 232 x 100 frame
 -- (PlayerFrame.xml, TargetFrame.xml). group: the group frames' share of their size, whose units are twice as large there. tabs, bar: the
 -- chat's tabs over its text and its scroll bar beside it. errors: the error line under the top block's top. debuffed: whether the quests
 -- made room for debuffs the last time.
@@ -174,7 +174,7 @@ end
 -- With hudOneBox off party, raid and quests have a box each and no tabs (Quests.lua has the quests' one). Each has its own saved place,
 -- so the one box's places stay as they are. The setting counts from the next applyChrome, so a change in a fight waits for its end.
 local apart = false
-local function split() return apart and not ns.Fishing() end
+local function split() return apart and not ns.Upright() end
 ns.HudApart = split
 
 -- w, h: the largest the game makes the frames for a party of 5 and a raid of 10 (members are 124 x 52, a group's title 14): the group frames'
@@ -265,10 +265,10 @@ end
 
 local function auraColumns(frame, perRow) return math.max(AURA_UP_COLUMNS, frame and firstRow(frame, select(3, auraLayout(frame)) or perRow) or 0) end
 
--- The fishing mode's upright screen: a block at the top, player, target and what else has a frame on the left, minimap, auras and quests
--- on the right, both beside the camera; the cast bar and the chat over the buttons (Fishing.lua). The player's moves are for the other screen.
+-- Portrait mode's upright screen: a block at the top, player, target and what else has a frame on the left, minimap, auras and quests
+-- on the right, both beside the camera; the cast bar and the chat over the buttons (Portrait.lua). The player's moves are for the other screen.
 local function uprightRects(g)
-	local U, side = ns.FISHING_DP, ns.Dp(ns.FISHING_DP.side)
+	local U, side = ns.UPRIGHT_DP, ns.Dp(ns.UPRIGHT_DP.side)
 	local gap, top, small = side, ns.TopEdge() + side, math.min(1, ns.Unit(g.w) / U.width)
 	-- A unit frame by its art, which starts artX, artY inside the frame.
 	local s = ns.Dp(UP.unit) * small / UP.artW
@@ -295,8 +295,8 @@ local function uprightRects(g)
 	local target = unit((UnitExists("pet") and pet or player.art).b + ns.Dp(U.gap))
 	local focus = unit(target.art.b + ns.Dp(TARGET_AURAS_DP))
 	local columnTop = UnitExists("focus") and focus.art.b + gap or focus.art.t
-	-- The fishing line lies over the cast bar (ForeverGo_Fishing/Info.lua).
-	local low = g.h - ns.Dp(U.chat + ns.UprightExtra() + (ns.FishingInfoHeight and ns.FishingInfoHeight() or 0))
+	-- ns.CastTaken: dp another addon uses over the cast bar.
+	local low = g.h - ns.Dp(U.chat + ns.UprightExtra() + (ns.CastTaken and ns.CastTaken() or 0))
 	UP.debuffed = _G.DebuffFrame ~= nil and firstRow(_G.DebuffFrame) > 0
 	local questT = (UP.debuffed and debuff or buff).b + ns.Dp(U.gap)
 	-- Its rails reach past the box, more on the right.
@@ -316,13 +316,13 @@ local function uprightRects(g)
 		player = player, pet = pet, target = target, focus = focus, tabs = box(side, columnTop, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP)), tracker = tracker, party = party,
 		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = low - gap, stickTop = g.h - ns.Dp(U.row),
 		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = chat, errors = box(side, top + ns.Dp(UP.errors), g.w - 2 * side, ns.Dp(40)),
-		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(ns.FishingRowWidth and U.controls or U.row) - vh, vw, vh),
+		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(ns.RowTaken and U.controls or U.row) - vh, vw, vh),
 	}
 end
 
 function ns.HudRects()
 	local g = ns.Grid()
-	if ns.Fishing() then return uprightRects(g) end
+	if ns.Upright() then return uprightRects(g) end
 
 	local pw, ph = ns.Dp(PLAYER_W_DP), ns.Dp(PLAYER_W_DP) * UNIT_H / UNIT_W
 	local player = box(playerLeft(g), unitTop(g), pw, ph)
@@ -423,8 +423,8 @@ local function syncMainBar()
 	if not (ns.db and not editModeOpen()) then return end
 
 	local hide = ns.On("hud") and ns.On("hudHideBars")
-	-- They would lie on the fishing mode's wheel.
-	park(MAIN_BARS, hide and (ns.On("wheel") or ns.Fishing()))
+	-- They would lie on the upright wheel.
+	park(MAIN_BARS, hide and (ns.On("wheel") or ns.Upright()))
 	park(OWN_BARS, hide)
 end
 
@@ -475,7 +475,7 @@ ns.Listen("FWT_ENABLED", request)
 ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or key == "wheel" or key:find("^hud") then request() end end)
 ns.Listen("FWT_SCREEN", request)
 -- Upright the frames make room for a pet and a focus only while there is one.
-for _, event in ipairs(ns.app.fishing and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end
+for _, event in ipairs(ns.app.portrait and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Upright() then request() end end) end
 ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and name:lower() == "inputdeviceinterfacestyle" then request() end end)
 
 -- BagsBar and MicroMenuContainer stay parked on a hidden frame while the HUD is on; the Menu sheet and the Bags button replace
@@ -943,7 +943,7 @@ local function placeTracker(rect)
 	clip:SetPoint("TOPLEFT", UIParent, "TOPLEFT", rect.l, -rect.t)
 	if clip.Show then clip:Show() end
 	captureChrome(frame)
-	local scale = (ns.Fishing() and rect.w or ns.Dp(TRACKER_W_DP)) / TRACKER_W
+	local scale = (ns.Upright() and rect.w or ns.Dp(TRACKER_W_DP)) / TRACKER_W
 	frame:SetParent(trackerChild)
 	ns.Raw(frame, "SetScale", scale)
 	ns.Raw(frame, "ClearAllPoints")
@@ -1272,7 +1272,7 @@ applyChrome = function()
 	end
 	placeChat(rects.chat, W, H)
 	placeErrors(rects.errors, W)
-	if ns.MirrorUnits then ns.MirrorUnits(ns.Fishing() and ns.On("hudUnitFrames")) end
+	if ns.MirrorUnits then ns.MirrorUnits(ns.Upright() and ns.On("hudUnitFrames")) end
 	placeLoot(rects.loot)
 	placeVehicle(rects.vehicle)
 	for _, m in ipairs(ns.HUD_MOVABLE) do
@@ -1336,7 +1336,7 @@ function ns.HudTick()
 		if firstRow(frame, at.limit) ~= at.n then return applyChrome() end
 	end
 	for frame in pairs(auraShown) do ns.AuraFlush(frame) end
-	if ns.HudDrifted() or ns.Fishing() and _G.DebuffFrame and (firstRow(_G.DebuffFrame) > 0) ~= UP.debuffed then applyChrome() end
+	if ns.HudDrifted() or ns.Upright() and _G.DebuffFrame and (firstRow(_G.DebuffFrame) > 0) ~= UP.debuffed then applyChrome() end
 end
 
 local chromeWatcher, chromeElapsed
@@ -1464,7 +1464,7 @@ local function paintTabs()
 	local tab, grouped = ns.HudTab()
 	local on = ns.On("hud") and ns.On("hudUnitFrames") and not editModeOpen()
 	-- Upright the group and the quests have a column each, and with hudOneBox off a box each.
-	local both = ns.Fishing() or split()
+	local both = ns.Upright() or split()
 	tabBar:SetShown(on and grouped and not both)
 	for id, button in pairs(tabButtons) do
 		local active = id == tab
@@ -1704,7 +1704,7 @@ local function clearTips()
 end
 
 local function clearWheel()
-	if ns.Fishing() then return end
+	if ns.Upright() then return end
 	local wl, wt = ns.Rect("wheel")
 	if onGrid() then wl, wt = ns.WheelLeft(), select(2, ns.Screen()) - (ns.Screen() - ns.WheelLeft()) end
 	local l, b, w, h = auraTip:GetRect()

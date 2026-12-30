@@ -33,7 +33,7 @@ local picked, on, ends
 local function refresh()
 	if not ns.Fishing() then return end
 
-	local info, pole = enchant(), Row.PoleOn()
+	local info, pole = enchant(), ns.PoleOn()
 	picked, on = pick(), pole and info ~= nil
 	local ready = picked and pole and not on
 	button:SetAttribute("type", ready and "item" or nil)
@@ -51,7 +51,7 @@ button:SetScript("PreClick", function()
 
 	refresh()
 	if on then return Row.Log("refused: a lure is on") end
-	if not Row.PoleOn() then return Row.Refuse(T.noPole, "lure without the pole") end
+	if not ns.PoleOn() then return Row.Refuse(T.noPole, "lure without the pole") end
 	if not picked then return Row.Refuse(T.noLure, "no lure") end
 
 	Row.Log("lure " .. picked)
@@ -62,17 +62,17 @@ SecureHandlerWrapScript(button, "OnClick", root, "if PlayerInCombat() then retur
 ns.Listen("WEAPON_ENCHANT_CHANGED", function()
 	if not ends or enchant() then return end
 
-	if ns.Fishing() and Row.PoleOn() and GetTime() >= ends - 5 then Row.Notice(T.lureOff) end
+	if ns.Fishing() and ns.PoleOn() and GetTime() >= ends - 5 then Row.Notice(T.lureOff) end
 	ends = nil
 end)
 
--- A lure takes seconds to put on. Until then the main button's cast does nothing, so a tap there can't break it off.
-local cast, putting = _G.ForeverGoFishingKey, false
+-- A lure takes seconds to put on. Until then a tap on Fish does nothing, so it can't break it off.
+local putting = false
 local function hold(now)
 	if putting == now or InCombatLockdown() then return end
 
 	putting = now
-	cast:SetAttribute("type", not now and "macro" or nil)
+	for _, one in ipairs({ _G.ForeverGoFishingKey, Row.buttons[0] }) do one:SetAttribute("type", not now and "macro" or nil) end
 end
 ns.Listen("UNIT_SPELLCAST_START", function(unit, _, spell)
 	if unit ~= "player" or not ns.Fishing() or InCombatLockdown() then return end
@@ -84,8 +84,8 @@ end)
 local function free() hold(false) end
 ns.Listen("UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then free() end end)
 -- Before the fight locks the button, and on every way out.
-for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "FWT_TURN", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, free) end
+for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "FWT_POLE", "FWT_TURN", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, free) end
 
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "SKILL_LINES_CHANGED" }) do
+for _, event in ipairs({ "FWT_POLE", "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "FWT_EDIT", "PLAYER_ENTERING_WORLD", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "SKILL_LINES_CHANGED" }) do
 	ns.Listen(event, function() ns.AfterCombat("fishing:lure", refresh) end)
 end

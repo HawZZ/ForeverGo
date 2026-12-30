@@ -970,8 +970,8 @@ end
 -- The main button's spot while the grid is active, else nil (ns.GridSpot is the grid's, Grid.lua).
 local function gridSpot(id) return ns.GridSpot and ns.GridSpot(id) end
 
--- Without the Action bars switch too on the fishing mode's screen: there is nothing else to fish with.
-local function wheelOn() return ns.On("wheel") or ns.Fishing() and ns.Session() end
+-- Without the Action bars switch too on the upright screen: there is nothing else to play with.
+local function wheelOn() return ns.On("wheel") or ns.Upright() and ns.Session() end
 
 function Wheel.Shown()
 	local spot = gridSpot("wheel")
@@ -1547,7 +1547,7 @@ ns.Element({
 -- combat (Core defers FWT_LAYOUT applies) and its linked buttons follow.
 function Wheel.SetGeo(partial)
 	if not ns.char then return false, "not loaded" end
-	if ns.Fishing() then return false, ns.FishingRefuses("the wheel's shape") end
+	if ns.Upright() then return false, ns.UprightRefuses("the wheel's shape") end
 
 	local cfg = Wheel.GetGeo()
 	for key, v in pairs(partial or {}) do cfg[key] = v end

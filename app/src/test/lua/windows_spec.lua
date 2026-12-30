@@ -114,7 +114,7 @@ local shownBags = {}
 local keys
 local ns
 ns = {
-	Fishing = function() return false end, CutoutTop = function() return 0 end, SheetBottom = function() return ns.Dp(10) end,
+	Upright = function() return false end, CutoutTop = function() return 0 end, SheetBottom = function() return ns.Dp(10) end,
 	WINDOW_SCALE_MIN = 0.7,
 	Buttons = { latchEdges = function() if keys then return keys[1], keys[2] end end },
 	BagsShown = function() return shownBags end,
@@ -329,8 +329,8 @@ end
 -- Upright neither of them is beside the talents: they are as wide as any other window there, and the bags hear how far down a window goes.
 do
 	local own, W = _G.ClassTalentFrame, ns.Screen()
-	local wasFishing, moved = ns.Fishing, 0
-	ns.Fishing, ns.LayoutBags = function() return true end, function() moved = moved + 1 end
+	local wasUpright, moved = ns.Upright, 0
+	ns.Upright, ns.LayoutBags = function() return true end, function() moved = moved + 1 end
 	ns.Wheel = { GEO = {}, Reach = function() return 300 end }
 	_G.MinimapCluster = { GetLeft = function() return W * 0.6 end }
 	own.w = 2400
@@ -345,7 +345,7 @@ do
 	assert(moved == 1, "once")
 	blizzHide(char)
 	assert(ns.PanelBottom() == nil and moved == 2, "and back up")
-	ns.Fishing, ns.LayoutBags, ns.Wheel, _G.MinimapCluster, char.bottom = wasFishing, nil, nil, nil, nil
+	ns.Upright, ns.LayoutBags, ns.Wheel, _G.MinimapCluster, char.bottom = wasUpright, nil, nil, nil, nil
 end
 
 -- width from the layout attribute when Blizzard set one (read only)

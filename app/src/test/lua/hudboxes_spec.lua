@@ -244,7 +244,7 @@ for i, screen in ipairs(SCREENS) do
 	end
 end
 
--- Upright (the fishing mode) has a column each already: the setting changes nothing there, also with places of their own.
+-- Upright (portrait mode) has a column each already: the setting changes nothing there, also with places of their own.
 C_CVar = { SetTempCVar = function() end, RemoveTempCVar = function() end }
 GetProfessions = function() return nil, nil, nil, 4 end
 GetCurrentKeyBoardFocus, UpdateWindow, SetOverrideBinding = function() end, function() end, function() end
@@ -257,7 +257,7 @@ for i, on in ipairs({ true, false }) do
 	ns = world.boot({ char = char, db = { settings = { values = { hudOneBox = on }, at = {} } }, fishing = true, screen = { w = 1440, h = 3120, density = 3.75, cutout = 0 }, frames = gameFrames,
 		core = { "Line", "Control", "Beacon", "Haptics" }, setup = function(n) n.Hub = { AddPage = function() end, Refresh = function() end, IsOpen = function() return false end } end })
 	box, bar = ns.Quests.frame, ns.HudTabs.frame()
-	assert(ns.Fishing(), "upright")
+	assert(ns.Upright(), "upright")
 	join("party")
 	assert(not bar:IsVisible() and box:IsShown() and PartyFrame:IsVisible(), "upright: both show")
 	upright[i] = places()

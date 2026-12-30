@@ -1,9 +1,9 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.app.fishing) then return end
--- What was thrown, caught and lost since the fishing screen came up, for the info line and the Fishing page. Only read from the game, kept
--- until the mode is opened again, never saved. Fires FWT_CATCH.
+-- What was thrown, caught and lost since the pole went on, for the info line and the Fishing page. Only read from the game, kept until the
+-- pole goes on again, never saved. Weapons for a fight in between do not end it: BREAK is the longest one, in seconds. Fires FWT_CATCH.
 local Row = ns.FishRow
-local T = Row.T
+local T, BREAK = Row.T, 600
 
 -- fish: { link, icon, n } in the order they were first caught, and by item id.
 local C
@@ -12,7 +12,12 @@ reset()
 
 function Row.Minutes() return math.floor(((C.ended or GetTime()) - C.began) / 60) end
 
-ns.Listen("FWT_TURN", function() if ns.Fishing() then C.ended = GetTime() else reset() end end)
+ns.Listen("FWT_POLE", function()
+	if not ns.Fishing() then C.ended = GetTime() return end
+	if not C.ended or GetTime() - C.ended > BREAK then return reset() end
+
+	C.began, C.ended = C.began + GetTime() - C.ended, nil
+end)
 
 -- One notice, until there is room again.
 local told = false

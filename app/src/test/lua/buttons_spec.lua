@@ -166,7 +166,7 @@ GetMacroInfo = function(i) return "macro" .. i end
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 local handlers, jobs, elements, byId, layout, fired = {}, {}, {}, {}, {}, {}
 local ns = {
-	Fishing = function() return false end, ScreenSettled = function() return true end,
+	Upright = function() return false end, ScreenSettled = function() return true end,
 	char = { quick = { n = 2 }, layout = layout },
 	db = {},
 	app = { keysStamp = 4, keys = {

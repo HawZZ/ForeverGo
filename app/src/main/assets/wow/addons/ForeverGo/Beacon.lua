@@ -96,6 +96,12 @@ local function dockValue()
 	return math.min(DOCK_STEPS, math.floor(right / width * DOCK_STEPS + 0.5))
 end
 
+-- Whether the button the app lays its Use view over is another addon's (ns.MainLine, ns.KeyFrame), and that button when it is not the main one.
+local function ownKey()
+	local frame = ns.KeyFrame and ns.KeyFrame() or nil
+	return frame ~= nil or ns.Context ~= nil and ns.Wheel ~= nil and ns.Wheel.Shown() and ns.Context.Kind() == "line", frame
+end
+
 local encodedBits = {}
 local function encode()
 	local bits, dock = encodedBits, dockValue()
@@ -120,9 +126,9 @@ local function encode()
 	put(18, alertKind % 2 == 1)
 	-- UI state, not combat: the main button's icon says "interact" (Context.lua: a soft interact in reach, or a lootable or
 	-- interactable target, native's rows 2-5), so the app puts the real Interact key over it.
-	-- Fishing on the main button (Fishing.lua) wants a key too. The bit says nothing about the line or the bobber.
+	-- What another addon put on the main button, or on one of its own (ownKey), wants a key too.
 	local kind = ns.Context and ns.Context.Kind()
-	put(19, (not ns.Wheel or ns.Wheel.Shown()) and (kind == "interact" or kind == "fishing" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))
+	put(19, ownKey() or (not ns.Wheel or ns.Wheel.Shown()) and (kind == "interact" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))
 	put(20, ns.Hub and ns.Hub.IsOpen())
 	-- Hub edits not in SavedVariables yet (ns.Dirty). The app only logs it: closing the game always saves.
 	put(21, ns.IsDirty())
@@ -209,24 +215,25 @@ end
 -- Taps on the gear column's Quick Options since this UI load, 1 to 255 and round again; 0 is none yet. A count stays on screen until the
 -- next tap, so a skipped or torn frame loses none. The app opens its Quick Menu only when it sees the count go up by one.
 local menuTaps = 0
--- The same for its Fishing mode.
-local fishingTaps = 0
+-- The same for its Portrait mode.
+local portraitTaps = 0
 -- Haptics.lua's strong one: flips, as the press bit does.
 local strongFlip = false
 
--- The focused field (2) has priority over the wheel's Use hit area (4). 8: the fishing mode's upright screen is up, 16: with the chat open.
--- 32: strongFlip.
--- Movie is bit 0. Byte 10 is menuTaps, 11 fishingTaps.
+-- The focused field (2) has priority over the wheel's Use hit area (4). 8: portrait mode's upright screen is up, 16: with the chat open.
+-- 32: strongFlip. 64: that area is another addon's (ownKey), and the app sends OWN_KEY for it (TouchSpec.kt FISH_CHORD).
+-- Movie is bit 0. Byte 10 is menuTaps, 11 portraitTaps.
 local function payload()
 	local rect = typing() and boxBytes(focused())
 	local flag = rect and 2 or 0
-	if not rect and ns.Wheel and ns.Wheel.Shown() then
-		rect = boxBytes(ns.Wheel.main, ns.Wheel.mainInsets)
-		if rect then flag = 4 end
+	local own, frame = ownKey()
+	if not rect and (frame or ns.Wheel and ns.Wheel.Shown()) then
+		rect = boxBytes(frame or ns.Wheel.main, not frame and ns.Wheel.mainInsets or nil)
+		if rect then flag = own and 68 or 4 end
 	end
-	local bytes = { (movie() and 1 or 0) + flag + (ns.Fishing() and 8 or 0) + (ns.ChatOpen and ns.ChatOpen() and 16 or 0) + (strongFlip and 32 or 0) }
+	local bytes = { (movie() and 1 or 0) + flag + (ns.Upright() and 8 or 0) + (ns.ChatOpen and ns.ChatOpen() and 16 or 0) + (strongFlip and 32 or 0) }
 	for n = 1, 8 do bytes[n + 1] = rect and rect[n] or 0 end
-	bytes[10], bytes[11] = menuTaps, fishingTaps
+	bytes[10], bytes[11] = menuTaps, portraitTaps
 
 	return bytes
 end
@@ -293,8 +300,8 @@ function ns.BeaconMenu()
 	refresh()
 end
 
-function ns.BeaconFishing()
-	fishingTaps = fishingTaps % 255 + 1
+function ns.BeaconPortrait()
+	portraitTaps = portraitTaps % 255 + 1
 	refresh()
 end
 

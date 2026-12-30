@@ -31,7 +31,7 @@
 --                               or ns.screenWanted (the phone was folded), or
 --                               ns.styleWritten (InputDeviceInterfaceStyle changed live). ns.UpdateReload() recomputes it.
 -- Messages: FWT_READY (saved variables loaded), FWT_SETTING(key), FWT_ENABLED(on) (a master changed or /ftui on|off),
--- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Fishing() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
+-- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Upright() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
 local addonName, ns = ...
 -- The app renders Settings.lua at launch and rewrites its heartbeat every 8 min while the game runs (TouchHeartbeat). The
 -- client re-reads it at every UI load (login, character switch, /reload). A heartbeat older than this, or none, means the app
@@ -341,17 +341,17 @@ function ns.CutoutTop() return ns.Dp(tonumber(screenInfo.top) or 0) end
 -- Where what lies left and right of its middle can start: beside a camera hole there, else under the cutout.
 function ns.TopEdge() return screenInfo.middle and 0 or ns.CutoutTop() end
 
--- The fishing mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `fishing`) and turns the phone.
+-- Portrait mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `portrait`) and turns the phone.
 -- It changes only with a settled size (settle below), right after FWT_TURN.
 local function isUpright()
-	if not app.fishing then return false end
+	if not app.portrait then return false end
 
 	local w, h = GetPhysicalScreenSize()
 	return h > w
 end
 local upright = isUpright()
 
-function ns.Fishing() return upright end
+function ns.Upright() return upright end
 
 local panelRight
 
@@ -464,8 +464,8 @@ local function fitScreen()
 	return false
 end
 
--- A UI load in the fishing mode: every module starts with the upright screen's measures.
-if ns.Fishing() then fitScreen() end
+-- A UI load in portrait mode: every module starts with the upright screen's measures.
+if ns.Upright() then fitScreen() end
 
 -- The client can report a new size in two steps: the picture's first, the UI's width later. A place worked out in between is off the
 -- screen, and one that was saved then took the Jump button away. So a new size counts once both have the same shape.
