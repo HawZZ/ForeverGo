@@ -280,6 +280,7 @@
     <string name="fw_addons_require_game">Mai întâi instalează sau găsește %1$s. Addonurile merg în folderul jocului.</string>
     <string name="fw_adopted_storage_path_too_long">Jocul nu poate porni cât timp aplicația este instalată pe un card SD configurat ca stocare internă: căile de acolo sunt prea lungi pentru fereastra jocului. Mută aplicația în stocarea proprie a telefonului (Setări > Aplicații > ForeverGo > Stocare > Schimbă) și încearcă din nou.</string>
     <string name="fw_all_categories">Toate categoriile</string>
+    <string name="fw_made_for_forevergo">Făcut pentru ForeverGo</string>
     <string name="fw_all_game_data_is_on_this_device">Toate datele jocului sunt pe acest dispozitiv, deci jocul nu descarcă date despre lume cât joci. După o actualizare a jocului descarcă doar fișierele noi.</string>
     <string name="fw_allow_app_installs">Permite instalarea de aplicații</string>
     <string name="fw_allow_file_access">Permite accesul la fișiere</string>

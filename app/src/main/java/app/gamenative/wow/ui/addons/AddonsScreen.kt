@@ -114,6 +114,7 @@ import app.gamenative.wow.ui.components.FwTab
 import app.gamenative.wow.ui.components.FwTabs
 import app.gamenative.wow.ui.components.FwField
 import app.gamenative.wow.ui.components.FwIcons
+import app.gamenative.wow.ui.components.FwBadge
 import app.gamenative.wow.ui.components.FwTopBar
 import app.gamenative.wow.ui.components.keepFocus
 import app.gamenative.wow.ui.components.fwTabsRange
@@ -153,7 +154,7 @@ fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
     // Another list starts at its top, and stays there when rows arrive above the first one, until the player scrolls.
     var atTop by remember { mutableStateOf(true) }
     LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress }.collect { scrolling -> if (!scrolling) atTop = !listState.canScrollBackward } }
-    LaunchedEffect(c.mode, c.category, c.query) { listState.scrollToItem(0) }
+    LaunchedEffect(c.mode, c.category, c.made, c.query) { listState.scrollToItem(0) }
     LaunchedEffect(c.recommendedMissing, c.looseJobs.size, c.listings.firstOrNull()?.remote?.projectId) { if (atTop) listState.scrollToItem(0) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -329,7 +330,9 @@ private fun FilterRow(c: AddonsController) {
             .absolutePadding(left = 21.dp + left, right = 21.dp + right),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FwChip(stringResource(R.string.fw_all_categories), c.category == null, { c.selectCategory(null) })
+        FwChip(stringResource(R.string.fw_all_categories), c.category == null && !c.made, { c.selectCategory(null) })
+
+        if (c.madeOffered) FwChip(stringResource(R.string.fw_made_for_forevergo), c.made, c::selectMade)
 
         AddonCategory.entries.forEach { category -> FwChip(categoryLabel(category), c.category == category, { c.selectCategory(category) }) }
     }
@@ -464,6 +467,12 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
     }
 }
 
+/** The addon's name says so; see [AddonListing.madeForForeverGo]. */
+@Composable
+private fun MadeMark(listing: AddonListing) {
+    if (listing.madeForForeverGo) FwBadge(stringResource(R.string.fw_made_for_forevergo))
+}
+
 /** One store row: logo, name, author and, in Browse, the summary and download count; Installed shows installed vs latest. */
 @Composable
 private fun AddonRow(
@@ -497,6 +506,7 @@ private fun AddonRow(
 
         Column(Modifier.weight(1f)) {
             Text(remote.name, style = Fw.RowTitle.copy(fontSize = 14.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
+            MadeMark(listing)
             if (meta.isNotEmpty()) Text(meta, style = Fw.Data, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (failed != null) return@Column Text(failed, style = small.copy(color = Fw.Warn), maxLines = 2, overflow = TextOverflow.Ellipsis)
             val last = if (browse) remote.summary else version.orEmpty()
@@ -602,6 +612,7 @@ private fun Detail(c: AddonsController, listing: AddonListing, modifier: Modifie
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(remote.name, style = Fw.Title.copy(fontSize = 18.sp, lineHeight = 22.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(subtitle, style = Fw.Data, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        MadeMark(listing)
                     }
                 }
                 DetailNotes(c, listing, job, file)

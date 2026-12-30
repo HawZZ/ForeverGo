@@ -2,8 +2,10 @@ package app.gamenative.wow.addons.provider
 
 import app.gamenative.wow.addons.AddonCategory
 import app.gamenative.wow.addons.AddonFlavor
+import app.gamenative.wow.addons.MADE_FOR_NAME
 import app.gamenative.wow.addons.ProviderIds
 import app.gamenative.wow.addons.SourceRef
+import app.gamenative.wow.addons.isMadeForForeverGo
 
 /** An addon as listed by a provider, with its newest file per game flavor. */
 data class RemoteAddon(
@@ -61,6 +63,9 @@ interface AddonProvider {
 
     /** Popular addons in [category]. Sources that can't filter by category return [popular]. */
     suspend fun popular(page: Int, category: AddonCategory?): List<RemoteAddon> = popular(page)
+
+    /** Addons whose name says they are made for ForeverGo, see [isMadeForForeverGo]. */
+    suspend fun madeForForeverGo(): List<RemoteAddon> = search(MADE_FOR_NAME, 0).filter { isMadeForForeverGo(it.name) }
 
     /** The long description as plain text, or null if the source has none. */
     suspend fun description(projectId: String): String? = null

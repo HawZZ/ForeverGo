@@ -427,6 +427,7 @@
     <string name="fw_add_addon_explanation">Paste a GitHub repository link, or choose the .zip of a CurseForge or GitHub add-on on this device.</string>
     <string name="fw_choose_a_zip_file">Choose a .zip file</string>
     <string name="fw_all_categories">All categories</string>
+    <string name="fw_made_for_forevergo">Made for ForeverGo</string>
     <string name="fw_link">Link</string>
     <string name="fw_reading_your_addons_folder">Reading your AddOns folder…</string>
     <string name="fw_no_addons_installed_yet_switch_to_browse">No addons installed yet. Switch to Browse to find some.</string>

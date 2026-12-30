@@ -37,7 +37,10 @@ data class AddonListing(
     val sourceIds: Map<String, String> = emptyMap(),
     /** The addon's page on each source site, primary source first. */
     val pages: Map<String, String> = emptyMap(),
-)
+) {
+    /** By its name, see [isMadeForForeverGo]; the app's own addons don't count. */
+    val madeForForeverGo: Boolean get() = installed?.bundled != true && isMadeForForeverGo(remote.name)
+}
 
 /**
  * Searches, installs, updates and removes addons in one `Interface/AddOns` folder.
@@ -82,6 +85,8 @@ class AddonManager(
 
     suspend fun popular(includeClassic: Boolean = true, category: AddonCategory? = null, provider: String? = null): List<AddonListing> =
         browse(includeClassic, category, provider) { it.popular(0, category) }
+
+    suspend fun madeForForeverGo(provider: String): List<AddonListing> = browse(includeClassic = false, category = null, provider) { it.madeForForeverGo() }
 
     /** The long description from the first of [listing]'s sources that has one. */
     suspend fun description(listing: AddonListing): String? {
