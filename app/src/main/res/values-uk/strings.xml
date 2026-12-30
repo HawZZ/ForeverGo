@@ -282,6 +282,7 @@
     <string name="fw_adopted_storage_path_too_long">Гра не запуститься, поки застосунок встановлено на SD-карту, налаштовану як внутрішня пам\'ять: шляхи там задовгі для вікна гри. Перенесіть застосунок у вбудовану пам\'ять телефона (Налаштування > Застосунки > ForeverGo > Пам\'ять > Змінити) і спробуйте ще раз.</string>
     <string name="fw_all_categories">Усі категорії</string>
     <string name="fw_made_for_forevergo">Для ForeverGo</string>
+    <string name="fw_addon_official">Офіційний</string>
     <string name="fw_all_game_data_is_on_this_device">Усі дані гри є на цьому пристрої, тому гра не завантажує дані світу під час гри. Після оновлення гри завантажуються лише нові файли.</string>
     <string name="fw_allow_app_installs">Дозволити встановлення застосунків</string>
     <string name="fw_allow_file_access">Дозволити доступ до файлів</string>

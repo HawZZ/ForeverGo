@@ -134,6 +134,16 @@ class CurseForgeProviderTest {
     }
 
     @Test
+    fun onlyTheOwnersAccountMakesAProjectOfficial() = runBlocking {
+        val owner = """{"id":146247035,"name":"HouseLegend"}"""
+        val namesake = """{"id":7,"name":"HouseLegend"}"""
+        val authors = listOf(owner, """{"id":146247035,"name":"Renamed"}""", namesake, "$owner,$namesake", """{"name":"HouseLegend"}""", "")
+        val mods = authors.mapIndexed { i, it -> """{"id":$i,"name":"Forever Smart Graphics","authors":[$it]}""" }
+        server.dispatcher = Fixtures.dispatcher { Fixtures.json("""{"data":$mods}""") }
+        assertEquals(listOf("0", "1"), provider.getMany(listOf("0")).filter { it.official }.map { it.projectId })
+    }
+
+    @Test
     fun unknownModIsNull() = runBlocking {
         assertNull(provider.get("1"))
     }

@@ -281,7 +281,8 @@
     <string name="fw_addons_require_game">Najpierw zainstaluj lub znajdź %1$s. Dodatki trafiają do folderu gry.</string>
     <string name="fw_adopted_storage_path_too_long">Gra nie może się uruchomić, gdy aplikacja jest zainstalowana na karcie SD skonfigurowanej jako pamięć wewnętrzna: ścieżki są tam zbyt długie dla okna gry. Przenieś aplikację do pamięci telefonu (Ustawienia > Aplikacje > ForeverGo > Pamięć > Zmień) i spróbuj ponownie.</string>
     <string name="fw_all_categories">Wszystkie kategorie</string>
-    <string name="fw_made_for_forevergo">Stworzone dla ForeverGo</string>
+    <string name="fw_made_for_forevergo">Dla ForeverGo</string>
+    <string name="fw_addon_official">Oficjalny</string>
     <string name="fw_all_game_data_is_on_this_device">Wszystkie dane gry są na tym urządzeniu, więc gra nie pobiera danych świata podczas rozgrywki. Po aktualizacji gry pobiera tylko nowe pliki.</string>
     <string name="fw_allow_app_installs">Zezwól na instalowanie aplikacji</string>
     <string name="fw_allow_file_access">Zezwól na dostęp do plików</string>

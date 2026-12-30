@@ -23,6 +23,8 @@ data class RemoteAddon(
     val screenshots: List<String> = emptyList(),
     /** The source says nobody keeps it up any more. */
     val discontinued: Boolean = false,
+    /** The source's account for it is ForeverGo's owner, and nobody else's. */
+    val official: Boolean = false,
 )
 
 /** The addon's own page on its source site, for "Open on ..." links. */

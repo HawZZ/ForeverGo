@@ -467,10 +467,16 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
     }
 }
 
-/** The addon's name says so; see [AddonListing.madeForForeverGo]. */
+/** Beside each other where they fit; see [AddonListing.madeForForeverGo] and [AddonListing.official]. */
 @Composable
-private fun MadeMark(listing: AddonListing) {
-    if (listing.madeForForeverGo) FwBadge(stringResource(R.string.fw_made_for_forevergo))
+@OptIn(ExperimentalLayoutApi::class)
+private fun Marks(listing: AddonListing) {
+    if (!listing.madeForForeverGo && !listing.official) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (listing.madeForForeverGo) FwBadge(stringResource(R.string.fw_made_for_forevergo))
+
+        if (listing.official) FwBadge(stringResource(R.string.fw_addon_official))
+    }
 }
 
 /** One store row: logo, name, author and, in Browse, the summary and download count; Installed shows installed vs latest. */
@@ -506,7 +512,7 @@ private fun AddonRow(
 
         Column(Modifier.weight(1f)) {
             Text(remote.name, style = Fw.RowTitle.copy(fontSize = 14.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
-            MadeMark(listing)
+            Marks(listing)
             if (meta.isNotEmpty()) Text(meta, style = Fw.Data, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (failed != null) return@Column Text(failed, style = small.copy(color = Fw.Warn), maxLines = 2, overflow = TextOverflow.Ellipsis)
             val last = if (browse) remote.summary else version.orEmpty()
@@ -612,7 +618,7 @@ private fun Detail(c: AddonsController, listing: AddonListing, modifier: Modifie
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(remote.name, style = Fw.Title.copy(fontSize = 18.sp, lineHeight = 22.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(subtitle, style = Fw.Data, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        MadeMark(listing)
+                        Marks(listing)
                     }
                 }
                 DetailNotes(c, listing, job, file)

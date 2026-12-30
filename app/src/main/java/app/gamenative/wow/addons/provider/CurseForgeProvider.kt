@@ -6,6 +6,7 @@ import app.gamenative.wow.addons.AddonCategory
 import app.gamenative.wow.addons.AddonFlavor
 import app.gamenative.wow.addons.AddonTarget
 import app.gamenative.wow.addons.MADE_FOR_NAME
+import app.gamenative.wow.addons.OWNER_CURSEFORGE_ID
 import app.gamenative.wow.addons.ProviderIds
 import app.gamenative.wow.addons.SourceRef
 import app.gamenative.wow.addons.isMadeForForeverGo
@@ -141,6 +142,7 @@ class CurseForgeProvider(
             categories = mod.categories.mapNotNull { AddonCategory.fromName(it.name) }.toSet(),
             screenshots = mod.screenshots.mapNotNull { it.url ?: it.thumbnailUrl },
             discontinued = mod.status == INACTIVE || mod.status == ABANDONED,
+            official = mod.authors.isNotEmpty() && mod.authors.all { it.id == OWNER_CURSEFORGE_ID },
         )
     }
 
@@ -222,7 +224,7 @@ class CurseForgeProvider(
     private data class CfLogo(val thumbnailUrl: String? = null)
 
     @Serializable
-    private data class CfAuthor(val name: String)
+    private data class CfAuthor(val name: String, val id: Long? = null)
 
     @Serializable
     private data class CfFile(

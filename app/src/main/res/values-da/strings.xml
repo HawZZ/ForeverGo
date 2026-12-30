@@ -230,7 +230,8 @@
     <string name="fw_addons_require_game">Installér eller find %1$s først. Addons lægges i spillets mappe.</string>
     <string name="fw_adopted_storage_path_too_long">Spillet kan ikke starte, når appen er installeret på et SD-kort sat op som internt lager: stierne er for lange til spillets vindue. Flyt appen til telefonens eget lager (Indstillinger > Apps > ForeverGo > Lager > Skift), og prøv igen.</string>
     <string name="fw_all_categories">Alle kategorier</string>
-    <string name="fw_made_for_forevergo">Lavet til ForeverGo</string>
+    <string name="fw_made_for_forevergo">Til ForeverGo</string>
+    <string name="fw_addon_official">Officiel</string>
     <string name="fw_all_game_data_is_on_this_device">Alle spildata er på denne enhed, så spillet henter ikke verdensdata, mens du spiller. Efter en spilopdatering henter det kun de nye filer.</string>
     <string name="fw_allow_app_installs">Tillad installation af apps</string>
     <string name="fw_allow_file_access">Tillad adgang til filer</string>

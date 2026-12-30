@@ -52,6 +52,12 @@ private val madeForName = Regex("""(?<![\p{L}\p{N}])$MADE_FOR_NAME(?![\p{L}\p{N}
 /** The name has [MADE_FOR_NAME] as a word of its own: "Bags (ForeverGo)" and "ForeverGo_Bags", not "ForeverGold". Only the maker says so; nobody checked it. */
 internal fun isMadeForForeverGo(name: String) = madeForName.containsMatchIn(name)
 
+/** The CurseForge account of ForeverGo's owner, by id: names can be copied. */
+internal const val OWNER_CURSEFORGE_ID = 146247035L
+
+/** [repo] (`owner/name`) belongs to the GitHub account of ForeverGo's owner. */
+internal fun isOwnersRepo(repo: String) = repo.substringBefore('/').equals("racha", ignoreCase = true)
+
 /** Provider ids used in [SourceRef.provider] and `AddonProvider.id`. */
 object ProviderIds {
     const val CURSEFORGE = "curseforge"

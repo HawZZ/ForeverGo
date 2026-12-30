@@ -279,6 +279,7 @@
     <string name="fw_adopted_storage_path_too_long">内部ストレージとして設定された SD カードにアプリがインストールされていると、ゲームを起動できません。パスがゲームのウィンドウには長すぎるためです。アプリを端末本体のストレージに移動して (設定 > アプリ > ForeverGo > ストレージ > 変更)、もう一度お試しください。</string>
     <string name="fw_all_categories">すべてのカテゴリ</string>
     <string name="fw_made_for_forevergo">ForeverGo向け</string>
+    <string name="fw_addon_official">公式</string>
     <string name="fw_all_game_data_is_on_this_device">ゲームデータはすべてこの端末にあるため、プレイ中にワールドデータをダウンロードしません。ゲームの更新後は、新しいファイルだけがダウンロードされます。</string>
     <string name="fw_allow_app_installs">アプリのインストールを許可</string>
     <string name="fw_allow_file_access">ファイルアクセスを許可</string>
