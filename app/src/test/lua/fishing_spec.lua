@@ -347,7 +347,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	world.fight(true)
 	again(false, 1, "back before the fight")
 	world.fight(false)
-	same(places, snapshot(), what .. " after FISH_OFF sent again")
+	same(places, snapshot(), what .. " after UPRIGHT_OFF sent again")
 
 	-- A UI load in the mode, then out of it: that asks for another one, and then all is as after a load without the mode.
 	local mine, account = copy(ForeverGoCharDB), copy(ForeverGoDB)
@@ -591,7 +591,7 @@ boot(wheelChar(), nil)
 world.click(world.named.ForeverywhereTouchMenu)
 assert(ns.railOpen and not rail(), "no entry without the setting")
 
--- With the Virtual pad's setting the app presses once more when the picture lacks rows (TouchScreenKeyTest: its SCREEN key, not FISH_ON). A fight
+-- With the Virtual pad's setting the app presses once more when the picture lacks rows (TouchScreenKeyTest: its SCREEN key, not UPRIGHT_ON). A fight
 -- may have begun by then: the size comes back, and no button changes its size or place.
 local ROWS = "CTRL-SHIFT-F5"
 for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
