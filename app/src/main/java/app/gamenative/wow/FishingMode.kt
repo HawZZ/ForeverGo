@@ -12,15 +12,14 @@ import app.gamenative.wow.touch.TouchSettings
 import app.gamenative.wow.touch.UiMode
 
 /**
- * The game upright, with Fishing on the wheel's main button. The setting makes room for that screen when the game starts
- * ([GameScreen]); the Quick Menu's tile and the gear menu's entry then turn the mode on and off while it runs. It is never saved:
- * each game starts without it, or with [startsGame] turns upright by itself once, in the world.
+ * Portrait mode: the game upright. It was the fishing mode once, hence the name; what fishes is [FishingAddon]. The setting makes
+ * room for that screen when the game starts ([GameScreen]); the Quick Menu's tile and the gear menu's entry then turn the mode on
+ * and off while it runs. It is never saved: each game starts without it, or with [startsGame] turns upright by itself once, in the world.
  * Main thread, but for [ready].
  */
 object FishingMode {
     private const val PREFS = "wow_settings"
-    private const val KEY = "fishingMode"
-    private const val BITE_KEY = "fishingBite"
+    private const val KEY = "portraitMode"
     private const val START_KEY = "fishingStart"
 
     /** The running game was started with room for the upright screen. */
@@ -31,22 +30,21 @@ object FishingMode {
     // This game still has to turn upright by itself.
     @Volatile private var waits = false
 
-    fun wanted(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+    /** One switch was both modes once: its value counts until this one has its own. */
+    fun wanted(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { it.getBoolean(KEY, it.getBoolean(FishingAddon.KEY, false)) }
 
     fun setWanted(context: Context, wanted: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, wanted).apply { if (!wanted) remove(START_KEY) }.apply()
         if (!wanted) set(false)
     }
 
-    /** Play ends in the fishing mode. */
+    /** Before [FishingAddon] changes the switch that was both: what counts here now is this mode's own from then on. */
+    internal fun keep(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, wanted(context)).apply()
+
+    /** The game turns upright in the world by itself. */
     fun startsGame(context: Context) = wanted(context) && context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(START_KEY, false)
 
     fun setStartsGame(context: Context, value: Boolean) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(START_KEY, value).apply()
-
-    /** On a bite the addon noticed. The addon hears of a change at the next start of the game. */
-    fun vibrates(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(BITE_KEY, true)
-
-    fun setVibrates(context: Context, value: Boolean) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(BITE_KEY, value).apply()
 
     fun gameStarts(context: Context) {
         ready = wanted(context) && GameScreen.canResize(context)

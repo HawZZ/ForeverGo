@@ -104,7 +104,7 @@ class BeaconReaderTest {
         return BeaconReader.takeMenuTap()
     }
 
-    private fun taps(menu: Int, flags: Int = 0, fishing: Int = 0) = message(1, flags = flags, menu = menu, fishing = fishing)
+    private fun taps(menu: Int, flags: Int = 0, portrait: Int = 0) = message(1, flags = flags, menu = menu, portrait = portrait)
 
     @Test fun oneTapOpensOnceAndTheNextTapOpensAgain() {
         assertFalse(opens(taps(0), 0))
@@ -115,11 +115,11 @@ class BeaconReaderTest {
         assertFalse(opens(taps(2, flags = 1), 516))
     }
 
-    @Test fun theGearsFishingModeIsCountedOnItsOwn() {
-        assertFalse(opens(taps(3), 0) || BeaconReader.takeFishingTap())
-        assertFalse("not the Quick Menu", opens(taps(3, fishing = 1), 16))
-        assertTrue(BeaconReader.takeFishingTap())
-        assertFalse(opens(taps(3, fishing = 1), 32) || BeaconReader.takeFishingTap())
+    @Test fun theGearsPortraitModeIsCountedOnItsOwn() {
+        assertFalse(opens(taps(3), 0) || BeaconReader.takePortraitTap())
+        assertFalse("not the Quick Menu", opens(taps(3, portrait = 1), 16))
+        assertTrue(BeaconReader.takePortraitTap())
+        assertFalse(opens(taps(3, portrait = 1), 32) || BeaconReader.takePortraitTap())
     }
 
     @Test fun aTornFrameNeitherOpensNorLosesATap() {

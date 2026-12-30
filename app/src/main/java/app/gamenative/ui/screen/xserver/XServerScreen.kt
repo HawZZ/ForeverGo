@@ -510,7 +510,7 @@ fun XServerScreen(
     var hasPhysicalKeyboard by remember { mutableStateOf(false) }
     var hasPhysicalMouse by remember { mutableStateOf(false) }
     fun desktopMouseWanted() = DesktopPointer.focused && !showQuickMenu && container.isTouchscreenMode && hasPhysicalMouse &&
-        holdsMouse(TouchSession.mode, DesktopPointer.mouseMoved, typing = PluviaApp.imeInputReceiver?.hasFocus() == true, fishing = FishingMode.on)
+        holdsMouse(TouchSession.mode, DesktopPointer.mouseMoved, typing = PluviaApp.imeInputReceiver?.hasFocus() == true, upright = FishingMode.on)
 
     fun shouldShowMouseCursor(): Boolean {
         // WoW stays touchscreen, which hides the X cursor. A captured mouse keeps it drawn.

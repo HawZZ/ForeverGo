@@ -413,6 +413,7 @@ internal suspend fun prepareLaunch(
     val onStatus: (String) -> Unit = { onProgress(it, -1f) }
     app.gamenative.wow.debug.DebugSessions.gameStarts(context)
     app.gamenative.wow.FishingMode.gameStarts(context)
+    app.gamenative.wow.FishingAddon.gameStarts(context)
     app.gamenative.wow.VirtualPadMode.gameStarts(context)
     // On an SD card set up as internal storage (/mnt/expand/<id>/...) the game's display socket path is too long for
     // Linux, so the game would close as it opens its window (#70). Say so instead.

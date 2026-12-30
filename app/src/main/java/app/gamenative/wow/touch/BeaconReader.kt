@@ -48,8 +48,8 @@ object BeaconReader {
     @Volatile private var pendingUi: BeaconUi? = null
     private var menuTaps = NONE
     private var menuDue = false
-    private var fishingTaps = NONE
-    private var fishingDue = false
+    private var portraitTaps = NONE
+    private var portraitDue = false
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
@@ -69,7 +69,7 @@ object BeaconReader {
 
     private val openMenu = Runnable { if (screenWidth != 0) WowTouchLayer.quickOptions() }
 
-    private val turnFishing = Runnable { if (screenWidth != 0) FishingMode.set(!FishingMode.on) }
+    private val turnUpright = Runnable { if (screenWidth != 0) FishingMode.set(!FishingMode.on) }
 
     private val staleCheck: Runnable = Runnable {
         if (screenWidth == 0) return@Runnable
@@ -98,7 +98,7 @@ object BeaconReader {
         main.removeCallbacks(deliver)
         main.removeCallbacks(deliverUi)
         main.removeCallbacks(openMenu)
-        main.removeCallbacks(turnFishing)
+        main.removeCallbacks(turnUpright)
     }
 
     /** Whether a frame of this [width] is looked at. */
@@ -132,7 +132,7 @@ object BeaconReader {
             if (due and STATE != 0) main.post(deliver)
             if (due and UI != 0) main.post(deliverUi)
             if (takeMenuTap()) main.post(openMenu)
-            if (takeFishingTap()) main.post(turnFishing)
+            if (takePortraitTap()) main.post(turnUpright)
         } catch (e: Exception) {
             // Stale check turns a reader that keeps failing into beacon = null.
             if (!warned) Log.w(TAG, "beacon read failed", e)
@@ -211,17 +211,17 @@ object BeaconReader {
     }
 
     /**
-     * The addon's counts of taps on the gear's Quick Options and Fishing mode. Only one more than the count before is a tap:
+     * The addon's counts of taps on the gear's Quick Options and Portrait mode. Only one more than the count before is a tap:
      * the first count after a start or a lost beacon is where counting begins, a UI load starts again at 0, and an addon without the count sends 0.
      */
     private fun countTaps(message: ByteArray, lost: Boolean) {
         fun count(at: Int) = message[at].toInt() and 255
         fun tapped(before: Int, now: Int) = !lost && before != NONE && now == before % 255 + 1
-        val (menu, fishing) = count(BeaconLine.MENU_TAPS) to count(BeaconLine.FISHING_TAPS)
+        val (menu, portrait) = count(BeaconLine.MENU_TAPS) to count(BeaconLine.PORTRAIT_TAPS)
         if (tapped(menuTaps, menu)) menuDue = true
-        if (tapped(fishingTaps, fishing)) fishingDue = true
+        if (tapped(portraitTaps, portrait)) portraitDue = true
         menuTaps = menu
-        fishingTaps = fishing
+        portraitTaps = portrait
     }
 
     /** True once for each tap on Quick Options. */
@@ -229,7 +229,7 @@ object BeaconReader {
     internal fun takeMenuTap() = menuDue.also { menuDue = false }
 
     @Synchronized
-    internal fun takeFishingTap() = fishingDue.also { fishingDue = false }
+    internal fun takePortraitTap() = portraitDue.also { portraitDue = false }
 
     /** True when the last valid message is older than [STALE_MS] and null must be delivered. */
     @Synchronized
@@ -268,8 +268,8 @@ object BeaconReader {
         pendingUi = null
         menuTaps = NONE
         menuDue = false
-        fishingTaps = NONE
-        fishingDue = false
+        portraitTaps = NONE
+        portraitDue = false
         seen = false
         logged = false
         warned = false

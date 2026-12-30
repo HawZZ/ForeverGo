@@ -239,10 +239,19 @@ class TouchSessionTest {
         assertFalse(WowTouchLayer.shown("mic", SessionMode.PAD, b, padVoice = false))
         // Upright windows end above the controls, so those stay. The voice button is part of the chat.
         val window = BeaconState(1 shl 1)
-        listOf("stick", "key:JUMP", "key:CHAT", "latch").forEach { assertTrue("$it while fishing", WowTouchLayer.shown(it, SessionMode.TOUCH, window, padVoice = true, fishing = true)) }
-        assertFalse(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, fishing = true))
-        assertTrue(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, fishing = true, chat = true))
+        listOf("stick", "key:JUMP", "key:CHAT", "latch").forEach { assertTrue("$it upright", WowTouchLayer.shown(it, SessionMode.TOUCH, window, padVoice = true, upright = true)) }
+        assertFalse(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, upright = true))
+        assertTrue(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, upright = true, chat = true))
         assertFalse(WowTouchLayer.shown("stick", SessionMode.TOUCH, window, padVoice = true))
+
+        // In landscape a window hides the Use view, but not over the fishing addon's button when that lies beside the window.
+        val docked = BeaconState((1 shl 1) or (1 shl 19) or (1 shl 10))
+        fun over(left: Float, fishKey: Boolean = true) = WowTouchLayer.fishKey(BeaconUi(false, null, BeaconUi.Box(left, 0.8f, left + 0.05f, 0.9f), fishKey = fishKey), docked)
+        assertTrue(over(0.6f))
+        assertFalse("under the window", over(0.4f))
+        assertFalse("the game's own", over(0.6f, fishKey = false))
+        assertTrue(WowTouchLayer.shown("key:USE", SessionMode.TOUCH, docked, padVoice = true, fishKey = true))
+        assertFalse(WowTouchLayer.shown("key:USE", SessionMode.TOUCH, docked, padVoice = true))
         assertTrue(WowTouchLayer.shown("mic", SessionMode.DESKTOP, b, padVoice = false))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.DESKTOP, BeaconState(1 shl 1), padVoice = true))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.TOUCH, null, padVoice = true))

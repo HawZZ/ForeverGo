@@ -335,7 +335,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // ForeverGo is landscape only, but for the fishing mode and the Virtual pad: portrait and unspecified requests fall back to sensor landscape.
+    // ForeverGo is landscape only, but for Portrait mode and the Virtual pad: portrait and unspecified requests fall back to sensor landscape.
     private fun setOrientationTo(conformTo: EnumSet<Orientation>) {
         val pad = VirtualPadMode.orientation
         requestedOrientation = when {

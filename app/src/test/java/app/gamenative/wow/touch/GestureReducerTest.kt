@@ -526,13 +526,13 @@ class GestureReducerTest {
     }
 
     @Test fun theGameHoldsTheMouse() {
-        assertTrue("Desktop, from the start", holdsMouse(SessionMode.DESKTOP, moved = false, typing = false, fishing = true))
-        assertFalse("Desktop, the on-screen keyboard types", holdsMouse(SessionMode.DESKTOP, moved = true, typing = true, fishing = false))
+        assertTrue("Desktop, from the start", holdsMouse(SessionMode.DESKTOP, moved = false, typing = false, upright = true))
+        assertFalse("Desktop, the on-screen keyboard types", holdsMouse(SessionMode.DESKTOP, moved = true, typing = true, upright = false))
         for (mode in listOf(SessionMode.TOUCH, SessionMode.PAD)) {
-            assertTrue("$mode, once it moved", holdsMouse(mode, moved = true, typing = false, fishing = false))
-            assertFalse("$mode, a mouse nobody moved", holdsMouse(mode, moved = false, typing = false, fishing = false))
-            assertFalse("$mode, the on-screen keyboard types", holdsMouse(mode, moved = true, typing = true, fishing = false))
-            assertFalse("$mode, fishing upright", holdsMouse(mode, moved = true, typing = false, fishing = true))
+            assertTrue("$mode, once it moved", holdsMouse(mode, moved = true, typing = false, upright = false))
+            assertFalse("$mode, a mouse nobody moved", holdsMouse(mode, moved = false, typing = false, upright = false))
+            assertFalse("$mode, the on-screen keyboard types", holdsMouse(mode, moved = true, typing = true, upright = false))
+            assertFalse("$mode, upright", holdsMouse(mode, moved = true, typing = false, upright = true))
         }
     }
 }

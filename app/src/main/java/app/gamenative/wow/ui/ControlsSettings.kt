@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gamenative.R
 import app.gamenative.ui.component.UiModeLabels
+import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.FishingMode
 import app.gamenative.wow.input.ControllerPaddles
 import app.gamenative.wow.input.KeyboardAppTyping
@@ -82,7 +83,8 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
-    var fishing by remember { mutableStateOf(FishingMode.wanted(context)) }
+    var portrait by remember { mutableStateOf(FishingMode.wanted(context)) }
+    var fishing by remember { mutableStateOf(FishingAddon.wanted(context)) }
     var virtualPad by remember { mutableStateOf(TouchSettings.virtualPad(context)) }
     var asking by remember { mutableStateOf(false) }
     val gestures = remember { GESTURES.count { TouchSettings.bool(context, it) } }
@@ -95,8 +97,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
             onOn = {
                 asking = false
                 fishing = true
-                FishingMode.setWanted(context, true)
-                // Room for the upright screen is made when the game starts.
+                FishingAddon.setWanted(context, true)
                 NextPlay.pending = true
             },
             onCancel = { asking = false },
@@ -192,9 +193,23 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
 
         FwGroup {
             FwSwitchNavRow(
-                stringResource(R.string.fw_fishing_mode),
+                stringResource(R.string.fw_portrait_mode),
+                portrait,
+                {
+                    portrait = it
+                    FishingMode.setWanted(context, it)
+                    // Room for the upright screen is made when the game starts.
+                    if (it) NextPlay.pending = true
+                },
+                { onOpen(SettingsPage.PORTRAIT) },
+                tall,
+                icon = FwIcons.Phone,
+            )
+
+            FwSwitchNavRow(
+                stringResource(R.string.fw_fishing),
                 fishing,
-                { on -> if (on) asking = true else { fishing = false; FishingMode.setWanted(context, false) } },
+                { on -> if (on) asking = true else { fishing = false; FishingAddon.setWanted(context, false); NextPlay.pending = true } },
                 { onOpen(SettingsPage.FISHING) },
                 tall,
                 icon = FwIcons.Fishing,
@@ -218,43 +233,51 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     }
 }
 
-/** Settings, Controls, Fishing mode. Its switch is on the row that opens this, and the rows do nothing without it. */
+/** Settings, Controls, Portrait mode. Its switch is on the row that opens this, and the row does nothing without it. */
 @Composable
-internal fun FishingPage(onBack: () -> Unit) {
+internal fun PortraitPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    val wanted = FishingMode.wanted(context)
     var starts by remember { mutableStateOf(FishingMode.startsGame(context)) }
-    var bite by remember { mutableStateOf(FishingMode.vibrates(context)) }
-    SettingsPageHeader(stringResource(R.string.fw_fishing_mode), onBack)
+    SettingsPageHeader(stringResource(R.string.fw_portrait_mode), onBack)
 
     FwGroup {
         FwSwitchRow(
-            stringResource(R.string.fw_fishing_start),
+            stringResource(R.string.fw_portrait_start),
             starts,
             {
                 starts = it
                 FishingMode.setStartsGame(context, it)
                 NextPlay.pending = true
             },
-            enabled = wanted,
+            enabled = FishingMode.wanted(context),
             icon = FwIcons.Play,
         )
+    }
+}
 
+/** Settings, Controls, Fishing. As [PortraitPage]. */
+@Composable
+internal fun FishingPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var bite by remember { mutableStateOf(FishingAddon.vibrates(context)) }
+    SettingsPageHeader(stringResource(R.string.fw_fishing), onBack)
+
+    FwGroup {
         FwSwitchRow(
             stringResource(R.string.fw_fishing_bite),
             bite,
             {
                 bite = it
-                FishingMode.setVibrates(context, it)
+                FishingAddon.setVibrates(context, it)
                 NextPlay.pending = true
             },
-            enabled = wanted,
+            enabled = FishingAddon.wanted(context),
             icon = FwIcons.Vibration,
         )
     }
 }
 
-/** Asked each time the fishing mode is switched on: the warning, with a box to tick first. The mode is switched on nowhere else. */
+/** Asked each time Fishing is switched on: the warning, with a box to tick first. It is switched on nowhere else. */
 @Composable
 private fun FishingOptIn(onOn: () -> Unit, onCancel: () -> Unit) {
     var understood by remember { mutableStateOf(false) }

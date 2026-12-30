@@ -364,7 +364,7 @@ object TouchSession {
 
     /**
      * The game's window has a new size: the addon asks the game to take it, then wants a reload for the new Settings.lua. The
-     * beacon can't be read until the game did, so it is told again until the beacon is back. With the fishing mode the same key also
+     * beacon can't be read until the game did, so it is told again until the beacon is back. In Portrait mode the same key also
      * swaps the buttons, in combat too, so it is told again until the beacon shows the right ones.
      */
     fun screenChanged() {
@@ -374,7 +374,7 @@ object TouchSession {
     }
 
     private fun checkScreen(now: Long, seen: Boolean) {
-        val settled = seen && knowsFishing()
+        val settled = seen && knowsUpright()
         if (screenTries > 0 && !settled) return tellScreen(now)
 
         // Over the pad the line can be read at a wrong size too: one more press, which the addon ignores when the size is right.
@@ -385,7 +385,7 @@ object TouchSession {
         if (!settled || !VirtualPadMode.ready || rowTries == 0 || BeaconReader.missingRows == 0) return
         rowTries--
         Log.i(TAG, "the game lost ${BeaconReader.missingRows} rows, asked again")
-        // Only the size: a fishing key in a fight would also shrink buttons that already lie upright.
+        // Only the size: a turn key in a fight would also shrink buttons that already lie upright.
         press(now, Control.SCREEN)
     }
 
@@ -399,10 +399,10 @@ object TouchSession {
         sink?.control(key)
     }
 
-    /** The fishing keys are the touch addon's; with the Virtual pad the game runs the controller's. */
-    private fun turnKey() = if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF
+    /** The turn keys are the touch addon's; with the Virtual pad the game runs the controller's. */
+    private fun turnKey() = if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.UPRIGHT_ON else Control.UPRIGHT_OFF
 
-    private fun knowsFishing() = !FishingMode.ready || ui?.fishing == GameScreen.upright
+    private fun knowsUpright() = !FishingMode.ready || ui?.upright == GameScreen.upright
 
     /** Mark problem: the addon writes its full state into the log. */
     fun markProblem() = handler.post { sink?.control(Control.DEBUG_MARK) }
@@ -432,7 +432,7 @@ object TouchSession {
         if (target == null || mode != SessionMode.TOUCH) return false
         if (context?.let { Openers.load(it).menu } == Opener.NONE) return false
         // Android itself took the Back that closed the keyboard, so this one is for the upright chat.
-        val chat = ui?.fishing == true && ui?.chat == true && beacon?.window == false
+        val chat = ui?.upright == true && ui?.chat == true && beacon?.window == false
         if (chat) toggleChat() else target.tap(Chord(emptyList(), XKeycode.KEY_ESC))
         target.hideKeyboard()
 

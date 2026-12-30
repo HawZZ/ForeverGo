@@ -117,7 +117,7 @@ fun isMousePointer(source: Int, toolType: Int) =
  * Touch and Controller from its first movement on, so a mouse nobody uses changes nothing, and never in the upright fishing
  * mode. In none of them while the on-screen keyboard types: its keys need the mouse. Pure, unit tested.
  */
-fun holdsMouse(mode: SessionMode, moved: Boolean, typing: Boolean, fishing: Boolean) = !typing && (mode == SessionMode.DESKTOP || (moved && !fishing))
+fun holdsMouse(mode: SessionMode, moved: Boolean, typing: Boolean, upright: Boolean) = !typing && (mode == SessionMode.DESKTOP || (moved && !upright))
 
 /** A real mouse moving over the game: not a touchpad, a pen or an injected pointer. */
 fun isMouseMovement(event: MotionEvent): Boolean {

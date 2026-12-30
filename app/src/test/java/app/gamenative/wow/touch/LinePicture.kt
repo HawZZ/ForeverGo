@@ -62,7 +62,7 @@ internal class LinePicture(
         }
 
         /** What Beacon.lua paints. */
-        fun message(bits: Int = 0, shown: Boolean = true, flags: Int = 0, menu: Int = 0, fishing: Int = 0): IntArray {
+        fun message(bits: Int = 0, shown: Boolean = true, flags: Int = 0, menu: Int = 0, portrait: Int = 0): IntArray {
             val bytes = IntArray(21)
             bytes[0] = 0x47
             bytes[1] = 3
@@ -70,7 +70,7 @@ internal class LinePicture(
             for (n in 0..3) bytes[2 + n] = state shr 8 * n and 255
             bytes[6] = flags
             bytes[6 + 9] = menu
-            bytes[6 + 10] = fishing
+            bytes[6 + 10] = portrait
             val sums = BeaconLine.sums(bytes)
             for (n in 0..3) bytes[17 + n] = sums ushr 24 - 8 * n and 255
 

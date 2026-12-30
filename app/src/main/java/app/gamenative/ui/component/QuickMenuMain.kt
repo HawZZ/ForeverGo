@@ -98,10 +98,10 @@ internal fun QuickMenuMain(
 ) {
     val title = stringResource(R.string.quick_menu_title)
     val short = nav.short
-    val fishing = FishingMode.ready && FishingMode.wanted(LocalContext.current) && !VirtualPadMode.on
+    val portrait = FishingMode.ready && FishingMode.wanted(LocalContext.current) && !VirtualPadMode.on
     val screen = LocalConfiguration.current
     // The third row of tiles needs what a landscape phone has not.
-    val low = fishing && screen.screenHeightDp < 460
+    val low = portrait && screen.screenHeightDp < 460
     Column(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         FwTopBar(title, height = nav.barHeight, titleStyle = QuickMenuTitle, shrinkTitle = true, side = PanelSide) {
             LiveValues(live, tight = short || screen.screenWidthDp < 440)
@@ -115,7 +115,7 @@ internal fun QuickMenuMain(
         ) {
             if (DebugTimeline.on) MarkProblemRow(nav.close)
 
-            Tiles(nav, performance.hudEnabled, fishing, low, onItemSelected)
+            Tiles(nav, performance.hudEnabled, portrait, low, onItemSelected)
 
             Column {
                 val choices = remember(performance.fpsLimiterMax) { fpsLimitChoices(performance.fpsLimiterMax) }
@@ -201,7 +201,7 @@ internal fun setVoice(context: Context, on: Boolean, pad: Boolean = TouchSession
 private data class QuickTile(val label: String, val icon: ImageVector, val onClick: () -> Unit, val on: Boolean? = null, val enabled: Boolean = true)
 
 @Composable
-private fun Tiles(nav: QuickMenuNav, statsOn: Boolean, fishing: Boolean, low: Boolean, onItemSelected: (Int) -> Boolean) {
+private fun Tiles(nav: QuickMenuNav, statsOn: Boolean, portrait: Boolean, low: Boolean, onItemSelected: (Int) -> Boolean) {
     val context = LocalContext.current
     val attached = TouchSession.attached
     var wheel by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.WHEEL)) }
@@ -223,11 +223,11 @@ private fun Tiles(nav: QuickMenuNav, statsOn: Boolean, fishing: Boolean, low: Bo
         QuickTile(stringResource(R.string.fw_qm_voice), FwIcons.Mic, { voice = !voice; setVoice(context, voice) }, on = voice, enabled = attached),
         QuickTile(stringResource(R.string.fw_qm_idle_saver), FwIcons.IdleSaver, { saver = !saver; TouchSettings.setBatterySaver(context, saver) }, on = saver),
         // The layout is the touch addon's, so it waits for that. Edit Mode's box would keep the places of the other screen.
-        if (fishing) QuickTile(stringResource(R.string.fw_fishing_mode), FwIcons.Fishing, { FishingMode.set(!FishingMode.on); nav.close() }, on = FishingMode.on, enabled = attached && TouchSession.mode == SessionMode.TOUCH && TouchSession.beacon?.edit != true) else null,
+        if (portrait) QuickTile(stringResource(R.string.fw_portrait_mode), FwIcons.Phone, { FishingMode.set(!FishingMode.on); nav.close() }, on = FishingMode.on, enabled = attached && TouchSession.mode == SessionMode.TOUCH && TouchSession.beacon?.edit != true) else null,
     )
 
     // Two rows of four, or three of three: full either way.
-    val columns = if (fishing) 3 else 4
+    val columns = if (portrait) 3 else 4
     BoxWithConstraints(Modifier.padding(horizontal = PanelSide)) {
         val labelSize = tileLabelSize(tiles.map { it.label }, (maxWidth - 8.dp * (columns - 1)) / columns)
         Column(verticalArrangement = Arrangement.spacedBy(if (low) 4.dp else 8.dp)) {

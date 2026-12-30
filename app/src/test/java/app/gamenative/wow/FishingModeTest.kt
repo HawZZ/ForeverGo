@@ -33,7 +33,9 @@ class FishingModeTest {
 
     @After
     fun tearDown() {
+        context.getSharedPreferences("wow_settings", Context.MODE_PRIVATE).edit().clear().commit()
         FishingMode.setWanted(context, false)
+        FishingAddon.gameStarts(context)
         ready(false)
     }
 
@@ -45,6 +47,45 @@ class FishingModeTest {
         FishingMode.gameStarts(context)
         assertFalse(FishingMode.ready)
         assertEquals("1466x628", GameScreen.startSize(context, "1466x628"))
+    }
+
+    /** What the app saved before Portrait mode and Fishing were apart. */
+    private fun saved(vararg values: Pair<String, Boolean>) =
+        context.getSharedPreferences("wow_settings", Context.MODE_PRIVATE).edit().clear().apply { values.forEach { (key, value) -> putBoolean(key, value) } }.commit()
+
+    @Test
+    fun neverSwitchedOnBothStayOff() {
+        saved()
+        assertFalse(FishingMode.wanted(context) || FishingAddon.wanted(context))
+        saved("fishingMode" to false, "fishingBite" to false)
+        assertFalse(FishingMode.wanted(context) || FishingAddon.wanted(context) || FishingAddon.vibrates(context))
+    }
+
+    @Test
+    fun theOldSwitchIsBothAndItsOptionsStay() {
+        saved("fishingMode" to true, "fishingStart" to true, "fishingBite" to false)
+        assertTrue(FishingMode.wanted(context) && FishingMode.startsGame(context))
+        assertTrue(FishingAddon.wanted(context) && !FishingAddon.vibrates(context))
+        FishingAddon.gameStarts(context)
+        assertTrue(FishingAddon.ready)
+    }
+
+    @Test
+    fun afterTheOldSwitchEachGoesOffAndOnByItself() {
+        saved("fishingMode" to true, "fishingStart" to true)
+        FishingAddon.setWanted(context, false)
+        assertTrue("Portrait mode stays, with its start", FishingMode.wanted(context) && FishingMode.startsGame(context) && !FishingAddon.wanted(context))
+
+        saved("fishingMode" to true)
+        FishingMode.setWanted(context, false)
+        assertTrue(FishingAddon.wanted(context) && !FishingMode.wanted(context))
+
+        saved()
+        FishingAddon.setWanted(context, true)
+        assertTrue("Fishing alone turns no screen", FishingAddon.wanted(context) && !FishingMode.wanted(context))
+        FishingMode.setWanted(context, true)
+        FishingAddon.setWanted(context, false)
+        assertTrue(FishingMode.wanted(context) && !FishingAddon.wanted(context))
     }
 
     @Test
