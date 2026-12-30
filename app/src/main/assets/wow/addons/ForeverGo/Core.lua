@@ -253,14 +253,16 @@ function ns.SessionKind() return kind end
 local function modeAddon(mode) return mode == "touch" and "ForeverGo_Touch" or "ForeverGo_Controller" end
 local loadedAddon
 
+local function askAgain()
+	ns.UpdateReload()
+	ns.Fire("FWT_RELOAD")
+end
+
 function ns.UpdateReload()
 	local want = not not (ns.saveWanted or ns.styleWritten or ns.screenWanted or (loadedAddon ~= nil and modeAddon(kind) ~= loadedAddon))
 	if want and InCombatLockdown() then
 		ns.reloadWanted = false
-		ns.AfterCombat("reload", function()
-			ns.UpdateReload()
-			ns.Fire("FWT_RELOAD")
-		end)
+		ns.AfterCombat("reload", askAgain)
 		return
 	end
 	ns.reloadWanted = want
@@ -288,16 +290,22 @@ end
 
 local waiting, order = {}, {}
 
-function ns.AfterCombat(key, fn)
-	if not InCombatLockdown() then return run(fn) end
+local function wait(key, fn)
 	if ns.debugOn and not waiting[key] then ns.Debug("state", "waits for the end of combat: " .. key, "I", true) end
 	if not waiting[key] then order[#order + 1] = key end
 	waiting[key] = fn
 end
 
+function ns.AfterCombat(key, fn)
+	if not InCombatLockdown() then return run(fn) end
+	wait(key, fn)
+end
+
+-- The lockdown starts right after this event: InCombatLockdown() is still false here, so nothing that asks it would wait.
 ns.Listen("PLAYER_REGEN_DISABLED", function()
 	if not ns.reloadWanted then return end
-	ns.UpdateReload()
+	ns.reloadWanted = false
+	wait("reload", askAgain)
 	ns.Fire("FWT_RELOAD")
 end)
 
