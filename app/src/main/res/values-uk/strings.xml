@@ -839,4 +839,6 @@
     <string name="fw_crash_copy">Копіювати</string>
     <string name="fw_crash_copied">Скопійовано</string>
     <string name="fw_crash_share">Поділитися</string>
+    <string name="fw_vpad_auto_on_fold">Автоперемикання при напівзгинанні</string>
+    <string name="fw_vpad_auto_on_fold_sub">У режимі Авто перемикає на Virtual pad, коли екран зігнуто в режим Flex або настільний</string>
 </resources>

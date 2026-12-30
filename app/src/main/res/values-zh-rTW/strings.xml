@@ -843,4 +843,6 @@
     <string name="fw_crash_copy">複製</string>
     <string name="fw_crash_copied">已複製</string>
     <string name="fw_crash_share">分享</string>
+    <string name="fw_vpad_auto_on_fold">半摺疊時自動切換</string>
+    <string name="fw_vpad_auto_on_fold_sub">在自動模式下，摺疊成懸停或桌面姿態時自動切換為 Virtual pad</string>
 </resources>

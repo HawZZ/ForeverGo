@@ -48,7 +48,7 @@ enum class TouchOption(val key: String, val side: TouchSide, val default: Any, v
     }
 }
 
-/** Quick menu UI mode. AUTO = TOUCH, or PAD while a controller is connected; VIRTUAL_PAD runs PAD with an on-screen controller deck; the others ignore pad hotplug. */
+/** Quick menu UI mode. AUTO = TOUCH, PAD while a controller is connected, or Virtual pad while half-folded (when Virtual pad is enabled and ready); VIRTUAL_PAD locks the on-screen controller deck; the others ignore pad hotplug and folding. */
 enum class UiMode(val key: String) { AUTO("auto"), TOUCH("touch"), PAD("pad"), VIRTUAL_PAD("virtual_pad"), DESKTOP("desktop") }
 
 /**

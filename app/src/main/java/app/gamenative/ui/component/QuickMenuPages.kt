@@ -487,6 +487,17 @@ private val UiModeIcons = mapOf(
 internal fun ControlsPage(nav: QuickMenuNav) = QuickMenuPageFrame(stringResource(R.string.fw_controls), nav) {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
+    var sessionMode by remember { mutableStateOf(TouchSession.mode) }
+    var virtualPadActive by remember { mutableStateOf(TouchSession.virtualPad) }
+    DisposableEffect(Unit) {
+        sessionMode = TouchSession.mode
+        virtualPadActive = TouchSession.virtualPad
+        val unlisten = TouchSession.listen {
+            sessionMode = TouchSession.mode
+            virtualPadActive = TouchSession.virtualPad
+        }
+        onDispose(unlisten)
+    }
     val values = remember { mutableStateMapOf<TouchOption, Boolean>().apply { listOf(TouchOption.WHEEL, TouchOption.PAD_KEYBOARD).forEach { put(it, TouchSettings.bool(context, it)) } } }
     var voice by remember { mutableStateOf(voiceOn(context, pad = true)) }
     fun set(option: TouchOption, on: Boolean) {
@@ -521,14 +532,14 @@ internal fun ControlsPage(nav: QuickMenuNav) = QuickMenuPageFrame(stringResource
     FwGroup {
         FwSwitchRow(stringResource(R.string.fw_touch_wheel), values[TouchOption.WHEEL] == true, { set(TouchOption.WHEEL, it) }, icon = FwIcons.Layout)
 
-        if (mode == UiMode.PAD || mode == UiMode.VIRTUAL_PAD || (mode == UiMode.AUTO && TouchSession.mode == SessionMode.PAD)) {
+        if (mode == UiMode.PAD || mode == UiMode.VIRTUAL_PAD || (mode == UiMode.AUTO && sessionMode == SessionMode.PAD)) {
             FwSwitchRow(stringResource(R.string.fw_qm_pad_keyboard), values[TouchOption.PAD_KEYBOARD] == true, { set(TouchOption.PAD_KEYBOARD, it) }, icon = FwIcons.Keyboard)
 
             FwSwitchRow(stringResource(R.string.fw_qm_pad_voice), voice, { voice = it; setVoice(context, it, pad = true) }, icon = FwIcons.Mic)
         }
     }
 
-    if (mode == UiMode.VIRTUAL_PAD) {
+    if (mode == UiMode.VIRTUAL_PAD || (mode == UiMode.AUTO && virtualPadActive)) {
         var vpad by remember { mutableStateOf(VirtualPadPrefs.load(context)) }
         fun updateVpad(transform: VirtualPadConfig.() -> VirtualPadConfig) {
             val next = vpad.transform().clamped()

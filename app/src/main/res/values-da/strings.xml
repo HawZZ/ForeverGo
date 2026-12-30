@@ -788,4 +788,6 @@
     <string name="fw_crash_copy">Kopiér</string>
     <string name="fw_crash_copied">Kopieret</string>
     <string name="fw_crash_share">Del</string>
+    <string name="fw_vpad_auto_on_fold">Skift automatisk når halvfoldet</string>
+    <string name="fw_vpad_auto_on_fold_sub">I tilstanden Auto skiftes der til Virtual pad, når skærmen foldes i Flex- eller bordtilstand</string>
 </resources>

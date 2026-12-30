@@ -839,4 +839,6 @@
     <string name="fw_crash_copy">Copier</string>
     <string name="fw_crash_copied">Copié</string>
     <string name="fw_crash_share">Partager</string>
+    <string name="fw_vpad_auto_on_fold">Basculer automatiquement à mi-pliage</string>
+    <string name="fw_vpad_auto_on_fold_sub">En mode Auto, bascule vers Virtual pad lorsque l\'écran est plié en mode Flex ou posé sur une table</string>
 </resources>

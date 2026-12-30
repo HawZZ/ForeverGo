@@ -710,6 +710,8 @@
     <string name="fw_vpad_wide_split">Split</string>
     <string name="fw_vpad_wide_overlay">Overlay</string>
     <string name="fw_vpad_follow_hinge">Align split to fold hinge</string>
+    <string name="fw_vpad_auto_on_fold">Auto-switch when half-folded</string>
+    <string name="fw_vpad_auto_on_fold_sub">In Auto mode, switch to Virtual pad when folded into Flex or Tabletop posture</string>
     <string name="fw_vpad_game_height">Top screen height</string>
     <string name="fw_vpad_stick_layout">Stick layout</string>
     <string name="fw_vpad_layout_classic">Classic</string>

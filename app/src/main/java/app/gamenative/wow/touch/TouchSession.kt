@@ -19,9 +19,24 @@ enum class SessionMode { TOUCH, PAD, DESKTOP }
 /** What one reducer step asks the caller to do: switch the sink/views to [mode], and/or send [send] to the addon. */
 data class SessionStep(val changed: Boolean = false, val send: Control? = null)
 
-/** The session [uiMode] asks for, given the hand-off setting and the connected controllers. Pure. */
-fun sessionMode(uiMode: UiMode, handoff: Boolean, pads: Int) = when (uiMode) {
-    UiMode.AUTO -> if (handoff && pads > 0) SessionMode.PAD else SessionMode.TOUCH
+/** Whether the on-screen Virtual pad should be active right now. Pure. */
+fun virtualPadActive(
+    uiMode: UiMode,
+    virtualPadEnabled: Boolean,
+    virtualPadReady: Boolean,
+    foldActive: Boolean,
+    fishing: Boolean,
+    handoff: Boolean,
+    pads: Int,
+) = when (uiMode) {
+    UiMode.VIRTUAL_PAD -> true
+    UiMode.AUTO -> virtualPadEnabled && virtualPadReady && foldActive && !fishing && !(handoff && pads > 0)
+    UiMode.TOUCH, UiMode.PAD, UiMode.DESKTOP -> false
+}
+
+/** The session [uiMode] asks for, given the hand-off setting, connected controllers and auto Virtual pad state. Pure. */
+fun sessionMode(uiMode: UiMode, handoff: Boolean, pads: Int, virtualPad: Boolean = false) = when (uiMode) {
+    UiMode.AUTO -> if ((handoff && pads > 0) || virtualPad) SessionMode.PAD else SessionMode.TOUCH
     UiMode.TOUCH -> SessionMode.TOUCH
     UiMode.PAD, UiMode.VIRTUAL_PAD -> SessionMode.PAD
     UiMode.DESKTOP -> SessionMode.DESKTOP
@@ -31,18 +46,34 @@ fun sessionMode(uiMode: UiMode, handoff: Boolean, pads: Int) = when (uiMode) {
  * Pure session rules, no Android. The app owns the wanted mode; the beacon only acknowledges it.
  * A pad change must hold for PAD_DEBOUNCE_MS (a controller that flaps while pairing must not flip the HUD),
  * except the first count after attach, which applies at once so a launch with a pad never shows the touch HUD.
- * An explicit [UiMode] wins over pads and applies at once; AUTO follows the pad count and the hand-off setting.
+ * A fold change in AUTO must hold for FOLD_ENTER_DEBOUNCE_MS to enter and FOLD_EXIT_DEBOUNCE_MS to exit (with a
+ * cooldown after each automatic fold switch so hinge wobble cannot ping-pong reloads), except the first posture after
+ * attach which applies immediately on the touch layer.
+ * An explicit [UiMode] wins over pads and folding and applies at once; AUTO follows connected controllers first, then
+ * half-opened fold posture when Virtual pad is enabled and ready (and Fishing mode is not active).
  */
 class SessionReducer(private val attachedAt: Long) {
     var mode = SessionMode.TOUCH
         private set
+    var virtualPad = false
+        private set
     private var pads = 0
     private var handoff = true
     private var uiMode = UiMode.AUTO
+    private var virtualPadEnabled = false
+    private var virtualPadReady = false
+    private var fishing = false
+    private var foldTabletop = false
+    private var foldHalfOpened = false
+    private var pendingTarget: Pair<SessionMode, Boolean>? = null
     private var pendingSince = -1L
+    private var pendingDelay = 0L
+    private var pendingIsFold = false
+    private var lastFoldSwitchAt = Long.MIN_VALUE / 2
     private var lastSend = -1L
     private var blindSent = false
     private var seeded = false
+    private var foldSeeded = false
     private var mismatchAt = -1L
     private var defer = false
     private var lastReload = -1L
@@ -52,7 +83,12 @@ class SessionReducer(private val attachedAt: Long) {
     private var gone = false
     private var checkStyle = false
 
-    private fun wanted() = sessionMode(uiMode, handoff, pads)
+    private fun foldWantsVirtualPad() = if (virtualPad) foldHalfOpened else foldTabletop
+
+    private fun wantedVirtualPad() =
+        virtualPadActive(uiMode, virtualPadEnabled, virtualPadReady, foldWantsVirtualPad(), fishing, handoff, pads)
+
+    private fun wanted() = sessionMode(uiMode, handoff, pads, wantedVirtualPad())
 
     private fun control() = when (mode) {
         SessionMode.TOUCH -> Control.SESSION_TOUCH
@@ -60,9 +96,18 @@ class SessionReducer(private val attachedAt: Long) {
         SessionMode.DESKTOP -> Control.SESSION_DESKTOP
     }
 
-    private fun commit(now: Long): SessionStep {
-        mode = wanted()
+    private fun commit(now: Long, isFold: Boolean): SessionStep {
+        val nextMode = wanted()
+        val nextVpad = wantedVirtualPad()
+        val modeChanged = nextMode != mode
+        mode = nextMode
+        virtualPad = nextVpad
+        pendingTarget = null
         pendingSince = -1L
+        pendingDelay = 0L
+        pendingIsFold = false
+        if (isFold) lastFoldSwitchAt = now
+        if (!modeChanged) return SessionStep(changed = true)
         lastSend = now
         mismatchAt = -1L
         defer = false
@@ -72,18 +117,40 @@ class SessionReducer(private val attachedAt: Long) {
         return SessionStep(changed = true, send = control())
     }
 
-    private fun settle(now: Long, immediate: Boolean): SessionStep {
-        if (wanted() == mode) return SessionStep().also { pendingSince = -1L }
-        if (immediate) return commit(now)
-        if (pendingSince < 0) pendingSince = now
+    private fun settle(
+        now: Long,
+        immediate: Boolean,
+        delayMs: Long = TouchSpec.PAD_DEBOUNCE_MS,
+        isFold: Boolean = false,
+    ): SessionStep {
+        val target = wanted() to wantedVirtualPad()
+        if (target == (mode to virtualPad)) {
+            pendingTarget = null
+            pendingSince = -1L
+            pendingDelay = 0L
+            pendingIsFold = false
+            return SessionStep()
+        }
+        if (immediate) return commit(now, isFold = isFold)
+        val required = if (isFold) maxOf(delayMs, (lastFoldSwitchAt + FOLD_COOLDOWN_MS - now).coerceAtLeast(0L)) else delayMs
+        if (pendingTarget != target) {
+            pendingTarget = target
+            pendingSince = now
+            pendingDelay = required
+            pendingIsFold = isFold
+        } else if (required < pendingDelay) {
+            pendingDelay = required
+            pendingIsFold = isFold
+        }
 
         return SessionStep()
     }
 
     fun onPads(count: Int, now: Long): SessionStep {
-        pads = count
         val first = !seeded
         seeded = true
+        if (count == pads && !first) return SessionStep()
+        pads = count
 
         return settle(now, immediate = first)
     }
@@ -102,9 +169,36 @@ class SessionReducer(private val attachedAt: Long) {
         return settle(now, immediate = true)
     }
 
+    fun onVirtualPadEnabled(on: Boolean, ready: Boolean, now: Long): SessionStep {
+        if (on == virtualPadEnabled && ready == virtualPadReady) return SessionStep()
+        virtualPadEnabled = on
+        virtualPadReady = ready
+
+        return settle(now, immediate = true)
+    }
+
+    fun onFishing(active: Boolean, now: Long): SessionStep {
+        if (active == fishing) return SessionStep()
+        fishing = active
+
+        return settle(now, immediate = true)
+    }
+
+    fun onFold(tabletop: Boolean, halfOpened: Boolean, now: Long): SessionStep {
+        val first = !foldSeeded
+        foldSeeded = true
+        if (tabletop == foldTabletop && halfOpened == foldHalfOpened && !first) return SessionStep()
+        foldTabletop = tabletop
+        foldHalfOpened = halfOpened
+        val entering = !virtualPad && wantedVirtualPad()
+        val delay = if (entering) FOLD_ENTER_DEBOUNCE_MS else FOLD_EXIT_DEBOUNCE_MS
+
+        return settle(now, immediate = first, delayMs = delay, isFold = !first)
+    }
+
     /** [beacon] must already be null when stale. Call about every 200 ms. A mismatch resends every 300 ms for the first 3 s, then every 1 s. */
     fun tick(now: Long, beacon: BeaconState?): SessionStep {
-        if (pendingSince >= 0 && now - pendingSince >= TouchSpec.PAD_DEBOUNCE_MS) return commit(now)
+        if (pendingSince >= 0 && now - pendingSince >= pendingDelay) return commit(now, isFold = pendingIsFold)
         if (beacon == null) {
             gone = true
             if (blindSent || now - attachedAt < BLIND_RESEND_MS) return SessionStep()
@@ -154,6 +248,9 @@ class SessionReducer(private val attachedAt: Long) {
         const val FAST_RESEND_MS = 300L
         const val FAST_WINDOW_MS = 3000L
         const val RELOAD_GAP_MS = 5000L
+        const val FOLD_ENTER_DEBOUNCE_MS = 800L
+        const val FOLD_EXIT_DEBOUNCE_MS = 1500L
+        const val FOLD_COOLDOWN_MS = 3000L
     }
 }
 
@@ -231,6 +328,8 @@ object TouchSession {
 
     var mode = SessionMode.TOUCH
         private set
+    var virtualPad = false
+        private set
     var beacon: BeaconState? = null
         private set
     var beaconAt = 0L
@@ -267,11 +366,15 @@ object TouchSession {
     private const val SCREEN_RESEND_MS = 3000L
     private var play = SustainedPlay()
 
+    private fun autoFoldEnabled(ctx: Context) = TouchSettings.virtualPad(ctx) && VirtualPadPrefs.load(ctx).autoOnFold
+
     private val ticker = object : Runnable {
         override fun run() {
             val (current, ctx) = reducer to context
             if (current == null || ctx == null) return
             val now = SystemClock.uptimeMillis()
+            apply(current.onVirtualPadEnabled(autoFoldEnabled(ctx), VirtualPadMode.ready, now))
+            apply(current.onFishing(FishingMode.active, now))
             apply(current.onUiMode(TouchSettings.uiMode(ctx), now))
             apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now))
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
@@ -293,6 +396,8 @@ object TouchSession {
         val now = SystemClock.uptimeMillis()
         val created = SessionReducer(now).also { reducer = it }
         created.onHandoffSetting(TouchSettings.bool(context, TouchOption.PAD_HANDOFF), now)
+        created.onVirtualPadEnabled(autoFoldEnabled(context), VirtualPadMode.ready, now)
+        created.onFishing(FishingMode.active, now)
         apply(created.onUiMode(TouchSettings.uiMode(context), now))
         apply(created.onPads(pads, now))
         handler.postDelayed(ticker, TICK_MS)
@@ -306,6 +411,7 @@ object TouchSession {
         ui = null
         autoRunning = false
         mode = SessionMode.TOUCH
+        virtualPad = false
         sink = null
         context = null
         reducer = null
@@ -319,7 +425,17 @@ object TouchSession {
     }
 
     /** A setting the overlay reads changed: show it now. */
-    fun refresh() = listeners.toList().forEach { it() }
+    fun refresh() {
+        val (current, ctx) = reducer to context
+        if (current != null && ctx != null) {
+            val now = SystemClock.uptimeMillis()
+            apply(current.onVirtualPadEnabled(autoFoldEnabled(ctx), VirtualPadMode.ready, now), notify = false)
+            apply(current.onFishing(FishingMode.active, now), notify = false)
+            apply(current.onUiMode(TouchSettings.uiMode(ctx), now), notify = false)
+            apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now), notify = false)
+        }
+        listeners.toList().forEach { it() }
+    }
 
     fun onBeacon(bits: Int?) {
         val next = bits?.let { BeaconState(it) }
@@ -349,6 +465,12 @@ object TouchSession {
         pads = count
         val current = reducer ?: return
         apply(current.onPads(count, SystemClock.uptimeMillis()))
+    }
+
+    /** Half-opened fold posture (Flex / Tabletop mode); debounced in Auto mode so folding shut never flips the UI. */
+    fun onFold(tabletop: Boolean, halfOpened: Boolean = tabletop) {
+        val current = reducer ?: return
+        apply(current.onFold(tabletop, halfOpened, SystemClock.uptimeMillis()))
     }
 
     /** Quick menu Action bars switch (wheel or grid): the addon applies it live (Settings.lua only updates on the next launch). */
@@ -439,19 +561,24 @@ object TouchSession {
         return true
     }
 
-    private fun apply(step: SessionStep) {
+    private fun apply(step: SessionStep, notify: Boolean = true) {
         val target = sink ?: return
         val reduced = reducer ?: return
         // The sink stays enabled in every mode: taps must still click the game UI while a controller is connected.
         if (step.changed) {
             if (mode != reduced.mode) Log.i(TAG, "mode ${mode} -> ${reduced.mode}")
             if (BuildConfig.DEV && mode != reduced.mode) DevLog.session("mode $mode -> ${reduced.mode}")
+            if (virtualPad != reduced.virtualPad) {
+                Log.i(TAG, "virtualPad $virtualPad -> ${reduced.virtualPad}")
+                if (BuildConfig.DEV) DevLog.session("virtualPad $virtualPad -> ${reduced.virtualPad}")
+            }
             mode = reduced.mode
+            virtualPad = reduced.virtualPad
             // The layout is the touch addon's.
             if (mode != SessionMode.TOUCH) FishingMode.set(false)
             target.releaseAll()
         }
         step.send?.let(target::control)
-        if (step.changed) refresh()
+        if (step.changed && notify) listeners.toList().forEach { it() }
     }
 }

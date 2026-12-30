@@ -28,6 +28,8 @@ data class VirtualPadConfig(
     val wideMode: VirtualPadWideMode = VirtualPadWideMode.SPLIT,
     val stickLayout: VirtualPadStickLayout = VirtualPadStickLayout.CLASSIC,
     val followHinge: Boolean = true,
+    /** In Play with = Auto, switch to Virtual pad automatically when half-folded into Flex/Tabletop posture (opt-in). */
+    val autoOnFold: Boolean = false,
     /** Fraction of screen height given to the top game viewport (0.35..0.60). */
     val gameHeightFraction: Float = DEFAULT_GAME_HEIGHT,
     /** Scale multiplier for D-Pad, ABXY, shoulder & system buttons (0.75..1.35). */
@@ -81,6 +83,7 @@ object VirtualPadPrefs {
     private const val K_WIDE_MODE = "vpad_wideMode"
     private const val K_STICK_LAYOUT = "vpad_stickLayout"
     private const val K_FOLLOW_HINGE = "vpad_followHinge"
+    private const val K_AUTO_ON_FOLD = "vpad_autoOnFold"
     private const val K_GAME_HEIGHT = "vpad_gameHeight"
     private const val K_BUTTON_SCALE = "vpad_buttonScale"
     private const val K_STICK_SCALE = "vpad_stickScale"
@@ -109,6 +112,7 @@ object VirtualPadPrefs {
             wideMode = wideMode,
             stickLayout = stickLayout,
             followHinge = p.getBoolean(K_FOLLOW_HINGE, true),
+            autoOnFold = p.getBoolean(K_AUTO_ON_FOLD, false),
             gameHeightFraction = p.getFloat(K_GAME_HEIGHT, VirtualPadConfig.DEFAULT_GAME_HEIGHT),
             buttonScale = p.getFloat(K_BUTTON_SCALE, 1f),
             stickScale = p.getFloat(K_STICK_SCALE, 1f),
@@ -128,6 +132,7 @@ object VirtualPadPrefs {
             .putString(K_WIDE_MODE, c.wideMode.key)
             .putString(K_STICK_LAYOUT, c.stickLayout.key)
             .putBoolean(K_FOLLOW_HINGE, c.followHinge)
+            .putBoolean(K_AUTO_ON_FOLD, c.autoOnFold)
             .putFloat(K_GAME_HEIGHT, (c.gameHeightFraction * 100f).roundToInt() / 100f)
             .putFloat(K_BUTTON_SCALE, (c.buttonScale * 20f).roundToInt() / 20f)
             .putFloat(K_STICK_SCALE, (c.stickScale * 20f).roundToInt() / 20f)

@@ -34,7 +34,8 @@ end
 
 local created, frames = {}, {}
 function CreateFrame(_, name) local f = own(name) frames[#frames + 1] = f if name then created[name] = f end return f end
-function InCombatLockdown() return false end
+local inCombat = false
+function InCombatLockdown() return inCombat end
 function GetTime() return 0 end
 local now = 1000
 function time() return now end
@@ -227,5 +228,41 @@ assert(ns.IsDirty() and ns.reloadWanted and bit(ns, 24) and not bit(ns, 4), "sav
 command("SESSION_PAD")
 assert(ns.saveWanted and ns.reloadWanted and bit(ns, 24), "SESSION_PAD after a save still asks for the reload")
 clean("voice button Edit Mode")
+
+-- (4) A mode switch during combat holds bit 24 until PLAYER_REGEN_ENABLED, so folding or plugging a pad mid-fight
+-- never reloads the UI in the middle of combat. Switching back before combat ends cancels the reload cleanly.
+cvars.InputDeviceInterfaceStyle = "0"
+ns = boot("touch")
+inCombat = true
+command("SESSION_PAD")
+assert(ns.SessionKind() == "pad", "combat switch still updates mode")
+assert(not bit(ns, 24), "reload bit held while in combat")
+inCombat = false
+ns.Fire("PLAYER_REGEN_ENABLED")
+assert(bit(ns, 24), "reload bit fires once combat ends")
+
+cvars.InputDeviceInterfaceStyle = "0"
+ns = boot("touch")
+inCombat = true
+command("SESSION_PAD")
+assert(not bit(ns, 24), "reload bit held in combat")
+command("SESSION_TOUCH")
+inCombat = false
+ns.Fire("PLAYER_REGEN_ENABLED")
+assert(not bit(ns, 24), "switching back before combat ends cancels reload")
+
+-- (5) A reload already queued before combat (e.g. held by an open hub) is masked as soon as combat starts and returns after.
+cvars.InputDeviceInterfaceStyle = "0"
+ns = boot("touch")
+ns.screenWanted = true
+ns.UpdateReload()
+ns.Fire("FWT_SCREEN")
+assert(bit(ns, 24), "pre-combat reload bit is set")
+inCombat = true
+ns.Fire("PLAYER_REGEN_DISABLED")
+assert(not bit(ns, 24), "entering combat masks an already queued reload")
+inCombat = false
+ns.Fire("PLAYER_REGEN_ENABLED")
+assert(bit(ns, 24), "leaving combat restores the queued reload")
 
 io.write("split_spec ok\n")

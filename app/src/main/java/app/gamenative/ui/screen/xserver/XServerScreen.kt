@@ -432,7 +432,8 @@ fun XServerScreen(
     }
 
     if (container.isTouchscreenMode) {
-        app.gamenative.wow.VirtualPadMode.follow(context)
+        val vpadActive = app.gamenative.wow.touch.TouchSettings.uiMode(context) == app.gamenative.wow.touch.UiMode.VIRTUAL_PAD || TouchSession.virtualPad
+        app.gamenative.wow.VirtualPadMode.follow(context, vpadActive)
     } else {
         PluviaApp.events.emit(AndroidEvent.SetAllowedOrientation(PrefManager.allowedOrientation))
     }

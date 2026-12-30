@@ -838,4 +838,6 @@
     <string name="fw_crash_copy">Copiază</string>
     <string name="fw_crash_copied">Copiat</string>
     <string name="fw_crash_share">Distribuie</string>
+    <string name="fw_vpad_auto_on_fold">Comută automat la pliere parțială</string>
+    <string name="fw_vpad_auto_on_fold_sub">În modul Auto, comută la Virtual pad când dispozitivul este pliat în poziție Flex sau de masă</string>
 </resources>

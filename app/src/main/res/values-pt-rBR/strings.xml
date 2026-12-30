@@ -528,6 +528,8 @@
     <string name="fw_vpad_wide_split">Dividir</string>
     <string name="fw_vpad_wide_overlay">Por cima</string>
     <string name="fw_vpad_follow_hinge">Alinhar divisão à dobra</string>
+    <string name="fw_vpad_auto_on_fold">Trocar automaticamente ao dobrar ao meio</string>
+    <string name="fw_vpad_auto_on_fold_sub">No modo Auto, alterna para o Controle virtual ao dobrar em modo Flex/mesa</string>
     <string name="fw_vpad_game_height">Altura da tela do jogo</string>
     <string name="fw_vpad_stick_layout">Posição do analógico</string>
     <string name="fw_vpad_layout_classic">Clássico</string>

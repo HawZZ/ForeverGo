@@ -10,9 +10,9 @@ import app.gamenative.wow.touch.VirtualPadOrientation
 import app.gamenative.wow.touch.VirtualPadPrefs
 
 /**
- * The game in the top part of the screen over an on-screen controller, for "Play with" Virtual pad. Like [FishingMode] its switch in
- * the settings makes room for that when the game starts ([GameScreen]); the Quick Menu then turns it on and off while the game runs.
- * Main thread, but for [ready].
+ * The game in the top part of the screen over an on-screen controller, for "Play with" Virtual pad (or Auto when half-folded).
+ * Like [FishingMode] its switch in the settings makes room for that when the game starts ([GameScreen]); the Quick Menu or
+ * folding into Flex/Tabletop posture then turns it on and off while the game runs. Main thread, but for [ready].
  */
 object VirtualPadMode {
     /** The running game was started with room for the smaller picture. */
@@ -30,7 +30,8 @@ object VirtualPadMode {
     fun offered(context: Context) = TouchSettings.virtualPad(context) && GameScreen.follows(context)
 
     /** A game is on the screen: takes over what is chosen now. MainActivity turns the screen by the event. */
-    fun follow(context: Context) = turn(if (TouchSettings.uiMode(context) == UiMode.VIRTUAL_PAD) VirtualPadPrefs.load(context).orientation else null)
+    fun follow(context: Context, active: Boolean = TouchSettings.uiMode(context) == UiMode.VIRTUAL_PAD) =
+        turn(if (active && TouchSettings.virtualPad(context)) VirtualPadPrefs.load(context).orientation else null)
 
     fun end() { if (on) turn(null) }
 

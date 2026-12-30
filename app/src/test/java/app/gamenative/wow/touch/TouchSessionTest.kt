@@ -378,4 +378,194 @@ class TouchSessionTest {
         assertNull("a press flip is not logged", beaconChange(session, BeaconState(1 or (1 shl 22))))
         assertEquals("beacon gone", beaconChange(session, null))
     }
+
+    @Test
+    fun autoFoldUsesAsymmetricDebounceCooldownAndIgnoresQuickClose() {
+        val r = reducer().also {
+            it.onVirtualPadEnabled(true, ready = true, now = 0)
+            it.onFold(tabletop = false, halfOpened = false, now = 0)
+        }
+        // Brief half-open while closing the foldable does nothing.
+        assertFalse(r.onFold(tabletop = true, halfOpened = true, now = 1000).changed)
+        assertFalse(r.onFold(tabletop = false, halfOpened = false, now = 1600).changed)
+        assertFalse(r.tick(3000, null).changed)
+        assertEquals(SessionMode.TOUCH, r.mode)
+        assertFalse(r.virtualPad)
+
+        // Holding tabletop past FOLD_ENTER_DEBOUNCE_MS (800 ms) switches Auto to Virtual pad (PAD session).
+        assertFalse(r.onFold(tabletop = true, halfOpened = true, now = 4000).changed)
+        assertFalse(r.tick(4799, null).changed)
+        val on = r.tick(4800, null)
+        assertTrue(on.changed)
+        assertEquals(Control.SESSION_PAD, on.send)
+        assertEquals(SessionMode.PAD, r.mode)
+        assertTrue(r.virtualPad)
+
+        // Wobble right after entering is held by FOLD_COOLDOWN_MS (3000 ms from commit at 4800 -> 7800).
+        assertFalse(r.onFold(tabletop = false, halfOpened = false, now = 5000).changed)
+        assertFalse(r.tick(6500, null).changed)
+        assertFalse(r.tick(7799, null).changed)
+        val offAfterCooldown = r.tick(7800, null)
+        assertTrue(offAfterCooldown.changed)
+        assertEquals(Control.SESSION_TOUCH, offAfterCooldown.send)
+        assertEquals(SessionMode.TOUCH, r.mode)
+        assertFalse(r.virtualPad)
+
+        // After cooldown has passed, normal unfold uses FOLD_EXIT_DEBOUNCE_MS (1500 ms).
+        assertFalse(r.onFold(tabletop = true, halfOpened = true, now = 12000).changed)
+        assertTrue(r.tick(12800, null).changed)
+        assertTrue(r.virtualPad)
+
+        assertFalse(r.onFold(tabletop = false, halfOpened = false, now = 20000).changed)
+        assertFalse(r.tick(21499, null).changed)
+        val off = r.tick(21500, null)
+        assertTrue(off.changed)
+        assertEquals(Control.SESSION_TOUCH, off.send)
+        assertFalse(r.virtualPad)
+    }
+
+    @Test
+    fun verticalHalfOpenDoesNotEnterButStaysActiveOnceEntered() {
+        val r = reducer().also {
+            it.onVirtualPadEnabled(true, ready = true, now = 0)
+            it.onFold(tabletop = false, halfOpened = false, now = 0)
+        }
+        // Book grip (vertical half-open while landscape): tabletop=false, halfOpened=true -> never enters.
+        assertFalse(r.onFold(tabletop = false, halfOpened = true, now = 1000).changed)
+        assertFalse(r.tick(5000, null).changed)
+        assertFalse(r.virtualPad)
+
+        // Enter via horizontal tabletop.
+        assertFalse(r.onFold(tabletop = true, halfOpened = true, now = 6000).changed)
+        assertTrue(r.tick(6800, null).changed)
+        assertTrue(r.virtualPad)
+
+        // Rotating while still half-opened (tabletop=false, halfOpened=true) keeps Virtual pad active (no loop).
+        assertFalse(r.onFold(tabletop = false, halfOpened = true, now = 12000).changed)
+        assertFalse(r.tick(20000, null).changed)
+        assertTrue(r.virtualPad)
+    }
+
+    @Test
+    fun autoFoldRequiresReadyAndRespectsFishingMode() {
+        val r = reducer().also {
+            it.onVirtualPadEnabled(true, ready = false, now = 0)
+            it.onFold(tabletop = false, halfOpened = false, now = 0)
+        }
+        // Not ready (enabled mid-run): folding does not activate Auto virtual pad.
+        r.onFold(tabletop = true, halfOpened = true, now = 1000)
+        assertFalse(r.tick(3000, null).changed)
+        assertFalse(r.virtualPad)
+
+        // Ready, but Fishing mode is active: folding does not cancel fishing.
+        r.onFishing(true, 4000)
+        r.onVirtualPadEnabled(true, ready = true, now = 4000)
+        assertFalse(r.tick(6000, null).changed)
+        assertFalse(r.virtualPad)
+        assertEquals(SessionMode.TOUCH, r.mode)
+
+        // Exiting fishing while still folded lets Auto take over immediately.
+        val step = r.onFishing(false, 7000)
+        assertTrue(step.changed)
+        assertTrue(r.virtualPad)
+        assertEquals(SessionMode.PAD, r.mode)
+    }
+
+    @Test
+    fun targetChangeMidDebounceRestartsTimer() {
+        val r = reducer().also {
+            it.onVirtualPadEnabled(true, ready = true, now = 0)
+            it.onFold(tabletop = false, halfOpened = false, now = 0)
+        }
+        // Pad flap starts at t=1000 (target: PAD, virtualPad=false).
+        assertFalse(r.onPads(1, 1000).changed)
+        // At t=1400, pad drops back to 0 and tabletop fold starts (target: PAD, virtualPad=true).
+        assertFalse(r.onPads(0, 1400).changed)
+        assertFalse(r.onFold(tabletop = true, halfOpened = true, now = 1400).changed)
+        // Must NOT commit at t=1600 (old pad timer) or t=2199; waits full 800 ms from t=1400 -> t=2200.
+        assertFalse(r.tick(1600, null).changed)
+        assertFalse(r.tick(2199, null).changed)
+        assertTrue(r.tick(2200, null).changed)
+        assertTrue(r.virtualPad)
+    }
+
+    @Test
+    fun launchAlreadyHalfOpenedAppliesImmediately() {
+        val r = reducer().also { it.onVirtualPadEnabled(true, ready = true, now = 0) }
+        val step = r.onFold(tabletop = true, halfOpened = true, now = 10)
+        assertTrue(step.changed)
+        assertEquals(Control.SESSION_PAD, step.send)
+        assertEquals(SessionMode.PAD, r.mode)
+        assertTrue(r.virtualPad)
+    }
+
+    @Test
+    fun physicalControllerTakesOverFromAutoFoldWithoutReloadChord() {
+        val r = reducer().also {
+            it.onVirtualPadEnabled(true, ready = true, now = 0)
+            it.onFold(tabletop = true, halfOpened = true, now = 0)
+        }
+        assertEquals(SessionMode.PAD, r.mode)
+        assertTrue(r.virtualPad)
+
+        // Connecting a physical pad drops the virtual deck while keeping SessionMode.PAD (no addon chord).
+        assertFalse(r.onPads(1, 1000).changed)
+        val handoff = r.tick(1600, null)
+        assertTrue(handoff.changed)
+        assertNull(handoff.send)
+        assertEquals(SessionMode.PAD, r.mode)
+        assertFalse(r.virtualPad)
+
+        // Disconnecting the physical pad while still folded restores the virtual deck without resending SESSION_PAD.
+        assertFalse(r.onPads(0, 3000).changed)
+        val back = r.tick(3600, null)
+        assertTrue(back.changed)
+        assertNull(back.send)
+        assertEquals(SessionMode.PAD, r.mode)
+        assertTrue(r.virtualPad)
+    }
+
+    @Test
+    fun explicitModeAndVirtualPadToggleOverrideAutoFoldImmediately() {
+        val r = reducer().also {
+            it.onVirtualPadEnabled(true, ready = true, now = 0)
+            it.onFold(tabletop = true, halfOpened = true, now = 0)
+        }
+        assertTrue(r.virtualPad)
+
+        val touch = r.onUiMode(UiMode.TOUCH, 1000)
+        assertTrue(touch.changed)
+        assertEquals(Control.SESSION_TOUCH, touch.send)
+        assertFalse(r.virtualPad)
+
+        val auto = r.onUiMode(UiMode.AUTO, 2000)
+        assertTrue(auto.changed)
+        assertEquals(Control.SESSION_PAD, auto.send)
+        assertTrue(r.virtualPad)
+
+        val disabled = r.onVirtualPadEnabled(false, ready = true, now = 3000)
+        assertTrue(disabled.changed)
+        assertEquals(Control.SESSION_TOUCH, disabled.send)
+        assertFalse(r.virtualPad)
+    }
+
+    @Test
+    fun repeatedOnPadsRescanDoesNotBypassFoldDebounceOrCooldown() {
+        val r = reducer().also {
+            it.onVirtualPadEnabled(true, ready = true, now = 0)
+            it.onFold(tabletop = false, halfOpened = false, now = 0)
+        }
+        // Enter auto virtual pad at t=4800.
+        r.onFold(tabletop = true, halfOpened = true, now = 4000)
+        assertTrue(r.tick(4800, null).changed)
+        assertTrue(r.virtualPad)
+
+        // Unfold at t=5000 (held until cooldown ends at 7800), then an unrelated input rescan fires onPads(0) at t=5100.
+        r.onFold(tabletop = false, halfOpened = false, now = 5000)
+        assertFalse(r.onPads(0, 5100).changed)
+        assertFalse("rescan must not shrink delay to 600 ms", r.tick(5700, null).changed)
+        assertFalse("cooldown still holds until 7800", r.tick(7799, null).changed)
+        assertTrue(r.tick(7800, null).changed)
+        assertFalse(r.virtualPad)
+    }
 }

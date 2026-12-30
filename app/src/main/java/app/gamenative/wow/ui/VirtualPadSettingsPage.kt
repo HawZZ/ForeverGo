@@ -110,6 +110,14 @@ internal fun VirtualPadSettingsPage(onClose: () -> Unit) {
                     icon = FwIcons.Layout,
                 )
 
+                FwSwitchRow(
+                    title = stringResource(R.string.fw_vpad_auto_on_fold),
+                    checked = config.autoOnFold,
+                    onCheckedChange = { on -> update { copy(autoOnFold = on) } },
+                    subtitle = stringResource(R.string.fw_vpad_auto_on_fold_sub),
+                    icon = FwIcons.Auto,
+                )
+
                 FwSettingRow(
                     title = stringResource(R.string.fw_vpad_game_height),
                     modifier = Modifier.semantics(mergeDescendants = true) {},

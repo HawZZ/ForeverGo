@@ -836,4 +836,6 @@
     <string name="fw_crash_copy">コピー</string>
     <string name="fw_crash_copied">コピーしました</string>
     <string name="fw_crash_share">共有</string>
+    <string name="fw_vpad_auto_on_fold">半折りたたみ時に自動で切り替え</string>
+    <string name="fw_vpad_auto_on_fold_sub">自動モード中、フレックスまたはテーブルトップ姿勢に折りたたむと Virtual pad に切り替えます</string>
 </resources>

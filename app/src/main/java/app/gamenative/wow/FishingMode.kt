@@ -30,6 +30,9 @@ object FishingMode {
     // This game still has to turn upright by itself.
     @Volatile private var waits = false
 
+    /** The game is upright, or still waiting to turn upright in the world. */
+    val active get() = on || waits
+
     /** One switch was both modes once: its value counts until this one has its own. */
     fun wanted(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { it.getBoolean(KEY, it.getBoolean(FishingAddon.KEY, false)) }
 

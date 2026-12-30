@@ -839,4 +839,6 @@
     <string name="fw_crash_copy">Kopiuj</string>
     <string name="fw_crash_copied">Skopiowano</string>
     <string name="fw_crash_share">Udostępnij</string>
+    <string name="fw_vpad_auto_on_fold">Przełączaj automatycznie po częściowym zgięciu</string>
+    <string name="fw_vpad_auto_on_fold_sub">W trybie Auto przełącza na Virtual pad po zgięciu ekranu w tryb Flex lub stołowy</string>
 </resources>

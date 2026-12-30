@@ -839,4 +839,6 @@
     <string name="fw_crash_copy">Copia</string>
     <string name="fw_crash_copied">Copiato</string>
     <string name="fw_crash_share">Condividi</string>
+    <string name="fw_vpad_auto_on_fold">Passa automaticamente a mezza piega</string>
+    <string name="fw_vpad_auto_on_fold_sub">In modalità Auto, passa a Virtual pad quando piegato in modalità Flex o da tavolo</string>
 </resources>

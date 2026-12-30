@@ -254,7 +254,16 @@ local function modeAddon(mode) return mode == "touch" and "ForeverGo_Touch" or "
 local loadedAddon
 
 function ns.UpdateReload()
-	ns.reloadWanted = not not (ns.saveWanted or ns.styleWritten or ns.screenWanted or (loadedAddon ~= nil and modeAddon(kind) ~= loadedAddon))
+	local want = not not (ns.saveWanted or ns.styleWritten or ns.screenWanted or (loadedAddon ~= nil and modeAddon(kind) ~= loadedAddon))
+	if want and InCombatLockdown() then
+		ns.reloadWanted = false
+		ns.AfterCombat("reload", function()
+			ns.UpdateReload()
+			ns.Fire("FWT_RELOAD")
+		end)
+		return
+	end
+	ns.reloadWanted = want
 end
 
 function ns.SetSession(on, mode)
@@ -285,6 +294,12 @@ function ns.AfterCombat(key, fn)
 	if not waiting[key] then order[#order + 1] = key end
 	waiting[key] = fn
 end
+
+ns.Listen("PLAYER_REGEN_DISABLED", function()
+	if not ns.reloadWanted then return end
+	ns.UpdateReload()
+	ns.Fire("FWT_RELOAD")
+end)
 
 ns.Listen("PLAYER_REGEN_ENABLED", function()
 	local keys, jobs = order, waiting

@@ -840,4 +840,6 @@
     <string name="fw_crash_copy">Copiar</string>
     <string name="fw_crash_copied">Copiado</string>
     <string name="fw_crash_share">Compartir</string>
+    <string name="fw_vpad_auto_on_fold">Cambiar automáticamente al plegar a medias</string>
+    <string name="fw_vpad_auto_on_fold_sub">En modo Auto, cambia a Virtual pad cuando se pliega en postura Flex o de sobremesa</string>
 </resources>

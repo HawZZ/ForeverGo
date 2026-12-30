@@ -12,6 +12,7 @@ import app.gamenative.PrefManager
 import app.gamenative.ui.enums.Orientation
 import app.gamenative.ui.screen.wow.largestScreenSize
 import app.gamenative.wow.touch.BeaconState
+import app.gamenative.wow.touch.SessionMode
 import app.gamenative.wow.touch.TouchSession
 import app.gamenative.wow.touch.TouchSettings
 import app.gamenative.wow.touch.UiMode
@@ -176,5 +177,147 @@ class VirtualPadModeTest {
         } finally {
             TouchSession.detach()
         }
+    }
+
+    /** In Auto mode with Virtual pad enabled and ready, half-folding switches to the Virtual pad and unfolding gives back the full screen. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-port-xxhdpi")
+    fun autoSwitchesToVirtualPadWhenHalfFoldedAndRestoresWhenFlat() {
+        val xServer = mockk<XServer>(relaxed = true)
+        XServer::class.java.getField("screenInfo").apply { isAccessible = true }.set(xServer, ScreenInfo("1466x628"))
+        val handler = mockk<WinHandler>(relaxed = true)
+        every { xServer.winHandler } returns handler
+        val window = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val host = FrameLayout(window).also(window::setContentView)
+        val game = View(window).also { host.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        TouchSettings.setVirtualPad(context, true)
+        VirtualPadPrefs.save(context, VirtualPadConfig(autoOnFold = true))
+        choose(UiMode.AUTO)
+        ready(VirtualPadMode, true)
+        WowTouchLayer.attach(host, xServer, mockk<TouchpadView>(relaxed = true), {}, {}, {}, {}, game)
+        fun lay(ms: Long = 100) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        try {
+            TouchSession.onFold(tabletop = false, halfOpened = false)
+            lay()
+            assertEquals(host.height, game.height)
+            assertFalse(VirtualPadMode.on)
+            assertEquals(SessionMode.TOUCH, TouchSession.mode)
+
+            // Half-folding switches to Virtual pad after FOLD_ENTER_DEBOUNCE_MS + ticker period.
+            TouchSession.onFold(tabletop = true, halfOpened = true)
+            lay(1100)
+            assertTrue(TouchSession.virtualPad)
+            assertTrue(VirtualPadMode.on)
+            assertEquals(SessionMode.PAD, TouchSession.mode)
+            assertTrue("${game.height}", game.height > 0 && game.height < host.height)
+            verify { handler.setVirtualDeckActive(true) }
+
+            // Re-following orientation with TouchSession.virtualPad preserves Virtual pad while auto-active.
+            VirtualPadMode.follow(context, active = TouchSession.virtualPad)
+            assertTrue(VirtualPadMode.on)
+
+            // Wait past cooldown, then unfolding flat restores Touch mode and the full viewport after FOLD_EXIT_DEBOUNCE_MS.
+            lay(3100)
+            TouchSession.onFold(tabletop = false, halfOpened = false)
+            lay(1800)
+            assertFalse(TouchSession.virtualPad)
+            assertFalse(VirtualPadMode.on)
+            assertEquals(SessionMode.TOUCH, TouchSession.mode)
+            assertEquals(host.height, game.height)
+            verify { handler.setVirtualDeckActive(false) }
+        } finally {
+            TouchSession.detach()
+            VirtualPadPrefs.reset(context)
+        }
+    }
+
+    /** Folding while Fishing mode is active must not cancel fishing. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-port-xxhdpi")
+    fun autoFoldDoesNotCancelFishingMode() {
+        val xServer = mockk<XServer>(relaxed = true)
+        XServer::class.java.getField("screenInfo").apply { isAccessible = true }.set(xServer, ScreenInfo("1466x628"))
+        val handler = mockk<WinHandler>(relaxed = true)
+        every { xServer.winHandler } returns handler
+        val window = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val host = FrameLayout(window).also(window::setContentView)
+        val game = View(window).also { host.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        FishingMode.setWanted(context, true)
+        ready(FishingMode, true)
+        FishingMode.set(true)
+        TouchSettings.setVirtualPad(context, true)
+        VirtualPadPrefs.save(context, VirtualPadConfig(autoOnFold = true))
+        ready(VirtualPadMode, true)
+        choose(UiMode.AUTO)
+        WowTouchLayer.attach(host, xServer, mockk<TouchpadView>(relaxed = true), {}, {}, {}, {}, game)
+        fun lay(ms: Long = 100) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        try {
+            TouchSession.onFold(tabletop = false, halfOpened = false)
+            lay()
+            TouchSession.onFold(tabletop = true, halfOpened = true)
+            lay(1200)
+            assertTrue(FishingMode.on)
+            assertFalse(TouchSession.virtualPad)
+            assertFalse(VirtualPadMode.on)
+            assertEquals(SessionMode.TOUCH, TouchSession.mode)
+        } finally {
+            TouchSession.detach()
+            VirtualPadPrefs.reset(context)
+        }
+    }
+
+    /** autoOnFold is off by default so folding/closing to the cover screen never surprises the player; explicit Virtual pad still works. */
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-port-xxhdpi")
+    fun autoOnFoldSwitchIsOffByDefaultAndExplicitVirtualPadStillWorks() {
+        val xServer = mockk<XServer>(relaxed = true)
+        XServer::class.java.getField("screenInfo").apply { isAccessible = true }.set(xServer, ScreenInfo("1466x628"))
+        val handler = mockk<WinHandler>(relaxed = true)
+        every { xServer.winHandler } returns handler
+        val window = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val host = FrameLayout(window).also(window::setContentView)
+        val game = View(window).also { host.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        TouchSettings.setVirtualPad(context, true)
+        assertFalse(VirtualPadPrefs.load(context).autoOnFold)
+        ready(VirtualPadMode, true)
+        choose(UiMode.AUTO)
+        WowTouchLayer.attach(host, xServer, mockk<TouchpadView>(relaxed = true), {}, {}, {}, {}, game)
+        fun lay(ms: Long = 100) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        try {
+            TouchSession.onFold(tabletop = false, halfOpened = false)
+            lay()
+            TouchSession.onFold(tabletop = true, halfOpened = true)
+            lay(1200)
+            assertFalse(TouchSession.virtualPad)
+            assertFalse(VirtualPadMode.on)
+            assertEquals(SessionMode.TOUCH, TouchSession.mode)
+            assertEquals(host.height, game.height)
+
+            // Explicit Virtual pad still works even with autoOnFold off.
+            choose(UiMode.VIRTUAL_PAD)
+            TouchSession.refresh()
+            lay()
+            assertTrue(TouchSession.virtualPad)
+            assertTrue(VirtualPadMode.on)
+        } finally {
+            TouchSession.detach()
+            VirtualPadPrefs.reset(context)
+        }
+    }
+
+    /** In Auto mode, TouchSettingsLua.render writes session="pad" when GameScreen supplies a non-empty pad size. */
+    @Test
+    fun settingsLuaWritesPadSessionForAutoVirtualPadResize() {
+        TouchSettings.setVirtualPad(context, true)
+        choose(UiMode.AUTO)
+        ready(VirtualPadMode, true)
+        val screen = app.gamenative.wow.touch.TouchScreen(2184, 1968, 3f, 2.5f, 0f)
+        val padLua = app.gamenative.wow.touch.TouchSettingsLua.render(context, touch = true, screen = screen, pad = "2184x960")
+        assertTrue(padLua.contains("session = { v = \"pad\","))
+        assertTrue(padLua.contains("pad = { w = 2184, h = 960 },"))
+
+        val touchLua = app.gamenative.wow.touch.TouchSettingsLua.render(context, touch = true, screen = screen, pad = "")
+        assertTrue(touchLua.contains("session = { v = \"touch\","))
+        assertTrue(touchLua.contains("pad = {},"))
     }
 }

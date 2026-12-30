@@ -1,8 +1,15 @@
 package app.gamenative.wow.touch
 
+import android.graphics.Rect
+import android.view.OrientationEventListener
+import android.view.Surface
+import androidx.window.layout.FoldingFeature
 import com.winlator.inputcontrols.GamepadState
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,6 +20,120 @@ class VirtualPadTest {
         assertEquals(SessionMode.PAD, sessionMode(UiMode.VIRTUAL_PAD, handoff = false, pads = 0))
         assertEquals(SessionMode.PAD, sessionMode(UiMode.VIRTUAL_PAD, handoff = true, pads = 0))
         assertEquals(SessionMode.PAD, sessionMode(UiMode.VIRTUAL_PAD, handoff = true, pads = 1))
+    }
+
+    @Test
+    fun `auto virtual pad activates on half-opened fold only when enabled, ready, not fishing, and no physical pad takes over`() {
+        assertTrue(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
+        assertEquals(SessionMode.PAD, sessionMode(UiMode.AUTO, handoff = true, pads = 0, virtualPad = true))
+
+        // Disabled extra mode, not ready (enabled mid-run), flat screen, or fishing mode: never activates.
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = false, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = false, foldActive = true, fishing = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = false, fishing = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = true, handoff = true, pads = 0))
+
+        // Physical controller wins in Auto when hand-off is on (tabletop play with a real controller).
+        assertFalse(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 1))
+        // When physical hand-off is off, folding still activates Virtual pad.
+        assertTrue(virtualPadActive(UiMode.AUTO, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = false, pads = 1))
+
+        // Explicit modes ignore fold state.
+        assertFalse(virtualPadActive(UiMode.TOUCH, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.PAD, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
+        assertFalse(virtualPadActive(UiMode.DESKTOP, virtualPadEnabled = true, virtualPadReady = true, foldActive = true, fishing = false, handoff = true, pads = 0))
+        assertTrue(virtualPadActive(UiMode.VIRTUAL_PAD, virtualPadEnabled = true, virtualPadReady = false, foldActive = false, fishing = true, handoff = true, pads = 1))
+    }
+
+    @Test
+    fun `foldPosture distinguishes horizontal tabletop, vertical book grip vs upright clamshell and landscape-native pixel fold`() {
+        fun rect(l: Int, t: Int, r: Int, b: Int) = Rect().apply {
+            left = l
+            top = t
+            right = r
+            bottom = b
+        }
+        fun feature(state: FoldingFeature.State, orientation: FoldingFeature.Orientation, bounds: Rect = rect(0, 960, 2184, 1008)) =
+            mockk<FoldingFeature>().apply {
+                every { this@apply.state } returns state
+                every { this@apply.orientation } returns orientation
+                every { this@apply.bounds } returns bounds
+            }
+
+        assertTrue(isHingePhysicallyHorizontal(0, naturalHorizontal = true))
+        assertTrue(isHingePhysicallyHorizontal(180, naturalHorizontal = true))
+        assertFalse(isHingePhysicallyHorizontal(90, naturalHorizontal = true))
+        assertTrue(isHingePhysicallyHorizontal(90, naturalHorizontal = false))
+        assertTrue(isHingePhysicallyHorizontal(270, naturalHorizontal = false))
+        assertFalse(isHingePhysicallyHorizontal(0, naturalHorizontal = false))
+        assertFalse(isHingePhysicallyHorizontal(-1, naturalHorizontal = true))
+
+        // Galaxy Z Fold / Pixel 9 Pro Fold / OnePlus Open in landscape tabletop (Flex mode): horizontal crease works even flat on table (-1).
+        val zFoldTabletop = foldPosture(
+            listOf(feature(FoldingFeature.State.HALF_OPENED, FoldingFeature.Orientation.HORIZONTAL)),
+            displayRotation = Surface.ROTATION_90,
+            deviceOrientationDeg = OrientationEventListener.ORIENTATION_UNKNOWN,
+        )
+        assertTrue(zFoldTabletop.tabletop)
+        assertTrue(zFoldTabletop.halfOpened)
+        assertEquals(HingeBand(960, 1008), zFoldTabletop.horizontalHinge)
+
+        // Galaxy Z Flip / Razr in sensorLandscape (ROTATION_90, natural hinge is horizontal):
+        // Held sideways in landscape (90 deg): book grip -> does NOT enter tabletop.
+        val flipBookGrip = foldPosture(
+            listOf(feature(FoldingFeature.State.HALF_OPENED, FoldingFeature.Orientation.VERTICAL, rect(1300, 0, 1340, 1080))),
+            displayRotation = Surface.ROTATION_90,
+            deviceOrientationDeg = 90,
+        )
+        assertFalse(flipBookGrip.tabletop)
+        assertTrue(flipBookGrip.halfOpened)
+        assertNull(flipBookGrip.horizontalHinge)
+
+        // Galaxy Z Flip / Razr turned upright into clamshell tabletop (0 deg) while window is still locked to ROTATION_90: enters tabletop.
+        val flipClamshell = foldPosture(
+            listOf(feature(FoldingFeature.State.HALF_OPENED, FoldingFeature.Orientation.VERTICAL, rect(1300, 0, 1340, 1080))),
+            displayRotation = Surface.ROTATION_90,
+            deviceOrientationDeg = 0,
+        )
+        assertTrue(flipClamshell.tabletop)
+        assertTrue(flipClamshell.halfOpened)
+        assertNull(flipClamshell.horizontalHinge)
+
+        // Pixel Fold 1st gen (landscape-native, ROTATION_0 has a VERTICAL hinge):
+        // Held in normal landscape book grip (0 deg) -> must NOT enter tabletop!
+        val pixelFoldBookGrip = foldPosture(
+            listOf(feature(FoldingFeature.State.HALF_OPENED, FoldingFeature.Orientation.VERTICAL, rect(1080, 0, 1128, 1840))),
+            displayRotation = Surface.ROTATION_0,
+            deviceOrientationDeg = 0,
+        )
+        assertFalse(pixelFoldBookGrip.tabletop)
+        assertTrue(pixelFoldBookGrip.halfOpened)
+        assertNull(pixelFoldBookGrip.horizontalHinge)
+
+        // Pixel Fold 1st gen rotated 90 deg to tabletop (90 deg) while window is still locked to ROTATION_0 -> enters tabletop!
+        val pixelFoldTabletop = foldPosture(
+            listOf(feature(FoldingFeature.State.HALF_OPENED, FoldingFeature.Orientation.VERTICAL, rect(1080, 0, 1128, 1840))),
+            displayRotation = Surface.ROTATION_0,
+            deviceOrientationDeg = 90,
+        )
+        assertTrue(pixelFoldTabletop.tabletop)
+        assertTrue(pixelFoldTabletop.halfOpened)
+        assertNull(pixelFoldTabletop.horizontalHinge)
+
+        // Unfolded flat or closed (cover screen / non-foldable).
+        val flat = foldPosture(
+            listOf(feature(FoldingFeature.State.FLAT, FoldingFeature.Orientation.HORIZONTAL)),
+            displayRotation = Surface.ROTATION_90,
+            deviceOrientationDeg = 0,
+        )
+        assertFalse(flat.tabletop)
+        assertFalse(flat.halfOpened)
+        assertNull(flat.horizontalHinge)
+
+        val closed = foldPosture(emptyList(), displayRotation = Surface.ROTATION_0, deviceOrientationDeg = 0)
+        assertFalse(closed.tabletop)
+        assertFalse(closed.halfOpened)
+        assertNull(closed.horizontalHinge)
     }
 
     @Test

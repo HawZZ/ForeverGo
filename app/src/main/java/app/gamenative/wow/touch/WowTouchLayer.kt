@@ -280,9 +280,17 @@ object WowTouchLayer {
         private var virtualPadOn = false
         private var lastVpadConfig: VirtualPadConfig? = null
         private val handler = Handler(Looper.getMainLooper())
-        private val hingeTracker = VirtualPadHingeTracker(context) { hinge ->
-            layer.hinge = hinge
-            layer.requestLayout()
+        private val hingeTracker = VirtualPadHingeTracker(context) { posture ->
+            TouchSession.onFold(posture.tabletop, posture.halfOpened)
+            val nextHinge = posture.horizontalHinge
+            // In Auto mode, unfolding clears halfOpened before the exit debounce finishes; keep the last crease band
+            // until the virtual pad actually exits so GameScreen doesn't start a throwaway resize to the 48% default.
+            // Rotating while still half-opened updates immediately so the old crease coordinate never goes stale.
+            if (!posture.halfOpened && layer.virtualPadActive && TouchSettings.uiMode(context) == UiMode.AUTO) return@VirtualPadHingeTracker
+            if (layer.hinge != nextHinge) {
+                layer.hinge = nextHinge
+                if (layer.virtualPadActive) layer.requestLayout()
+            }
         }
         private val keyboard = KeyboardFollower(sink::showKeyboard, sink::hideKeyboard) { delay, task ->
             val run = Runnable(task)
@@ -304,6 +312,7 @@ object WowTouchLayer {
             keyboard.forceHide()
             handler.removeCallbacks(panPoll)
             hingeTracker.stop()
+            layer.hinge = null
             deck.releaseAll()
             if (virtualPadOn) {
                 virtualPadOn = false
@@ -333,30 +342,44 @@ object WowTouchLayer {
         }
 
         fun run() {
+            val vpadEnabled = TouchSettings.virtualPad(context)
+            val uiMode = TouchSettings.uiMode(context)
+            val needHinge = vpadEnabled && (uiMode == UiMode.VIRTUAL_PAD || VirtualPadPrefs.load(context).autoOnFold)
+            hingeTracker.setOrientationSensorAllowed(uiMode == UiMode.AUTO && VirtualPadPrefs.load(context).autoOnFold)
+            if (needHinge && !hingeTracker.running) {
+                hingeTracker.start()
+            } else if (!needHinge && hingeTracker.running) {
+                hingeTracker.stop()
+                layer.hinge = null
+                TouchSession.onFold(false)
+            }
+
             val (beacon, mode) = TouchSession.beacon to TouchSession.mode
-            val vpad = TouchSettings.uiMode(context) == UiMode.VIRTUAL_PAD
+            val vpad = TouchSession.virtualPad
             val vpadConfig = if (vpad) VirtualPadPrefs.load(context) else VirtualPadConfig()
             val configChanged = vpad && vpadConfig != lastVpadConfig
 
             if (vpad != virtualPadOn || configChanged) {
                 // First: the game's size and the screen's turn below depend on it.
-                VirtualPadMode.follow(context)
+                VirtualPadMode.follow(context, vpad)
                 virtualPadOn = vpad
                 lastVpadConfig = if (vpad) vpadConfig else null
                 layer.virtualPadActive = vpad
                 layer.vpadConfig = vpadConfig
+                layer.hinge = if (vpad) hingeTracker.lastHorizontalHinge else null
                 deck.config = vpadConfig
                 deck.visibility = if (vpad) View.VISIBLE else View.GONE
                 if (vpad) {
-                    hingeTracker.start()
                     xServer.winHandler?.setVirtualDeckActive(true)
                 } else {
-                    hingeTracker.stop()
-                    layer.hinge = null
                     deck.releaseAll()
                     xServer.winHandler?.setVirtualDeckActive(false)
                     layer.restoreGameViewport()
                 }
+                layer.requestLayout()
+            } else if (vpad && uiMode == UiMode.VIRTUAL_PAD && layer.hinge != hingeTracker.lastHorizontalHinge) {
+                // User switched to explicit Virtual pad during an Auto unfold delay: clear any frozen crease band.
+                layer.hinge = hingeTracker.lastHorizontalHinge
                 layer.requestLayout()
             }
             val config = context.resources.configuration

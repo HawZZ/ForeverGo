@@ -80,7 +80,7 @@ object TouchSettingsLua {
                 at = at, values = values, import = import, keys = keys.associateBy { it.id }, rects = lists,
                 cvarRestore = if (touch) TouchCVars.originals(TouchCVars.load(context)) else emptyMap(),
                 heartbeat = beat,
-                session = sessionMode(TouchSettings.uiMode(context), TouchSettings.bool(context, TouchOption.PAD_HANDOFF), pads),
+                session = sessionMode(TouchSettings.uiMode(context), TouchSettings.bool(context, TouchOption.PAD_HANDOFF), pads, virtualPad = pad.isNotEmpty()),
                 sessionAt = beat,
                 debug = DebugLog.isEnabled(context),
                 others = folds.map { OtherScreen(it, rectsOf(context, it)) } + upright,

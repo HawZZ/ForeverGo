@@ -787,4 +787,6 @@
     <string name="fw_crash_copy">Kopieren</string>
     <string name="fw_crash_copied">Kopiert</string>
     <string name="fw_crash_share">Teilen</string>
+    <string name="fw_vpad_auto_on_fold">Beim Halbklappen automatisch wechseln</string>
+    <string name="fw_vpad_auto_on_fold_sub">Wechselt im Modus Auto zum Virtual pad, wenn das Gerät im Flex- oder Tischmodus geklappt ist</string>
 </resources>

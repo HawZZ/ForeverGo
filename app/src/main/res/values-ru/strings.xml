@@ -711,4 +711,6 @@
     <string name="fw_crash_copy">Копировать</string>
     <string name="fw_crash_copied">Скопировано</string>
     <string name="fw_crash_share">Поделиться</string>
+    <string name="fw_vpad_auto_on_fold">Автопереключение при полусгибании</string>
+    <string name="fw_vpad_auto_on_fold_sub">В режиме Авто переключает на Virtual pad при сгибании экрана в режим Flex или настольный</string>
 </resources>
