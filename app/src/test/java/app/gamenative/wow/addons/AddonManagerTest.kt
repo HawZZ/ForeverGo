@@ -176,6 +176,22 @@ class AddonManagerTest {
     }
 
     @Test
+    fun anAddonMadeForForeverGoStaysApartFromItsNamesake() = runBlocking {
+        val file = mapOf(AddonFlavor.MAIN to file("f"))
+        cf.addons = listOf(
+            remote("curseforge", "1", "Bags", downloads = 900, latest = file),
+            remote("curseforge", "2", "Bags (ForeverGo)", downloads = 10, latest = file),
+        )
+        gh.addons = listOf(remote("github", "b", "Bags [Inventory]", latest = file), remote("github", "bf", "Bags [ForeverGo]", latest = file))
+
+        val results = manager().search("")
+
+        assertEquals(listOf("Bags", "Bags (ForeverGo)"), results.map { it.remote.name })
+        assertEquals(listOf(mapOf("curseforge" to "1", "github" to "b"), mapOf("curseforge" to "2", "github" to "bf")), results.map { it.sourceIds })
+        assertEquals(listOf(false, true), results.map { it.madeForForeverGo })
+    }
+
+    @Test
     fun classicOnlyAddonIsMarkedClassic() = runBlocking {
         cf.addons = listOf(remote("curseforge", "1", "OldThing", latest = mapOf(AddonFlavor.FALLBACK to file("c1"))))
         val listing = manager().search("old").single()

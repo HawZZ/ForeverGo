@@ -283,7 +283,7 @@ class AddonManager(
     }
 
     private fun merge(results: List<RemoteAddon>, records: List<InstalledAddon>): List<AddonListing> {
-        val groups = LinkedHashMap<String, MutableList<RemoteAddon>>()
+        val groups = LinkedHashMap<Pair<Boolean, String>, MutableList<RemoteAddon>>()
         results.forEach { groups.getOrPut(mergeKey(it)) { mutableListOf() } += it }
         return groups.values.map { group ->
             val primary = group.maxWith(compareBy<RemoteAddon>({ AddonFlavor.MAIN in it.latest }, { it.downloads }))
@@ -309,9 +309,10 @@ class AddonManager(
     /**
      * Listings of one addon on different sites carry different author names (an org on GitHub, a
      * person on CurseForge) and decorated titles ("BigWigs (Boss Timers & Tools)"), so they merge
-     * on the name alone, without any bracketed suffix.
+     * on the name alone, without any bracketed suffix. "Bags (ForeverGo)" is another addon than "Bags",
+     * so one made for ForeverGo merges only with others that are.
      */
-    private fun mergeKey(remote: RemoteAddon): String = nameKey(remote.name)
+    private fun mergeKey(remote: RemoteAddon) = isMadeForForeverGo(remote.name) to nameKey(remote.name)
 
     private fun bestFlavor(group: List<RemoteAddon>): AddonFlavor = when {
         group.any { AddonFlavor.MAIN in it.latest } -> AddonFlavor.MAIN
