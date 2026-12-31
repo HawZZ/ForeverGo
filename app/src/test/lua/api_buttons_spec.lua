@@ -329,9 +329,25 @@ ns.Fire("FWT_EDIT", true)
 assert(not bound() and not bytes())
 ns.Fire("FWT_EDIT", false)
 assert(bound())
+heard = {}
 bobber:SetSize(20, 20) ticks(0.2)
-assert(not bytes(), "too small for a finger")
+assert(not bytes() and not bound(), "too small for a finger")
+told("SetInteractKey waiting size")
+ticks(1)
+told()
+API.SetInteractKey("TestAddon", bobber, "[@target,noexists]")
+assert(not bytes() and not bound())
+told()
+bobber:Hide()
+told("SetInteractKey waiting hidden")
+bobber:Show()
+told("SetInteractKey waiting size")
+world.fight(true)
 bobber:SetSize(700, 700) ticks(0.2)
+told()
+world.fight(false)
+told("SetInteractKey active")
+ticks(0.2)
 b = bytes()
 assert(math.abs(share(9) - share(5)) * UIParent:GetWidth() <= ns.Dp(120), "the middle of a large one")
 bobber:SetSize(80, 80) ticks(0.2)
@@ -354,6 +370,24 @@ quest(false)
 world.channeling = false world.update()
 API.ClearInteractKey("Other")
 told("SetInteractKey active")
+
+-- A main button too small for a finger: an offer with Interact waits, one without it stands.
+API.SetMainAction("TestAddon", { { when = "[]", interact = true, icon = 1, caption = "Reel in" } })
+assert(main().type == "none" and bound())
+heard = {}
+local insets, wide = ns.Wheel.mainInsets, ns.Wheel.main:GetWidth()
+ns.Wheel.mainInsets = { left = wide / 2 - 5, right = wide / 2 - 5, top = 0, bottom = 0 }
+ticks(0.2)
+told("SetMainAction waiting size")
+assert(main().type == "macro" and share(5) * UIParent:GetWidth() < 1000, "the own button, and the key is for the addon's button again")
+API.SetMainAction("Other", { FREE })
+assert(main().spell == "Fishing")
+API.ClearMainAction("Other")
+ns.Wheel.mainInsets = insets
+ticks(0.2)
+told("SetMainAction active")
+assert(main().type == "none" and bound())
+API.SetMainAction("TestAddon", { { when = "[channeling:Fishing]", interact = true, icon = 1, caption = "Reel in" }, FREE })
 
 -- No on our page ends all of it, an offer without Interact stays, and a Yes counts from the next call.
 API.SetMainAction("Other", { FREE })
@@ -577,6 +611,44 @@ for _, forms in ipairs({ 0, 3 }) do
 	for i = 1, 4 do API.RemoveElement(i % 2 == 0 and "Other" or "TestAddon", "e" .. i) end
 	later()
 	assert(ns.UprightExtra() == extra and math.abs(ns.HudRects().party.b - low) < 0.01)
+end
+
+-- Two buttons high, 32 dp each, is more than a row: not there upright, as one that is too wide, and it takes no room from the next.
+local function tower(size)
+	local e = maker(2)
+	e.options.layout = function(frame)
+		local side = ns.Dp(size)
+		frame:SetSize(side, 2 * side + ns.Dp(4))
+		for i, b in ipairs(e.buttons) do
+			b:SetSize(side, side)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, (1 - i) * (side + ns.Dp(4)))
+		end
+	end
+	return e
+end
+boot()
+local high, beside, big = tower(32), maker(2), maker(1, nil, 50)
+API.AddElement("TestAddon", "high", high.options)
+API.AddElement("Other", "beside", beside.options)
+API.AddElement("Other", "big", big.options)
+assert(high.frame:IsVisible())
+turn(true)
+assert(not high.frame:IsVisible() and beside.frame:IsVisible())
+told("AddElement refused limit")
+assert(math.abs(world.rect(beside.frame) - ns.Dp(48)) < 1, "the next one is first in the row")
+l, t, r, bottom = world.rect(big.frame)
+assert(math.abs(bottom - t - ns.Dp(32)) < 0.1, "one larger button is made as small as it may be")
+turn(false)
+assert(high.frame:IsVisible())
+told("AddElement active")
+-- With small buttons of the player's a row is lower: 32 dp still fit into 28 and the gap, not into 26.
+for slot, fits in pairs({ [28] = true, [26] = false }) do
+	boot({ upright = true, char = { quick = { n = 0, slotless = 1, slot = slot }, buttonPlaces = 4, quickSeed = 1 } })
+	local one = maker(1)
+	API.AddElement("TestAddon", "one", one.options)
+	later()
+	assert(one.frame:IsVisible() == fits, "slot " .. slot)
 end
 
 -- The line over the cast bar.

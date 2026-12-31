@@ -34,13 +34,14 @@ function ns.AddonRows(room, used, count, pitch)
 	local at, row, extra, spots = 0, 0, 0, {}
 	for _, e in ipairs(list) do
 		if e.spec.upright == "row" and counts(e) and e.width then
-			local scale = math.max(math.min(1, room / e.width, (pitch - GAP) / e.height), e.least or 0)
+			local scale = math.max(math.min(1, room / e.width, (pitch - GAP) / e.height), e.exact or 0)
 			local width = e.width * scale
-			if at + width > room - (row == 0 and used or 0) and (extra == 0 or at > 0) then at, extra, row = 0, extra + 1, count + extra end
-			if width > room or extra > ROWS then
-				extra = math.min(extra, ROWS)
+			local wraps = at + width > room - (row == 0 and used or 0) and (extra == 0 or at > 0)
+			-- Wider than the screen, higher than a row (it would lie over the next one), or no row left for it.
+			if width > room + 0.01 or e.height * scale > pitch + 0.01 or wraps and extra == ROWS then
 				spots[e] = false
 			else
+				if wraps then at, extra, row = 0, extra + 1, count + extra end
 				spots[e] = { x = at, row = row, scale = scale }
 				at = at + width + GAP
 			end
@@ -130,8 +131,8 @@ local function arrange(e, place)
 		end
 		if child:IsObjectType("Button") then least = math.max(least, LEAST / ns.Unit(math.min(w, h))) end
 	end
-	-- In steps of Edit Mode's.
-	e.least = math.ceil(least * 20 - 0.01) / 20
+	-- As it is for upright, where nobody sizes it, and in steps of Edit Mode's.
+	e.exact, e.least = least, math.ceil(least * 20 - 0.01) / 20
 	e.def.minScale, e.def.maxScale = math.max(e.spec.minScale, e.least), math.max(e.spec.maxScale, e.least)
 end
 

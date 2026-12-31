@@ -94,6 +94,26 @@ local function rectOf(frame, main)
 	return left, bottom, right, high
 end
 
+-- Why a button that is there can't have the key: nobody can see it, or a finger can't mean it.
+local function lacks(claim)
+	if not visible(claim) then return "hidden" end
+	return not rectOf(claim.button) and "size" or nil
+end
+function Interact.MainSmall() return ns.VisibleRect(ns.Wheel.main) ~= nil and rectOf(ns.Wheel.main, true) == nil end
+
+-- An addon or the player can size them at any time, without an event.
+local function resized()
+	if InCombatLockdown() then return end
+
+	for who, claim in pairs(claims) do
+		if claim.lacks ~= lacks(claim) then
+			Interact.Sync()
+			break
+		end
+	end
+	ns.MainOffer.Look()
+end
+
 local placed = {}
 -- Whether what the app reads has to change.
 local function look()
@@ -126,6 +146,7 @@ local function tick(self, dt)
 	if looked < LOOK then return end
 
 	looked = 0
+	resized()
 	local changed = look()
 	if live and renewed >= RENEW then
 		renewed, renewals = 0, (renewals + 1) % 256
@@ -173,9 +194,9 @@ local function sync()
 	local best
 	for who, claim in pairs(claims) do
 		watch(claim.button)
-		claim.state0, claim.reason0 = claim.state, claim.reason
+		claim.state0, claim.reason0, claim.lacks = claim.state, claim.reason, lacks(claim)
 		if not Interact.Allowed(who) then claim.state, claim.reason = "waiting", "asked"
-		elseif not visible(claim) then claim.state, claim.reason = "waiting", "hidden"
+		elseif claim.lacks then claim.state, claim.reason = "waiting", claim.lacks
 		else
 			claim.state, claim.reason = "displaced", nil
 			if not best or claim.order > best.order then best = claim end

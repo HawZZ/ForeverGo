@@ -9,7 +9,7 @@ ns.MainOffer = Offer
 
 -- { who, list, key (one of them is Interact), state, reason }, in the order they came. standing: the one in the selector, installed: its list.
 local offers, standing, installed = {}, nil, nil
-local started, available = false, nil
+local started, available, small = false, nil, false
 
 function Offer.Available() return ns.Session() and ns.Wheel.Shown() and not ns.Grid.On() end
 
@@ -33,18 +33,20 @@ end
 
 local function sync()
 	available = Offer.Available()
+	small = available and Offer.AnyKey() and ns.InteractKey.MainSmall()
 	local top
 	for i = #offers, 1, -1 do
 		local offer = offers[i]
-		offer.asked = offer.key and not ns.InteractKey.Allowed(offer.who)
-		if available and not offer.asked and not top then top = offer end
+		local asked = offer.key and not ns.InteractKey.Allowed(offer.who)
+		offer.lacks = asked and "asked" or not available and "hidden" or offer.key and small and "size" or nil
+		if not offer.lacks and not top then top = offer end
 	end
 	if top ~= standing or top and top.list ~= installed then install(top) end
 
 	local told = {}
 	for i, offer in ipairs(offers) do
-		local state = offer == top and "active" or available and not offer.asked and "displaced" or "waiting"
-		local reason = state == "waiting" and (offer.asked and "asked" or "hidden") or nil
+		local reason = offer.lacks
+		local state = reason and "waiting" or offer == top and "active" or "displaced"
 		if state ~= offer.state or reason ~= offer.reason then told[#told + 1] = offer end
 		offer.state, offer.reason = state, reason
 	end
@@ -54,6 +56,10 @@ local function sync()
 		offer.quiet = nil
 		if not quiet then ns.AddonStatus(offer.who, WHAT, offer.state, offer.reason) end
 	end
+end
+-- From InteractKey.lua's look: the main button may be too small for Interact, or large enough again.
+function Offer.Look()
+	if started and available and Offer.AnyKey() and ns.InteractKey.MainSmall() ~= small then Offer.Sync() end
 end
 function Offer.Sync() if started then ns.AfterCombat("main-offer", sync) end end
 
