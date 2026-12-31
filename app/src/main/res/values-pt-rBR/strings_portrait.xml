@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_portrait_mode">Modo vertical</string>
+    <string name="fw_landscape_mode">Modo horizontal</string>
     <string name="fw_portrait_refused">Não foi possível colocar o jogo na vertical</string>
     <string name="fw_portrait_start">Iniciar o jogo no modo vertical</string>
 </resources>

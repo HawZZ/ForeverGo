@@ -374,7 +374,7 @@ for _, fight in ipairs({ false, true }) do
 end
 CHAT_FRAMES, ChatFrame1, ChatFrame3, GeneralDockManager = nil, nil, nil, nil
 
--- The gear's entry: there with the setting only, one tap asks the app, on both screens, and it shows whether the mode is on.
+-- The gear's entry: there with the setting only, one tap asks the app, on both screens, and name and icon are of the screen it leads to.
 local function rail() return world.named.ForeverywhereTouchRailPortrait end
 -- An entry this version does not have stays saved, and Portrait mode's old id is replaced once.
 local char = wheelChar()
@@ -384,6 +384,10 @@ for _, on in ipairs({ false, true }) do
 	if on then turn(true) end
 	world.click(world.named.ForeverywhereTouchMenu)
 	assert(ns.railOpen and rail():IsVisible(), "in the gear's list, upright " .. tostring(on))
+	local name, icon = on and "Landscape mode" or "Portrait mode", on and "turn_sideways" or "turn_upright"
+	assert(rail().text:GetText() == name and rail().icon:GetTexture() == [[Interface\AddOns\ForeverGo\Art\]] .. icon, "leads to " .. name)
+	assert(not rawget(rail(), "fwtSlot").selected:IsShown(), "no gold ring: it is no switch")
+	assert(io.open("app/src/main/assets/wow/addons/ForeverGo/Art/" .. icon .. ".tga")):close()
 	local taps = ns.BeaconPayload()[11]
 	world.click(rail())
 	assert(ns.BeaconPayload()[11] == taps + 1 and ns.Upright() == on, "the app turns the phone, not the addon")

@@ -186,7 +186,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
                 },
                 { onOpen(SettingsPage.PORTRAIT) },
                 tall,
-                icon = FwIcons.Phone,
+                icon = FwIcons.TurnUpright,
             )
 
             FwSwitchNavRow(

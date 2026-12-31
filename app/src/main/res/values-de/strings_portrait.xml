@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_portrait_mode">Hochformat</string>
+    <string name="fw_landscape_mode">Querformat</string>
     <string name="fw_portrait_refused">Das Spiel ließ sich nicht hochkant drehen</string>
     <string name="fw_portrait_start">Spiel im Hochformat starten</string>
 </resources>

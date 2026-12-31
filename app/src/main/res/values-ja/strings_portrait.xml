@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_portrait_mode">縦画面モード</string>
+    <string name="fw_landscape_mode">横画面モード</string>
     <string name="fw_portrait_refused">ゲームを縦向きにできませんでした</string>
     <string name="fw_portrait_start">縦画面モードでゲームを開始</string>
 </resources>

@@ -676,8 +676,10 @@ local CREST = [[Interface\AddOns\ForeverGo\Crest]]
 local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", icon = CREST, names = {} }
 -- The app's Quick Menu, over the game.
 local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "Quick Options", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
--- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too.
-local PORTRAIT = { id = "portrait", frame = "Portrait", name = "Portrait mode", icon = [[Interface\Icons\INV_Misc_StoneTablet_05]], names = {} }
+-- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too. One entry, named after the
+-- screen a tap leads to; the icons are the app's own pair (FwIcons.TurnUpright, TurnSideways).
+local PORTRAIT = { id = "portrait", frame = "Portrait", name = "Portrait mode", icon = [[Interface\AddOns\ForeverGo\Art\turn_upright]], glyph = 0.17, names = {} }
+local LANDSCAPE = { id = "portrait", name = "Landscape mode", icon = [[Interface\AddOns\ForeverGo\Art\turn_sideways]], glyph = PORTRAIT.glyph }
 local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, portrait = ns.app.portrait and PORTRAIT or nil }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
 local NO_BINDING = { forevergo = true, quickoptions = true, portrait = true, spellbook = true }
@@ -1052,8 +1054,9 @@ local function layoutRail()
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
 			if id == "portrait" then
-				railEntries[id].text:SetText(spec.name .. (ns.Upright() and ": on" or ""))
-				Slot.Selected(railEntries[id], ns.Upright())
+				local leads = ns.Upright() and LANDSCAPE or PORTRAIT
+				railEntries[id].text:SetText(leads.name)
+				paintIcon(railEntries[id].icon, leads)
 			end
 			shownIds[#shownIds + 1] = id
 		else
