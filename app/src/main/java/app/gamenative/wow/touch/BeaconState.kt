@@ -46,15 +46,14 @@ data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, va
 
 /**
  * The addon's message (Beacon.lua) on its line in the picture: 'G', version 3, four bytes of state (bit n in byte n / 8, lowest first,
- * bit 25 says that the interface is on screen), 11 bytes for [BeaconUi] and the tap counts, and [sums] of those 17: a window over part of the line changes them.
+ * bit 25 says that the interface is on screen), 11 bytes for [BeaconUi] and the tap count, and [sums] of those 17: a window over part of the line changes them.
  */
 object BeaconLine {
     const val FIRST = 2
     const val CELLS = 56
 
-    /** Bytes of [Message.ui] with the count of taps on the hub's Quick Options (BeaconReader), and on its Portrait mode. */
+    /** Bytes of [Message.ui] with the count of taps on the gear's Quick Options (BeaconReader). The one after it is always 0. */
     const val MENU_TAPS = 9
-    const val PORTRAIT_TAPS = 10
     private const val BYTES = CELLS * 3 / 8
     private const val MAGIC = 0x47
     private const val VERSION = 3

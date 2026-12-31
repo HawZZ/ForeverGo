@@ -137,7 +137,7 @@ object FwIcons {
     val Touch get() = Icons.Rounded.TouchApp
     val Tune get() = Icons.Rounded.Tune
 
-    /** A lying phone being turned upright, and an upright one laid down. The addon has the same two drawings (Art/turn_upright.tga, turn_sideways.tga). */
+    /** A lying phone being turned upright, and an upright one laid down. */
     val TurnUpright = lines("TurnUpright", "M4.5,3H10.5A2,2 0 0 1 12.5,5V19A2,2 0 0 1 10.5,21H4.5A2,2 0 0 1 2.5,19V5A2,2 0 0 1 4.5,3Z M6.2,17.5H8.8 M21.5,17V12A6,6 0 0 0 15.5,6 M18.2,3.3L15.5,6L18.2,8.7")
     val TurnSideways = lines("TurnSideways", "M21,19.5V13.5A2,2 0 0 0 19,11.5H5A2,2 0 0 0 3,13.5V19.5A2,2 0 0 0 5,21.5H19A2,2 0 0 0 21,19.5Z M6.5,17.8V15.2 M7,2.5H12A6,6 0 0 1 18,8.5 M20.7,5.8L18,8.5L15.3,5.8")
     val Vibration get() = Icons.Rounded.Vibration

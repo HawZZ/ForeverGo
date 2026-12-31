@@ -244,14 +244,12 @@ end
 -- Taps on the gear column's Quick Options since this UI load, 1 to 255 and round again; 0 is none yet. A count stays on screen until the
 -- next tap, so a skipped or torn frame loses none. The app opens its Quick Menu only when it sees the count go up by one.
 local menuTaps = 0
--- The same for its Portrait mode.
-local portraitTaps = 0
 -- Haptics.lua's strong one: flips, as the press bit does.
 local strongFlip = false
 
 -- The focused field (2) has priority over the wheel's Use hit area (4). 8: portrait mode's upright screen is up, 16: with the chat open.
 -- 32: strongFlip. 64 is never used again: released apps send a key of their own for it.
--- Movie is bit 0. Byte 10 is menuTaps, 11 portraitTaps.
+-- Movie is bit 0. Byte 10 is menuTaps. Byte 11 stays 0 and is never used again: Beta 6 turns the phone when it goes up.
 local function payload()
 	local rect = typing() and boxBytes(focused())
 	local flag = rect and 2 or 0
@@ -261,7 +259,7 @@ local function payload()
 	end
 	local bytes = { (movie() and 1 or 0) + flag + (ns.Upright() and 8 or 0) + (ns.ChatOpen and ns.ChatOpen() and 16 or 0) + (strongFlip and 32 or 0) }
 	for n = 1, 8 do bytes[n + 1] = rect and rect[n] or 0 end
-	bytes[10], bytes[11] = menuTaps, portraitTaps
+	bytes[10], bytes[11] = menuTaps, 0
 
 	return bytes
 end
@@ -335,11 +333,6 @@ end
 
 function ns.BeaconMenu()
 	menuTaps = menuTaps % 255 + 1
-	refresh()
-end
-
-function ns.BeaconPortrait()
-	portraitTaps = portraitTaps % 255 + 1
 	refresh()
 end
 
