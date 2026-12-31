@@ -158,13 +158,15 @@ end
 function paint()
 	local main = ns.Wheel.main
 	local quest = Context.QuestStep()
-	paintCaption(quest and quest.caption)
+	if not InCombatLockdown() then ns.Wheel.SetQuest(quest ~= nil) end
+	local offer = not quest and ns.MainOffer and ns.MainOffer.Shown()
+	paintCaption(quest and quest.caption or offer and offer.caption)
 	-- Picking a reward fires no event: look again until the pick is made or the frame closes.
 	if quest and quest.pick and not polling then
 		polling = true
 		C_Timer.After(0.5, poll)
 	end
-	local row = quest and { kind = "quest", icon = quest.icon } or Context.Resolve(Context.Read())
+	local row = quest and { kind = "quest", icon = quest.icon } or offer and { kind = "offer", icon = offer.icon } or Context.Resolve(Context.Read())
 	-- With Blizzard's interact behind the button, the app must not lay the Interact key over it (Beacon bit 19 is "interact").
 	if blizzard and row.kind == "interact" then row.kind = "blizzard" end
 	local ok, set = false, false
@@ -203,20 +205,20 @@ ns.Listen("QUEST_ACCEPTED", function(a, b) handled[b or a] = "accepted"; paintNe
 ns.Listen("QUEST_TURNED_IN", function(id) handled[id] = "turned"; paintNext() end)
 ns.Listen("FWT_SETTING", function(key) if key == "questSteps" then paint() end end)
 
--- The tap: the main button's macro is cleared for this click only (out of combat), so a step never also attacks or targets.
-local main, cleared, prior = ns.Wheel.main, false, nil
+-- The tap: Wheel's selector turns the button's own action off while there is a step, so a step never also attacks or targets. Looked at
+-- again at each press: what is open may have changed since the last paint.
+local main, stepping = ns.Wheel.main, false
 if main.HookScript then
-	main:HookScript("PreClick", function(self)
-		if InCombatLockdown() or not Context.QuestStep() then return end
+	main:HookScript("PreClick", function()
+		if InCombatLockdown() then return end
 
-		cleared, prior = true, self:GetAttribute("type")
-		self:SetAttribute("type", nil)
+		stepping = Context.QuestStep() ~= nil
+		ns.Wheel.SetQuest(stepping)
 	end)
-	main:HookScript("PostClick", function(self, mouse, down)
-		if not cleared then return end
+	main:HookScript("PostClick", function(_, mouse, down)
+		if not stepping then return end
 
-		cleared = false
-		if not InCombatLockdown() then self:SetAttribute("type", prior) end
+		stepping = false
 		if down or mouse ~= "LeftButton" then return end
 
 		local s = Context.QuestStep()
@@ -231,14 +233,12 @@ end
 
 -- Experimental (blizzInteract): the tap clicks Blizzard's gamepad Interact button (Blizzard_GamepadActionBars
 -- SetupNonBindableInteract: topBar.Right.ActionButton1, named ...TopBarActionButton5) from the main button's secure macro, so
--- its InteractUnit / AttackTarget run untainted. "*macrotext1" outranks the "macrotext" Wheel's ctx snippet writes, so Wheel.lua
--- stays as it is; the Context icon stays ours. A mouse or touch click acts only on release (SecureActionButton_OnClick), so
+-- its InteractUnit / AttackTarget run untainted. It takes the place of the wheel's own macros; the Context icon stays ours. A mouse or touch click acts only on release (SecureActionButton_OnClick), so
 -- press and release both go in that one macro: Blizzard's hold click handler reads it as a tap (its 0.5 s hold-to-loot is lost).
 local BLIZZARD_ADDON, BLIZZARD_BUTTON = "Blizzard_GamepadActionBars", "GamepadMainActionBarFramePageUnitTopCenteredAnchorTopBarActionButton5"
 Context.BLIZZARD_MACRO = ("/click %s LeftButton 1\n/click %s LeftButton 0"):format(BLIZZARD_BUTTON, BLIZZARD_BUTTON)
 
 local function applyBlizzard()
-	if not main.SetAttribute then return end
 	if InCombatLockdown() then return ns.AfterCombat("context:blizzard", applyBlizzard) end
 
 	local on = not not ns.Get("blizzInteract")
@@ -247,7 +247,7 @@ local function applyBlizzard()
 	local ready = on and _G[BLIZZARD_BUTTON] ~= nil
 	if on and not ready then ns.Print("Blizzard interact is not available on this client; the ForeverGo button stays as it is.") end
 	blizzard = ready
-	main:SetAttribute("*macrotext1", ready and Context.BLIZZARD_MACRO or nil)
+	ns.Wheel.SetOwn(ready and Context.BLIZZARD_MACRO or nil)
 	paint()
 end
 

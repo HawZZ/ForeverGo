@@ -61,7 +61,8 @@ local ns = {
 	Get = function(key) return settings[key] end,
 	AfterCombat = function(key, fn) if lockdown then deferred[key] = fn else fn() end end,
 	Print = function(msg) prints[#prints + 1] = msg end,
-	Wheel = { main = main },
+	-- What Wheel.lua's selector makes of it (offer_spec.lua has the real one).
+	Wheel = { main = main, SetQuest = function(on) assert(not lockdown) main.attrs.type = on and "none" or "macro" end, SetOwn = function(text) assert(not lockdown) main.own = text end },
 	Slot = {
 		Secret = function(v) return issecretvalue(v) end,
 		Flash = function(owner, on) flash.on, flash.calls, flash.owner = not not on, flash.calls + 1, owner end,
@@ -241,11 +242,10 @@ assert(step() == nil, "re-offered repeatable skipped for this NPC")
 quest.guid = "Creature-2"
 assert(step().value == 1, "a new NPC clears the handled list")
 
--- Detail -> Accept through the tap. The macro is off for both halves of the tap, the click happens once on release, and the
--- type comes back.
+-- Detail -> Accept through the tap. The macro is off for both halves of the tap, and the click happens once on release.
 only(QuestFrameDetailPanel)
 local seen = tap()
-assert(seen[1] == nil and seen[2] == nil and main.attrs.type == "macro", "macro cleared for the tap, restored after")
+assert(seen[1] == "none" and seen[2] == "none", "the button's own action is off for the tap")
 assert(QuestFrameAcceptButton.clicks == 1, "Accept clicked once")
 C.Paint()
 assert(C.Kind() == "quest" and icon.texture == "Interface\\GossipFrame\\AvailableQuestIcon" and main.caption.text == "Accept", "icon and caption show the step")
@@ -286,6 +286,8 @@ assert(seen[1] == "macro" and seen[2] == "macro", "the normal tap keeps its macr
 -- Combat: off. The type is never touched in lockdown, the icon falls back to the normal rows, the caption empties.
 quest.gossipAvailable = { { questID = 302 } }
 lockdown = true
+-- The selector does that by itself in a fight.
+main.attrs.type = "macro"
 assert(step() == nil, "no step in combat")
 local n = #quest.selected
 seen = tap()
@@ -305,18 +307,18 @@ QuestFrame.shown, GossipFrame.shown = false, false
 local BUTTON = "GamepadMainActionBarFramePageUnitTopCenteredAnchorTopBarActionButton5"
 local loads = 0
 C_AddOns = { IsAddOnLoaded = function() return _G[BUTTON] ~= nil end, LoadAddOn = function() loads = loads + 1 end }
-assert(main.attrs["*macrotext1"] == nil, "off by default: Wheel's macro")
+assert(main.own == nil, "off by default: Wheel's macro")
 
 -- The addon does not load or has no such button: refused with a chat line, the button keeps its macro.
 settings.blizzInteract = true
 local printed = #prints
 ns.Fire("FWT_SETTING", "blizzInteract")
-assert(loads == 1 and main.attrs["*macrotext1"] == nil and #prints == printed + 1, "missing button: refused")
+assert(loads == 1 and main.own == nil and #prints == printed + 1, "missing button: refused")
 
 -- Loaded: press and release of Blizzard's button in the macro that outranks Wheel's "macrotext".
 C_AddOns.LoadAddOn = function() loads = loads + 1; _G[BUTTON] = {} end
 ns.Fire("FWT_SETTING", "blizzInteract")
-assert(loads == 2 and main.attrs["*macrotext1"] == "/click " .. BUTTON .. " LeftButton 1\n/click " .. BUTTON .. " LeftButton 0", "macro set")
+assert(loads == 2 and main.own == "/click " .. BUTTON .. " LeftButton 1\n/click " .. BUTTON .. " LeftButton 0", "macro set")
 ns.Fire("FWT_SETTING", "blizzInteract")
 assert(loads == 2, "an already loaded addon is not loaded again")
 
@@ -330,9 +332,9 @@ assert(C.Kind() == "blizzard" and icon.texture == CURSOR .. "Interact", "interac
 lockdown = true
 settings.blizzInteract = false
 ns.Fire("FWT_SETTING", "blizzInteract")
-assert(main.attrs["*macrotext1"] ~= nil and deferred["context:blizzard"], "deferred in combat")
+assert(main.own ~= nil and deferred["context:blizzard"], "deferred in combat")
 lockdown = false
 deferred["context:blizzard"]()
-assert(main.attrs["*macrotext1"] == nil and C.Kind() == "interact", "off: Wheel's macro and the interact kind")
+assert(main.own == nil and C.Kind() == "interact", "off: Wheel's macro and the interact kind")
 
 print("context_spec: ok")

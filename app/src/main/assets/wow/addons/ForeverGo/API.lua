@@ -1,13 +1,14 @@
 local _, ns = ...
 if not ns.app then return end
 -- ForeverGoAPI: what other addons may ask of ForeverGo. This file has every public function and every check of what comes in; the work
--- is done where our own code does it (Windows.lua, Buttons.lua, Beacon.lua, Haptics.lua).
+-- is done where our own code does it (Windows.lua, Buttons.lua, Beacon.lua, Haptics.lua, Elements.lua, MainOffer.lua, InteractKey.lua).
 --   Wrong arguments: an error at the caller's line, and nothing has changed.
 --   Right ones at the wrong moment: false and "mode", "fight", "limit", "setting", "hidden" or "app" (this app can't do it).
 --   Another addon's code and frames are only touched in a pcall. When one fails, what its addon holds of the player's controls is given
 --   back first, then the error goes to the game's error handler.
 -- Until an addon calls something this is one table: no frame, event, timer or error handler. The app only ever hides its controls, shows
--- digits, offers a microphone or takes a finger for one on UI for these. Nothing here presses a key or sends text.
+-- digits, offers a microphone or takes a finger for one on UI for these. Nothing here presses a key or sends text, but one: a finger on a
+-- button the player allowed is the game's own Interact (SetInteractKey, SetMainAction).
 local API = { version = 1 }
 
 local WRONG = {}
@@ -81,14 +82,17 @@ local function mode() return MODES[ns.SessionKind()] end
 
 -- What needs the app, and its word for it in Settings.lua.
 local NEEDS = { HideControls = "controls", AddScrollArea = "areas", numbers = "digits", voice = "voice" }
-local function appHas(what) return ns.CanAsk() and ns.app.signal[NEEDS[what]] == true end
+local function appHas(what)
+	if what == "SetInteractKey" then return ns.CanKey() end
+	return ns.CanAsk() and ns.app.signal[NEEDS[what]] == true
+end
 
 -- PLAYER_REGEN_DISABLED comes before the lockdown: fighting is set by then, once somebody holds something.
 local fighting = false
 local function inFight() return fighting or InCombatLockdown() end
 
 -- Events ---------------------------------------------------------------------------------------------------------------------
-local callbacks = { SCREEN = {}, MODE = {}, TYPING = {}, STATUS = {} }
+local callbacks = { SCREEN = {}, MODE = {}, TYPING = {}, MAIN = {}, STATUS = {} }
 local dropAddon
 
 local function call(who, fn, ...)
@@ -110,14 +114,29 @@ local function tell(event, ...)
 	for _, entry in ipairs(list) do call(entry.who, entry.fn, ...) end
 end
 
--- Only to the addon it is about. state: "active", "waiting", "refused" or "revoked".
+-- Only to the addon it is about. state: "active", "waiting", "displaced", "refused" or "revoked".
 function ns.AddonStatus(who, what, state, reason, frame)
 	for _, entry in ipairs(callbacks.STATUS) do
 		if entry.who == who then return call(who, entry.fn, what, state, reason, frame) end
 	end
 end
 
+-- Whether the Spellwheel's big button is there to be offered something.
+local function mainThere() return ns.MainOffer ~= nil and not not ns.MainOffer.Available() end
+
 local watch = {
+	MAIN = function()
+		local last = mainThere()
+		local function check()
+			local on = mainThere()
+			if on == last then return end
+
+			last = on
+			tell("MAIN", on)
+		end
+		for _, event in ipairs({ "FWT_GRID", "FWT_SCREEN", "FWT_ENABLED", "FWT_SETTING" }) do ns.Listen(event, check) end
+		ns.Listen("FWT_LAYOUT", function(id) if id == "wheel" then check() end end)
+	end,
 	SCREEN = function() ns.Listen("FWT_SCREEN", function() tell("SCREEN") end) end,
 	-- FWT_ENABLED also comes when a master switch changes.
 	MODE = function()
@@ -141,7 +160,7 @@ local watch = {
 	end,
 }
 
-local function checkEvent(event) if not callbacks[event or ""] then wrong('event must be "SCREEN", "MODE", "TYPING" or "STATUS"') end end
+local function checkEvent(event) if not callbacks[event or ""] then wrong('event must be "SCREEN", "MODE", "TYPING", "MAIN" or "STATUS"') end end
 
 define("RegisterCallback", function(addon, event, fn)
 	local who = addonKey(addon)
@@ -151,13 +170,11 @@ define("RegisterCallback", function(addon, event, fn)
 		watch[event]()
 		watch[event] = nil
 	end
-	for _, entry in ipairs(callbacks[event]) do
-		if entry.who == who then
-			entry.fn = fn
-			return true
-		end
-	end
-	table.insert(callbacks[event], { who = who, fn = fn })
+	local mine
+	for _, entry in ipairs(callbacks[event]) do if entry.who == who then mine = entry end end
+	if mine then mine.fn = fn else table.insert(callbacks[event], { who = who, fn = fn }) end
+	-- How it is now, so nobody has to ask for it.
+	if event == "MAIN" then call(who, fn, mainThere()) end
 	return true
 end)
 
@@ -179,16 +196,17 @@ define("GetMode", mode)
 -- feature: a function's name, "numbers" or "voice". False for one this version does not know.
 define("Supports", function(feature)
 	if type(feature) ~= "string" then wrong("feature must be a string") end
-	if NEEDS[feature] then return appHas(feature) end
+	if NEEDS[feature] or feature == "SetInteractKey" then return appHas(feature) end
 
 	return type(API[feature]) == "function"
 end)
 
+-- portrait: the shape of the screen, whatever turned it.
 define("GetScreen", function()
 	local width, height = ns.Screen()
 	local dock = ns.Session() and ns.Dock and ns.Dock()
 	return {
-		width = width, height = height, portrait = ns.Upright(), dp = ns.Dp(1),
+		width = width, height = height, portrait = height > width, dp = ns.Dp(1),
 		left = ns.Cutout(), right = ns.Cutout(), top = ns.CutoutTop(),
 		area = dock and { left = dock.left, top = dock.top, right = dock.right, bottom = dock.bottom } or nil,
 	}
@@ -238,7 +256,7 @@ local function seen(frame)
 	local left, bottom, right, top = visibleRect(frame)
 	return left ~= nil and math.min(right - left, top - bottom) >= ns.Dp(MIN_DP) - 0.5
 end
-ns.FrameSeen = seen
+ns.FrameSeen, ns.VisibleRect = seen, visibleRect
 
 local function syncHides()
 	local stick, buttons = false, false
@@ -282,6 +300,10 @@ function dropAddon(who)
 	for frame, area in pairs(areas) do if area.who == who then lost[#lost + 1] = frame end end
 	for _, frame in ipairs(lost) do areas[frame] = nil end
 	if ns.QuietWindows then ns.QuietWindows(who, "error") end
+	if ns.MainOffer then
+		ns.InteractKey.Clear(who, "error")
+		ns.MainOffer.Clear(who, "error")
+	end
 	for _, frame in ipairs(lost) do ns.AddonStatus(who, "AddScrollArea", "revoked", "error", frame) end
 end
 
@@ -579,9 +601,7 @@ local GAP, SPAN, MOST, SECOND = 0.1, 1, 4, 0.09
 -- When the last MOST were, the newest last.
 local buzzes = {}
 
-define("Vibrate", function(addon, kind)
-	addonKey(addon)
-	if not KINDS[kind or ""] then wrong('kind must be "tap", "double" or "strong"') end
+local function vibrate(kind)
 	if not ns.Session() then return false, "mode" end
 	if inFight() then return false, "fight" end
 
@@ -593,6 +613,13 @@ define("Vibrate", function(addon, kind)
 	for n = 1, count do buzzes[#buzzes + 1] = now + (n - 1) * SECOND end
 	ns[KINDS[kind]]()
 	return true
+end
+
+define("Vibrate", function(addon, kind)
+	addonKey(addon)
+	if not KINDS[kind or ""] then wrong('kind must be "tap", "double" or "strong"') end
+
+	return vibrate(kind)
 end)
 
 -- Menu entry -----------------------------------------------------------------------------------------------------------------
@@ -657,6 +684,187 @@ end)
 define("RemoveMenuEntry", function(addon)
 	local who = addonKey(addon)
 	if placed[who] then queueEntry(who, false) else pending[who] = nil end
+	return true
+end)
+
+-- Buttons on the screen -----------------------------------------------------------------------------------------------------------
+local ID_MAX, MOST_ELEMENTS = 24, 4
+local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
+
+-- Macro conditions: one or more groups in brackets, nothing else. They go into a rule of the game's, never into code.
+local function conditions(text, what)
+	local rest = type(text) == "string" and text:gsub("%[[^%[%];%c]*%]", "") or "x"
+	if rest:find("%S") or not text:find("%[") then wrong('%s must be macro conditions in brackets, such as "[@target,noexists]"', what) end
+end
+
+-- "[combat] hide; show": each part is hide or show, with or without conditions.
+local function showRule(text, what)
+	for part in (text .. ";"):gmatch("([^;]*);") do
+		local groups, value = part:match("^%s*(.-)%s*(%a+)%s*$")
+		if value ~= "show" and value ~= "hide" then wrong('%s must be such as "[combat] hide; show"', what) end
+		if groups ~= "" then conditions(groups, what) end
+	end
+end
+
+-- word: "free", "castbar" or "row"; else { point, x, y } in dp.
+local function placeOf(value, what, words)
+	if type(value) == "string" and words[value] then return value end
+	if type(value) ~= "table" or not POINTS[value[1] or ""] or type(value[2]) ~= "number" or type(value[3]) ~= "number" then wrong("%s must be a word it knows or { point, x, y }", what) end
+
+	return { point = value[1], x = value[2], y = value[3] }
+end
+
+local function elementId(id)
+	if type(id) ~= "string" or #id > ID_MAX or not id:find("^[%w_]+$") then wrong("id must be a word of 1 to %d letters, digits or _", ID_MAX) end
+end
+
+local function scaleOf(value, what, default)
+	value = value or default
+	if not (value >= 0.3 and value <= 3) then wrong("%s must be 0.3 to 3", what) end
+
+	return value
+end
+
+define("AddElement", function(addon, id, options)
+	local who = addonKey(addon)
+	elementId(id)
+	fields(options, "options", { name = "string", place = "string table", upright = "string table", visible = "string", minScale = "number", maxScale = "number", turns = "boolean",
+		create = "function", layout = "function" })
+	local name, create, layout, visible = options.name or "", options.create, options.layout, options.visible or "show"
+	local _, letters = name:gsub("[^\128-\191]", "")
+	if letters < 1 or letters > NAME_MAX then wrong("options.name must have 1 to %d characters", NAME_MAX) end
+	if not (create and layout) then wrong("options needs create and layout") end
+
+	showRule(visible, "options.visible")
+	local spec = {
+		name = name, create = create, layout = layout, visible = visible, turns = options.turns,
+		place = placeOf(options.place or "free", "options.place", { free = true, castbar = true }), upright = placeOf(options.upright or "row", "options.upright", { row = true, castbar = true }),
+		minScale = scaleOf(options.minScale, "options.minScale", 0.6), maxScale = scaleOf(options.maxScale, "options.maxScale", 1.4),
+	}
+	if spec.minScale > spec.maxScale then wrong("options.minScale must not be over maxScale") end
+	if not (ns.Session() and ns.AddonElements) then return false, "mode" end
+
+	local has, count = ns.AddonElements.Has(who, id)
+	if has then wrong("this addon has an element %q already", id) end
+	if count >= MOST_ELEMENTS then return false, "limit" end
+
+	ns.AddonElements.Add(who, id, spec)
+	return true
+end)
+
+define("RemoveElement", function(addon, id)
+	local who = addonKey(addon)
+	elementId(id)
+	if ns.AddonElements then ns.AddonElements.Remove(who, id) end
+	return true
+end)
+
+local function element(frame)
+	widget(frame, "frame", "Frame")
+	if not (ns.AddonElements and ns.AddonElements.Is(frame)) then wrong("frame must be one that create was given") end
+end
+
+define("RequestLayout", function(frame)
+	element(frame)
+	ns.AddonElements.Request(frame)
+	return true
+end)
+
+define("SetElementShown", function(frame, shown)
+	element(frame)
+	if type(shown) ~= "boolean" then wrong("shown must be a boolean") end
+
+	ns.AddonElements.Switch(frame, shown)
+	return true
+end)
+
+-- Our look for a button. Its tap goes through the limit above.
+define("SkinButton", function(button)
+	theirs(button, "button", "Button")
+	if not (ns.Session() and ns.AddonElements) then return false, "mode" end
+	if InCombatLockdown() then return false, "fight" end
+
+	return ns.AddonElements.Skin(button, function() vibrate("tap") end)
+end)
+
+define("SetButtonActive", function(button, on)
+	widget(button, "button", "Button")
+	if not (ns.AddonElements and ns.AddonElements.Skinned(button)) then wrong("button must be one that SkinButton had") end
+
+	ns.Slot.Selected(button, on)
+	return true
+end)
+
+-- The main button and the Interact key ----------------------------------------------------------------------------------------------
+local ACTIONS, CAPTION_MAX = { "spell", "item", "macro", "interact", "none" }, 12
+
+local function action(entry, i)
+	local what = ("actions[%d]"):format(i)
+	fields(entry, what, { when = "string", spell = "string number", item = "string number", macro = "string", interact = "boolean", none = "boolean", icon = "string number", caption = "string" })
+	local when, icon, caption, item = entry.when, entry.icon, entry.caption or "", entry.item
+	conditions(when, what .. ".when")
+	local kind
+	for _, name in ipairs(ACTIONS) do
+		if entry[name] and entry[name] ~= "" then
+			if kind then wrong("%s has %s and %s, but may have only one", what, kind, name) end
+			kind = name
+		end
+	end
+	if not kind then wrong("%s needs spell, item, interact, none or macro", what) end
+	if not icon then wrong("%s.icon must be a texture path or a file id", what) end
+
+	local _, letters = caption:gsub("[^\128-\191]", "")
+	if letters > CAPTION_MAX then wrong("%s.caption must have at most %d characters", what, CAPTION_MAX) end
+
+	return {
+		when = when, icon = icon, caption = caption, type = kind == "interact" and "none" or kind, spell = entry.spell, macro = entry.macro,
+		item = type(item) == "number" and "item:" .. item or item, key = kind == "interact" and "1" or nil,
+	}
+end
+
+define("SetMainAction", function(addon, actions)
+	local who = addonKey(addon)
+	if type(actions) ~= "table" then wrong("actions must be a table") end
+	local count = 0
+	for _ in pairs(actions) do count = count + 1 end
+	if count < 1 or count > 4 or #actions ~= count then wrong("actions must be a list of 1 to 4") end
+
+	local list, key = {}, false
+	for i, entry in ipairs(actions) do
+		list[i] = action(entry, i)
+		key = key or list[i].key ~= nil
+	end
+	if not (ns.Session() and ns.MainOffer) then return false, "mode" end
+	if key and not appHas("SetInteractKey") then return false, "app" end
+	if key and ns.InteractKey.Refused(who) then return false, "setting" end
+
+	start()
+	ns.MainOffer.Set(who, list)
+	return true
+end)
+
+define("ClearMainAction", function(addon)
+	local who = addonKey(addon)
+	if ns.MainOffer then ns.MainOffer.Clear(who) end
+	return true
+end)
+
+define("SetInteractKey", function(addon, button, when)
+	local who = addonKey(addon)
+	theirs(button, "button", "Button")
+	conditions(when, "when")
+	if not (ns.Session() and ns.InteractKey) then return false, "mode" end
+	if not appHas("SetInteractKey") then return false, "app" end
+	if ns.InteractKey.Refused(who) then return false, "setting" end
+
+	start()
+	ns.InteractKey.Set(who, button, when)
+	return true
+end)
+
+define("ClearInteractKey", function(addon)
+	local who = addonKey(addon)
+	if ns.InteractKey then ns.InteractKey.Clear(who) end
 	return true
 end)
 

@@ -295,7 +295,7 @@ local function uprightRects(g)
 	local target = unit((UnitExists("pet") and pet or player.art).b + ns.Dp(U.gap))
 	local focus = unit(target.art.b + ns.Dp(TARGET_AURAS_DP))
 	local columnTop = UnitExists("focus") and focus.art.b + gap or focus.art.t
-	local low = g.h - ns.Dp(U.chat + ns.UprightExtra())
+	local low = g.h - ns.Dp(U.chat + ns.UprightExtra() + (ns.AddonLine and ns.AddonLine() or 0))
 	UP.debuffed = _G.DebuffFrame ~= nil and firstRow(_G.DebuffFrame) > 0
 	local questT = (UP.debuffed and debuff or buff).b + ns.Dp(U.gap)
 	-- Its rails reach past the box, more on the right.

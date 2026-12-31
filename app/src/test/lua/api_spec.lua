@@ -135,7 +135,7 @@ assert(API.version == 1 and handler == gameHandler and ns.Asks == nil and not Fo
 local before = #world.frames
 for _, name in ipairs({ "GetMode", "GetScreen" }) do API[name]() end
 assert(API.Supports("HideControls") and API.Supports("numbers") and API.Supports("voice") and API.Supports("AddScrollArea") and API.Supports("RegisterWindow"))
-assert(not API.Supports("SetInteractKey") and not API.Supports("AddElement") and not API.Supports("version"), "not in it")
+assert(not API.Supports("SetInteractKey") and not API.Supports("version"), "not in it: the app has the key switched off")
 assert(#world.frames == before and ns.Asks == nil and handler == gameHandler, "reading makes nothing")
 
 -- Facts

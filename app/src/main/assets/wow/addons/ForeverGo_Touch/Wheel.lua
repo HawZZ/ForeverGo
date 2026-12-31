@@ -137,7 +137,7 @@ local function hang(s, region, to, units, fixed) s.hung[#s.hung + 1] = { region 
 
 -- owner: our own frame. icon: its icon texture (nil creates one). The black masked backdrop is shown (the reserved-slot look)
 -- until Slot.Empty says otherwise.
-function Slot.Skin(owner, icon)
+function Slot.Skin(owner, icon, tap)
 	local had = rawget(owner, "fwtSlot")
 	if had then return had end
 
@@ -190,7 +190,7 @@ function Slot.Skin(owner, icon)
 	-- The tap is the click, not the touch-down: a swipe that pages the wheel or scrolls a list also lands on a slot, but it
 	-- never goes down and up on the same button. A face with no mouse of its own (Jump's mirror) never clicks.
 	-- Owners add their own PostClick with HookScript: a later SetScript would drop this one.
-	if owner.HasScript and owner:HasScript("PostClick") then owner:HookScript("PostClick", function() if ns.HapticTap then ns.HapticTap() end end) end
+	if owner.HasScript and owner:HasScript("PostClick") then owner:HookScript("PostClick", tap or function() if ns.HapticTap then ns.HapticTap() end end) end
 
 	return s
 end
@@ -817,9 +817,28 @@ wheel:SetAttribute("state-page", along > 0 and page % n + 1 or (page + n - 2) % 
 return false
 ]]
 
-local ctx = { [[local main = self:GetFrameRef("main")]] }
-for state, text in pairs(CTX_MACRO) do ctx[#ctx + 1] = ("if newstate == %q then main:SetAttribute(\"macrotext\", %q) end"):format(state, text) end
-Wheel.CTX_SNIPPET = table.concat(ctx, "\n")
+-- What the main button is: the player's own macro in a fight, else a quest step (Context.lua, which does it itself), then another addon's
+-- offer (MainOffer.lua), then the own macro. Only this writes its action, whatever changed: self is the header, `picked` the result.
+-- What an addon gave is read from attributes, never part of this text. Edit Mode has the type put away in "fwt-type" (TouchCore.lua).
+Wheel.SELECT_SNIPPET = [[
+local main, pick = self:GetFrameRef("main"), "own"
+if self:GetAttribute("state-fight") ~= "1" then pick = self:GetAttribute("state-quest") == "1" and "quest" or self:GetAttribute("state-offer") or "own" end
+local kind, text = "macro", self:GetAttribute("tap") or self:GetAttribute("tap-" .. (self:GetAttribute("state-ctx") or "none"))
+local spell, item
+if pick == "quest" then
+	kind, text = "none", nil
+elseif pick ~= "own" then
+	kind, text = self:GetAttribute("offer" .. pick .. "type"), self:GetAttribute("offer" .. pick .. "macro")
+	spell, item = self:GetAttribute("offer" .. pick .. "spell"), self:GetAttribute("offer" .. pick .. "item")
+end
+main:SetAttribute("macrotext", text)
+main:SetAttribute("spell", spell)
+main:SetAttribute("item", item)
+main:SetAttribute(main:GetAttribute("fwt-type") and "fwt-type" or "type", kind)
+local key = self:GetFrameRef("key")
+if key then key:SetAttribute("state-main", pick ~= "own" and pick ~= "quest" and self:GetAttribute("offer" .. pick .. "key") or "0") end
+if self:GetAttribute("picked") ~= pick then self:SetAttribute("picked", pick) end
+]]
 
 -- Frames, created at load (never in combat).
 local header = CreateFrame("Frame", "ForeverywhereTouchWheel", ns.Secure, "SecureHandlerStateTemplate")
@@ -889,8 +908,6 @@ end
 local main = CreateFrame("Button", "ForeverywhereTouchWheelMain", header, "SecureActionButtonTemplate")
 -- On release too (Slotless.Release): a camera swipe that starts on the big button must not attack.
 ns.Slotless.Release(main)
-main:SetAttribute("type", "macro")
-main:SetAttribute("macrotext", CTX_MACRO.none)
 main.icon = Slot.Skin(main).icon
 Wheel.main = main
 header:SetFrameRef("main", main)
@@ -1154,11 +1171,41 @@ local function paintShade() shade.tex:SetShown(not gridSpot("wheel") and not not
 
 header:SetAttribute("_onstate-page", Wheel.PAGE_SNIPPET)
 header:SetAttribute("_onstate-main", Wheel.PAGE_SNIPPET)
-header:SetAttribute("_onstate-ctx", Wheel.CTX_SNIPPET)
+for state, text in pairs(CTX_MACRO) do header:SetAttribute("tap-" .. state, text) end
+for _, state in ipairs({ "ctx", "fight", "quest", "offer", "select" }) do header:SetAttribute("_onstate-" .. state, Wheel.SELECT_SNIPPET) end
 header:SetAttribute("state-page", 1)
 header:SetAttribute("pages", GEO.pages)
 RegisterStateDriver(header, "main", MAIN_DRIVER)
 RegisterStateDriver(header, "ctx", CTX_DRIVER)
+RegisterStateDriver(header, "fight", "[combat] 1; 0")
+
+-- These four out of a fight.
+local function select() header:SetAttribute("state-select", 1) end
+
+-- text: a macro instead of the wheel's own, or nil.
+function Wheel.SetOwn(text)
+	header:SetAttribute("tap", text)
+	select()
+end
+
+function Wheel.SetQuest(on)
+	local want = on and "1" or "0"
+	if (header:GetAttribute("state-quest") or "0") ~= want then header:SetAttribute("state-quest", want) end
+end
+
+-- offers: { type, spell, item, macro, key } for the numbers `rule` gives, or nil for none. key "1": a tap on it is Interact.
+local OFFER = { "type", "spell", "item", "macro", "key" }
+function Wheel.SetOffer(offers, rule)
+	for i, offer in ipairs(offers or {}) do
+		for _, name in ipairs(OFFER) do header:SetAttribute("offer" .. i .. name, offer[name]) end
+	end
+	RegisterStateDriver(header, "offer", rule or "own")
+	select()
+end
+select()
+
+-- "own", "quest" or an offer's number. In a fight too.
+function Wheel.Picked() return header:GetAttribute("picked") or "own" end
 
 local function slotShown(i, geo) return i <= INNER_SLOTS and i <= geo.inner.n or i > INNER_SLOTS and i - INNER_SLOTS <= geo.outer.n end
 
@@ -1448,6 +1495,10 @@ ns.Listen("FWT_WORN", function() rewrite("worn") end)
 local restored
 
 header:HookScript("OnAttributeChanged", function(_, name, value)
+	if name == "picked" and ns.Context then
+		ns.Context.Paint()
+		return ns.Fire("FWT_PICKED")
+	end
 	if name == "own" then return showSet() end
 	if name == "lift" and value then
 		ns.Fire("FWT_LIFT", value)

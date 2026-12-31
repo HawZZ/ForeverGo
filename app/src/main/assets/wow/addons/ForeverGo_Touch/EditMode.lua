@@ -348,7 +348,7 @@ local function taken(frame)
 	local out = {}
 	local function add(l, t, r, b) if l then out[#out + 1] = { l, t, r, b } end end
 	for _, def in ipairs(ns.Elements()) do
-		if not def.blizz and def.frame ~= frame and def.frame:IsShown() then add(ns.Rect(def.id)) end
+		if not def.blizz and def.frame ~= frame and (def.frame:IsShown() or def.keeps and def.keeps()) then add(ns.Rect(def.id)) end
 	end
 	add(ns.Rect("stick"))
 	local wheel = ns.Place("wheel")
@@ -373,16 +373,36 @@ local function taken(frame)
 	return out
 end
 
+-- Where the character stands, and where loot opens: on the screen, and docked at the left (Windows.lua). BODY: shares of the screen's height,
+-- to each side of the middle and from the top.
+local BODY = { side = 0.2, top = 0.25, bottom = 0.85 }
+local function busy()
+	local W, H = ns.Screen()
+	local loot = ns.HudRects().loot
+	local out = { { W / 2 - BODY.side * H, BODY.top * H, W / 2 + BODY.side * H, BODY.bottom * H }, { loot.l, loot.t, loot.r, loot.b } }
+	if ns.LootRect and ns.LootRect() then out[3] = { ns.LootRect() } end
+
+	return out
+end
+
 -- The place nearest to l, t where a w x h frame of ours covers nothing, or that one when there is none. SEARCH: dp of a step. Saves nothing.
+-- calm: also off the character and the loot, if there is such a place.
 local SEARCH = 4
-function EM.Free(frame, l, t, w, h)
+function EM.Free(frame, l, t, w, h, calm)
 	local Grid = ns.Grid
 	local m, k = Grid.Here(SEARCH)
 	local function cells(x, y, r, b) return { c = (x / k - m.x) / m.cell, r = (y / k - m.y) / m.cell, w = (r - x) / k / m.cell, h = (b - y) / k / m.cell } end
 	local keep = {}
 	for i, box in ipairs(taken(frame)) do keep[i] = cells(unpack(box)) end
 	local want = cells(l, t, l + w, t + h)
-	local spot = Grid.Fits({}, want, m, nil, keep) and want or Grid.Nearest({}, want, m, nil, nil, keep) or want
+	local function find() return Grid.Fits({}, want, m, nil, keep) and want or Grid.Nearest({}, want, m, nil, nil, keep) end
+	local all, spot = #keep, nil
+	if calm then
+		for _, box in ipairs(busy()) do keep[#keep + 1] = cells(unpack(box)) end
+		spot = find()
+		for i = #keep, all + 1, -1 do keep[i] = nil end
+	end
+	spot = spot or find() or want
 
 	return (m.x + spot.c * m.cell) * k, (m.y + spot.r * m.cell) * k
 end

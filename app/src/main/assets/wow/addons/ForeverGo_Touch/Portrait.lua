@@ -43,9 +43,14 @@ local function rows()
 	local room = ns.Unit((ns.Screen())) - L.side - L.latch
 	local columns = math.max(1, math.floor(room / pitch))
 	local first = n > 0 and n * pitch + lead > room and 1 + own or 0
+	local count = math.max(1 + own, first + math.ceil(n / columns))
+	-- Other addons' buttons (Elements.lua): beside these at the left, else in rows over them.
+	local spots, more = {}, 0
+	if ns.AddonRows then spots, more = ns.AddonRows(room, lead + (first == 0 and n * pitch or 0), count, pitch) end
 
-	return { stance = stance, totems = totems, own = own, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1 + own, first + math.ceil(n / columns)) }
+	return { stance = stance, totems = totems, own = own, pitch = pitch, columns = columns, first = first, n = n, room = room, count = count + more, spots = spots }
 end
+function ns.AddonSpots() return rows().spots end
 
 -- What the rows after the first one add to the control zone's height, dp.
 function ns.UprightExtra()
@@ -180,7 +185,7 @@ local function record()
 		local held = not def.blizz and def.id ~= "quests" and not (grid and frame == Wheel.header)
 		if held then keep(frame, grid and frame.fgOnGrid and frame.fgRule or (frame == Wheel.header or def.id:find("^target:")) and off or nil, nil, def.inside ~= nil) end
 		-- Closer together upright.
-		for _, button in ipairs(def.inside and def.inside() or {}) do keep(button, nil, true) end
+		for _, button in ipairs(def.inside and def.inside() or {}) do keep(button, nil, true, def.sizes) end
 	end
 	swap:SetAttribute("n", n)
 end

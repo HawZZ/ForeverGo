@@ -183,31 +183,38 @@ local function lineCells(bits, up, ui)
 	return toCells(bytes), bytes
 end
 
--- What other addons ask for (API.lua, ns.Asks: 11 bytes, or nil), in 40 pixels right of the log: those and the sums of the message's own
--- four check bytes with them. A block of its own, so the message above is the same with every app. Painted only for an app that knows it
--- (Settings.lua `signal`), and there are no pixels before the first time.
-local ASKS_FIRST, ASKS_CELLS, ASKS = 378, 40, 11
-local showAsks
+-- Right of the log, for other addons, two blocks of their own, so the message above is the same with every app: what they ask for (API.lua,
+-- ns.Asks: 11 bytes in 40 pixels) and where a finger is Interact (InteractKey.lua: 14 in 48). Each has its bytes, or nothing, and the sums of the
+-- message's own four check bytes with them. Painted only for an app that knows the block (Settings.lua `signal`), and there are no pixels
+-- before the first time.
+local ASKS = { first = 378, cells = 40, size = 11 }
+local KEY = { first = 418, cells = 48, size = 14 }
 
-function ns.CanAsk()
+local function knows(block, name, value)
 	local signal = ns.app.signal
-	return type(signal) == "table" and signal.asks == 1 and GetPhysicalScreenSize() >= ASKS_FIRST + ASKS_CELLS
+	return type(signal) == "table" and signal[name] == value and GetPhysicalScreenSize() >= block.first + block.cells
 end
+function ns.CanAsk() return knows(ASKS, "asks", 1) end
+function ns.CanKey() return knows(KEY, "interact", true) end
 
-local function askCells(asks, message)
+local function blockCells(data, size, message)
 	local all, bytes = { message[18], message[19], message[20], message[21] }, {}
-	for n = 1, ASKS do all[4 + n], bytes[n] = asks[n], asks[n] end
-	bytes[ASKS + 1], bytes[ASKS + 2], bytes[ASKS + 3], bytes[ASKS + 4] = sums(all)
+	for n = 1, size do all[4 + n], bytes[n] = data[n], data[n] end
+	bytes[size + 1], bytes[size + 2], bytes[size + 3], bytes[size + 4] = sums(all)
 
 	return toCells(bytes)
 end
 
-local function paintAsks(message)
-	local asks = message and ns.Asks and ns.CanAsk() and ns.Asks(focused()) or nil
-	if not (asks or showAsks) then return end
+local function paintBlock(block, data, message)
+	if not (data or block.show) then return end
 
-	showAsks = showAsks or ns.LineCells(ASKS_FIRST, ASKS_CELLS)
-	showAsks(asks and askCells(asks, message))
+	block.show = block.show or ns.LineCells(block.first, block.cells)
+	block.show(data and blockCells(data, block.size, message))
+end
+
+local function paintBlocks(message)
+	paintBlock(ASKS, message and ns.Asks and ns.CanAsk() and ns.Asks(focused()) or nil, message)
+	paintBlock(KEY, message and ns.InteractKey and ns.CanKey() and ns.InteractKey.Bytes() or nil, message)
 end
 
 -- Shown and not asking "skip?": Escape opens that dialog, and while it is up a tap must reach its buttons.
@@ -268,7 +275,7 @@ local function paint()
 	local cells, bytes
 	if ns.Get("touch") and ns.Get("beacon") then cells, bytes = lineCells(encode(), shown, payload()) end
 	show(cells)
-	paintAsks(bytes)
+	paintBlocks(bytes)
 end
 
 -- Without a parent, so it runs while a movie hides UIParent, and only then: the Escape dialog can change a movie or cinematic.

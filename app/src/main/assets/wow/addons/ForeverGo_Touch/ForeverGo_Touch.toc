@@ -16,11 +16,14 @@ Totems.lua
 GridButtons.lua
 GridCopy.lua
 Portrait.lua
+MainOffer.lua
+InteractKey.lua
 GoActions.lua
 Actions.lua
 Spellbook.lua
 EditBar.lua
 EditMode.lua
+Elements.lua
 GridEdit.lua
 GridChoose.lua
 Windows.lua

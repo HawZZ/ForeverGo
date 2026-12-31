@@ -21,6 +21,8 @@ local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.
 local SHEET_ALPHA, DIM_ALPHA = 0.25, 0.45
 -- A loot list is short: scale it so one row is a touch-sized LOOT_ROW_DP tall instead of filling the sheet. The fallback is the stock row height.
 local LOOT_ROW_DP, LOOT_ROW_FALLBACK = 46, 41
+-- Of the height: its rows end over the move stick.
+local LOOT_END = 0.58
 -- dp. Keys that start within KEYS_NEAR_DP of a window's left edge are on it; KEYS_GAP_DP is the ring around them the app keeps for
 -- itself (TouchSpec.SHIELD_DP). Window scale stops where a frame unit gets smaller than UNIT_DP, so 10 unit text stays 5 dp.
 local KEYS_NEAR_DP, KEYS_GAP_DP, UNIT_DP = 44, 6, 0.5
@@ -409,6 +411,17 @@ local function isMap(name)
 		return talents and talents:IsShown()
 	end)
 	return ok and not not shown
+end
+
+-- Where the loot window opens when it is docked: a part of the screen that a first place keeps clear of (EditMode.lua).
+function ns.LootRect()
+	local entry = info.LootFrame
+	local w = entry and ns.WindowsOn() and size(entry.frame)
+	if not w then return end
+
+	local _, H = ns.Screen()
+	local left, top = sheetInsets()
+	return left, top, left + w * ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK), H * LOOT_END
 end
 
 local function dockPanel(name)
