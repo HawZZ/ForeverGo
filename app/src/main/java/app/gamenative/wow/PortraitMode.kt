@@ -13,7 +13,7 @@ import app.gamenative.wow.touch.UiMode
 
 /**
  * Portrait mode: the game upright. The setting makes room for that screen when the game starts ([GameScreen]); the Quick Menu's
- * tile and the gear menu's entry then turn the mode on and off while it runs. It is never saved: each game starts without it, or
+ * tile then turns the mode on and off while it runs. It is never saved: each game starts without it, or
  * with [startsGame] turns upright by itself once, in the world. Main thread, but for [ready].
  */
 object PortraitMode {

@@ -6,7 +6,7 @@ if not (ns and ns.app) then return end
 -- with no items is never new.
 local NEWS = {
 	{ version = "0.7.0", date = "2026-12-30", items = {
-		"Portrait mode: play upright with one hand. Turn it on in the app under Settings, Controls, Extra modes.",
+		"Portrait mode: play upright with one hand. Turn it on in the app under Settings, Controls, Extra modes, then tap it in the quick menu.",
 		"Virtual pad: the game above, an on-screen controller below. Turn it on in the same place.",
 		"Move the Quest box in Edit Mode, like the other boxes.",
 		"Party, raid and quests can have a box each: turn off Group party, raid and quests in one box on the Windows/HUD page.",

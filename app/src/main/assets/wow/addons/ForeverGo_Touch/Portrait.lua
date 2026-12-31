@@ -8,7 +8,7 @@ if not (ns and ns.app and ns.app.portrait) then return end
 -- it. The way back is the normal one, a new layout from the saved places. A fight locks the buttons, so for that the places of the other
 -- screen are written down when it is left, and a restricted snippet puts them back at once. Going upright in a fight, the buttons only
 -- keep their size and take their upright places after it. The game's own frames and the Quest box (Hud.lua) follow after the fight too.
-ns.UPRIGHT_FIRST = "Leave Portrait mode first."
+ns.UPRIGHT_FIRST = "Tap Landscape mode in the app's quick menu first."
 
 local function log(text) if ns.debugOn then ns.Debug("portrait", text) end end
 -- For what is not possible upright: says so, and returns it as a refusal.

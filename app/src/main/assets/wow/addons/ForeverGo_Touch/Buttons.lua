@@ -664,7 +664,7 @@ api.bags = bags
 --   Game Menu: ForeverGoGameMenu (below).
 --   Spellbook: no secure action; PostClick opens our touch spellbook (ns.Book, Spellbook.lua). Blizzard's stays on its key.
 --   ForeverGo (the crest): no secure action; PostClick opens the settings hub (ns.Hub.Open, its last page).
---   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu). Portrait mode: the same (ns.BeaconPortrait).
+--   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu).
 local EXTRAS = {
 	collections = { id = "collections", frame = "Collections", name = "Collections", icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
 	shop = { id = "shop", frame = "Shop", name = "Shop", icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
@@ -676,13 +676,9 @@ local CREST = [[Interface\AddOns\ForeverGo\Crest]]
 local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", icon = CREST, names = {} }
 -- The app's Quick Menu, over the game.
 local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "Quick Options", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
--- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too. One entry, named after the
--- screen a tap leads to; the icons are the app's own pair (FwIcons.TurnUpright, TurnSideways).
-local PORTRAIT = { id = "portrait", frame = "Portrait", name = "Portrait mode", icon = [[Interface\AddOns\ForeverGo\Art\turn_upright]], glyph = 0.17, names = {} }
-local LANDSCAPE = { id = "portrait", name = "Landscape mode", icon = [[Interface\AddOns\ForeverGo\Art\turn_sideways]], glyph = PORTRAIT.glyph }
-local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, portrait = ns.app.portrait and PORTRAIT or nil }
+local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
-local NO_BINDING = { forevergo = true, quickoptions = true, portrait = true, spellbook = true }
+local NO_BINDING = { forevergo = true, quickoptions = true, spellbook = true }
 for i = 1, #PANELS do specs[PANELS[i].id] = PANELS[i] end
 local LABELS = { map = "World Map", lfg = "Group Finder" }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
@@ -693,7 +689,6 @@ local RAIL = {
 	scrim = 0.45, fade = 0.73, strata = "DIALOG", level = 20,
 }
 local RAIL_IDS = { "gamemenu", "forevergo", "quickoptions", "character", "spellbook", "professions", "talents", "map", "quest", "achievements", "social", "lfg", "guide", "collections", "shop" }
-if ns.app.portrait then table.insert(RAIL_IDS, 4, "portrait") end
 local HIDE_SNIPPET = "control:Hide()"
 local ENTRY_LEVEL = RAIL.level + 5
 
@@ -703,12 +698,8 @@ local ENTRY_LEVEL = RAIL.level + 5
 -- (a later version's) stands right after the entry it follows by default.
 local function indexOf(list, id) for i = 1, #list do if list[i] == id then return i end end end
 
--- For one release: Portrait mode's entry was saved as "fishing" up to Beta 6.
-local function renameOld(saved) for i, id in ipairs(saved) do if id == "fishing" then saved[i] = "portrait" end end end
-
 local function railOrder()
 	local saved = ns.char and ns.char.menuOrder
-	if type(saved) == "table" then renameOld(saved) end
 	local order = {}
 	for _, id in ipairs(type(saved) == "table" and saved or {}) do
 		if specs[id] and not indexOf(order, id) then order[#order + 1] = id end
@@ -1030,7 +1021,6 @@ local function makeEntry(spec)
 		mirror(false)
 		if spec.id == "forevergo" and ns.Hub then ns.Hub.Open() end
 		if spec.id == "quickoptions" then ns.BeaconMenu() end
-		if spec.id == "portrait" then ns.BeaconPortrait() end
 		if spec.id == "spellbook" and ns.Book then ns.Book.Open() end
 	end)
 
@@ -1053,11 +1043,6 @@ local function layoutRail()
 			railEntries[id] = railEntries[id] or makeEntry(spec)
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
-			if id == "portrait" then
-				local leads = ns.Upright() and LANDSCAPE or PORTRAIT
-				railEntries[id].text:SetText(leads.name)
-				paintIcon(railEntries[id].icon, leads)
-			end
 			shownIds[#shownIds + 1] = id
 		else
 			if railEntries[id] then railEntries[id]:Hide() end

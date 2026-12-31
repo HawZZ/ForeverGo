@@ -374,32 +374,24 @@ for _, fight in ipairs({ false, true }) do
 end
 CHAT_FRAMES, ChatFrame1, ChatFrame3, GeneralDockManager = nil, nil, nil, nil
 
--- The gear's entry: there with the setting only, one tap asks the app, on both screens, and name and icon are of the screen it leads to.
-local function rail() return world.named.ForeverywhereTouchRailPortrait end
--- An entry this version does not have stays saved, and Portrait mode's old id is replaced once.
-local char = wheelChar()
-char.menuOrder = { "bags", "map", "fishing", "quest" }
-boot(char, true)
-for _, on in ipairs({ false, true }) do
-	if on then turn(true) end
-	world.click(world.named.ForeverywhereTouchMenu)
-	assert(ns.railOpen and rail():IsVisible(), "in the gear's list, upright " .. tostring(on))
-	local name, icon = on and "Landscape mode" or "Portrait mode", on and "turn_sideways" or "turn_upright"
-	assert(rail().text:GetText() == name and rail().icon:GetTexture() == [[Interface\AddOns\ForeverGo\Art\]] .. icon, "leads to " .. name)
-	assert(not rawget(rail(), "fwtSlot").selected:IsShown(), "no gold ring: it is no switch")
-	assert(io.open("app/src/main/assets/wow/addons/ForeverGo/Art/" .. icon .. ".tga")):close()
-	local taps = ns.BeaconPayload()[11]
-	world.click(rail())
-	assert(ns.BeaconPayload()[11] == taps + 1 and ns.Upright() == on, "the app turns the phone, not the addon")
-	if ns.railOpen then world.click(world.named.ForeverywhereTouchMenu) end
+-- The gear's menu has no entry for it, also upright: the Quick Menu turns the phone back, so Quick Options is always there. A saved order
+-- with the entry of an earlier version (Beta 6: "fishing") keeps every other place.
+for _, old in ipairs({ "fishing", "portrait" }) do
+	local char = wheelChar()
+	char.menuOrder = { "bags", "map", old, "quest", "quickoptions" }
+	boot(char, true)
+	for _, on in ipairs({ false, true }) do
+		if on then turn(true) end
+		world.click(world.named.ForeverywhereTouchMenu)
+		assert(ns.railOpen and not world.named.ForeverywhereTouchRailPortrait, "no entry, upright " .. tostring(on))
+		local function top(name) return select(2, world.rect(world.named["ForeverywhereTouchRail" .. name])) end
+		assert(top("Map") < top("Quest") and top("Quest") < top("QuickOptions"), old .. ": the others keep their places")
+		local taps = ns.BeaconPayload()
+		world.click(world.named.ForeverywhereTouchRailQuickOptions)
+		assert(ns.BeaconPayload()[10] == taps[10] + 1 and ns.BeaconPayload()[11] == 0, "Quick Options asks the app, and the reserved byte stays 0")
+		if ns.railOpen then world.click(world.named.ForeverywhereTouchMenu) end
+	end
 end
-assert(text(ns.char.menuOrder) == "{1=bags,2=map,3=portrait,4=quest}", "a saved order stays")
-local function top(name) return select(2, world.rect(world.named["ForeverywhereTouchRail" .. name])) end
-assert(top("Map") < top("Portrait") and top("Portrait") < top("Quest"), "at the place it was dragged to")
-turn(false)
-boot(wheelChar(), nil)
-world.click(world.named.ForeverywhereTouchMenu)
-assert(ns.railOpen and not rail(), "no entry without the setting")
 
 -- With the Virtual pad's setting the app presses once more when the picture lacks rows (TouchScreenKeyTest: its SCREEN key, not UPRIGHT_ON). A fight
 -- may have begun by then: the size comes back, and no button changes its size or place.
