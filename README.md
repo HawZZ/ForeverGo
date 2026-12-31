@@ -10,7 +10,7 @@
 
 <img src=".github/readme/home.jpg" alt="ForeverGo in Silverpine Forest: unit frames, quests, minimap, move stick and spell wheel" width="900">
 
-[Website](https://racha.github.io/ForeverGo) · [Test your device](https://racha.github.io/ForeverGo/testing.html) · [Download](https://github.com/racha/ForeverGo/releases/latest) · [License: GPL-3.0](LICENSE)
+[Website](https://forevergo.app) · [Test your device](https://forevergo.app/testing.html) · [Download](https://github.com/racha/ForeverGo/releases/latest) · [License: GPL-3.0](LICENSE)
 
 </div>
 
@@ -48,7 +48,7 @@ Everything else is in the [release notes](https://github.com/racha/ForeverGo/rel
 > [!IMPORTANT]
 > ForeverGo is signed with a new key. An older build such as WoW Foreverywhere may have a different signature. If Android refuses an update, back up your settings and game data and ask in Discord before removing anything. Device testers can build ForeverGo Dev alongside the play app.
 
-Setup guide: [racha.github.io/ForeverGo](https://racha.github.io/ForeverGo).
+Setup guide: [forevergo.app](https://forevergo.app).
 
 ### Check where a download came from
 
@@ -64,7 +64,7 @@ The check does not prove that the code is safe. Some parts, such as Proton and t
 
 ## Help test a device
 
-[Phone checklist and report template](CONTRIBUTING.md) · [Website guide](https://racha.github.io/ForeverGo/testing.html) · [AI agent guide](https://racha.github.io/ForeverGo/agent.html) · [Brief for ChatGPT, Codex or Claude Code](https://raw.githubusercontent.com/racha/ForeverGo/main/DEVICE-AGENT.md)
+[Phone checklist and report template](CONTRIBUTING.md) · [Website guide](https://forevergo.app/testing.html) · [AI agent guide](https://forevergo.app/agent.html) · [Brief for ChatGPT, Codex or Claude Code](https://raw.githubusercontent.com/racha/ForeverGo/main/DEVICE-AGENT.md)
 
 Help us get ForeverGo running on more Android phones and tablets. Tell us where the game stops or which settings got you into the world. Already playing? [Compare two graphics drivers](CONTRIBUTING.md#compare-graphics-drivers) on the same route and share your FPS, heat and any glitches in [Discord](https://discord.gg/CZVhmYg8qa). You can do it all on your phone.
 
@@ -157,7 +157,7 @@ Read the [Mali guide](MALI.md) first.
 
 ### Reported on similar apps
 
-These reports come from the two apps ForeverGo is based on, not from ForeverGo itself. [See them on the devices page](https://racha.github.io/ForeverGo/devices.html#similar-apps).
+These reports come from the two apps ForeverGo is based on, not from ForeverGo itself. [See them on the devices page](https://forevergo.app/devices.html#similar-apps).
 
 ### Phone not listed?
 

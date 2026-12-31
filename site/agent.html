@@ -80,7 +80,7 @@
 			<section id="prompt-section" class="panel">
 				<h2>The prompt</h2>
 				<p>Paste this into your agent. It points to one Markdown file with the whole procedure.</p>
-				<textarea id="prompt" aria-label="Prompt for an AI agent" rows="14" readonly>Help me test and tune ForeverGo on my Android phone. First read this whole guide and follow it: https://raw.githubusercontent.com/racha/ForeverGo/main/DEVICE-AGENT.md
+				<textarea id="prompt" translate="no" aria-label="Prompt for an AI agent" rows="14" readonly>Help me test and tune ForeverGo on my Android phone. First read this whole guide and follow it: https://raw.githubusercontent.com/racha/ForeverGo/main/DEVICE-AGENT.md
 
 What I want: set up ADB with me, read my phone's facts, check that the game gets into the world, then try drivers and graphics settings one change at a time and measure each against a baseline. Finish with a results draft I can read and post myself. If the result would help other phones with my GPU, prepare a patch and a pull request text on this computer, and stop there.
 
@@ -89,7 +89,7 @@ Rules from the guide that you must keep: never change, patch, hook or read the m
 Ask me before the first ADB command, before changing a setting, before adding a driver or installing anything, and before anything leaves this computer.</textarea>
 				<div class="copy-row">
 					<button type="button" class="btn" data-copy="prompt" hidden>Copy prompt</button>
-					<span role="status"></span>
+					<span role="status" data-copied="Copied to clipboard." data-selected="Text selected. Use Copy on your device."></span>
 				</div>
 				<p>If your agent can’t open links, open the <a href="https://raw.githubusercontent.com/racha/ForeverGo/main/DEVICE-AGENT.md">guide file</a> and paste its text after the prompt.</p>
 			</section>
