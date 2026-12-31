@@ -341,28 +341,37 @@ function EM.MoveTo(id, l, t)
 end
 
 -- A first place ----------------------------------------------------------------------------------------------------------------
--- What it stays off: { l, t, r, b }, UIParent units. The other layout's buttons count too, so that a switch between wheel and grid puts
--- nothing under it.
+-- What it stays off: { l, t, r, b }, UIParent units. For ours the other layout's buttons count too, so that a switch between wheel and grid
+-- puts nothing under it. inUse, for another addon's element, which is looked for again after a switch: only those of the layout in use, also
+-- while the Action bars switch hides them (def.barred: this one is hidden, but wanted by the player).
 local HUD = { "player", "pet", "target", "focus", "party", "raid", "tabs", "tracker", "buff", "debuff", "minimap", "chat", "cast" }
-local function taken(frame)
+local function taken(frame, inUse)
 	local out = {}
 	local function add(l, t, r, b) if l then out[#out + 1] = { l, t, r, b } end end
 	for _, def in ipairs(ns.Elements()) do
-		if not def.blizz and def.frame ~= frame and (def.frame:IsShown() or def.keeps and def.keeps()) then add(ns.Rect(def.id)) end
+		-- The wheel has its own lines below: its frame keeps its place while the grid is on.
+		if not def.blizz and def.frame ~= frame and not (inUse and def.id == "wheel") and (def.frame:IsShown() or def.keeps and def.keeps() or inUse and def.barred and def.barred()) then add(ns.Rect(def.id)) end
 	end
 	add(ns.Rect("stick"))
-	local wheel = ns.Place("wheel")
-	local size = ns.Wheel.Layout(ns.Wheel.GEO, ns.Dp).box * (wheel.scale or 1)
-	local l, t = ns.Buttons.placeRect(wheel, size, size)
-	add(l, t, l + size, t + size)
-	for i = 1, ns.char.quick.n do
-		local _, x, y, shown = ns.Buttons.QuickSpot(i)
-		local r = ns.Dp(ns.Buttons.QuickGrid().slot) * (ns.Place("quick:" .. i) or { scale = 1 }).scale / 2
-		if shown then add(x - r, y - r, x + r, y + r) end
+	local grid = ns.Grid.On()
+	if not (inUse and grid) then
+		local wheel = ns.Place("wheel")
+		local size = ns.Wheel.Layout(ns.Wheel.GEO, ns.Dp).box * (wheel.scale or 1)
+		local l, t = ns.Buttons.placeRect(wheel, size, size)
+		add(l, t, l + size, t + size)
+		for i = 1, ns.char.quick.n do
+			local _, x, y, shown = ns.Buttons.QuickSpot(i)
+			local r = ns.Dp(ns.Buttons.QuickGrid().slot) * (ns.Place("quick:" .. i) or { scale = 1 }).scale / 2
+			if shown then add(x - r, y - r, x + r, y + r) end
+		end
 	end
-	for id in pairs(ns.Grid.Data() and ns.Grid.Live().set or {}) do
-		local spot = ns.Grid.At(id)
-		add(spot.l, spot.t, spot.l + spot.w, spot.t + spot.h)
+	if inUse then
+		for _, box in ipairs(grid and ns.Grid.Rects() or {}) do add(unpack(box)) end
+	else
+		for id in pairs(ns.Grid.Data() and ns.Grid.Live().set or {}) do
+			local spot = ns.Grid.At(id)
+			add(spot.l, spot.t, spot.l + spot.w, spot.t + spot.h)
+		end
 	end
 	local rects = ns.HudRects()
 	for _, key in ipairs(HUD) do
@@ -386,25 +395,26 @@ local function busy()
 end
 
 -- The place nearest to l, t where a w x h frame of ours covers nothing, or that one when there is none. SEARCH: dp of a step. Saves nothing.
--- calm: also off the character and the loot, if there is such a place.
+-- theirs: another addon's element, which also keeps off the character and the loot, if there is such a place: the third value says so.
 local SEARCH = 4
-function EM.Free(frame, l, t, w, h, calm)
+function EM.Free(frame, l, t, w, h, theirs)
 	local Grid = ns.Grid
 	local m, k = Grid.Here(SEARCH)
 	local function cells(x, y, r, b) return { c = (x / k - m.x) / m.cell, r = (y / k - m.y) / m.cell, w = (r - x) / k / m.cell, h = (b - y) / k / m.cell } end
 	local keep = {}
-	for i, box in ipairs(taken(frame)) do keep[i] = cells(unpack(box)) end
+	for i, box in ipairs(taken(frame, theirs)) do keep[i] = cells(unpack(box)) end
 	local want = cells(l, t, l + w, t + h)
 	local function find() return Grid.Fits({}, want, m, nil, keep) and want or Grid.Nearest({}, want, m, nil, nil, keep) end
 	local all, spot = #keep, nil
-	if calm then
+	if theirs then
 		for _, box in ipairs(busy()) do keep[#keep + 1] = cells(unpack(box)) end
 		spot = find()
 		for i = #keep, all + 1, -1 do keep[i] = nil end
 	end
+	local clear = spot ~= nil
 	spot = spot or find() or want
 
-	return (m.x + spot.c * m.cell) * k, (m.y + spot.r * m.cell) * k
+	return (m.x + spot.c * m.cell) * k, (m.y + spot.r * m.cell) * k, clear
 end
 
 local function cursor()

@@ -1052,6 +1052,7 @@ for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 	ns.Element({
 		id = "target:" .. kind, name = TARGET_NAMES[kind], frame = button, minScale = 0.6, maxScale = 1.4, link = "wheel",
 		default = { link = "wheel", x = x, y = y, scale = 1, visible = true }, apply = function(place) applyTarget(button, place, "target:" .. kind) end,
+		barred = function() return ns.Place("target:" .. kind).visible ~= false end,
 	})
 end
 Wheel.targets = targets
