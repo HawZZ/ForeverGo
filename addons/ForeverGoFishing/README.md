@@ -23,7 +23,3 @@ The zip has one folder, `ForeverGoFishing`, without the specs, the app texts and
     cd addons && zip -rX ForeverGoFishing.zip ForeverGoFishing -i '*.lua' '*.toc' -x '*/spec/*'
 
 `texts/` has the texts the app showed for Fishing, in 15 languages. The game's texts are in `Texts.lua`.
-
-## Known limit
-
-With ForeverGo's button grid on a phone screen of 2340 x 1080, the first place of the row reaches into the edge of the character's zone. ForeverGo's search for a free place also keeps off the hidden Spellwheel, so it finds none for five buttons, and it does not tell the addon. The player can move the row in Edit Mode.

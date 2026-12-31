@@ -1,8 +1,8 @@
-local _, ns = ...
--- The switch between the player's own gear and the fishing pole, hat, gloves and boots: in the row while a pole is on, and in our window
--- (Window.lua) always, as the way to the pole. The window is closed in a fight.
+local addon, ns = ...
+-- The switch between the player's own gear and the fishing pole, hat, gloves and boots: in the row while a pole is on, and in ForeverGo's menu and
+-- our window (Window.lua) always, as the way to the pole. Both are closed in a fight.
 --
--- Only a tap equips: both run the same macro, written out of a fight.
+-- Only a tap equips: all run the same macro, written out of a fight.
 -- What the hands held is saved per character right before the pole goes on (ns.char.gear: main, off = item links, on = the pole was seen
 -- worn) and forgotten once both are back, or when the player puts on something else. The same for
 -- each piece of armour (armor[slot]: old, piece = item links, on = the piece was seen worn). A piece for an empty slot is not saved: a
@@ -195,8 +195,9 @@ local function dropGone()
 	prune()
 end
 
--- switch: the row's, which also keeps what a tap does. entry: the window's, once that was opened.
+-- switch: the row's, which also keeps what a tap does. entry: the window's, once that was opened. buttons: these and the menu's.
 local switch, entry
+local buttons = {}
 
 -- now: what a tap puts on, "pole" or "weapons"; nil and why when it can't. The other macro waits for a tap in a fight.
 -- used: see equip, for the tap that comes right now. Only that one has the armour, and with only armour to bring back, that is what it does.
@@ -228,10 +229,21 @@ local function arm(used)
 	switch:SetAttribute("now", now)
 	switch:SetAttribute("pole", macros.pole)
 	switch:SetAttribute("weapons", macros.weapons)
-	for _, button in ipairs({ switch, entry }) do
+	for _, button in ipairs(buttons) do
 		button:SetAttribute("type", text and "macro" or nil)
 		button:SetAttribute("macrotext", text or nil)
 	end
+end
+
+-- The entry in ForeverGo's menu, from the start on (START below), so not before the warning was accepted. Its look is told only when it changes.
+local menuButton, told
+local function tellMenu(icon, on)
+	local dimmed = switch:GetAttribute("now") == nil
+	local look = ("%s %s %s"):format(icon, tostring(on), tostring(dimmed))
+	if look == told then return end
+
+	told = look
+	ns.Go.AddMenuEntry(addon, { id = "pole", name = T.pole, icon = icon, active = on, dimmed = dimmed, secure = menuButton })
 end
 
 -- What a tap will put on.
@@ -245,11 +257,13 @@ local function paint(fight)
 	if saved and on then link = saved.main or saved.off or piece
 	elseif saved and saved.on then link = not worn(MAIN) and saved.main or saved.off
 	elseif not (fight or InCombatLockdown()) then link = piece end
+	local icon = link and C_Item.GetItemIconByID(idOf(link)) or on and WEAPON_ICON or POLE_ICON
 	for _, button in ipairs({ switch, entry }) do
-		button.icon:SetTexture(link and C_Item.GetItemIconByID(idOf(link)) or on and WEAPON_ICON or POLE_ICON)
+		button.icon:SetTexture(icon)
 		button.icon:SetDesaturated(switch:GetAttribute("now") == nil)
 	end
 	if entry then ns.Go.SetButtonActive(entry, on) end
+	if not (fight or InCombatLockdown()) then tellMenu(icon, on) end
 end
 
 local function refresh()
@@ -289,6 +303,7 @@ local secure = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")
 -- In a fight only the row's button is there.
 Row.make[1] = function(parent)
 	switch = Row.Button("ForeverGoFishingSwitch", parent)
+	buttons[#buttons + 1] = switch
 	switch:HookScript("PreClick", before)
 	switch:HookScript("PostClick", after)
 	SecureHandlerWrapScript(switch, "OnClick", secure, "return nil, true", [[
@@ -303,9 +318,17 @@ Row.make[1] = function(parent)
 	]])
 	return switch
 end
+-- ForeverGo's own button in its menu, which closes by itself after a tap.
+function menuButton(button)
+	buttons[#buttons + 1] = button
+	button:HookScript("PreClick", before)
+	button:HookScript("PostClick", after)
+	refresh()
+end
 -- For the window. done: after a tap that did something.
 function ns.PoleButton(parent, done)
 	entry = Row.Button("ForeverGoFishingPole", parent)
+	buttons[#buttons + 1] = entry
 	local works
 	entry:HookScript("PreClick", function(self)
 		before(self)

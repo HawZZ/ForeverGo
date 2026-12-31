@@ -104,6 +104,38 @@ for _, up in ipairs({ false, true }) do
 end
 assert(find("Axe") and find("Fishing Pole") and find("Big Iron Fishing Pole"), "everything is still there")
 
+-- And by the entry in ForeverGo's menu: one tap there and one back, on both screens. It shows what a tap puts on, and a ring while the pole is on.
+local function entry() return ns.Buttons.railEntries["addon:forevergofishing:pole"] end
+local function rail()
+	world.click(f("ForeverywhereTouchMenu"))
+	assert(ns.railOpen and entry():IsVisible(), "the menu is open")
+	did, world.red = {}, nil
+	world.click(entry())
+	assert(not ns.railOpen, "and closes")
+	red = world.red
+	return table.concat(did, ", ")
+end
+boot({ main = SWORD, off = SHIELD, bag = { POOR, GOOD, AXE } })
+for _, up in ipairs({ false, true }) do
+	if up then turn(true) end
+	minutes()
+	assert(ids() == "10 11" and #did == (up and 2 or 0), "nothing by itself")
+	assert(rail() == "equip 16 Big Iron Fishing Pole" and ids() == "21 nil" and shown(SWITCH) and saved().main == SWORD)
+	assert(entry().icon:GetTexture() == "item10", "the way back")
+	assert(rail() == "equip 16 Sword, equip 17 Shield" and ids() == "10 11" and not saved() and not shown(SWITCH))
+	assert(entry().icon:GetTexture() == [[Interface\Icons\INV_Fishingpole_02]])
+end
+-- The window, the row and the menu are one switch, and what a fight changed is in the menu after it.
+assert(menu() ~= "" and rail() == "equip 16 Sword, equip 17 Shield")
+rail()
+world.fight(true)
+assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield")
+world.fight(false)
+assert(entry().icon:GetTexture() == [[Interface\Icons\INV_Fishingpole_02]] and rail() == "equip 16 Big Iron Fishing Pole")
+boot({ main = SWORD, bag = { AXE } })
+assert(rail() == "" and red == "No fishing pole" and ids() == "10 nil")
+world.fine()
+
 -- The pole is on through a login: the row is there and the way back too.
 boot({ main = SWORD, off = SHIELD, bag = { GOOD } })
 menu()

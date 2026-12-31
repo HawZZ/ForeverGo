@@ -242,6 +242,17 @@ mine.Open()
 assert(not page())
 world.fine()
 
+-- The pole's own entry is there only once the warning was accepted, right under the window's.
+mine, ns = world.start({ main = SWORD, bag = { POLE } })
+local rail = ns.Buttons.railEntries
+assert(rail["addon:forevergofishing"] and not rail["addon:forevergofishing:pole"], "not before the yes")
+check(mine.T.understand)
+press("Turn on")
+assert(rail["addon:forevergofishing:pole"].shown and rail["addon:forevergofishing:pole"].text.text == "Fishing pole", "from the yes on")
+assert(select(2, world.rect(rail["addon:forevergofishing"])) < select(2, world.rect(rail["addon:forevergofishing:pole"])))
+for code, texts in pairs(mine.STRINGS) do assert(select(2, texts.pole:gsub("[^\128-\191]", "")) <= 24, code .. ": the entry's name") end
+world.fine()
+
 -- Only ForeverGoAPI: no private name of ForeverGo but the one read of its old gear, and nothing that could act by itself.
 for line in io.lines("addons/ForeverGoFishing/ForeverGoFishing.toc") do
 	local file = line:match("^(%w+)%.lua")

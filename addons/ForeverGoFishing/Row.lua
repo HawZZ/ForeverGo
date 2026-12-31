@@ -28,12 +28,12 @@ local function present(i, editing)
 	return i ~= FOOD or Row.food or editing
 end
 
--- One row upright. In landscape two columns: a row of even three buttons finds no free place on a phone but over the character. One column when the
--- player turned it. The food has its place without any too, so the size never changes while fishing.
+-- One row upright. In landscape too where that has a free place, off the character and the Loot window, as beside the button grid; else two columns, as
+-- beside the Spellwheel on a phone. One column when the player turned it. The food has its place without any too, so the size never changes while fishing.
 local function layout(frame, info)
 	local size, step = info.size, info.size + info.gap
 	local count, at = ns.MainFishes() and LAST or LAST + 1, 0
-	local columns = info.portrait and count or info.standing and 1 or 2
+	local columns = info.standing and 1 or (info.portrait or info.fits(count * step - info.gap, size)) and count or 2
 	frame:SetSize(columns * step - info.gap, math.ceil(count / columns) * step - info.gap)
 	for i = FISH, LAST do
 		local button, there = Row.buttons[i], present(i, info.editing)

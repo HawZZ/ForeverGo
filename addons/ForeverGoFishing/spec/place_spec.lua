@@ -61,9 +61,11 @@ for what, char in pairs({ wheel = wheel, grid = world.grid }) do
 	local W, H = ns.Screen()
 	local at, loot = box(row()), ns.HudRects().loot
 	assert(at[1] >= 0 and at[2] >= 0 and at[3] <= W and at[4] <= H, what .. ": on the screen")
-	-- ForeverGo's first grid leaves no place for five buttons: its search also keeps off the hidden wheel, and does not tell us. There the row may
-	-- reach into the edge of the character's zone, never its middle.
-	local side = (what == "grid" and 0.1 or 0.2) * H
+	-- One line beside the grid, two columns beside the wheel, where a line would be over the character.
+	local first, last = box(mine.Row.buttons[mine.MainFishes() and 1 or 0]), box(mine.Row.buttons[4])
+	assert((math.abs(first[2] - last[2]) < 0.5) == (what == "grid"), what .. ": its shape")
+	assert(math.abs(at[4] - at[2] - (what == "grid" and 1 or 2) * (first[4] - first[2])) < ns.Dp(16), what .. ": its height")
+	local side = 0.2 * H
 	assert(not hits(at, { W / 2 - side, 0.25 * H, W / 2 + side, 0.85 * H }), what .. ": over the character " .. world.text(at))
 	assert(not hits(at, { loot.l, loot.t, loot.r, loot.b }), what .. ": over the Loot window " .. world.text(at))
 	assert(ns.LootRect and ns.LootRect(), "the game's window is known")
@@ -80,6 +82,26 @@ for what, char in pairs({ wheel = wheel, grid = world.grid }) do
 	end
 	usable(what)
 end
+
+-- The player switches between wheel and grid with the pole on: the row has the shape and the place of each, and the first one again. One the player
+-- moved stays where it is, with the shape of the layout in use.
+start({ main = POLE, char = world.grid() })
+local line = box(row())
+assert(ns.Grid.SetMode("wheel"))
+world.update()
+local block = box(row())
+assert(block[4] - block[2] > line[4] - line[2] + ns.Dp(30) and block[3] - block[1] < line[3] - line[1])
+usable("the wheel after the grid")
+assert(ns.Grid.SetMode("grid"))
+world.update()
+near(box(row()), line, "the grid again")
+usable("the grid again")
+ns.SetPlace(ID, { point = "TOPLEFT", x = 60, y = 100, scale = 1, visible = true })
+local put = box(row())
+assert(ns.Grid.SetMode("wheel") and ns.Grid.SetMode("grid"))
+world.update()
+near(box(row()), put, "moved by the player")
+world.fine()
 
 -- Fault 2: after a UI load with a saved place, Reset position showed another place than the player got. ---------------------------------------
 start({ main = POLE })
