@@ -340,6 +340,7 @@ pre code { border: 0; padding: 0; background: none; }
 :is(body, .lang a, .langs a, .langs b, .lang-hint):is(:lang(ja), :lang(ko), :lang(zh)) { font-family: Manrope, var(--cjk); }
 .brand { font-family: Marcellus, serif; }
 :is(:lang(ja), :lang(ko), :lang(zh)) :is(.kicker, .tile small) { letter-spacing: .04em; }
+:is(:lang(ja), :lang(ko), :lang(zh)) em { font-style: normal; font-weight: 700; }
 :lang(ja) { line-break: strict; }
 :lang(ja) :is(.title, h2, h3, .btn) { word-break: auto-phrase; }
 :lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
