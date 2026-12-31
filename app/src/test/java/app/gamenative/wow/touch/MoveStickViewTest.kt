@@ -4,9 +4,19 @@ import android.app.Application
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.core.view.children
+import app.gamenative.wow.WinHandlerWithoutNative
+import com.winlator.inputcontrols.GamepadState
+import com.winlator.winhandler.WinHandler
+import com.winlator.xserver.ScreenInfo
+import com.winlator.xserver.WindowManager
+import com.winlator.xserver.XServer
+import io.mockk.every
+import io.mockk.mockk
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,7 +28,7 @@ import org.robolectric.annotation.Config
 
 /** Two fingers in the stick's zone: only the one that drives it moves it or ends it. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [34])
+@Config(application = Application::class, sdk = [34], shadows = [WinHandlerWithoutNative::class], instrumentedPackages = ["com.winlator.winhandler.WinHandler"])
 class MoveStickViewTest {
     private val sticks = mutableListOf<Pair<Float, Float>>()
     private val others = mutableListOf<String>()
@@ -32,10 +42,10 @@ class MoveStickViewTest {
     private class Finger(val id: Int, val x: Float, val y: Float)
 
     /** [index] is the finger that lands or lifts. */
-    private fun touch(action: Int, vararg fingers: Finger, index: Int = 0, time: Long = 0) {
+    private fun touch(action: Int, vararg fingers: Finger, index: Int = 0, time: Long = 0, to: (MotionEvent) -> Boolean = view::onTouchEvent) {
         val ids = fingers.map { PointerProperties().apply { id = it.id } }.toTypedArray()
         val at = fingers.map { PointerCoords().apply { x = it.x; y = it.y } }.toTypedArray()
-        view.onTouchEvent(MotionEvent.obtain(0, time, action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), fingers.size, ids, at, 0, 0, 1f, 1f, 0, 0, 0, 0))
+        to(MotionEvent.obtain(0, time, action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), fingers.size, ids, at, 0, 0, 1f, 1f, 0, 0, 0, 0))
     }
 
     private val rest = Finger(1, 50f, 50f)
@@ -92,5 +102,51 @@ class MoveStickViewTest {
         touch(MotionEvent.ACTION_POINTER_UP, Finger(0, 200f, 200f), rest, time = 100)
         touch(MotionEvent.ACTION_UP, rest, time = 200)
         assertEquals(listOf("clickAt"), others)
+    }
+
+    /** In the whole layer, as another addon's hold or a game window hides the stick: the hidden view still gets its finger's lift. */
+    @Test fun hiddenUnderTheFingersItLetsGoWithTheDrivingOne() {
+        // Upright, a game window leaves the stick where it is.
+        for ((upright, byWindow) in listOf(false to false, false to true, true to false)) {
+            val sent = mutableListOf<Pair<Float, Float>>()
+            val pad = mockk<WinHandler>(relaxed = true) { every { sendTouchStickState(any()) } answers { firstArg<GamepadState>().run { sent += thumbLX to thumbLY } } }
+            val xServer = mockk<XServer>(relaxed = true) { every { winHandler } returns pad }
+            XServer::class.java.getField("screenInfo").apply { isAccessible = true }.set(xServer, ScreenInfo(1000, 1000))
+            XServer::class.java.getField("windowManager").apply { isAccessible = true }.set(xServer, mockk<WindowManager>(relaxed = true))
+            try {
+                WowTouchLayer.attach(FrameLayout(activity), xServer, mockk(relaxed = true), {}, {}, {}, {})
+                val layer = WowTouchLayer.root as ViewGroup
+                fun look(asks: Asks = Asks.NONE, bits: Int = 1) {
+                    TouchSession.onBeaconUi(BeaconUi(movie = false, edit = null, upright = upright, asks = asks))
+                    TouchSession.onBeacon(bits)
+                    layer.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY))
+                    layer.layout(0, 0, 1000, 1000)
+                }
+                look()
+                val stick = layer.children.single { it is MoveStickView }
+                val (x, y) = stick.left + stick.width / 2f to stick.top + stick.height / 2f
+                val still = Finger(1, x + 40f, y + 40f)
+                val drive = Finger(0, x, y - 30f)
+                touch(MotionEvent.ACTION_DOWN, Finger(0, x, y), to = layer::dispatchTouchEvent)
+                touch(MotionEvent.ACTION_POINTER_DOWN, Finger(0, x, y), still, index = 1, to = layer::dispatchTouchEvent)
+                touch(MotionEvent.ACTION_MOVE, drive, still, to = layer::dispatchTouchEvent)
+                assertTrue("pushed", sent.last().second < 0f)
+
+                if (byWindow) look(bits = 1 or (1 shl 1)) else look(Asks(hideStick = true))
+                assertEquals(View.GONE, stick.visibility)
+                touch(MotionEvent.ACTION_POINTER_UP, drive, still, time = 1000, to = layer::dispatchTouchEvent)
+                assertEquals("let go", 0f, sent.last().second, 0f)
+
+                val count = sent.size
+                look()
+                assertEquals(View.VISIBLE, stick.visibility)
+                touch(MotionEvent.ACTION_MOVE, Finger(1, x, y - 60f), time = 1100, to = layer::dispatchTouchEvent)
+                touch(MotionEvent.ACTION_UP, Finger(1, x, y - 60f), time = 1200, to = layer::dispatchTouchEvent)
+                assertEquals("the resting finger never pushes", count, sent.size)
+            } finally {
+                TouchSession.detach()
+                BeaconReader.disarm()
+            }
+        }
     }
 }
