@@ -55,12 +55,16 @@ internal object TurnipCatalog {
         "35b0e2a56c2329b749563fe2b1f4050c41222277a90017074a671788068e00c7")
 
     // Banners-Turnip's own later build. It fixes characters drawn black with MSAA on the 850. It has no entry for the 845.
-    const val BANNERS_MSAA_NAME = "Mesa Turnip v27.0.0-20261229-A8xx"
+    const val BANNERS_MSAA_NAME = "Mesa Turnip v27.0.0-20261231-r2-A8xx"
     private val bannersMsaa = Build(BANNERS_MSAA_NAME,
-        "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-A8xx.zip",
-        "1b044e0e4f9e8ddc14fd760a189267515095fb2b4009a35bd322f1df6e98bff7")
+        "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261231-r2/Turnip-v27.0.0-20261231-r2-A8xx.zip",
+        "d30c69b721c4fb7202776796208d7ff0515329ac39a7cca9b8d9516f857fc15f")
+
+    // The build offered before it. No longer a download, but a player who has it keeps it, with the same flags.
+    const val BANNERS_MSAA_OLD_NAME = "Mesa Turnip v27.0.0-20261229-A8xx"
 
     private val flushed = setOf(banners.name, banners845.name)
+    private val flushedOn850 = setOf(BANNERS_MSAA_NAME, BANNERS_MSAA_OLD_NAME)
 
     // Use the original profile. Its driver can change after the player makes a selection.
     fun options(gpu: GpuProfile, pageSize: Long): List<Build> = when {
@@ -73,17 +77,17 @@ internal object TurnipCatalog {
         else -> emptyList()
     }
 
-    // Without bannersMsaa: it is made for every 8xx, so a player on another GPU can still add it by hand.
+    // Without bannersMsaa and the one before it: they are made for every 8xx, so a player on another GPU can still add them by hand.
     fun isKnown(name: String): Boolean = name == previous.name || name == rutabaga.name || name == banners.name ||
         name == banners845.name || gen8.any { it.name == name } || older.any { it.name == name }
 
     /**
      * The TU_DEBUG [gpu]'s driver can't do without, or null to use the profile's. The chip needs flushall, not one build: without
-     * it the 850 hangs on entering the world. So [bannersMsaa] gets it on the 850 only, matched by label because a pick changes the driver.
+     * it the 850 hangs on entering the world. So [flushedOn850] gets it on the 850 only, matched by label because a pick changes the driver.
      */
     fun flags(gpu: GpuProfile): String? {
         val name = gpu.driver.replace(ALTERNATE_ID, "")
-        return "noconform,flushall".takeIf { name in flushed || (name == bannersMsaa.name && gpu.label == GpuProfile.ADRENO_85X.label) }
+        return "noconform,flushall".takeIf { name in flushed || (name in flushedOn850 && gpu.label == GpuProfile.ADRENO_85X.label) }
     }
 
     // Recheck known builds on ZIP import and after preferences are restored on another phone.

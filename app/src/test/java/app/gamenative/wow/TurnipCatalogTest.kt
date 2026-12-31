@@ -20,7 +20,7 @@ class TurnipCatalogTest {
         assertEquals(listOf("Turnip-V32-RP6sched") + recent, names(GpuProfile.ADRENO_8XX))
         assertEquals(recent, names(GpuProfile.ADRENO_8XX, 16384))
         assertEquals(recent, names(GpuProfile.ADRENO_8XX, -1))
-        assertEquals(listOf("Turnip-Banners-A8xx-20261223-r3", "Rutabaga-26.10.10", "Mesa Turnip v27.0.0-20261229-A8xx"), names(GpuProfile.ADRENO_85X))
+        assertEquals(listOf("Turnip-Banners-A8xx-20261223-r3", "Rutabaga-26.10.10", "Mesa Turnip v27.0.0-20261231-r2-A8xx"), names(GpuProfile.ADRENO_85X))
         assertEquals(listOf("Turnip-Banners-A8xx-20261223-r3-a845", "Turnip Gen8 V41"), names(GpuProfile.ADRENO_845))
         assertEquals(listOf("Turnip v27.0.0-R1", "Turnip v27.0.0-R4"), names(GpuProfile.ADRENO_740))
         assertEquals(names(GpuProfile.ADRENO_740), names(GpuProfile.ADRENO_750))
@@ -114,6 +114,23 @@ class TurnipCatalogTest {
                 assertTrue(GraphicsDrivers.remove(dir, build.name))
                 assertEquals(profile, GraphicsDrivers.applyTo(dir, profile, build.name))
             }
+        }
+    }
+
+    /** Also needs the ZIP that was offered before, from release v27.0.0-20261229. */
+    @Test fun theMsaaBuildOfferedBeforeStaysNextToTheNewOne() {
+        val path = System.getenv("FOREVERGO_DRIVER_FIXTURES")
+        assumeTrue(!path.isNullOrBlank())
+        val dir = temp.root
+        fun add(file: String, profile: GpuProfile) = File(path, file).inputStream().use { GraphicsDrivers.import(dir, it, profile) }
+        val old = TurnipCatalog.BANNERS_MSAA_OLD_NAME
+        for (profile in listOf(GpuProfile.ADRENO_85X, GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) {
+            assertEquals(GraphicsDrivers.ImportResult.OK to old, add("Turnip-v27.0.0-20261229-A8xx.zip", profile))
+            assertEquals(GraphicsDrivers.ImportResult.OK to TurnipCatalog.BANNERS_MSAA_NAME, add("Turnip-v27.0.0-20261231-r2-A8xx.zip", profile))
+            assertEquals(old, GraphicsDrivers.applyTo(dir, profile, old).driver)
+            assertTrue(GraphicsDrivers.remove(dir, TurnipCatalog.BANNERS_MSAA_NAME))
+            assertEquals(old, GraphicsDrivers.applyTo(dir, profile, old).driver)
+            assertTrue(GraphicsDrivers.remove(dir, old))
         }
     }
 
