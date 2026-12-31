@@ -19,7 +19,6 @@ if not (ns and ns.app) then return end
 -- ever seen in its stock place (at 0.1 s it showed there for several frames, then jumped).
 local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 1.0, 0.05
 local SHEET_ALPHA, DIM_ALPHA = 0.25, 0.45
-ns.SHEET_ALPHA = SHEET_ALPHA
 -- A loot list is short: scale it so one row is a touch-sized LOOT_ROW_DP tall instead of filling the sheet. The fallback is the stock row height.
 local LOOT_ROW_DP, LOOT_ROW_FALLBACK = 46, 41
 -- dp. Keys that start within KEYS_NEAR_DP of a window's left edge are on it; KEYS_GAP_DP is the ring around them the app keeps for

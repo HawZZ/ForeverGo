@@ -3,7 +3,6 @@ package app.gamenative.wow.touch
 import java.util.Locale
 import android.content.Context
 import android.view.InputDevice
-import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.debug.DebugLog
@@ -47,8 +46,6 @@ data class AppSettingsFile(
     val debug: Boolean = false,
     val others: List<OtherScreen> = emptyList(),
     val portrait: Boolean = false,
-    val fishing: Boolean = false,
-    val fishingBite: Boolean = false,
     /** The game's size over the Virtual pad, "" while that is off, null in a game without it. */
     val pad: String? = null,
 )
@@ -85,8 +82,6 @@ object TouchSettingsLua {
                 debug = DebugLog.isEnabled(context),
                 others = folds.map { OtherScreen(it, rectsOf(context, it)) } + upright,
                 portrait = PortraitMode.ready,
-                fishing = FishingAddon.ready,
-                fishingBite = FishingAddon.vibrates(context),
                 pad = pad.takeIf { VirtualPadMode.ready },
             ),
         )
@@ -109,8 +104,6 @@ object TouchSettingsLua {
         sb.appendLine("\ttouch = $touch,")
         if (debug) sb.appendLine("\tdebug = true,")
         if (portrait) sb.appendLine("\tportrait = true,")
-        if (fishing) sb.appendLine("\tfishing = true,")
-        if (fishing && fishingBite) sb.appendLine("\tfishingBite = true,")
         sb.appendLine("\t${AskLine.SETTING},")
         pad?.let { size -> sb.appendLine(if (size.isEmpty()) "\tpad = {}," else "\tpad = { w = ${size.substringBefore('x')}, h = ${size.substringAfter('x')} },") }
         sb.appendLine("\tkeysStamp = $keysStamp,")

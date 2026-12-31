@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fw_portrait_mode">Портретний режим</string>
-    <string name="fw_portrait_refused">Не вдалося повернути гру вертикально</string>
-    <string name="fw_portrait_start">Запускати гру в портретному режимі</string>
     <string name="fw_fishing">Риболовля</string>
     <string name="fw_fishing_warning">Це може порушувати умови Blizzard. Ми не впевнені. Ви використовуєте це на власний ризик.</string>
     <string name="fw_fishing_ask">Увімкнути риболовлю?</string>

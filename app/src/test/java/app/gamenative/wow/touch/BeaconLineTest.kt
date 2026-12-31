@@ -130,15 +130,11 @@ class BeaconLineTest {
         // Flags 0x3f, left 0x1234, top 0xabcd, right 0xffff, bottom 0x0001.
         val all = BeaconUi.of(LinePicture.cases[2].payload)
         assertTrue(all.movie && all.upright && all.chat && all.strong)
-        assertFalse(all.fishKey)
         val box = all.edit!!
         assertEquals(0x1234 / 65535f, box.left, 1e-6f)
         assertEquals(0xabcd / 65535f, box.top, 1e-6f)
         assertEquals(1f, box.right, 1e-6f)
         assertEquals(1 / 65535f, box.bottom, 1e-6f)
         assertEquals(BeaconUi(false, null), BeaconUi.of(ByteArray(11)))
-        // The fishing addon's button, in landscape: 4 + 64, over the whole screen.
-        val fish = BeaconUi.of(ByteArray(11) { if (it == 0) 68 else if (it in 5..8) -1 else 0 })
-        assertTrue(fish.fishKey && fish.use != null && !fish.upright)
     }
 }

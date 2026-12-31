@@ -51,11 +51,11 @@ class ScreenPlanTest {
 
     @Test
     fun uprightForThePortraitModeOnly() {
-        var fishing = false
-        val plan = ScreenPlan(fitted) { fishing }.apply { onGameWindow() }
+        var portrait = false
+        val plan = ScreenPlan(fitted) { portrait }.apply { onGameWindow() }
         plan.onSurface(1080, 2520)
         assertNull("a phone held upright without it, as before", plan.next(fitted))
-        fishing = true
+        portrait = true
         assertEquals("the same pixels, turned", "628x1466", plan.next(fitted))
         plan.onFailed("628x1466")
         assertNull("refused", plan.next(fitted))
@@ -66,7 +66,7 @@ class ScreenPlanTest {
         plan.onSurface(2520, 1080)
         assertNull("the surface has not turned yet", plan.next(fitted))
         plan.onSurface(1080, 2520)
-        fishing = false
+        portrait = false
         assertEquals("off again", fitted, plan.next("628x1466"))
     }
 

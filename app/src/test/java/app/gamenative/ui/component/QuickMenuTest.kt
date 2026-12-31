@@ -530,10 +530,12 @@ open class QuickMenuTest {
         val listener: (AndroidEvent.SetAllowedOrientation) -> Unit = { turned++ }
         PluviaApp.events.on<AndroidEvent.SetAllowedOrientation, Unit>(listener)
         show()
-        text("Portrait mode").assertIsOff().performClick()
+        text("Landscape mode").assertDoesNotExist()
+        text("Portrait mode").performClick()
         assertTrue(PortraitMode.on && turned == 1 && dismissed == 1)
         rule.runOnIdle { open = true }
-        text("Portrait mode").assertIsOn().performClick()
+        text("Portrait mode").assertDoesNotExist()
+        text("Landscape mode").performClick()
         assertTrue(!PortraitMode.on && turned == 2)
 
         PortraitMode.set(true)
@@ -576,14 +578,21 @@ open class QuickMenuTest {
         portrait(ready = true)
         lsfg = LsfgQuickMenuState(isAvailable = true)
         show()
-        (TILE_LABELS + R.string.fw_portrait_mode).forEach { id ->
+        assertTilesFit(qualifiers, R.string.fw_portrait_mode)
+        rule.runOnIdle { open = false; PortraitMode.set(true) }
+        rule.runOnIdle { open = true }
+        assertTilesFit(qualifiers, R.string.fw_landscape_mode)
+    }
+
+    private fun assertTilesFit(qualifiers: String, turn: Int) {
+        (TILE_LABELS + turn).forEach { id ->
             val layout = mutableListOf<TextLayoutResult>()
             text(context.getString(id)).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
             val label = "$qualifiers: ${context.getString(id)}"
             val result = layout.single()
             assertFalse("$label is cut", result.hasVisualOverflow || (0 until result.lineCount).any(result::isLineEllipsized))
         }
-        assertGrid(TILE_LABELS + R.string.fw_portrait_mode, columns = 3)
+        assertGrid(TILE_LABELS + turn, columns = 3)
         val scroll = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode()
         assertEquals("$qualifiers scrolls", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(), 0f)
         text(context.getString(R.string.exit_game)).assertIsDisplayed()

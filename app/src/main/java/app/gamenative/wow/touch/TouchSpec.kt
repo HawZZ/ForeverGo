@@ -31,7 +31,7 @@ interface TouchSink {
     fun afterClick()                                // release ONE_SHOT latches after LATCH_RELEASE_MS
 }
 
-/** Session control chord = CTRL+SHIFT+key. Keys must match KEYS in the addon's Control.lua. */
+/** Session control chord = CTRL+SHIFT+key. Keys must match KEYS in the addon's Control.lua. F8 is never used again: released addons bind it to a cast. */
 enum class Control(val key: XKeycode) {
     SESSION_TOUCH(XKeycode.KEY_SEMICOLON), SESSION_PAD(XKeycode.KEY_APOSTROPHE), SESSION_DESKTOP(XKeycode.KEY_COMMA), RESYNC(XKeycode.KEY_PERIOD),
     WHEEL_ON(XKeycode.KEY_BRACKET_LEFT), WHEEL_OFF(XKeycode.KEY_BRACKET_RIGHT), RELOAD(XKeycode.KEY_SLASH), OPEN_HUB(XKeycode.KEY_BACKSLASH),
@@ -48,14 +48,11 @@ enum class MouseButton { LEFT, RIGHT }
 
 private fun cs(key: XKeycode) = Chord(listOf(XKeycode.KEY_CTRL_L, XKeycode.KEY_SHIFT_L), key)
 
-/** What the Use view sends while the button under it is the fishing addon's ([BeaconUi.fishKey]). */
-val FISH_CHORD = cs(XKeycode.KEY_F8)
-
 object TouchSpec {
     const val ADDON_FOLDER = "ForeverGo"
     const val OLD_ADDON_FOLDER = "ForeverywhereTouch"   // the addon's name before ForeverGo
-    // The core (ADDON_FOLDER: Settings.lua, heartbeat, SavedVariables) loads Touch or Controller per mode, and Fishing with its switch (Core.lua loadMode).
-    val ADDON_FOLDERS = listOf(ADDON_FOLDER, "ForeverGo_Touch", "ForeverGo_Controller", "ForeverGo_Fishing")
+    // The core (ADDON_FOLDER: Settings.lua, heartbeat, SavedVariables) loads Touch or Controller per mode (Core.lua loadMode).
+    val ADDON_FOLDERS = listOf(ADDON_FOLDER, "ForeverGo_Touch", "ForeverGo_Controller")
     // key timing
     const val TAP_HOLD_MS = 60L
     const val MOD_LEAD_MS = 0L          // raise to 30 if modified chords misfire on device

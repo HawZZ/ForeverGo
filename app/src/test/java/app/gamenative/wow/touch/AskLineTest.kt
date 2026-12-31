@@ -129,14 +129,13 @@ class AskLineTest {
     @Test fun asksOnlyEverHide() {
         val world = BeaconState(1)
         val ids = listOf("stick", "mic", "key:CHAT", "key:JUMP", "latch", "key:USE")
-        fun shown(asks: Asks, beacon: BeaconState = world, fishKey: Boolean = false) =
-            ids.filter { WowTouchLayer.shown(it, SessionMode.TOUCH, beacon, padVoice = true, fishKey = fishKey, asks = asks) }
+        fun shown(asks: Asks, beacon: BeaconState = world) =
+            ids.filter { WowTouchLayer.shown(it, SessionMode.TOUCH, beacon, padVoice = true, asks = asks) }
         val use = BeaconState(1 or (1 shl 19))
         val all = shown(Asks.NONE, use)
         assertTrue(all.containsAll(listOf("stick", "mic", "key:CHAT", "key:JUMP", "latch", "key:USE")))
         assertEquals(listOf("key:JUMP", "latch", "key:USE"), shown(Asks(hideStick = true), use))
         assertEquals(listOf("stick", "mic", "key:CHAT"), shown(Asks(hideButtons = true), use))
-        assertTrue("the fishing addon's button stays", "key:USE" in shown(Asks(hideButtons = true), use, fishKey = true))
         for (bits in listOf(0, 1, 1 shl 1, 1 shl 3, 1 shl 4, 1 shl 20)) for (asks in listOf(Asks(hideStick = true), Asks(hideButtons = true), Asks(numbers = true, voice = true))) {
             assertTrue("$bits $asks", shown(Asks.NONE, BeaconState(bits)).containsAll(shown(asks, BeaconState(bits))))
         }

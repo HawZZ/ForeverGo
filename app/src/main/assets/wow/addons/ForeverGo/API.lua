@@ -44,7 +44,7 @@ end
 -- Whether an addon made it, or a frame it is in: the client knows the file. A part of the game's template in an addon's window is the
 -- addon's, a search box of the auction house is not. Unknown counts as an addon's, unless the game itself made its global name.
 -- Other addons may be called ForeverGo_ and a name too.
-local OURS = { ForeverGo = true, ForeverGo_Touch = true, ForeverGo_Controller = true, ForeverGo_Fishing = true }
+local OURS = { ForeverGo = true, ForeverGo_Touch = true, ForeverGo_Controller = true }
 local function isTheirs(frame)
 	local name = frame:GetName()
 	if type(name) == "string" and issecurevariable and _G[name] == frame and issecurevariable(name) then return false end

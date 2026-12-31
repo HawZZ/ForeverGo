@@ -189,7 +189,6 @@ ForeverGoUI = ns
 
 ForeverGoUI = ns
 assert(loadfile("app/src/main/assets/wow/addons/ForeverGo_Touch/Windows.lua"))("ForeverGo", ns)
-assert(ns.SHEET_ALPHA == 0.25, "for the fishing row")
 fire("PLAYER_LOGIN")
 for _, f in ipairs(created) do if f.click then poller = f end end
 assert(poller, "poller frame")

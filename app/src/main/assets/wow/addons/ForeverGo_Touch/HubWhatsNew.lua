@@ -7,7 +7,6 @@ if not (ns and ns.app) then return end
 local NEWS = {
 	{ version = "0.7.0", date = "2026-12-30", items = {
 		"Portrait mode: play upright with one hand. Turn it on in the app under Settings, Controls, Extra modes.",
-		"Fishing: equip a fishing pole, and buttons to fish, for lures, food and your gear come up. Turn it on in the same place.",
 		"Virtual pad: the game above, an on-screen controller below. Turn it on in the same place.",
 		"Move the Quest box in Edit Mode, like the other boxes.",
 		"Party, raid and quests can have a box each: turn off Group party, raid and quests in one box on the Windows/HUD page.",

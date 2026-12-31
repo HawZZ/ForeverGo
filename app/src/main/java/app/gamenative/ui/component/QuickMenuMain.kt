@@ -223,7 +223,8 @@ private fun Tiles(nav: QuickMenuNav, statsOn: Boolean, portrait: Boolean, low: B
         QuickTile(stringResource(R.string.fw_qm_voice), FwIcons.Mic, { voice = !voice; setVoice(context, voice) }, on = voice, enabled = attached),
         QuickTile(stringResource(R.string.fw_qm_idle_saver), FwIcons.IdleSaver, { saver = !saver; TouchSettings.setBatterySaver(context, saver) }, on = saver),
         // The layout is the touch addon's, so it waits for that. Edit Mode's box would keep the places of the other screen.
-        if (portrait) QuickTile(stringResource(R.string.fw_portrait_mode), FwIcons.Phone, { PortraitMode.set(!PortraitMode.on); nav.close() }, on = PortraitMode.on, enabled = attached && TouchSession.mode == SessionMode.TOUCH && TouchSession.beacon?.edit != true) else null,
+        // Named after the screen it leads to, as the game's own menu does (Buttons.lua).
+        if (portrait) QuickTile(stringResource(if (PortraitMode.on) R.string.fw_landscape_mode else R.string.fw_portrait_mode), if (PortraitMode.on) FwIcons.TurnSideways else FwIcons.TurnUpright, { PortraitMode.set(!PortraitMode.on); nav.close() }, enabled = attached && TouchSession.mode == SessionMode.TOUCH && TouchSession.beacon?.edit != true) else null,
     )
 
     // Two rows of four, or three of three: full either way.

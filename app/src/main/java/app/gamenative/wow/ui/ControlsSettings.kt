@@ -49,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gamenative.R
 import app.gamenative.ui.component.UiModeLabels
-import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.input.ControllerPaddles
 import app.gamenative.wow.input.KeyboardAppTyping
@@ -60,8 +59,6 @@ import app.gamenative.wow.touch.TouchSpec
 import app.gamenative.wow.touch.UiMode
 import app.gamenative.wow.ui.components.FwButton
 import app.gamenative.wow.ui.components.FwButtonKind
-import app.gamenative.wow.ui.components.FwCheckbox
-import app.gamenative.wow.ui.components.FwDialog
 import app.gamenative.wow.ui.components.FwGroup
 import app.gamenative.wow.ui.components.FwIcons
 import app.gamenative.wow.ui.components.FwNavRow
@@ -84,25 +81,11 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
     var portrait by remember { mutableStateOf(PortraitMode.wanted(context)) }
-    var fishing by remember { mutableStateOf(FishingAddon.wanted(context)) }
     var virtualPad by remember { mutableStateOf(TouchSettings.virtualPad(context)) }
-    var asking by remember { mutableStateOf(false) }
     val gestures = remember { GESTURES.count { TouchSettings.bool(context, it) } }
 
     val twoColumns = !isOneColumn()
     val tall = if (twoColumns) Modifier.heightIn(min = 64.dp) else Modifier
-
-    if (asking) {
-        FishingOptIn(
-            onOn = {
-                asking = false
-                fishing = true
-                FishingAddon.setWanted(context, true)
-                NextPlay.pending = true
-            },
-            onCancel = { asking = false },
-        )
-    }
 
     // The label is nearer to its cards than the cards are to the rest.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,16 +186,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
                 },
                 { onOpen(SettingsPage.PORTRAIT) },
                 tall,
-                icon = FwIcons.Phone,
-            )
-
-            FwSwitchNavRow(
-                stringResource(R.string.fw_fishing),
-                fishing,
-                { on -> if (on) asking = true else { fishing = false; FishingAddon.setWanted(context, false); NextPlay.pending = true } },
-                { onOpen(SettingsPage.FISHING) },
-                tall,
-                icon = FwIcons.Fishing,
+                icon = FwIcons.TurnUpright,
             )
 
             FwSwitchNavRow(
@@ -252,37 +226,6 @@ internal fun PortraitPage(onBack: () -> Unit) {
             enabled = PortraitMode.wanted(context),
             icon = FwIcons.Play,
         )
-    }
-}
-
-/** Settings, Controls, Fishing. As [PortraitPage]. */
-@Composable
-internal fun FishingPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var bite by remember { mutableStateOf(FishingAddon.vibrates(context)) }
-    SettingsPageHeader(stringResource(R.string.fw_fishing), onBack)
-
-    FwGroup {
-        FwSwitchRow(
-            stringResource(R.string.fw_fishing_bite),
-            bite,
-            {
-                bite = it
-                FishingAddon.setVibrates(context, it)
-                NextPlay.pending = true
-            },
-            enabled = FishingAddon.wanted(context),
-            icon = FwIcons.Vibration,
-        )
-    }
-}
-
-/** Asked each time Fishing is switched on: the warning, with a box to tick first. It is switched on nowhere else. */
-@Composable
-private fun FishingOptIn(onOn: () -> Unit, onCancel: () -> Unit) {
-    var understood by remember { mutableStateOf(false) }
-    FwDialog(stringResource(R.string.fw_fishing_ask), stringResource(R.string.fw_fishing_warning), stringResource(R.string.fw_fishing_turn_on), onOn, onCancel, confirmEnabled = understood) {
-        FwCheckbox(stringResource(R.string.fw_fishing_understand), understood, { understood = it }, maxLines = 3)
     }
 }
 

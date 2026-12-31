@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fw_portrait_mode">直向模式</string>
-    <string name="fw_portrait_refused">遊戲無法切換為直向</string>
-    <string name="fw_portrait_start">以直向模式啟動遊戲</string>
     <string name="fw_fishing">釣魚</string>
     <string name="fw_fishing_warning">這可能違反暴雪的條款。我們不確定。使用風險由你自行承擔。</string>
     <string name="fw_fishing_ask">開啟釣魚？</string>

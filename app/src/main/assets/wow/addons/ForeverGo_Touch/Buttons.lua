@@ -665,7 +665,6 @@ api.bags = bags
 --   Spellbook: no secure action; PostClick opens our touch spellbook (ns.Book, Spellbook.lua). Blizzard's stays on its key.
 --   ForeverGo (the crest): no secure action; PostClick opens the settings hub (ns.Hub.Open, its last page).
 --   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu). Portrait mode: the same (ns.BeaconPortrait).
---   Another addon's (api.AddEntry): what it makes of the button.
 local EXTRAS = {
 	collections = { id = "collections", frame = "Collections", name = "Collections", icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
 	shop = { id = "shop", frame = "Shop", name = "Shop", icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
@@ -677,12 +676,13 @@ local CREST = [[Interface\AddOns\ForeverGo\Crest]]
 local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", icon = CREST, names = {} }
 -- The app's Quick Menu, over the game.
 local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "Quick Options", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
--- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too.
--- The id is from when this was the fishing mode: the player's saved orders have it.
-local PORTRAIT = { id = "fishing", frame = "Portrait", name = "Portrait mode", icon = [[Interface\Icons\INV_Misc_StoneTablet_05]], names = {} }
-local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, fishing = ns.app.portrait and PORTRAIT or nil }
+-- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too. One entry, named after the
+-- screen a tap leads to; the icons are the app's own pair (FwIcons.TurnUpright, TurnSideways).
+local PORTRAIT = { id = "portrait", frame = "Portrait", name = "Portrait mode", icon = [[Interface\AddOns\ForeverGo\Art\turn_upright]], glyph = 0.17, names = {} }
+local LANDSCAPE = { id = "portrait", name = "Landscape mode", icon = [[Interface\AddOns\ForeverGo\Art\turn_sideways]], glyph = PORTRAIT.glyph }
+local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, portrait = ns.app.portrait and PORTRAIT or nil }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
-local NO_BINDING = { forevergo = true, quickoptions = true, fishing = true, spellbook = true }
+local NO_BINDING = { forevergo = true, quickoptions = true, portrait = true, spellbook = true }
 for i = 1, #PANELS do specs[PANELS[i].id] = PANELS[i] end
 local LABELS = { map = "World Map", lfg = "Group Finder" }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
@@ -693,7 +693,7 @@ local RAIL = {
 	scrim = 0.45, fade = 0.73, strata = "DIALOG", level = 20,
 }
 local RAIL_IDS = { "gamemenu", "forevergo", "quickoptions", "character", "spellbook", "professions", "talents", "map", "quest", "achievements", "social", "lfg", "guide", "collections", "shop" }
-if ns.app.portrait then table.insert(RAIL_IDS, 4, "fishing") end
+if ns.app.portrait then table.insert(RAIL_IDS, 4, "portrait") end
 local HIDE_SNIPPET = "control:Hide()"
 local ENTRY_LEVEL = RAIL.level + 5
 
@@ -703,8 +703,12 @@ local ENTRY_LEVEL = RAIL.level + 5
 -- (a later version's) stands right after the entry it follows by default.
 local function indexOf(list, id) for i = 1, #list do if list[i] == id then return i end end end
 
+-- For one release: Portrait mode's entry was saved as "fishing" up to Beta 6.
+local function renameOld(saved) for i, id in ipairs(saved) do if id == "fishing" then saved[i] = "portrait" end end end
+
 local function railOrder()
 	local saved = ns.char and ns.char.menuOrder
+	if type(saved) == "table" then renameOld(saved) end
 	local order = {}
 	for _, id in ipairs(type(saved) == "table" and saved or {}) do
 		-- One of another addon keeps its place while that addon is missing.
@@ -725,18 +729,12 @@ local function saveOrder(order)
 	ns.Fire("FWT_MENU_ORDER")
 end
 
--- An entry of another addon, before the menu first opens: { id, frame, name, icon, make = function(button) }. It stands after Portrait mode.
-function api.AddEntry(spec)
-	specs[spec.id], NO_BINDING[spec.id] = spec, true
-	table.insert(RAIL_IDS, (indexOf(RAIL_IDS, "fishing") or indexOf(RAIL_IDS, "quickoptions")) + 1, spec.id)
-end
-
 -- The entry of an addon we don't know (API.lua), in the order they came after ours: { id = "addon:...", frame, name, icon, active, dimmed,
 -- onClick or make }. A later one with the same id replaces it, false takes it away; its button stays, the game can't delete one.
 function api.SetEntry(id, spec)
 	specs[id], NO_BINDING[id] = spec or nil, true
 	if not indexOf(RAIL_IDS, id) then
-		local at = (indexOf(RAIL_IDS, "fishing") or indexOf(RAIL_IDS, "quickoptions")) + 1
+		local at = (indexOf(RAIL_IDS, "portrait") or indexOf(RAIL_IDS, "quickoptions")) + 1
 		while RAIL_IDS[at]:find("^addon:") do at = at + 1 end
 		table.insert(RAIL_IDS, at, id)
 	end
@@ -1047,7 +1045,7 @@ local function makeEntry(spec)
 		mirror(false)
 		if spec.id == "forevergo" and ns.Hub then ns.Hub.Open() end
 		if spec.id == "quickoptions" then ns.BeaconMenu() end
-		if spec.id == "fishing" then ns.BeaconPortrait() end
+		if spec.id == "portrait" then ns.BeaconPortrait() end
 		if spec.id == "spellbook" and ns.Book then ns.Book.Open() end
 		local now = specs[spec.id]
 		if now and now.onClick then now.onClick() end
@@ -1080,9 +1078,10 @@ local function layoutRail()
 			railEntries[id] = railEntries[id] or makeEntry(spec)
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
-			if id == "fishing" then
-				railEntries[id].text:SetText(spec.name .. (ns.Upright() and ": on" or ""))
-				Slot.Selected(railEntries[id], ns.Upright())
+			if id == "portrait" then
+				local leads = ns.Upright() and LANDSCAPE or PORTRAIT
+				railEntries[id].text:SetText(leads.name)
+				paintIcon(railEntries[id].icon, leads)
 			end
 			if id:find("^addon:") then api.PaintEntry(id) end
 			shownIds[#shownIds + 1] = id

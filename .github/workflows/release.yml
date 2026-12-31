@@ -149,7 +149,7 @@ jobs:
           (cd dist && sha256sum "$APK" > "$APK.sha256")
           # Beta 1's updater falls back to this fixed name when the GitHub API is rate limited.
           cp "dist/$APK" dist/WoW-Foreverywhere.apk
-          (cd app/src/main/assets/wow/addons && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
+          (cd app/src/main/assets/wow/addons && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller)
 
       - name: Attest the downloads
         uses: actions/attest@v4

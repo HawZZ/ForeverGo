@@ -83,7 +83,7 @@ assert(newest == "0.7.0" and #News.NEWS[1].items > 0, "0.7.0 notes")
 ns.db.whatsNewSeen = "0.6.0"
 assert(News.IsNew() == true, "0.7.0 is new after 0.6.0")
 ns.db.whatsNewSeen = nil
-for _, name in ipairs({ "ForeverGo", "ForeverGo_Touch", "ForeverGo_Controller", "ForeverGo_Fishing" }) do
+for _, name in ipairs({ "ForeverGo", "ForeverGo_Touch", "ForeverGo_Controller" }) do
 	local toc = assert(io.open(DIR .. "../" .. name .. "/" .. name .. ".toc")):read("*a")
 	assert(toc:match("## Version: ([%d.]+)") == newest, name .. " has the version of the newest notes")
 end

@@ -108,13 +108,6 @@ local function setTemp(name, want)
 	pcall(C_CVar.SetTempCVar, name, want)
 end
 
--- The same for another addon of ours; without want the player's own value is back.
-function ns.TempCVar(name, want)
-	if not (GetCVar and C_CVar and C_CVar.SetTempCVar and C_CVar.RemoveTempCVar) then return end
-
-	if want then setTemp(name, want) else pcall(C_CVar.RemoveTempCVar, name) end
-end
-
 -- Runtime pad/touch handoff. Set only when the value differs. pcall: an unknown CVar must not break the session switch.
 -- Camera Following Style: touch wants "never" so the camera only turns on a drag; with a pad the left stick should swing it in
 -- behind the character like Blizzard's controller default ("smart": only while moving). Click-to-move has a style of its own.

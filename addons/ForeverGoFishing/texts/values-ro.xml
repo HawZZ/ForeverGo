@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fw_portrait_mode">Mod vertical</string>
-    <string name="fw_portrait_refused">Jocul nu a putut fi întors pe verticală</string>
-    <string name="fw_portrait_start">Pornește jocul în modul vertical</string>
     <string name="fw_fishing">Pescuit</string>
     <string name="fw_fishing_warning">Acest lucru poate încălca termenii Blizzard. Nu suntem siguri. Îl folosești pe propriul risc.</string>
     <string name="fw_fishing_ask">Activezi pescuitul?</string>

@@ -42,11 +42,9 @@ local function rows()
 	local n = ns.char and ns.char.mode ~= "grid" and ns.On("quickButtons") and ns.char.quick.n or 0
 	local room = ns.Unit((ns.Screen())) - L.side - L.latch
 	local columns = math.max(1, math.floor(room / pitch))
-	-- ns.RowTaken: dp another addon uses at the left of the first row.
-	local beside = room - (ns.RowTaken and ns.RowTaken() or 0)
-	local first = n > 0 and n * pitch + lead > beside and 1 + own or 0
+	local first = n > 0 and n * pitch + lead > room and 1 + own or 0
 
-	return { stance = stance, totems = totems, own = own, beside = beside, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1 + own, first + math.ceil(n / columns)) }
+	return { stance = stance, totems = totems, own = own, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1 + own, first + math.ceil(n / columns)) }
 end
 
 -- What the rows after the first one add to the control zone's height, dp.
@@ -63,12 +61,12 @@ local UPRIGHT = {
 	end,
 	stance = function()
 		local r = rows()
-		return at("BOTTOMRIGHT", L.side + (r.first == 0 and r.n * r.pitch or 0), L.row + 1, math.min(1, r.beside / math.max(1, r.stance)))
+		return at("BOTTOMRIGHT", L.side + (r.first == 0 and r.n * r.pitch or 0), L.row + 1, math.min(1, r.room / math.max(1, r.stance)))
 	end,
 	totems = function()
 		local r = rows()
-		local x, wide = L.side + (r.own == 0 and r.first == 0 and r.n * r.pitch or 0), r.own == 1 and r.room or r.beside
-		return at("BOTTOMRIGHT", x, L.row + r.own * r.pitch + 1, math.min(1, wide / math.max(1, r.totems), r.pitch / (30 + L.gap)))
+		local x = L.side + (r.own == 0 and r.first == 0 and r.n * r.pitch or 0)
+		return at("BOTTOMRIGHT", x, L.row + r.own * r.pitch + 1, math.min(1, r.room / math.max(1, r.totems), r.pitch / (30 + L.gap)))
 	end,
 	pet = function()
 		local r = rows()
