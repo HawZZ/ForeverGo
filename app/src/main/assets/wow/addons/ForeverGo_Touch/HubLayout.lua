@@ -43,7 +43,7 @@ local function build(page, ui)
 	ui.Section(translate("Edit the HUD"))
 	ui.Button(translate("Edit Mode"), function() EM.Enter() end)
 	ui.Info("", nil, { desc = EDIT_HINT })
-	if Buttons then ui.Button("Reset menu order", Buttons.ResetMenuOrder, { disabled = function() if not Buttons.MenuReordered() then return "" end end }) end
+	if Buttons then ui.Button(translate("Reset menu order"), Buttons.ResetMenuOrder, { disabled = function() if not Buttons.MenuReordered() then return "" end end }) end
 
 	-- Size, gap, places and pages of the grid are in its Edit Mode.
 	if onGrid() then return blizzardButton(ui, page.content:GetParent()) end

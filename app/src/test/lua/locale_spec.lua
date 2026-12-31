@@ -9,6 +9,11 @@ end
 
 local zh = loadFor("zhCN")
 assert(zh("Touch mode") ~= "Touch mode")
+assert(zh("Menu") == "菜单")
+assert(zh("Bags") == "背包")
+assert(zh("Achievements") == "传承挑战")
+assert(zh("Social") == "社交")
+assert(zh("Reset menu order") == "重置菜单顺序")
 assert(zh("Untranslated") == "Untranslated")
 assert(loadFor("zhTW")("Touch mode") == "Touch mode")
 assert(loadFor("enUS")("Touch mode") == "Touch mode")

@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.EditMode and type(ns.Grid) == "table" and ns.Grid.Bar) then return end
+local translate = ns.L or function(text) return text end
 -- Edit Mode's grid view, and moving buttons and placing spells on the grid while playing. EditMode.lua keeps the session: open, undo,
 -- draft, Cancel, Save, combat. This file draws the lines and the marks and changes ns.char.grid through edit() only, one undo step each.
 -- While editing one frame over the whole screen takes every touch and finds the button by its cell. Nothing here moves or covers a
@@ -18,7 +19,7 @@ local FLASH = 0.7
 local LINE, SQUARE = { 1, 1, 1, 0.13 }, { 1, 1, 1, 0.4 }
 local NAMES = { main = "Interact", bags = "Bags", enemy = "Target enemy", friend = "Target friend", clear = "Clear target", page = "Pages" }
 local PIN = [[Interface\AddOns\ForeverGo\Art\pin]]
-local FULL = "Every spell button is in use. Remove one in Edit Mode first."
+local FULL = translate("Every spell button is in use. Remove one in Edit Mode first.")
 
 local ui
 local P = { hold = false, pop = false }
@@ -620,7 +621,7 @@ local function buildPop()
 	local s = panel(ui.layer)
 	s:SetFrameLevel(110)
 	s:SetPoint("TOP", B.bar, "BOTTOM", 0, -B.dp(3))
-	s.size, s.gap, s.opacity = stepper(s, "Size", GE.Size), stepper(s, "Gap", GE.Gap), stepper(s, "Opacity", GE.Opacity)
+	s.size, s.gap, s.opacity = stepper(s, translate("Size"), GE.Size), stepper(s, translate("Gap"), GE.Gap), stepper(s, translate("Opacity"), GE.Opacity)
 	s.shape = look.shapes(s, GE.ShapeAll)
 	local a, g, o = s.size, s.gap, s.opacity
 	s.wide = flow(s, B.dp(PAD), B.dp(PAD + ROW / 2), { a.name, a.less, a.value, a.more, WIDE, g.name, g.less, g.value, g.more, WIDE, o.name, o.less, o.value, o.more })
@@ -631,7 +632,7 @@ end
 -- The grid's own parts of the row.
 local function buildTool()
 	local row = B.row
-	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, "Target only", GE.Target), sticky = newButton(row, "Sticky", GE.Sticky), change = newButton(row, "Change", function() GE.OpenChange(P.sel) end) }
+	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, translate("Target only"), GE.Target), sticky = newButton(row, translate("Sticky"), GE.Sticky), change = newButton(row, translate("Change"), function() GE.OpenChange(P.sel) end) }
 	for _, it in pairs(tool) do it:Hide() end
 	return tool
 end
@@ -690,7 +691,7 @@ local function buildLayer()
 end
 
 local function nameOf(id)
-	if NAMES[id] then return NAMES[id] end
+	if NAMES[id] then return translate(NAMES[id]) end
 
 	local kind, i = id:match("^(%a+)(%d+)$")
 	i = tonumber(i)

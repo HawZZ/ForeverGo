@@ -601,7 +601,7 @@ if menu.icon:GetAtlas() == MENU_ATLAS then menu.iconDy = MENU_DY end
 local menuLevel = menu:GetFrameLevel()
 linkAdd("menu")
 ns.Element({
-	id = "menu", name = "Menu", frame = menu, minScale = 0.6, maxScale = 1.4, link = "wheel",
+	id = "menu", name = translate("Menu"), frame = menu, minScale = 0.6, maxScale = 1.4, link = "wheel",
 	default = { link = "wheel", x = LINKED.menu[1], y = LINKED.menu[2], scale = 1, visible = true },
 	gridPlace = { point = "BOTTOMRIGHT", x = 16, y = 10, scale = 1, visible = true },
 	apply = function(place)
@@ -622,7 +622,7 @@ local PANELS = {
 	{ id = "talents", frame = "Talents", name = translate("Talents"), icon = [[Interface\Icons\Ability_Marksmanship]], names = { "TalentMicroButton" } },
 	{ id = "map", frame = "Map", name = "Map", icon = [[Interface\Icons\INV_Misc_Map_01]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },
 	{ id = "quest", frame = "Quest", name = translate("Quest Log"), icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
-	{ id = "social", frame = "Social", name = "Social", icon = [[Interface\Icons\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
+	{ id = "social", frame = "Social", name = translate("Social"), icon = [[Interface\Icons\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
 	{ id = "lfg", frame = "LFG", name = "LFG", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton" } },
 	{ id = "gamemenu", frame = "GameMenu", name = translate("Game Menu"), icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
 }
@@ -639,7 +639,7 @@ local ALL_BAGS_MACRO = "/click " .. ALL_BAGS .. " LeftButton 1"
 bindSecure(bags, _G[ALL_BAGS] and {} or { "MainMenuBarBackpackButton" }, ALL_BAGS_MACRO)
 -- The same press as macro text, for Bags.lua.
 api.BAGS_MACRO = _G[ALL_BAGS] and ALL_BAGS_MACRO or "/click MainMenuBarBackpackButton"
-linkedElement("bags", "Bags", bags, SIZE, LINKED.bags)
+linkedElement("bags", translate("Bags"), bags, SIZE, LINKED.bags)
 api.bags = bags
 
 -- Menu rail ----------------------------------------------------------------------------------------------------------------
@@ -669,7 +669,7 @@ api.bags = bags
 local EXTRAS = {
 	collections = { id = "collections", frame = "Collections", name = translate("Collections"), icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
 	shop = { id = "shop", frame = "Shop", name = translate("Shop"), icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
-	achievements = { id = "achievements", frame = "Achievements", name = "Achievements", icon = [[Interface\Icons\Achievement_General]], names = { "AchievementMicroButton" } },
+	achievements = { id = "achievements", frame = "Achievements", name = translate("Achievements"), icon = [[Interface\Icons\Achievement_General]], names = { "AchievementMicroButton" } },
 	guide = { id = "guide", frame = "Guide", name = translate("Adventure Guide"), icon = [[Interface\Icons\INV_Misc_Book_11]], names = { "EJMicroButton" } },
 }
 -- ForeverGo crest (from the launcher icon), 64x64 uncompressed 32-bit TGA.
@@ -678,7 +678,7 @@ local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", i
 -- The app's Quick Menu, over the game.
 local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = translate("Quick Options"), icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
 -- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too.
-local FISHING = { id = "fishing", frame = "Fishing", name = "Fishing mode", icon = [[Interface\Icons\Trade_Fishing]], names = {} }
+local FISHING = { id = "fishing", frame = "Fishing", name = translate("Fishing mode"), icon = [[Interface\Icons\Trade_Fishing]], names = {} }
 local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, fishing = ns.app.fishing and FISHING or nil }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
 local NO_BINDING = { forevergo = true, quickoptions = true, fishing = true, spellbook = true }
@@ -1049,7 +1049,7 @@ local function layoutRail()
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
 			if id == "fishing" then
-				railEntries[id].text:SetText(spec.name .. (ns.Fishing() and ": on" or ""))
+				railEntries[id].text:SetText(spec.name .. (ns.Fishing() and translate(": on") or ""))
 				Slot.Selected(railEntries[id], ns.Fishing())
 			end
 			shownIds[#shownIds + 1] = id
@@ -1540,7 +1540,7 @@ end
 
 linkAdd("stance")
 ns.Element({
-	id = "stance", name = "Stances", frame = stanceRoot, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
+	id = "stance", name = translate("Stances"), frame = stanceRoot, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
 	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = translate("Vertical layout") },
 })
 

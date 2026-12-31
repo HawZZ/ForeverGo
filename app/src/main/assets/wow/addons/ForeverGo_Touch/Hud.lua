@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- The touch HUD over Blizzard's own frames. Positions come from ns.HudRects() and the player's moves in our Edit Mode
 -- (ForeverGoCharDB.layout, ids "blz:*"); Blizzard's Edit Mode layouts are never written, created or switched: they sync to
 -- the player's PC. Settings only a layout holds (aura rows, party style, frame sizes) stay whatever the active layout says.
@@ -128,17 +129,17 @@ end
 -- Rect keys the player can move in our Edit Mode: the element id, the frame its mover covers, and the corner applyChrome
 -- anchors that frame by.
 local MOVABLE = {
-	{ key = "player", id = "blz:player", frame = "PlayerFrame", name = "Player frame", corner = "TOPLEFT" },
-	{ key = "target", id = "blz:target", frame = "TargetFrame", name = "Target frame", corner = "TOPLEFT" },
-	{ key = "focus", id = "blz:focus", frame = "FocusFrame", name = "Focus frame", corner = "TOPLEFT" },
-	{ key = "minimap", id = "blz:minimap", frame = "MinimapCluster", name = "Minimap", corner = "TOPRIGHT" },
-	{ key = "buff", id = "blz:buffs", frame = "BuffFrame", name = "Buffs", corner = "TOPRIGHT" },
-	{ key = "debuff", id = "blz:debuffs", frame = "DebuffFrame", name = "Debuffs", corner = "TOPRIGHT" },
-	{ key = "xp", id = "blz:xp", frame = "ForeverGoXPBar", name = "XP bar", corner = "TOPLEFT" },
-	{ key = "chat", id = "blz:chat", frame = "ChatFrame1", name = "Chat", corner = "BOTTOMLEFT" },
-	{ key = "cast", id = "blz:castbar", frame = "PlayerCastingBarFrame", name = "Cast bar", corner = "BOTTOM" },
-	{ key = "loot", id = "blz:loot", frame = "LootFrame", name = "Loot window", corner = "TOPLEFT" },
-	{ key = "vehicle", id = "blz:vehicle", frame = "MainMenuBarVehicleLeaveButton", name = "Leave vehicle", corner = "TOPLEFT" },
+	{ key = "player", id = "blz:player", frame = "PlayerFrame", name = translate("Player frame"), corner = "TOPLEFT" },
+	{ key = "target", id = "blz:target", frame = "TargetFrame", name = translate("Target frame"), corner = "TOPLEFT" },
+	{ key = "focus", id = "blz:focus", frame = "FocusFrame", name = translate("Focus frame"), corner = "TOPLEFT" },
+	{ key = "minimap", id = "blz:minimap", frame = "MinimapCluster", name = translate("Minimap"), corner = "TOPRIGHT" },
+	{ key = "buff", id = "blz:buffs", frame = "BuffFrame", name = translate("Buffs"), corner = "TOPRIGHT" },
+	{ key = "debuff", id = "blz:debuffs", frame = "DebuffFrame", name = translate("Debuffs"), corner = "TOPRIGHT" },
+	{ key = "xp", id = "blz:xp", frame = "ForeverGoXPBar", name = translate("XP bar"), corner = "TOPLEFT" },
+	{ key = "chat", id = "blz:chat", frame = "ChatFrame1", name = translate("Chat"), corner = "BOTTOMLEFT" },
+	{ key = "cast", id = "blz:castbar", frame = "PlayerCastingBarFrame", name = translate("Cast bar"), corner = "BOTTOM" },
+	{ key = "loot", id = "blz:loot", frame = "LootFrame", name = translate("Loot window"), corner = "TOPLEFT" },
+	{ key = "vehicle", id = "blz:vehicle", frame = "MainMenuBarVehicleLeaveButton", name = translate("Leave vehicle"), corner = "TOPLEFT" },
 }
 ns.HUD_MOVABLE = MOVABLE
 
@@ -180,8 +181,8 @@ ns.HudApart = split
 -- w, h: the largest the game makes the frames for a party of 5 and a raid of 10 (members are 124 x 52, a group's title 14): the group frames'
 -- own size changes with the group and is a sliver alone. frame: ours, for Edit Mode's box. It takes no mouse.
 local GROUP_BOXES = {
-	{ key = "party", id = "apart:party", name = "Party frames", w = 128, h = 274 },
-	{ key = "raid", id = "apart:raid", name = "Raid frames", w = 248, h = 274 },
+	{ key = "party", id = "apart:party", name = translate("Party frames"), w = 128, h = 274 },
+	{ key = "raid", id = "apart:raid", name = translate("Raid frames"), w = 248, h = 274 },
 }
 
 -- Side by side right of the quests, smaller where the move stick or the wheel would be under them. A raid of more than 10 grows to the right.

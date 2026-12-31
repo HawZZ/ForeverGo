@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) or select(2, UnitClass("player")) ~= "SHAMAN" then return end
+local translate = ns.L or function(text) return text end
 -- The shaman's totem bar: one slot for each element the player has a totem of, wired like the stance row (Buttons.lua) and in the
 -- row over it. The totems are those of the game's own bar (its action slots, which the game keeps), so a tap is the same one action
 -- as there. The game's Call of the Elements is on the left and Totemic Recall on the right once the player knows them: one spell each.
@@ -188,8 +189,8 @@ default.y = default.y + SLOT + 8
 
 ns.Link.Add("totems")
 ns.Element({
-	id = "totems", name = "Totems", frame = root, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
-	default = default, apply = apply, option = { place = "vertical", label = "Vertical layout" },
+	id = "totems", name = translate("Totems"), frame = root, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
+	default = default, apply = apply, option = { place = "vertical", label = translate("Vertical layout") },
 })
 
 -- Its first place ---------------------------------------------------------------------------------------------------------------------
