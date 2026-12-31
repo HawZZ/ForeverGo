@@ -67,6 +67,8 @@ internal fun driverTitle(name: String): String = when (name) {
     GraphicsDrivers.V32_FGFIX -> stringResource(R.string.fw_driver_v32_patched)
     "Turnip Gen8 V38" -> stringResource(R.string.fw_driver_v38)
     "Turnip Gen8 V41" -> stringResource(R.string.fw_driver_v41)
+    TurnipCatalog.XCLIPSE_195_NAME -> stringResource(R.string.fw_driver_xclipse_195)
+    TurnipCatalog.XCLIPSE_200_NAME -> stringResource(R.string.fw_driver_xclipse_200)
     else -> name
 }
 
@@ -85,6 +87,7 @@ internal fun driverNote(name: String): String = stringResource(
         "Turnip v27.0.0-R4" -> R.string.fw_driver_note_newest
         TurnipCatalog.BANNERS_NAME -> R.string.fw_driver_note_newest
         TurnipCatalog.BANNERS_845_NAME, TurnipCatalog.BANNERS_MSAA_NAME, TurnipCatalog.BANNERS_MSAA_OLD_NAME -> R.string.fw_driver_note_untested
+        TurnipCatalog.XCLIPSE_195_NAME, TurnipCatalog.XCLIPSE_200_NAME -> R.string.fw_driver_note_untested
         "Rutabaga-26.10.10" -> R.string.fw_selector_rutabaga_note
         else -> R.string.fw_driver_note_added
     },

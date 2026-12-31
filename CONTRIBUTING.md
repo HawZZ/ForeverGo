@@ -61,7 +61,8 @@ The **wrapper** connects the game to a Vulkan **driver**, the software for your 
 | --- | --- |
 | Adreno | Automatic normally uses Standard. If it picked Turnip, keep the wrapper and try **Phone's own driver**. If it already picked that, keep it and compare **GameNative**. Only try a bundled alternative like V32 (patched) if the app offers it for your GPU. |
 | Mali or Immortalis | Start with GameNative and System via Automatic. Keep System and try **Standard**. [PanVK is optional and can freeze or restart a phone](MALI.md). Skip it for routine testing. |
-| Xclipse or PowerVR | Experimental. Compare GameNative with Standard on System. Keep texture conversion automatic. |
+| Xclipse | Experimental. Keep the wrapper and try a **RADV Xclipse** download on the Driver page, if the app offers it for your GPU. Then go back to **Phone's own driver** and compare **Standard**. Keep texture conversion automatic. |
+| PowerVR | Experimental. Compare GameNative with Standard on System. Keep texture conversion automatic. |
 | Unknown or misidentified | Copy the GPU renderer and profile from the report summary. Stay on System and report the discrepancy. Never force a driver intended for another chip. |
 
 For missing textures, try **Settings → Graphics → Driver → Fine tuning → Texture conversion (BCn) → Always** if available, in a separate run. It can cost memory and speed. A newly downloaded driver only runs after selection and relaunch. Avoid random driver ZIPs. If the recovery prompt appears, record the failed choices and use **Restore last working** or **Use Automatic**. Don't deliberately trigger more crashes to make that prompt appear.
@@ -87,7 +88,7 @@ First post the working recipe if you might run out of time. Choose a goal such a
 If your phone offers another compatible driver, use it as B in the test above. A good result might be a fix for black textures or fewer crashes even if FPS stays the same.
 
 1. **Save A.** Record the wrapper, exact driver name and version, resolution, cap and graphics preset. If A is Automatic, note which driver it chose. Pick a different build for B.
-2. **Choose B.** In **Settings → Graphics → Driver**, start with a compatible driver already listed. On eligible Adreno devices, the page can also show optional Turnip builds matched to the GPU, each with a download icon. These are third-party downloads. Review the source and warning before deciding. If you download one, tap its card afterwards to pick it. Leave the wrapper and other settings unchanged.
+2. **Choose B.** In **Settings → Graphics → Driver**, start with a compatible driver already listed. On eligible Adreno devices, the page can also show optional Turnip builds matched to the GPU, each with a download icon. On supported Samsung Xclipse GPUs with Android 14 or newer, it shows RADV Xclipse builds. These are third-party downloads. Review the source and warning before deciding. If you download one, tap its card afterwards to pick it. Leave the wrapper and other settings unchanged.
 3. **Verify B.** Press Play and repeat the route. Before the next launch, check the driver evidence in **Copy diagnostics**. DXVK may establish only the family, so report the selected build separately. If the game fell back or the driver is unverified, say so. Avoid attributing a gain to a build you couldn't confirm.
 4. **Return to A.** Compare both A runs with B. Post the exact builds, results and any regressions, even if Automatic won. If only the phone's own driver is available, compare the wrappers separately or test a preset instead. Skip extra trials after a freeze, reboot or heat warning.
 

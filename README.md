@@ -18,7 +18,7 @@
 
 ForeverGo installs WoW Forever from Blizzard's servers, signs you in and runs the game on your phone. A bundled addon adds touch controls: a move stick, a spellwheel and an Edit Mode for the HUD. Plug in a controller and the touch UI steps aside.
 
-The game runs as Blizzard's own Windows ARM64 client under Wine with DXVK. Adreno GPUs use a Turnip driver or the phone's own. [Arm Mali and Immortalis](MALI.md), Xclipse and PowerVR support is experimental.
+The game runs as Blizzard's own Windows ARM64 client under Wine with DXVK. Adreno GPUs use a Turnip driver or the phone's own. Samsung Xclipse GPUs use the phone's own, and a RADV driver is an optional download. [Arm Mali and Immortalis](MALI.md), Xclipse and PowerVR support is experimental.
 
 ## New in Beta 6
 
@@ -93,7 +93,7 @@ ForeverGo runs the full desktop version of World of Warcraft: Forever, so it ask
 
 **Too slow in reports so far:** Snapdragon 7 Gen 4 and 8+ Gen 1. On the apps ForeverGo is based on, also Snapdragon 7 Gen 3 and 865.
 
-**Experimental:** Some players got the game running on the Pixel 11 Pro, 11 Pro XL and 11 Pro Fold, on MediaTek phones with Mali-G615 or Immortalis-G925, and on the Exynos 2600. It may crash, run slowly or show graphics errors there.
+**Experimental:** Some players got the game running on the Pixel 11 Pro, 11 Pro XL and 11 Pro Fold, on MediaTek phones with Mali-G615 or Immortalis-G925, and on the Exynos 2500 and 2600. It may crash, run slowly or show graphics errors there.
 
 ## Phones
 
@@ -143,6 +143,7 @@ Read the [Mali guide](MALI.md) first.
 | Phone | GPU | Report |
 | :--- | :--- | :--- |
 | Samsung Galaxy S26+ (Exynos 2600) | Xclipse | Ran at 25 FPS on very low settings, with the GameNative wrapper and the phone's own driver. The graphics broke after a phone and app update. |
+| Samsung Galaxy Z Flip 7 | Xclipse 950 | Black screen on Beta 6 with Android 17. Runs well after the player added a RADV Xclipse driver by hand. No FPS given. |
 
 ### Too slow or not working yet
 

@@ -166,9 +166,10 @@ class GraphicsPolicyTest {
         description: String = "",
         declared: String = id,
         bytes: ByteArray = fakeLibrary(),
+        vendor: String = "",
     ) {
         val folder = File(temp.root, id).apply { mkdirs() }
-        File(folder, "meta.json").writeText("""{"name":"$declared","libraryName":"$library","description":"$description"}""")
+        File(folder, "meta.json").writeText("""{"name":"$declared","libraryName":"$library","description":"$description","vendor":"$vendor"}""")
         File(folder, library).writeBytes(bytes)
     }
 
@@ -545,6 +546,28 @@ class GraphicsPolicyTest {
         val panVk = plan(panVkMali, GraphicsDrivers.PANVK)
         assertFalse(panVk.env.contains("DXVK_VK_PIPELINE_CACHE"))
         assertEquals(DXVK_STANDARD, panVk.dxvk)
+    }
+
+    /** What a copy added by hand has always got, which a player with an Xclipse 950 plays on. */
+    @Test fun radvOnXclipseChangesOnlyTheDriver() {
+        val gpu = GpuProfile.forRenderer("Samsung Xclipse 950", 36)
+        val automatic = plan(gpu)
+        assertEquals(GraphicsDrivers.SYSTEM, automatic.driver)
+        for (id in listOf(TurnipCatalog.XCLIPSE_195_NAME, TurnipCatalog.XCLIPSE_200_NAME, "Another RADV build")) {
+            addDriver(id, library = "vulkan.radeon.so", vendor = "Mesa")
+            assertEquals(id, automatic, plan(gpu))
+            val radv = plan(gpu, id)
+            assertEquals(id, radv.driver)
+            assertEquals(DriverKind.OTHER, radv.kind)
+            assertEquals(GAMENATIVE_WRAPPER, radv.wrapper)
+            assertEquals(DXVK_CACHED, radv.dxvk)
+            assertEquals(automatic.env, radv.env)
+            assertEquals(automatic.config.replace("version=System", "version=$id"), radv.config)
+            assertTrue(radv.config, "bcnEmulation=auto" in radv.config)
+            assertEquals(automatic.choices, radv.choices)
+        }
+        // Restored on another phone, the catalog builds don't run there.
+        for (other in listOf(GpuProfile.ADRENO_840, immortalis, powerVr)) assertEquals(plan(other).driver, plan(other, TurnipCatalog.XCLIPSE_200_NAME).driver)
     }
 
     @Test fun adreno830And840AreNamedButKeepThe8xxSettings() {

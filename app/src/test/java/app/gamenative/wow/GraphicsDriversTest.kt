@@ -309,6 +309,34 @@ class GraphicsDriversTest {
         assertTrue(dir.listFiles().orEmpty().isEmpty())
     }
 
+    /** Shaped like radv-xclipse-27.0.0-devel-27c7d7c.zip. */
+    @Test fun addsRadvByHandOnXclipseOnlyOnce() {
+        val name = TurnipCatalog.XCLIPSE_200_NAME
+        val gpu = GpuProfile.forRenderer("Samsung Xclipse 950", 37)
+        val phone = DriverDevice(api = 37, pageSize = 4096)
+        fun radv() = zip(
+            "meta.json" to """{"schemaVersion":1,"name":"$name","vendor":"Mesa","driverVersion":"Vulkan 1.4.370","minApi":34,"libraryName":"vulkan.radeon.so"}""",
+            "vulkan.radeon.so" to elf(),
+            "NOTICE.txt" to "notice",
+        )
+        fun add(on: GpuProfile = gpu, device: DriverDevice = phone) = GraphicsDrivers.import(dir, radv(), on, device)
+        assertEquals(GraphicsDrivers.ImportResult.NEEDS_NEWER_ANDROID, add(device = phone.copy(api = 33)).first)
+        listOf(GpuProfile.ADRENO_840, GpuProfile.forRenderer("Mali-G715", 34)).forEach {
+            assertEquals(it.label, GraphicsDrivers.ImportResult.INCOMPATIBLE, add(it).first)
+        }
+        // The same ZIP before and after a download is one installation, and the receipt of the download stays.
+        assertEquals(GraphicsDrivers.ImportResult.OK to name, add())
+        File(dir, "$name/.forevergo-archive-sha256").writeText("a".repeat(64))
+        assertEquals(GraphicsDrivers.ImportResult.OK to name, add())
+        assertEquals("a".repeat(64), TurnipCatalog.installed(dir, name))
+        assertEquals(listOf(name), GraphicsDrivers.list(dir).filter { it.added }.map { it.name })
+        assertEquals(name, GraphicsDrivers.applyTo(dir, gpu, name).driver)
+        // Restored on another phone it stays installed, but isn't used.
+        assertEquals(listOf(name), GraphicsDrivers.unusable(dir, GpuProfile.ADRENO_840).map { it.name })
+        assertTrue(GraphicsDrivers.remove(dir, name))
+        assertEquals(GraphicsDrivers.SYSTEM, GraphicsDrivers.applyTo(dir, gpu, name).driver)
+    }
+
     private companion object {
         const val NEWER_PANVK = "PanVK Mali Bifrost and Valhall (kbase) (Mesa 27.0.0-devel-f434375)"
     }

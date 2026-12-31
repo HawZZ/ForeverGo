@@ -28,6 +28,8 @@
     <string name="fw_driver_v32_patched">Turnip V32 patched</string>
     <string name="fw_driver_v38" translatable="false">Turnip V38</string>
     <string name="fw_driver_v41" translatable="false">Turnip V41</string>
+    <string name="fw_driver_xclipse_195" translatable="false">RADV Xclipse 1.9.5</string>
+    <string name="fw_driver_xclipse_200" translatable="false">RADV Xclipse 2.0.0</string>
     <string name="fw_driver_note_tuned">Tuned for WoW</string>
     <string name="fw_driver_note_patched">Fewer crashes</string>
     <string name="fw_driver_note_first">The first V32 build</string>

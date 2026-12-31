@@ -12,7 +12,7 @@ Written for **0.0.1-beta.4.3**, on 20 December 2026. Check the installed version
 
 ## Why this exists
 
-ForeverGo runs Blizzard's Windows ARM64 client of World of Warcraft: Forever on Android. The layers are Wine/Proton, DXVK (Direct3D 11 to Vulkan), a Vulkan wrapper, and a GPU driver: Turnip or the phone's own on Adreno, the phone's own or PanVK on Mali. An Android touch overlay talks to bundled Lua addons.
+ForeverGo runs Blizzard's Windows ARM64 client of World of Warcraft: Forever on Android. The layers are Wine/Proton, DXVK (Direct3D 11 to Vulkan), a Vulkan wrapper, and a GPU driver: Turnip or the phone's own on Adreno, the phone's own or PanVK on Mali, the phone's own or RADV on Samsung Xclipse. An Android touch overlay talks to bundled Lua addons.
 
 The maintainers have tested one phone themselves, with an Adreno 840. Everything else on the [devices list](https://racha.github.io/ForeverGo/devices.html) comes from players. Nobody can own every phone, so the testing is shared: each player's agent works on the phone in front of it, and the result comes back to everyone as one of these.
 
@@ -195,7 +195,7 @@ If it fails, save the evidence first (see [Debugging](#debugging)), then change 
 | Adreno 845 | The phone's own driver, because the bundled Turnip V32 builds don't know this GPU | Turnip-Banners-A8xx-20261223-r3-a845, downloaded on the Driver page. Not tested on an 845 yet. Then Turnip V41. |
 | Mali, Immortalis | GameNative wrapper, the phone's own driver | The Standard wrapper. PanVK only if the player accepts the warning, see below. |
 | PowerVR (Pixel 10, 11) | GameNative wrapper, the phone's own driver, patched DXVK 2.6.2 | The Standard wrapper. Leave DXVK on Automatic. |
-| Xclipse | GameNative wrapper, the phone's own driver | The Standard wrapper. |
+| Xclipse | GameNative wrapper, the phone's own driver | RADV Xclipse 2.0.0 or 1.9.5, downloaded on the Driver page on Android 14 or newer. We have not tested them. Then the phone's own driver with the Standard wrapper. |
 | Unknown | Standard wrapper, the phone's own driver | Report the renderer string. Don't force another chip's driver. |
 
 Downloads are in **Settings → Graphics → Driver**: the driver cards with a download icon. A download is not selected: tap its card afterwards to pick it.
@@ -298,6 +298,15 @@ Report what the evidence supports: the exact build when the plan and DXVK agree,
 - PanVK r11: Beta 4.3 refuses the r11 zip. A separate [Mali test build](https://github.com/racha/ForeverGo/releases/tag/mali-test-197) accepts it; it installs as the Dev package and replaces an older Dev or test build. One report from a Mali-G720 phone on that build: the game started on r11, and outdoor ground, trees and the character were drawn as black shapes while fog and the interface were correct. With the phone's own driver a similar scene looked right. The cause is not found. If you see it, test the same place with the bundled r10, then r11 with the Standard wrapper.
 - We have no frame rates for PanVK against the phone's own driver. A measured comparison on any Mali phone is new to us.
 
+### Samsung Xclipse and RADV
+
+- Automatic uses the GameNative wrapper with the phone's own driver. We have no Xclipse phone, so everything here comes from players.
+- The **Driver** page offers JimVulkan's RADV Xclipse 1.9.5 and 2.0.0 on the Xclipse 920, 530, 940, 540, 550, 950 and 960 with Android 14 or newer. They are third-party builds, checked against a pinned SHA-256. In reports they are called `RADV Xclipse (Mesa 27.0.0-devel-1fb017b)` (1.9.5) and `RADV Xclipse (Mesa 27.0.0-devel-27c7d7c)` (2.0.0).
+- One player with a Galaxy Z Flip 7 (Xclipse 950, Android 17, Beta 6) had a black screen, added a RADV Xclipse driver by hand, and the game ran well. We don't know which version or wrapper that was.
+- Picking RADV changes only the driver. The wrapper, the DXVK build and the texture conversion setting stay the same as with the phone's own driver.
+- The driver's author advises turning off texture conversion (BCn) in the app, because the driver does it itself. Leave it on Automatic, which only converts what the driver can't read. Don't pick **Always** with this driver.
+- After a GPU hang, the author advises restarting the phone before the next game: the GPU can stay stuck, and the next app that uses it can restart the phone.
+
 ### PowerVR and the DXVK choice
 
 - The app ships DXVK 2.4.1, the same with a pipeline cache for drivers that are not Mesa, and a patched 2.6.2 for PowerVR. Automatic picks.
@@ -337,7 +346,7 @@ Three engines, 2x to 4x, in **Settings → Graphics → Frame gen** and in **Qui
 
 ### Add a driver from a file
 
-**Settings → Graphics → Driver → Add a driver (.zip)** takes an adrenotools driver zip with a `meta.json` inside. The app refuses a zip that unpacks to more than 512 MiB or has more than 256 entries, an entry that leaves its folder, a library that is not a 64-bit ARM shared library, one built for a newer Android, and one that doesn't fit the phone's memory page size when the app can read that size. It refuses a Turnip build it knows from its catalog on the wrong GPU. A driver it doesn't know passes without a GPU check.
+**Settings → Graphics → Driver → Add a driver (.zip)** takes an adrenotools driver zip with a `meta.json` inside. The app refuses a zip that unpacks to more than 512 MiB or has more than 256 entries, an entry that leaves its folder, a library that is not a 64-bit ARM shared library, one built for a newer Android, and one that doesn't fit the phone's memory page size when the app can read that size. It refuses a Turnip or RADV Xclipse build it knows from its catalog on the wrong GPU. A driver it doesn't know passes without a GPU check.
 
 So the app filters known mismatches. A driver that passes can still fail to load, draw wrongly or freeze the phone, and the app cannot check what the code inside does: it is native code that runs with ForeverGo's own access to its data.
 

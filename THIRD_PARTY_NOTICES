@@ -636,7 +636,7 @@ tools/trim_proton_i386.py.
 
 ## Optional driver downloads
 
-Settings can download more Turnip builds when the player asks for one. They are not part of the APK. They come from
+Settings can download more drivers when the player asks for one. They are not part of the APK. The Turnip builds come from
 https://github.com/StevenMXZ/Adreno-Tools-Drivers and https://github.com/arusiasotto/wow-forever-a840.
 
 Turnip-Banners-A8xx-20261223-r3, for the Adreno 850, comes from https://github.com/jaredgei/wow-forever-android (GPL-3.0),
@@ -648,6 +648,10 @@ from commit f1f941082c3e22240192edf8f8f2d82f87c91d52 with the script in that com
 Mesa Turnip v27.0.0-20261231-r2-A8xx, for the Adreno 850, comes from https://github.com/The412Banner/Banners-Turnip (GPL-3.0),
 release v27.0.0-20261231-r2. It is Mesa 995ba81 (mostly MIT) with that repository's Adreno 8xx patches. The build script is
 build_turnip.sh at that tag.
+
+RADV Xclipse 1.9.5 and 2.0.0, for Samsung Xclipse GPUs, come from https://github.com/JimVulkan/radv-xclipse, releases v1.9.5
+(commit 1fb017b) and v2.0.0 (commit 27c7d7c). They are Mesa 27.0.0-devel with changes by JimVulkan (MIT). Files from Mesa keep their
+own licences, mostly MIT. The complete notices are in NOTICE.txt inside each ZIP, and the source and build scripts are in that repository.
 
 ## We Have Phones
 
