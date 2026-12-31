@@ -642,6 +642,7 @@
     <string name="fw_touch_group_overlay">Comandi su schermo</string>
     <string name="fw_touch_haptics">Feedback aptico: pulsanti, levetta al massimo, combattimento, salute bassa e avvisi</string>
     <string name="fw_touch_key_buttons">Pulsanti Salto e Usa</string>
+    <string name="fw_touch_addon_interact">Interagisci sui pulsanti di altri addon</string>
     <string name="fw_touch_key_size">Dimensione dei pulsanti Salto e Usa</string>
     <string name="fw_touch_less">Meno</string>
     <string name="fw_touch_mic">Pulsante vocale</string>

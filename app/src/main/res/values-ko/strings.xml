@@ -642,6 +642,7 @@
     <string name="fw_touch_group_overlay">화면 조작</string>
     <string name="fw_touch_haptics">햅틱: 버튼, 스틱 최대 기울기, 전투, 낮은 생명력, 알림</string>
     <string name="fw_touch_key_buttons">점프 및 사용 버튼</string>
+    <string name="fw_touch_addon_interact">다른 애드온 버튼의 상호작용</string>
     <string name="fw_touch_key_size">점프 및 사용 버튼 크기</string>
     <string name="fw_touch_less">작게</string>
     <string name="fw_touch_mic">음성 버튼</string>

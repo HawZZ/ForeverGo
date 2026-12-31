@@ -641,6 +641,7 @@
     <string name="fw_touch_group_overlay">Comenzi pe ecran</string>
     <string name="fw_touch_haptics">Haptică: butoane, joystick la maximum, luptă, viață scăzută și alerte</string>
     <string name="fw_touch_key_buttons">Butoanele Săritură și Folosește</string>
+    <string name="fw_touch_addon_interact">Interacțiune pe butoanele altor addonuri</string>
     <string name="fw_touch_key_size">Dimensiunea butoanelor Săritură și Folosește</string>
     <string name="fw_touch_less">Mai puțin</string>
     <string name="fw_touch_mic">Buton vocal</string>

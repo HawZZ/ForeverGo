@@ -52,6 +52,7 @@ import app.gamenative.ui.component.UiModeLabels
 import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.input.ControllerPaddles
 import app.gamenative.wow.input.KeyboardAppTyping
+import app.gamenative.wow.touch.AddonKey
 import app.gamenative.wow.touch.TouchLayoutStore
 import app.gamenative.wow.touch.TouchOption
 import app.gamenative.wow.touch.TouchSettings
@@ -370,7 +371,7 @@ internal fun KeyboardPage(onBack: () -> Unit) {
 private class TouchRow(val option: TouchOption, @StringRes val label: Int, val icon: ImageVector, val parent: TouchOption? = null)
 
 /** Each list is one card. */
-private val TOUCH_GROUPS = listOf(
+private val TOUCH_GROUPS = listOfNotNull(
     listOf(
         TouchRow(TouchOption.STICK, R.string.fw_touch_stick, FwIcons.Layout),
         TouchRow(TouchOption.STICK_AUTORUN, R.string.fw_touch_stick_autorun, FwIcons.AutoRun, TouchOption.STICK),
@@ -386,6 +387,7 @@ private val TOUCH_GROUPS = listOf(
         TouchRow(TouchOption.HAPTICS, R.string.fw_touch_haptics, FwIcons.Vibration),
         TouchRow(TouchOption.PAD_HANDOFF, R.string.fw_touch_pad_handoff, FwIcons.Controller),
     ),
+    if (AddonKey.ON) listOf(TouchRow(TouchOption.ADDON_INTERACT, R.string.fw_touch_addon_interact, FwIcons.Touch)) else null,
 )
 
 @Composable

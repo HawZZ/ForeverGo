@@ -642,6 +642,7 @@
     <string name="fw_touch_group_overlay">Sterowanie na ekranie</string>
     <string name="fw_touch_haptics">Haptyka: przyciski, pełne wychylenie gałki, walka, niskie zdrowie i alerty</string>
     <string name="fw_touch_key_buttons">Przyciski skoku i użycia</string>
+    <string name="fw_touch_addon_interact">Interakcja na przyciskach innych dodatków</string>
     <string name="fw_touch_key_size">Rozmiar przycisków skoku i użycia</string>
     <string name="fw_touch_less">Mniej</string>
     <string name="fw_touch_mic">Przycisk głosowy</string>

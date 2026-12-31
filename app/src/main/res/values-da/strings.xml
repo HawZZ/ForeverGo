@@ -591,6 +591,7 @@
     <string name="fw_touch_group_overlay">Skærmstyring</string>
     <string name="fw_touch_haptics">Haptik: knapper, fuldt stikudslag, kamp, lavt helbred og advarsler</string>
     <string name="fw_touch_key_buttons">Hop- og Brug-knapper</string>
+    <string name="fw_touch_addon_interact">Interager på knapper fra andre addons</string>
     <string name="fw_touch_key_size">Størrelse på Hop- og Brug-knapper</string>
     <string name="fw_touch_less">Mindre</string>
     <string name="fw_touch_mic">Stemmeknap</string>

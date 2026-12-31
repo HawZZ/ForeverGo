@@ -642,6 +642,7 @@
     <string name="fw_touch_group_overlay">Commandes à l\'écran</string>
     <string name="fw_touch_haptics">Retour haptique : boutons, joystick à fond, combat, points de vie bas et alertes</string>
     <string name="fw_touch_key_buttons">Boutons Saut et Utiliser</string>
+    <string name="fw_touch_addon_interact">Interagir sur les boutons d’autres addons</string>
     <string name="fw_touch_key_size">Taille des boutons Saut et Utiliser</string>
     <string name="fw_touch_less">Moins</string>
     <string name="fw_touch_mic">Bouton vocal</string>

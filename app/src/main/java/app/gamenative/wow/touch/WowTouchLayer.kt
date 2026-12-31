@@ -35,6 +35,7 @@ object WowTouchLayer {
     private const val PAN_POLL_MS = 100L
     private const val PAN_MARGIN_DP = 8f
     internal const val BOX_MIC = "boxmic"
+    internal const val ADDON_KEY = "addonkey"
     // The box's height within these: API.lua (reserve) keeps the same room free in the box.
     private const val BOX_MIC_MIN_DP = 32f
     private const val BOX_MIC_MAX_DP = 44f
@@ -91,6 +92,9 @@ object WowTouchLayer {
             .filter { it.visible && (it.id == "mic" || TouchLayoutStore.enabled(context, it.id)) }
             .sortedBy { ORDER.indexOf(it.id) }
             .mapNotNull { p -> viewFor(context, p, sink, typeText)?.let { p.id to it.apply { tag = p } } }
+        // Under the app's own controls: another addon's button never takes a finger from them.
+        layer.addonKey = AddonKeyView(context, sink) { BeaconReader.keyGuard.counts(it, SystemClock.uptimeMillis()) }.apply { visibility = View.GONE }
+        layer.addView(layer.addonKey)
         controls.forEach { (_, view) -> layer.addView(view) }
         // The upright chat's typing line: Enter, the game's own way to start typing, so nothing typed there is the addon's.
         layer.typing = View(context).apply { visibility = View.GONE; setOnClickListener { if (TouchSession.beacon?.typing == true) sink.showKeyboard() else sink.tap(KeyButton.CHAT.chord) } }
@@ -243,13 +247,15 @@ object WowTouchLayer {
      * running there): only the cursor stays. Outside the touch session only the voice button may stay (Controller: its switch).
      * The cursor gesture layer stays in every mode: with a controller, taps still click the game UI (its drags never turn the camera).
      * [upright]: Portrait mode's screen, where windows end above the controls. The voice button is part of its [chat].
-     * [asks]: another addon's hold only ever hides. [BOX_MIC] is the microphone in an addon's edit box.
+     * [asks]: another addon's hold only ever hides. [BOX_MIC] is the microphone in an addon's edit box, [ADDON_KEY] the
+     * view over another addon's Interact button.
      */
     fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, upright: Boolean = false, chat: Boolean = false, asks: Asks = Asks.NONE) = when {
         id == "cursor" -> true
         beacon == null -> false
         mode != SessionMode.TOUCH && id != "mic" && id != BOX_MIC -> false
         mode == SessionMode.PAD && !padVoice -> false
+        id == ADDON_KEY -> !beacon.typing && !beacon.edit && (upright || !beacon.window)
         id == BOX_MIC -> beacon.typing && !beacon.edit
         asks.hideStick && (id == "stick" || id == "mic" || id == "key:CHAT") -> false
         asks.hideButtons && (id == "key:JUMP" || id == "latch" || id == "key:USE") -> false
@@ -273,6 +279,15 @@ object WowTouchLayer {
         val y = (h - height) / 2
         return intArrayOf((x + width * box.left).roundToInt(), (y + height * box.top).roundToInt(),
             (x + width * box.right).roundToInt(), (y + height * box.bottom).roundToInt())
+    }
+
+    /**
+     * The view over an addon's Interact button, or null: of a size no finger can mean, which could also be the whole screen, or while the screen
+     * turns and the picture is still the other way round.
+     */
+    internal fun addonKeyBounds(box: BeaconUi.Box, w: Int, h: Int, gameW: Int, gameH: Int, fullscreen: Boolean, density: Float): IntArray? {
+        if ((w > h) != (gameW > gameH)) return null
+        return useBounds(box, w, h, gameW, gameH, fullscreen).takeIf { AddonKey.fits(it, density) }
     }
 
     /** The microphone at the right end of an edit box ([box]: left, top, right, bottom in px). */
@@ -421,6 +436,7 @@ object WowTouchLayer {
             layer.voiceBox = TouchSession.voiceTarget?.box
             val voice = TouchLayoutStore.enabled(context, "mic") && (layer.micView?.tag as? Placed)?.visible == true
             layer.boxMic?.visibility = if (voice && layer.voiceBox != null && shown(BOX_MIC, mode, beacon, padVoice)) View.VISIBLE else View.GONE
+            layer.key = TouchSession.key.takeIf { AddonKey.ON && TouchSettings.bool(context, TouchOption.ADDON_INTERACT) && TouchSession.ui?.movie == false && shown(ADDON_KEY, mode, beacon, padVoice, upright) }
             controls.forEach { (id, view) ->
                 val visible = (view.tag as? Placed)?.visible != false && shown(id, mode, beacon, padVoice, upright, TouchSession.ui?.chat == true, TouchSession.asks) && (id != "mic" || TouchLayoutStore.enabled(context, id))
                 view.visibility = if (visible && (id != "key:USE" || layer.use != null)) View.VISIBLE else View.GONE
@@ -456,6 +472,15 @@ object WowTouchLayer {
             set(value) {
                 if (field == value) return
                 field = value
+                requestLayout()
+            }
+        var addonKey: AddonKeyView? = null
+        var key: AddonKey? = null
+            set(value) {
+                if (field == value) return
+                field = value
+                addonKey?.laid = null
+                addonKey?.visibility = if (value != null) VISIBLE else GONE
                 requestLayout()
             }
         var boxMic: View? = null
@@ -616,12 +641,19 @@ object WowTouchLayer {
                     val (l, t, r, b) = boxMicBounds(useBounds(box, w, viewH, xWidth, xHeight, fullscreen()), density)
                     return@forEach child.layout(l, t, r, b)
                 }
+                if (child === addonKey) {
+                    val bounds = key?.box?.let { addonKeyBounds(it, w, viewH, xWidth, xHeight, fullscreen(), density) }
+                    addonKey?.laid = key.takeIf { bounds != null }
+                    val (l, t, r, b) = bounds ?: IntArray(4)
+                    return@forEach child.layout(l, t, r, b)
+                }
                 if (child === typing) return@forEach TouchLayoutStore.typingLine(w, h, density).let { (l, t, r, b) -> child.layout(l, t, r, b) }
                 val p = placed(child, w, h)
                 if (p == null) return@forEach child.layout(0, 0, w, viewH)
                 if (p.id == "key:USE") {
                     val rect = use ?: return@forEach child.layout(0, 0, 0, 0)
-                    val (l, t, r, b) = useBounds(rect, w, viewH, xWidth, xHeight, fullscreen())
+                    // A place no main button can have is not ours to take: the finger is the game's.
+                    val (l, t, r, b) = useBounds(rect, w, viewH, xWidth, xHeight, fullscreen()).takeIf { AddonKey.fits(it, density, AddonKey.USE_MOST_DP) } ?: IntArray(4)
                     return@forEach child.layout(l, t, r, b)
                 }
                 val (l, t) = TouchLayoutStore.bounds(p, w.toFloat(), h.toFloat(), density, safe)

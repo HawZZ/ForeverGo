@@ -599,6 +599,53 @@ fire("FWT_SETTING", "line")
 assert(asked() == ("0"):rep(40), "no room in the picture")
 screenWidth, wish, ns.Asks, ns.app.signal = 1920, nil, nil, nil
 
+-- Where a finger is Interact is one more block, pixels 418 to 465, by the same rules.
+local function keyed()
+	local out, all = {}, pixels()
+	for i = 1, 48 do
+		local t = all[417 + i]
+		out[i] = t and math.floor((t.r * 4 + t.g * 2 + t.b) * 255 / 16 + 0.5) or 0
+	end
+	return table.concat(out), all[418] ~= nil
+end
+local spot
+ns.InteractKey = { Bytes = function() return spot end }
+local lines = {}
+for row in io.lines("app/src/test/lua/key_line_fixture.txt") do
+	local bytes, cells, want = row:match("^(%x+) (%d+) (%d+)$")
+	if bytes then lines[#lines + 1] = { bytes = bytes, cells = cells, want = want } end
+end
+assert(#lines == 3, "all rows read")
+local function spotOf(row)
+	local out = {}
+	for byte in row.bytes:gmatch("%x%x") do out[#out + 1] = tonumber(byte, 16) end
+	return out
+end
+fire("FWT_SETTING", "line")
+plain = table.concat(digits())
+for _, signal in ipairs({ { asks = 1 }, { asks = 1, interact = false } }) do
+	ns.app.signal, spot = signal, spotOf(lines[1])
+	fire("FWT_SETTING", "line")
+	assert(select(2, keyed()) == false and not ns.CanKey(), "an app that does not send the key: not even a pixel made")
+end
+ns.app.signal, spot = { asks = 1, interact = true }, nil
+fire("FWT_SETTING", "line")
+assert(select(2, keyed()) == false and ns.CanKey(), "no place: no pixel made either")
+local matched = 0
+for _, row in ipairs(lines) do
+	if row.cells == plain then
+		matched, spot = matched + 1, spotOf(row)
+		fire("FWT_SETTING", "line")
+		assert(keyed() == row.want, "row " .. row.bytes .. ": " .. keyed())
+		assert(table.concat(digits()) == plain, "the message is as it was")
+	end
+end
+assert(matched == 2, "the rows hold for this message: " .. plain)
+screenWidth = 465
+fire("FWT_SETTING", "line")
+assert(keyed() == ("0"):rep(48) and not ns.CanKey(), "no room in the picture")
+screenWidth, ns.InteractKey, ns.app.signal = 1920, nil, nil
+
 -- Any edit box is noticed within one sample, also a change from one to another; told once each.
 local other = { HasFocus = function() return true end, GetRect = function() return 0, 0, 192, 108 end, GetEffectiveScale = function() return 1 end }
 reset({})

@@ -26,7 +26,7 @@ data class Asks(
 /**
  * [Asks] on the addon's line, right of the log: 'A', flags, [Asks.renewals], [Asks.focus], two areas of 3 bytes (left, top, right, bottom in
  * 63rds of the screen), a spare byte, and the sums of the beacon's own four check bytes and those eleven, so it is of the same frame.
- * The addon paints it only when Settings.lua says that this app knows it ([SETTING]), and only while an addon asks for something. The beacon
+ * The addon paints it only when Settings.lua says that this app knows it ([setting]), and only while an addon asks for something. The beacon
  * itself stays as it is: an older app or addon never meets this.
  */
 object AskLine {
@@ -36,16 +36,15 @@ object AskLine {
     /** The first cell of 'A', in both colour orders: without it nothing more is read. */
     const val START = 2
 
-    /** What this app can do for them, for the addon. */
-    const val SETTING = "signal = { asks = 1, controls = true, digits = true, voice = true, areas = true }"
+    /** What this app can do for them, for the addon. [interact]: [AddonKeyLine] too. */
+    fun setting(interact: Boolean) = "signal = { asks = 1, controls = true, digits = true, voice = true, areas = true${if (interact) ", interact = true" else ""} }"
     private const val BYTES = CELLS * 3 / 8
     private const val SUMMED = BYTES - 4
     private const val MAGIC = 0x41
 
     fun decode(cells: IntArray, beaconSums: Int, swapped: Boolean): Asks? {
         val bytes = IntArray(BYTES).also { LineRow.unpack(cells, BYTES, swapped, it) }
-        val read = (SUMMED until BYTES).fold(0) { acc, n -> acc shl 8 or bytes[n] }
-        if (bytes[0] != MAGIC || read != sums(bytes, beaconSums)) return null
+        if (bytes[0] != MAGIC || !signed(bytes, SUMMED, beaconSums)) return null
 
         fun flag(bit: Int) = bytes[1] shr bit and 1 == 1
         return Asks(flag(0), flag(1), flag(2), flag(3), bytes[2], bytes[3], listOfNotNull(area(bytes, 4), area(bytes, 7)))
@@ -57,9 +56,12 @@ object AskLine {
         return BeaconUi.Box(edge(0), edge(1), edge(2), edge(3)).takeIf { it.left < it.right && it.top < it.bottom }
     }
 
-    internal fun sums(bytes: IntArray, beaconSums: Int): Int {
+    /** Whether the four bytes after the first [count] are their sums. */
+    internal fun signed(bytes: IntArray, count: Int, beaconSums: Int) = (count until count + 4).fold(0) { acc, n -> acc shl 8 or bytes[n] } == sums(bytes, beaconSums, count)
+
+    internal fun sums(bytes: IntArray, beaconSums: Int, count: Int = SUMMED): Int {
         var (a, b) = 0 to 0
-        for (n in 0 until 4 + SUMMED) {
+        for (n in 0 until 4 + count) {
             a += if (n < 4) beaconSums ushr 24 - 8 * n and 255 else bytes[n - 4]
             b += a
         }

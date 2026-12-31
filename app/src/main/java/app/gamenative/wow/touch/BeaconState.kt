@@ -30,7 +30,7 @@ value class BeaconState(val bits: Int) {
 }
 
 /** The rest of the message. One rect: keyboard focus takes precedence over the live Use button. */
-data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val upright: Boolean = false, val chat: Boolean = false, val strong: Boolean = false, val asks: Asks = Asks.NONE) {
+data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val upright: Boolean = false, val chat: Boolean = false, val strong: Boolean = false, val asks: Asks = Asks.NONE, val key: AddonKey? = null) {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     companion object {

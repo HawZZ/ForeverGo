@@ -642,6 +642,7 @@
     <string name="fw_touch_group_overlay">Екранне керування</string>
     <string name="fw_touch_haptics">Тактильний відгук: кнопки, повний нахил стіка, бій, низьке здоров\'я та сповіщення</string>
     <string name="fw_touch_key_buttons">Кнопки стрибка та дії</string>
+    <string name="fw_touch_addon_interact">Взаємодія на кнопках інших аддонів</string>
     <string name="fw_touch_key_size">Розмір кнопок стрибка та дії</string>
     <string name="fw_touch_less">Менше</string>
     <string name="fw_touch_mic">Кнопка голосу</string>

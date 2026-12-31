@@ -118,6 +118,19 @@ local function buildPet(ui)
 	list(ui, "pet")
 end
 
+-- The addons the player was asked about (InteractKey.lua), each with the answer to change.
+local function buildInteract(ui)
+	local Key = ns.InteractKey
+	local answers = Key and Key.App() and Key.List() or {}
+	if #answers == 0 then return end
+
+	ui.Section("Addons that may press Interact")
+	for _, answer in ipairs(answers) do
+		local who = answer.who
+		ui.Toggle("interact:" .. who, answer.name, { get = function() return Key.Allowed(who) end, set = function(on) Key.SetAnswer(who, on) end })
+	end
+end
+
 local function build(_, ui)
 	local def = selected and defOf(selected)
 	local kind = def and cluster(selected, def)
@@ -127,7 +140,8 @@ local function build(_, ui)
 	list(ui, "wheel")
 	if onGrid() then
 		ui.Info("", nil, { desc = "Spells and quick buttons are added, sized and removed in Edit Mode." })
-		return buildPet(ui)
+		buildPet(ui)
+		return buildInteract(ui)
 	end
 
 	ui.Section("Quick buttons")
@@ -143,11 +157,13 @@ local function build(_, ui)
 	})
 	list(ui, "quick")
 	buildPet(ui)
+	buildInteract(ui)
 end
 
 local SPEC = { title = "Buttons", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_buttons", order = 30, hint = HINT, build = build }
 register = function() ns.Hub.AddPage("buttons", SPEC) end
 register()
+ns.Listen("FWT_INTERACT_ASKED", register)
 
 local was = false
 ns.Listen("FWT_GRID", function()

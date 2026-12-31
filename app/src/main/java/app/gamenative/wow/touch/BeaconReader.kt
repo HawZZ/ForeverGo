@@ -44,10 +44,14 @@ object BeaconReader {
     private var message: BeaconLine.Message? = null
     private var ui: BeaconUi? = null
     // The other addons' part ([AskLine]): its pixels while it is lit, what they said last, and when.
-    private val askCells = IntArray(AskLine.CELLS) { NONE }
-    private var asking = false
+    private val askBlock = Block(AskLine.FIRST, AskLine.CELLS, AskLine.START) { cells, of -> AskLine.decode(cells, of.sums, of.swapped) != null }
     private var asks = Asks.NONE
     private var asksAt = 0L
+    // Where a finger is Interact ([AddonKeyLine]): its pixels, and what they said if they could be read.
+    private val keyBlock = Block(AddonKeyLine.FIRST, AddonKeyLine.CELLS, AddonKeyLine.START) { cells, of -> AddonKeyLine.decode(cells, of.sums, of.swapped) != null }
+    private var keyGood = true
+    private var keyRead: AddonKeyLine.Reading? = null
+    internal val keyGuard = AddonKeyGuard()
     private var uiAt = 0L
     private var uiEmitted: BeaconUi? = null
     @Volatile internal var pendingUi: BeaconUi? = null
@@ -92,6 +96,7 @@ object BeaconReader {
     /** Main thread. The game's screen got another size. */
     fun resized(xScreenWidth: Int) {
         if (screenWidth != 0) screenWidth = xScreenWidth
+        keyGuard.reset()
     }
 
     fun disarm() {
@@ -123,7 +128,8 @@ object BeaconReader {
             if (!row.open(data, stride.toInt(), width.toInt(), height.toInt())) return
             val short = row.short
             val changed = read(data, row, width.toInt())
-            val due = step(readAsks(data, row, width.toInt()) || changed, SystemClock.uptimeMillis())
+            val asked = readAsks(data, row, width.toInt())
+            val due = step(AddonKey.ON && readKey(data, row, width.toInt()) || asked || changed, SystemClock.uptimeMillis())
             if (DebugTimeline.on) runCatching { DebugStrip.onFrame(data, row, width.toInt()) }
             missingRows = row.short
             if (row.short != short) Log.i(TAG, "line in ${width}x$height, drawn for ${height - row.short} rows")
@@ -181,56 +187,83 @@ object BeaconReader {
         return changed
     }
 
-    /** The same for [AskLine], after [read]. Its first pixel, and the few it can be moved to, while no addon asks for anything. */
-    internal fun readAsks(data: ByteBuffer, row: LineRow, width: Int): Boolean {
-        val found = !lit(data, row, width) && findAsks(data, row, width)
-        if (!found && !lit(data, row, width)) {
-            if (!asking) return false
-            asking = false
-            askCells.fill(NONE)
+    /** The same for [AskLine], after [read]. */
+    internal fun readAsks(data: ByteBuffer, row: LineRow, width: Int) = askBlock.read(data, row, width)
+
+    /** The same for [AddonKeyLine]. */
+    internal fun readKey(data: ByteBuffer, row: LineRow, width: Int) = keyBlock.read(data, row, width)
+
+    /**
+     * A part of the line beside the message, from the pixel [first] on, which is there only now and then. Costs its first pixel, and the few that can be moved to,
+     * while it is dark. [good]: whether the cells can be read beside the message.
+     */
+    private class Block(private val first: Int, count: Int, private val start: Int, private val good: (IntArray, BeaconLine.Message) -> Boolean) {
+        val cells = IntArray(count) { NONE }
+        var on = false
+            private set
+
+        /** True when one of its cells changed. */
+        fun read(data: ByteBuffer, row: LineRow, width: Int): Boolean {
+            val found = !lit(data, row, width) && find(data, row, width)
+            if (!found && !lit(data, row, width)) {
+                if (!on) return false
+                clear()
+                return true
+            }
+            on = true
+            if (found) return true
+            if (!take(data, row)) return false
+
+            if (!readable() && !find(data, row, width)) take(data, row)
             return true
         }
-        asking = true
-        if (found) return true
-        if (!askCells(data, row)) return false
 
-        if (decodedAsks(decoded()) == null && !findAsks(data, row, width)) askCells(data, row)
-        return true
-    }
-
-    private fun lit(data: ByteBuffer, row: LineRow, width: Int) =
-        row.reaches(data, AskLine.FIRST + AskLine.CELLS - 1, width) && row.cell(data, AskLine.FIRST) == AskLine.START
-
-    /** Out here only one [LineRow.short] fits, as for the log (DebugStrip.find). The beacon itself reads the same with the first few as with none. */
-    private fun findAsks(data: ByteBuffer, row: LineRow, width: Int): Boolean {
-        val about = row.short
-        for (short in (about - NEAR).coerceAtLeast(0)..about + NEAR) {
-            if (!row.fits(short, width)) continue
-            row.short = short
-            if (!lit(data, row, width)) continue
-            askCells(data, row)
-            if (decodedAsks(decoded()) != null) return true
+        fun clear() {
+            on = false
+            cells.fill(NONE)
         }
-        row.short = about
-        return false
-    }
 
-    private fun askCells(data: ByteBuffer, row: LineRow): Boolean {
-        var changed = false
-        for (i in askCells.indices) {
-            val cell = row.cell(data, AskLine.FIRST + i)
-            if (askCells[i] == cell) continue
-            askCells[i] = cell
-            changed = true
+        private fun readable() = decoded()?.let { good(cells, it) } == true
+
+        private fun lit(data: ByteBuffer, row: LineRow, width: Int) = row.reaches(data, first + cells.size - 1, width) && row.cell(data, first) == start
+
+        /** Out here only one [LineRow.short] fits, as for the log (DebugStrip.find). The beacon itself reads the same with the first few as with none. */
+        private fun find(data: ByteBuffer, row: LineRow, width: Int): Boolean {
+            val about = row.short
+            for (short in (about - NEAR).coerceAtLeast(0)..about + NEAR) {
+                if (!row.fits(short, width)) continue
+                row.short = short
+                if (!lit(data, row, width)) continue
+                take(data, row)
+                if (readable()) return true
+            }
+            row.short = about
+            return false
         }
-        return changed
+
+        private fun take(data: ByteBuffer, row: LineRow): Boolean {
+            var changed = false
+            for (i in cells.indices) {
+                val cell = row.cell(data, first + i)
+                if (cells[i] == cell) continue
+                cells[i] = cell
+                changed = true
+            }
+            return changed
+        }
     }
 
-    private fun decodedAsks(of: BeaconLine.Message?) = of?.let { AskLine.decode(askCells, it.sums, it.swapped) }
+    /** What stands there beside this [message]; a frame that can't be read keeps the one before, which then gets too old for a finger ([AddonKeyGuard]). */
+    private fun keyOf(message: BeaconLine.Message): AddonKey? {
+        val read = if (keyBlock.on) AddonKeyLine.decode(keyBlock.cells, message.sums, message.swapped) else null
+        keyGood = read != null || !keyBlock.on || message.bits == null
+        if (keyGood) keyRead = read.takeIf { message.bits != null }
+        return keyRead?.key
+    }
 
     /** A torn frame keeps what was asked before, for as long as the beacon itself may be missing. */
     private fun asksOf(message: BeaconLine.Message, now: Long): Asks {
-        val read = if (asking) decodedAsks(message) else Asks.NONE
+        val read = if (askBlock.on) AskLine.decode(askBlock.cells, message.sums, message.swapped) else Asks.NONE
         if (read != null || now - asksAt >= STALE_MS) asks = read ?: Asks.NONE
         if (read != null) asksAt = now
         return asks
@@ -244,10 +277,11 @@ object BeaconReader {
     internal fun step(changed: Boolean, now: Long): Int {
         if (changed || asks !== Asks.NONE && now - asksAt >= STALE_MS) {
             message = decoded()
-            ui = message?.let { BeaconUi.of(it.ui).copy(asks = asksOf(it, now)) }
+            ui = message?.let { BeaconUi.of(it.ui).copy(asks = asksOf(it, now), key = keyOf(it)) }
         }
         val read = message ?: return 0
 
+        if (keyGood) keyGuard.see(keyRead, now)
         countTaps(read.ui, lost = now - uiAt >= STALE_MS)
         uiAt = now
         var due = 0
@@ -312,8 +346,11 @@ object BeaconReader {
         missingRows = 0
         message = null
         ui = null
-        askCells.fill(NONE)
-        asking = false
+        askBlock.clear()
+        keyBlock.clear()
+        keyGood = true
+        keyRead = null
+        keyGuard.reset()
         asks = Asks.NONE
         asksAt = 0L
         uiAt = 0L

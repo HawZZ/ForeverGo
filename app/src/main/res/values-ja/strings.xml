@@ -639,6 +639,7 @@
     <string name="fw_touch_group_overlay">画面上の操作</string>
     <string name="fw_touch_haptics">触覚フィードバック：ボタン、スティック最大入力、戦闘、体力低下、警告</string>
     <string name="fw_touch_key_buttons">ジャンプと使用ボタン</string>
+    <string name="fw_touch_addon_interact">他のアドオンのボタンでインタラクト</string>
     <string name="fw_touch_key_size">ジャンプと使用ボタンのサイズ</string>
     <string name="fw_touch_less">少なく</string>
     <string name="fw_touch_mic">ボイスボタン</string>

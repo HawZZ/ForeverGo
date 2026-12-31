@@ -38,7 +38,8 @@ enum class TouchOption(val key: String, val side: TouchSide, val default: Any, v
 
     KEY_BUTTONS("keyButtons", TouchSide.OVERLAY, true), MOD_LATCH("modLatch", TouchSide.OVERLAY, true), TWO_FINGER_TURN("twoFingerTurn", TouchSide.OVERLAY, true),
     PAD_HANDOFF("padHandoff", TouchSide.OVERLAY, true), HAPTICS("haptics", TouchSide.OVERLAY, true),
-    PAD_KEYBOARD("padKeyboard", TouchSide.OVERLAY, true), PAD_VOICE("padVoice", TouchSide.OVERLAY, true);
+    PAD_KEYBOARD("padKeyboard", TouchSide.OVERLAY, true), PAD_VOICE("padVoice", TouchSide.OVERLAY, true),
+    ADDON_INTERACT("addonInteract", TouchSide.OVERLAY, true);
 
     // addonUi is applied by the addon but stays app-only, so the app can always switch the addon off.
     val owner: TouchOwner get() = when (this) {

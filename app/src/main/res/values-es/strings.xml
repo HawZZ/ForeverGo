@@ -643,6 +643,7 @@
     <string name="fw_touch_group_overlay">Controles en pantalla</string>
     <string name="fw_touch_haptics">Háptica: botones, joystick al máximo, combate, poca vida y alertas</string>
     <string name="fw_touch_key_buttons">Botones de Saltar y Usar</string>
+    <string name="fw_touch_addon_interact">Interactuar en botones de otros addons</string>
     <string name="fw_touch_key_size">Tamaño de los botones de Saltar y Usar</string>
     <string name="fw_touch_less">Menos</string>
     <string name="fw_touch_mic">Botón de voz</string>

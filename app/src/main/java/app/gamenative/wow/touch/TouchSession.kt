@@ -351,6 +351,11 @@ object TouchSession {
         private set
     private var renewedAt = 0L
 
+    /** Where a finger is Interact for another addon now ([AddonKeyGuard.live]). */
+    var key: AddonKey? = null
+        private set
+    private fun liveKey() = BeaconReader.keyGuard.live(SystemClock.uptimeMillis()).takeIf { it != null && it == ui?.key }
+
     /** The focused edit box of an addon that wants voice typing in it. Another one, or the same one focused again, is another target. */
     data class VoiceTarget(val focus: Int, val box: BeaconUi.Box)
 
@@ -402,6 +407,7 @@ object TouchSession {
             apply(current.tick(now, fresh))
             if (mode == SessionMode.TOUCH) fresh?.let(PortraitMode::inWorld)
             if (asks.held && !liveAsks(asks, renewedAt, now).held) refresh()
+            if (key != liveKey()) refresh()
             if (now - screenToldAt >= SCREEN_RESEND_MS) checkScreen(now, fresh != null)
             if ((mode == SessionMode.TOUCH || VirtualPadMode.on) && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
@@ -432,6 +438,7 @@ object TouchSession {
         beacon = null
         ui = null
         asks = Asks.NONE
+        key = null
         autoRunning = false
         mode = SessionMode.TOUCH
         virtualPad = false
@@ -450,6 +457,7 @@ object TouchSession {
     /** A setting the overlay reads changed: show it now. */
     fun refresh() {
         asks = liveAsks(ui?.asks ?: Asks.NONE, renewedAt, SystemClock.uptimeMillis())
+        key = liveKey()
         val (current, ctx) = reducer to context
         if (current != null && ctx != null) {
             val now = SystemClock.uptimeMillis()

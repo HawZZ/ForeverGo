@@ -48,6 +48,8 @@ data class AppSettingsFile(
     val portrait: Boolean = false,
     /** The game's size over the Virtual pad, "" while that is off, null in a game without it. */
     val pad: String? = null,
+    /** The key for other addons' buttons ([AddonKey]). */
+    val interact: Boolean = false,
 )
 
 /** Renders the addon's Settings.lua (v = 4, hub design 3.3) exactly as Core.lua reads it. Pure text, so it is unit tested without Android. */
@@ -83,6 +85,7 @@ object TouchSettingsLua {
                 others = folds.map { OtherScreen(it, rectsOf(context, it)) } + upright,
                 portrait = PortraitMode.ready,
                 pad = pad.takeIf { VirtualPadMode.ready },
+                interact = AddonKey.ON && TouchSettings.bool(context, TouchOption.ADDON_INTERACT),
             ),
         )
     }
@@ -104,7 +107,7 @@ object TouchSettingsLua {
         sb.appendLine("\ttouch = $touch,")
         if (debug) sb.appendLine("\tdebug = true,")
         if (portrait) sb.appendLine("\tportrait = true,")
-        sb.appendLine("\t${AskLine.SETTING},")
+        sb.appendLine("\t${AskLine.setting(interact)},")
         pad?.let { size -> sb.appendLine(if (size.isEmpty()) "\tpad = {}," else "\tpad = { w = ${size.substringBefore('x')}, h = ${size.substringAfter('x')} },") }
         sb.appendLine("\tkeysStamp = $keysStamp,")
         sb.appendLine("\tappValues = {")

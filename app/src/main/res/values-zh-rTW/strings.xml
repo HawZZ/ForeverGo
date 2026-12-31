@@ -671,6 +671,7 @@
     <string name="fw_touch_group_overlay">螢幕控制項</string>
     <string name="fw_touch_haptics">觸覺回饋：按鍵、搖桿推滿、戰鬥、低生命值和警報</string>
     <string name="fw_touch_key_buttons">跳躍和使用按鈕</string>
+    <string name="fw_touch_addon_interact">其他插件按鈕上的互動</string>
     <string name="fw_touch_key_size">跳躍和使用按鈕大小</string>
     <string name="fw_touch_less">更少</string>
     <string name="fw_touch_mic">語音按鈕</string>

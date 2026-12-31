@@ -66,6 +66,7 @@ class TouchSettingsLuaTest {
             		haptics = true,
             		padKeyboard = true,
             		padVoice = true,
+            		addonInteract = true,
             	},
             	shared = {
             		stickLock = { v = false, at = 0 },
@@ -99,6 +100,12 @@ class TouchSettingsLuaTest {
             }
         """.trimIndent() + "\n"
         assertEquals(expected, TouchSettingsLua.render(file))
+    }
+
+    @Test fun theInteractKeyIsToldOnlyWhenTheAppSendsIt() {
+        val file = AppSettingsFile(7, true, screen)
+        assertFalse(TouchSettingsLua.render(file).contains("interact ="))
+        assertTrue(TouchSettingsLua.render(file.copy(interact = true)).contains("areas = true, interact = true },"))
     }
 
     @Test fun noImportOnceTheAddonTookIt() {

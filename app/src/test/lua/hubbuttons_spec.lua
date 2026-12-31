@@ -223,4 +223,27 @@ assert(removed[#removed] == 2, "minus removes the last")
 assert(not row("Button size") and not row("Spacing"), "quick grid rows moved to the Layout page")
 row("Quick buttons"):Click()
 assert(ns.Get("quickButtons") == false and row("How many").plus.enabled == false, "quick rows grey with the toggle off")
+-- The addons the player was asked about Interact, each with its answer; no section without the app's part or without an answer.
+local HEAD, answers, known = "Addons that may press Interact", {}, true
+before = #made
+ns.InteractKey = {
+	App = function() return known end, List = function() return answers end,
+	Allowed = function(who) return answers[1].who == who and answers[1].allow end, SetAnswer = function(who, on) answers[1].allow = on end,
+}
+ns.Fire("FWT_INTERACT_ASKED")
+Hub.Open("buttons")
+assert(since(before, HEAD) == 0, "nobody was asked about")
+answers[1] = { who = "TestAddon", name = "Test Addon", allow = true }
+ns.Fire("FWT_INTERACT_ASKED")
+Hub.Open("buttons")
+assert(since(before, HEAD) == 1 and since(before, "Test Addon") == 1, "listed after its question")
+row("Test Addon"):Click()
+assert(answers[1].allow == false, "taken back")
+row("Test Addon"):Click()
+assert(answers[1].allow == true, "given again")
+known, before = false, #made
+ns.Fire("FWT_INTERACT_ASKED")
+Hub.Open("buttons")
+assert(since(before, HEAD) == 0, "the app does not send the key")
+
 io.write("hubbuttons_spec ok\n")

@@ -139,7 +139,9 @@ local function now() if binder and look() then ns.BeaconRefresh() end end
 local function start()
 	if binder then return end
 
-	CreateFrame("Button", "ForeverGoInteractNothing", UIParent)
+	CreateFrame("Button", "ForeverGoInteractNothing", UIParent):SetScript("OnClick", function()
+		if ns.debugOn then ns.Debug("api", "interact key met the button that does nothing") end
+	end)
 	binder = CreateFrame("Frame", "ForeverGoInteract", UIParent, "SecureHandlerStateTemplate")
 	binder:SetAttribute("key", KEY)
 	for _, state in ipairs({ "main", "button", "open", "fight" }) do binder:SetAttribute("_onstate-" .. state, BIND) end
@@ -236,6 +238,7 @@ function Interact.SetAnswer(who, allow)
 	local answer = answers()[who]
 	answers()[who] = { allow = allow, name = type(answer) == "table" and answer.name or nameOf(who) }
 	ns.Dirty(true)
+	if type(answer) ~= "table" then ns.Fire("FWT_INTERACT_ASKED") end
 	if not allow then
 		Interact.Clear(who, "setting")
 		ns.MainOffer.Refuse(who)
