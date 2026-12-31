@@ -1,8 +1,7 @@
-local ns = ForeverGoUI
-if not (ns and ns.app and ns.app.fishing) then return end
+local addon, ns = ...
 -- Fishing is on while a fishing pole is in the main hand, on any screen: equipping one brings the buttons up, and putting it away takes them
 -- down. That is all that happens without a tap. The kind of the item tells, never its name. In a fight nothing changes: it follows after it.
--- FWT_POLE: ns.Fishing() changed.
+-- Not as a ghost: there the main button has to stay the player's own, for the body and the spirit healer.
 local MAIN, WEAPON, POLE = 16, 2, 20
 
 function ns.IsPole(id)
@@ -18,13 +17,17 @@ local on = false
 function ns.Fishing() return on end
 
 local function look()
-	if ns.PoleOn() == on then return end
+	if (ns.PoleOn() and not UnitIsDeadOrGhost("player") and ns.Go.GetMode() == "touch") == on then return end
 
 	on = not on
-	if ns.debugOn then ns.Debug("fishing", on and "pole on" or "pole off", "I", true) end
-	ns.Fire("FWT_POLE")
+	ns.Fire("POLE")
 end
-local function later() ns.AfterCombat("fishing:pole", look) end
+local function later() ns.AfterCombat("pole", look) end
+-- The last START of all (the .toc has this file at the end), so everything is there by then.
+ns.Listen("START", function()
+	ns.Go.RegisterCallback(addon, "MODE", later)
+	later()
+end)
 -- A login, a UI load and another map; the hand; and, for a client that has the item later than its event, the bags.
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED" }) do ns.Listen(event, later) end
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do ns.Listen(event, later) end
 ns.Listen("PLAYER_EQUIPMENT_CHANGED", function(slot) if slot == MAIN then later() end end)

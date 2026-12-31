@@ -1,46 +1,50 @@
-local ns = ForeverGoUI
-if not (ns and ns.app and ns.app.fishing) then return end
--- One line over the cast bar: the skill the game reports, and what was caught and got away since the pole went on (Catches.lua).
--- A tap on it opens the Fishing page (Page.lua). Not drawn while the chat covers its place, or beside Schmendrick Fishing Forever, whose own display says the same.
-local Row = ns.FishRow
--- REACH: how far over the line a tap still counts, dp. GAP: from the cast bar in landscape.
-local HEIGHT, OVER, REACH, GAP = 14, 14, 14, 4
-
-local frame = CreateFrame("Button", "ForeverGoFishingInfo", UIParent)
-frame:SetFrameStrata("LOW")
-frame:Hide()
-Row.Info = frame
-frame.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-frame.text:SetPoint("CENTER")
-
-local function wanted() return ns.Fishing() and ns.Session() and Row.Spell() and not ns.FishingOther() end
--- dp it takes from what lies over the cast bar upright (Hud.lua). Without a pole too, so that equipping one moves nothing.
-function ns.CastTaken() return ns.Session() and Row.Spell() and not ns.FishingOther() and HEIGHT or 0 end
+local addon, ns = ...
+-- One line over the cast bar: the skill the game reports, and what was caught and got away since the pole went on (Catches.lua). A tap on it
+-- opens our window. Not beside Schmendrick Fishing Forever, whose own display says the same.
+-- Before Row.lua in the .toc: the row looks for its first place once, and keeps off what is there by then.
+-- dp. WIDE: the room for it, REACH: how far over the line a tap still counts.
+local T, HEIGHT, WIDE, REACH = ns.T, 14, 220, 14
+local frame, line
 
 local function paint()
-	if not frame:IsShown() then return end
+	if not line then return end
 
-	local name, _, rank, most = GetProfessionInfo((select(4, GetProfessions())))
-	frame.text:SetText(("%s %d/%d · %s"):format(name, rank, most, Row.T.counts:format(Row.Catches.caught, Row.Catches.away)))
-	frame:SetWidth(frame.text:GetStringWidth() + REACH)
+	local index = select(4, GetProfessions())
+	if not index then return end
+
+	local name, _, rank, most = GetProfessionInfo(index)
+	line.text:SetText(("%s %d/%d · %s"):format(name, rank, most, T.counts:format(ns.Row.Catches.caught, ns.Row.Catches.away)))
+	line:SetWidth(line.text:GetStringWidth() + REACH)
 end
 
+local ELEMENT = {
+	name = ("%s: %s"):format(T.title, T.caught), place = "castbar", upright = "castbar",
+	create = function(parent)
+		frame = parent
+		-- Not a Button: ForeverGo makes those at least 32 dp high, which is more than a line over the cast bar has.
+		line = CreateFrame("Frame", "ForeverGoFishingInfo", parent)
+		line:EnableMouse(true)
+		line:SetHitRectInsets(0, 0, -REACH, 0)
+		line:SetScript("OnMouseUp", function() ns.Open() end)
+		line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		line.text:SetPoint("CENTER")
+	end,
+	layout = function(parent)
+		local dp = ns.Go.GetScreen().dp
+		parent:SetSize(WIDE * dp, HEIGHT * dp)
+		line:SetScale(dp)
+		line:SetHeight(HEIGHT)
+		line:ClearAllPoints()
+		line:SetPoint("CENTER", parent, "CENTER", 0, 0)
+		paint()
+	end,
+}
+
+local added = false
 local function sync()
-	frame:SetScale(ns.Dp(1))
-	frame:SetHeight(HEIGHT)
-	frame:SetHitRectInsets(0, 0, -REACH, 0)
-	frame:ClearAllPoints()
-	local bar = _G.PlayerCastingBarFrame
-	if ns.Upright() or not bar then
-		frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, ns.Upright() and ns.UPRIGHT_DP.cast + ns.UprightExtra() + OVER or OVER)
-	else
-		frame:SetPoint("BOTTOM", bar, "TOP", 0, GAP)
-	end
-	frame:SetShown(wanted() and not (ns.ChatOpen and ns.ChatOpen()))
+	if not added and ns.Spell() and not ns.Other() then added = ns.Go.AddElement(addon, "info", ELEMENT) end
+	if frame then ns.Go.SetElementShown(frame, ns.Fishing() and ns.Spell() ~= nil) end
 	paint()
 end
-for _, event in ipairs({ "FWT_POLE", "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "FWT_QUICK", "FWT_CHAT", "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED" }) do ns.Listen(event, sync) end
-ns.Listen("FWT_CATCH", paint)
--- Behind an open window as faint as the row (Windows.lua).
-ns.Listen("FWT_SHEET", function(open) frame:SetAlpha(open and ns.SHEET_ALPHA or 1) end)
-frame:SetScript("OnClick", function() ns.Hub.Open("fishing") end)
+for _, event in ipairs({ "START", "POLE", "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED" }) do ns.Listen(event, function() ns.AfterCombat("info", sync) end) end
+ns.Listen("CATCH", paint)

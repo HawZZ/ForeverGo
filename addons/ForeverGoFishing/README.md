@@ -1,19 +1,29 @@
 # ForeverGo Fishing
 
-This addon does not run yet. It was part of ForeverGo up to Beta 6 (folder `ForeverGo_Fishing`) and gets rebuilt on `ForeverGoAPI`. Nothing packs it into the app.
+An addon for ForeverGo: while a fishing pole is on, the main button casts and reels in, and a few small buttons are there for the lure, food and changing gear. It was part of ForeverGo up to Beta 6 (folder `ForeverGo_Fishing`, last in commit `df8b5945`). Now it is its own addon and nothing packs it into the app.
 
-- `*.lua` and `ForeverGoFishing.toc` are unchanged from commit `df8b5945`, the last one where Fishing worked inside ForeverGo. They still use ForeverGo's own functions, and some of those are gone.
-- `spec/` has its three specs. They need ForeverGo and `grid_world.lua` as in `df8b5945`. `fishing_spec.lua` also tested Portrait mode; that part lives on in `app/src/test/lua/portrait_spec.lua`.
-- `texts/` has the texts the app showed for it, in all 15 languages. The texts in the game are in `Row.lua`.
-- The app's side (the switch, its page with the warning, the second key) is in `df8b5945` too.
+It uses only `ForeverGoAPI` and the game's own functions. The one exception is `fishGear` in `ForeverGoCharDB`: the weapons, hat, gloves and boots an older ForeverGo saved from before the pole. It reads them, offers them once and never writes there.
 
-The folder is not called `ForeverGo_Fishing`, because ForeverGo Beta 6 writes its own files into a folder of that name at every start.
+One tap is one action. Nothing casts, reels in, equips or uses an item without the player's tap on a secure button.
 
-ForeverGo's saved data may still hold a player's weapons, hat, gloves and boots from before the pole (`fishGear` in `ForeverGoCharDB`). ForeverGo leaves it alone, so the new addon can offer them once.
+The folder is not called `ForeverGo_Fishing`, because ForeverGo Beta 6 writes its own files into a folder of that name at every start. When that old addon is loaded, this one only says so in the chat.
 
-## Two known faults of the fishing row
+## Specs
 
-Both were seen on the phone with Dev 269 (2026-12-31, landscape) and are still in this code. The causes come from reading `Row.lua` only.
+From the repo root:
 
-1. The row's first place is where the Loot window opens, and it covers the character. Likely cause: the search for a free place (`EditMode.Free`) does not know the Loot window.
-2. After a reload with a saved place, Reset position in Edit Mode puts the row on the cast bar. After Save and Exit it is at its first place again, so Edit Mode shows another place than the player gets. Likely cause: with a saved place the search is skipped, and Reset uses the plain `default` (bottom centre).
+    for s in start row place; do lua addons/ForeverGoFishing/spec/${s}_spec.lua; done
+
+`start_spec` has the warning, the start and what must never run, `row_spec` the buttons, gear, sound and bite, `place_spec` the places on both screens. `spec/world.lua` loads the addon into ForeverGo's own test client with the real `ForeverGoAPI`.
+
+## Zip
+
+The zip has one folder, `ForeverGoFishing`, without the specs, the app texts and this file:
+
+    cd addons && zip -rX ForeverGoFishing.zip ForeverGoFishing -i '*.lua' '*.toc' -x '*/spec/*'
+
+`texts/` has the texts the app showed for Fishing, in 15 languages. The game's texts are in `Texts.lua`.
+
+## Known limit
+
+With ForeverGo's button grid on a phone screen of 2340 x 1080, the first place of the row reaches into the edge of the character's zone. ForeverGo's search for a free place also keeps off the hidden Spellwheel, so it finds none for five buttons, and it does not tell the addon. The player can move the row in Edit Mode.

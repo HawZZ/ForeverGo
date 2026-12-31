@@ -1,16 +1,11 @@
-local ns = ForeverGoUI
-if not (ns and ns.app and ns.app.fishing) then return end
+local _, ns = ...
 -- One tap eats one cooked fish that raises Fishing. With the bonus on, while eating, without such food or in a fight the tap does nothing.
 -- The button is there only when the player had some as the pole went on, so the row never changes while fishing.
-local Row = ns.FishRow
-local T, root = Row.T, Row.root
+local Row, T = ns.Row, ns.T
 -- By the client's tables all of them give the same bonus (BONUS), after ten seconds of eating. The simplest food first.
 local FOODS, BONUS, ICON = { 6316, 5476, 4593, 4594, 13930, 8957 }, 1249521, 133906
 
-local button = Row.Button("ForeverGoFishingFood", 3)
-local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
-cooldown:EnableMouse(false)
-ns.Slot.Cooldown(button, cooldown, 3, true)
+local button
 
 local function pick()
 	for _, id in ipairs(FOODS) do if C_Item.GetItemCount(id) > 0 and C_Item.IsUsableItem(id) then return id end end
@@ -25,7 +20,7 @@ end
 
 local picked, busy
 local function refresh()
-	if not (ns.Fishing() and Row.food) then return end
+	if not (button and ns.Fishing() and Row.food) then return end
 
 	local bonus = aura(BONUS)
 	picked, busy = pick(), bonus ~= nil or eating()
@@ -35,26 +30,28 @@ local function refresh()
 	button.icon:SetTexture(picked and C_Item.GetItemIconByID(picked) or ICON)
 	button.icon:SetDesaturated(not (picked or busy))
 	local lasts = bonus and bonus.duration or 0
-	ns.Slot.SetCooldown(cooldown, bonus and bonus.expirationTime - lasts or 0, lasts)
+	Row.SetCooldown(button.cooldown, bonus and bonus.expirationTime - lasts or 0, lasts)
 end
 
-button:SetScript("PreClick", function()
-	if InCombatLockdown() then return Row.Log("refused: food in a fight") end
+local secure = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")
+Row.make[3] = function(parent)
+	button = Row.Button("ForeverGoFishingFood", parent)
+	button.icon:SetTexture(ICON)
+	button:HookScript("PreClick", function()
+		if InCombatLockdown() then return end
 
-	refresh()
-	if busy then return Row.Log("refused: food is on") end
-	if not picked then return Row.Refuse(T.noFood, "no food") end
+		refresh()
+		if not (busy or picked) then Row.Refuse(T.noFood) end
+	end)
+	SecureHandlerWrapScript(button, "OnClick", secure, "if PlayerInCombat() then return false end")
+	return button
+end
 
-	Row.Log("food " .. picked)
-end)
-SecureHandlerWrapScript(button, "OnClick", root, "if PlayerInCombat() then return false end")
-
-local function decide()
+ns.Listen("POLE", function()
 	Row.food = pick() ~= nil
 	Row.Sync()
-end
-ns.Listen("FWT_POLE", decide)
+end)
 
-local function later() ns.AfterCombat("fishing:food", refresh) end
-for _, event in ipairs({ "FWT_POLE", "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "FWT_EDIT", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED" }) do ns.Listen(event, later) end
+local function later() ns.AfterCombat("food", refresh) end
+for _, event in ipairs({ "POLE", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED" }) do ns.Listen(event, later) end
 ns.Listen("UNIT_AURA", function(unit) if unit == "player" and ns.Fishing() then later() end end)

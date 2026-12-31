@@ -1,21 +1,23 @@
 ## Interface: 16001
 ## Title: ForeverGo Fishing
-## Notes: ForeverGo's fishing buttons, up while a fishing pole is equipped, and a vibration on a bite. ForeverGo loads it when Fishing is on in the app.
-## IconTexture: Interface\AddOns\ForeverGo\Crest
-## Version: 0.7.0
-## Dependencies: ForeverGo, ForeverGo_Touch
-## LoadOnDemand: 1
+## Notes: Fishing buttons for ForeverGo, up while a fishing pole is equipped, a list of what you caught, and a vibration on a bite.
+## IconTexture: Interface\Icons\Trade_Fishing
+## Version: 0.8.0
+## OptionalDeps: ForeverGo
+## SavedVariables: ForeverGoFishingDB
+## SavedVariablesPerCharacter: ForeverGoFishingCharDB
 
-Pole.lua
-Button.lua
-Bite.lua
+Texts.lua
+Core.lua
+Info.lua
 Row.lua
-Fish.lua
+Main.lua
 Gear.lua
 Lure.lua
 Food.lua
 Again.lua
 Sound.lua
+Bite.lua
 Catches.lua
-Info.lua
-Page.lua
+Window.lua
+Pole.lua

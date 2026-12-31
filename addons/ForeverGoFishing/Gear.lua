@@ -1,17 +1,15 @@
-local ns = ForeverGoUI
-if not (ns and ns.app and ns.app.fishing) then return end
--- The switch between the player's own gear and the fishing pole, hat, gloves and boots: in the row while a pole is on, and in the gear's menu
--- always, as the way to the pole. The menu is closed in a fight.
+local _, ns = ...
+-- The switch between the player's own gear and the fishing pole, hat, gloves and boots: in the row while a pole is on, and in our window
+-- (Window.lua) always, as the way to the pole. The window is closed in a fight.
 --
 -- Only a tap equips: both run the same macro, written out of a fight.
--- What the hands held is saved per character right before the pole goes on (ns.char.fishGear: main, off = item links, on = the pole was seen
+-- What the hands held is saved per character right before the pole goes on (ns.char.gear: main, off = item links, on = the pole was seen
 -- worn) and forgotten once both are back, or when the player puts on something else. The same for
 -- each piece of armour (armor[slot]: old, piece = item links, on = the piece was seen worn). A piece for an empty slot is not saved: a
 -- macro can't take anything off, so it stays on.
 -- In a fight normal code can't write a macro, so a tap there turns the switch to its other macro in restricted code.
 -- The game changes no armour in a fight, so only the macro of a tap outside one has it.
-local Row = ns.FishRow
-local T, root, log = Row.T, Row.root, Row.Log
+local Row, T = ns.Row, ns.T
 local MAIN, OFF = 16, 17
 local ARMOR, EQUIP_LOC = { 1, 8, 10 }, { INVTYPE_HEAD = 1, INVTYPE_FEET = 8, INVTYPE_HAND = 10 }
 -- Fishing hats and boots whose tooltip may not say a number, by the client's tables.
@@ -39,7 +37,7 @@ end
 -- The Fishing an item gives, by its tooltip: "Equip: ... Fishing ... 20", or "+20 Fishing". anyEquip: a number after "Equip:" is enough.
 local function bonus(data, anyEquip)
 	local best = 0
-	local onEquip, name = ITEM_SPELL_TRIGGER_ONEQUIP, Row.Spell()
+	local onEquip, name = ITEM_SPELL_TRIGGER_ONEQUIP, ns.Spell()
 	for _, line in ipairs(data and data.lines or {}) do
 		local text = line.leftText or ""
 		local named = name and text:find(name, 1, true)
@@ -52,7 +50,7 @@ end
 
 local function armorBonus(link, data) return link and math.max(bonus(data), KNOWN[idOf(link)] and 1 or 0) or 0 end
 
-local function pieces() return ns.char.fishGear and ns.char.fishGear.armor or {} end
+local function pieces() return ns.char.gear and ns.char.gear.armor or {} end
 
 -- The best hat, boots and gloves in the bags, by slot, where they give more than what is worn. Not over a piece that is on already.
 local function findPieces()
@@ -130,13 +128,12 @@ local function pending()
 end
 
 local function prune()
-	local saved = ns.char.fishGear
+	local saved = ns.char.gear
 	if saved.armor and not next(saved.armor) then saved.armor = nil end
-	if not (saved.main or saved.off or saved.armor) then ns.char.fishGear = nil end
+	if not (saved.main or saved.off or saved.armor) then ns.char.gear = nil end
 end
-local function forgetHands(why)
-	log(why)
-	local saved = ns.char.fishGear
+local function forgetHands()
+	local saved = ns.char.gear
 	saved.main, saved.off, saved.on = nil, nil, nil
 end
 
@@ -147,12 +144,12 @@ local function settleHands(saved)
 	if not saved.on then return end
 
 	local mainBack, offBack = key(main) == key(saved.main), key(off) == key(saved.off)
-	if mainBack and offBack then return forgetHands("weapons are back") end
-	if main and not mainBack or off and not offBack then forgetHands("other weapons put on by hand, saved ones forgotten") end
+	if mainBack and offBack then return forgetHands() end
+	if main and not mainBack or off and not offBack then forgetHands() end
 end
 -- The same for the armour. In a fight too: it only reads.
 local function settle()
-	local saved = ns.char and ns.char.fishGear
+	local saved = ns.char.gear
 	if not saved then return end
 
 	settleHands(saved)
@@ -161,7 +158,7 @@ local function settle()
 		if entry and now == key(entry.piece) then
 			entry.on = true
 		elseif entry and entry.on and now then
-			log(("slot %d %s"):format(slot, now == key(entry.old) and "is back" or "changed by hand, forgotten"))
+			-- Back, or changed by hand.
 			saved.armor[slot] = nil
 		end
 	end
@@ -170,7 +167,7 @@ end
 
 -- Sold, banked or mailed.
 local function dropGone()
-	local saved = ns.char and ns.char.fishGear
+	local saved = ns.char.gear
 	if not saved then return end
 
 	local have, any = {}, false
@@ -186,7 +183,6 @@ local function dropGone()
 	-- Whether link is still there, once for each copy.
 	local function there(link)
 		local left = have[key(link)] or 0
-		if left == 0 then log(("saved %s is no longer in the bags, forgotten"):format(idOf(link))) end
 		have[key(link)] = left - 1
 		return left > 0
 	end
@@ -199,16 +195,15 @@ local function dropGone()
 	prune()
 end
 
-local switch = Row.Button("ForeverGoFishingSwitch", 1)
-
-local entry
+-- switch: the row's, which also keeps what a tap does. entry: the window's, once that was opened.
+local switch, entry
 
 -- now: what a tap puts on, "pole" or "weapons"; nil and why when it can't. The other macro waits for a tap in a fight.
 -- used: see equip, for the tap that comes right now. Only that one has the armour, and with only armour to bring back, that is what it does.
 local why, found
 local function arm(used)
 	local main, off = worn(MAIN), worn(OFF)
-	local saved, on = ns.char.fishGear, isPole(main)
+	local saved, on = ns.char.gear, isPole(main)
 	local now, pole, back, more
 	why, found = nil, nil
 	if on then
@@ -241,7 +236,9 @@ end
 
 -- What a tap will put on.
 local function paint(fight)
-	local saved, on = ns.char and ns.char.fishGear, isPole(worn(MAIN))
+	if not switch then return end
+
+	local saved, on = ns.char.gear, isPole(worn(MAIN))
 	local piece = saved and pending()
 	piece = piece and piece.old
 	local link
@@ -252,11 +249,11 @@ local function paint(fight)
 		button.icon:SetTexture(link and C_Item.GetItemIconByID(idOf(link)) or on and WEAPON_ICON or POLE_ICON)
 		button.icon:SetDesaturated(switch:GetAttribute("now") == nil)
 	end
-	if entry then ns.Slot.Selected(entry, on) end
+	if entry then ns.Go.SetButtonActive(entry, on) end
 end
 
 local function refresh()
-	if not ns.char then return end
+	if not switch then return end
 
 	arm()
 	paint()
@@ -265,22 +262,19 @@ end
 local function before(self)
 	if not InCombatLockdown() then arm({}) end
 	local now = switch:GetAttribute("now")
-	if not now then return Row.Refuse(T[why], why) end
+	if not now then return Row.Refuse(T[why]) end
 
-	if not self:GetAttribute("type") then return log("refused: armour in a fight") end
+	-- Armour in a fight.
+	if not self:GetAttribute("type") then return end
 
 	local main, off = worn(MAIN), worn(OFF)
 	if now == "pole" and not isPole(main) then
 		local list = pieces()
 		for slot, entry in pairs(found or {}) do
-			log(("slot %d %s on, saved %s"):format(slot, tostring(idOf(entry.piece)), tostring(idOf(entry.old))))
 			if entry.old then list[slot] = entry end
 		end
-		ns.char.fishGear = { main = main, off = off, armor = list }
+		ns.char.gear = { main = main, off = off, armor = list }
 		prune()
-		log(("pole on, saved main %s, off %s"):format(tostring(idOf(main)), tostring(idOf(off))))
-	elseif now == "weapons" then
-		log("weapons back")
 	end
 end
 
@@ -290,27 +284,69 @@ local function after()
 	paint()
 end
 
+-- For the snippet below, which needs a secure frame of ours to run in.
+local secure = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")
 -- In a fight only the row's button is there.
-switch:SetScript("PreClick", before)
-switch:HookScript("PostClick", after)
-SecureHandlerWrapScript(switch, "OnClick", root, "return nil, true", [[
-	if not self:GetAttribute("type") then return end
-	local now = self:GetAttribute("now")
-	if not PlayerInCombat() or not now then return end
-	now = now == "pole" and "weapons" or "pole"
-	local macro = self:GetAttribute(now)
-	if not macro then return end
-	self:SetAttribute("now", now)
-	self:SetAttribute("macrotext", macro)
-]])
-ns.Buttons.AddEntry({ id = "pole", frame = "Pole", name = T.pole, icon = POLE_ICON, names = {}, make = function(button)
-	entry = button
-	button:HookScript("PreClick", before)
-	button:HookScript("PostClick", after)
+Row.make[1] = function(parent)
+	switch = Row.Button("ForeverGoFishingSwitch", parent)
+	switch:HookScript("PreClick", before)
+	switch:HookScript("PostClick", after)
+	SecureHandlerWrapScript(switch, "OnClick", secure, "return nil, true", [[
+		if not self:GetAttribute("type") then return end
+		local now = self:GetAttribute("now")
+		if not PlayerInCombat() or not now then return end
+		now = now == "pole" and "weapons" or "pole"
+		local macro = self:GetAttribute(now)
+		if not macro then return end
+		self:SetAttribute("now", now)
+		self:SetAttribute("macrotext", macro)
+	]])
+	return switch
+end
+-- For the window. done: after a tap that did something.
+function ns.PoleButton(parent, done)
+	entry = Row.Button("ForeverGoFishingPole", parent)
+	local works
+	entry:HookScript("PreClick", function(self)
+		before(self)
+		works = self:GetAttribute("type") ~= nil
+	end)
+	entry:HookScript("PostClick", function()
+		after()
+		if works then done() end
+	end)
 	refresh()
-end })
+	return entry
+end
 
-local function later() ns.AfterCombat("fishing:gear", refresh) end
+-- What ForeverGo up to Beta 6 had saved from before the pole, once and only read: { links, take }, or nil.
+function ns.OldGear()
+	local old = type(ForeverGoCharDB) == "table" and ForeverGoCharDB.fishGear
+	if type(old) ~= "table" or ns.char.gear or ns.char.asked then return nil end
+
+	local function text(v) return type(v) == "string" and v or nil end
+	local gear, links = { main = text(old.main), off = text(old.off), on = old.on == true or nil, armor = {} }, {}
+	links[1] = gear.main
+	links[#links + 1] = gear.off
+	for _, slot in ipairs(ARMOR) do
+		local entry = type(old.armor) == "table" and old.armor[slot]
+		if type(entry) == "table" and text(entry.old) and text(entry.piece) then
+			gear.armor[slot] = { old = entry.old, piece = entry.piece, on = entry.on == true or nil }
+			links[#links + 1] = entry.old
+		end
+	end
+	if #links == 0 then return nil end
+
+	return { links = links, take = function()
+		ns.char.gear = gear
+		prune()
+		settle()
+		dropGone()
+		ns.AfterCombat("gear", refresh)
+	end }
+end
+
+local function later() ns.AfterCombat("gear", refresh) end
 ns.Listen("PLAYER_EQUIPMENT_CHANGED", function(slot)
 	if slot ~= MAIN and slot ~= OFF and slot ~= 1 and slot ~= 8 and slot ~= 10 then return end
 
@@ -319,7 +355,7 @@ ns.Listen("PLAYER_EQUIPMENT_CHANGED", function(slot)
 	later()
 end)
 ns.Listen("BAG_UPDATE_DELAYED", function()
-	ns.AfterCombat("fishing:bags", function()
+	ns.AfterCombat("bags", function()
 		dropGone()
 		refresh()
 	end)
@@ -330,10 +366,10 @@ ns.Listen("PLAYER_REGEN_DISABLED", function() paint(true) end)
 -- What the game refused leaves something saved that never came on.
 local function tidy()
 	settle()
-	local saved = ns.char and ns.char.fishGear
+	local saved = ns.char.gear
 	if not saved then return end
 
-	if not saved.on and (saved.main or saved.off) then forgetHands("the pole never went on") end
+	if not saved.on and (saved.main or saved.off) then forgetHands() end
 	for _, slot in ipairs(ARMOR) do if pieces()[slot] and not pieces()[slot].on then saved.armor[slot] = nil end end
 	prune()
 end
@@ -341,4 +377,8 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 	tidy()
 	later()
 end)
-for _, event in ipairs({ "FWT_READY", "FWT_ENABLED", "FWT_EDIT" }) do ns.Listen(event, later) end
+ns.Listen("START", function()
+	tidy()
+	later()
+end)
+ns.Listen("POLE", later)

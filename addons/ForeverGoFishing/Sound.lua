@@ -1,12 +1,10 @@
-local ns = ForeverGoUI
-if not (ns and ns.app and ns.app.fishing) then return end
--- Quieter music and a clearer splash while a fishing pole is on: the player's switch on the Fishing page, off at first (ns.db.fishQuiet).
+local _, ns = ...
+-- Quieter music and a clearer splash while a fishing pole is on: the player's switch in our window, off at first (ns.db.quiet).
 -- Temp values only, which the client never saves: without them the player's own volumes are back, after a crash too. The master volume and
 -- what the player turned off are left alone, and with the switch off nothing here is read or set. Schmendrick Fishing Forever sets the
 -- volumes itself and writes back what it found, so beside it this does nothing.
 local DOWN = 0.25
 local QUIET, SPLASH = { "Sound_MusicVolume", "Sound_AmbienceVolume", "Sound_DialogVolume" }, "Sound_SFXVolume"
-local Row = ns.FishRow
 
 -- name = { own = the player's, set = ours }, while ours is in use.
 local held, on = {}, false
@@ -35,18 +33,17 @@ local function set(want)
 	else
 		for _, name in ipairs({ SPLASH, unpack(QUIET) }) do if held[name] then release(name) end end
 	end
-	Row.Log("volumes " .. (on and "for fishing" or "back"))
 end
 
-local function sync() set(ns.db ~= nil and ns.db.fishQuiet == true and ns.Fishing() and ns.Session() and not ns.FishingOther()) end
+local function sync() set(ns.db.quiet == true and ns.Fishing() and not ns.Other()) end
 
 -- The splash's volume in use, for what listens to it (Bite.lua); nil when it is the player's own.
-function ns.FishingLoud() return held[SPLASH] and held[SPLASH].set or nil end
+function ns.Loud() return held[SPLASH] and held[SPLASH].set or nil end
 
-function ns.FishingQuiet(want)
-	if want == nil then return ns.db.fishQuiet == true end
+function ns.Quiet(want)
+	if want == nil then return ns.db.quiet == true end
 
-	ns.db.fishQuiet = want or nil
+	ns.db.quiet = want or nil
 	sync()
 end
 
@@ -56,13 +53,12 @@ ns.Listen("CVAR_UPDATE", function(name, value)
 	if not (mine and now) or math.abs(now - mine.set) < 0.002 or math.abs(now - mine.own) < 0.002 then return end
 
 	release(name)
-	Row.Log(name .. " changed by the player")
 end)
 
 -- After a UI load ours can still be there with nobody holding them.
-ns.Listen("FWT_READY", function()
-	if not ns.db.fishQuiet then return end
+ns.Listen("START", function()
+	if not ns.db.quiet then return end
 
 	for _, name in ipairs({ SPLASH, unpack(QUIET) }) do if not held[name] then release(name) end end
 end)
-for _, event in ipairs({ "FWT_POLE", "FWT_READY", "FWT_ENABLED", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, sync) end
+ns.Listen("POLE", sync)

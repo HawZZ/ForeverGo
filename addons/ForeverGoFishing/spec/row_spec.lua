@@ -1,12 +1,9 @@
--- Run from the repo root: lua app/src/test/lua/fishing_row_spec.lua
--- The fishing buttons and the way to the pole: one tap is one action, nothing is equipped or used without one, no item is ever lost, and
--- without the pole nothing of it is left. The two screens, the grid and the places are pole_spec.lua's.
-dofile("app/src/test/lua/guard.lua")
-local world = dofile("app/src/test/lua/grid_world.lua")
-table.insert(world.FILES, "Quests")
-table.insert(world.FILES, "Upright")
+-- Run from the repo root: lua addons/ForeverGoFishing/spec/row_spec.lua
+-- The buttons of the row and the way to the pole: one tap is one action, nothing is equipped or used without one, and no item is ever lost. The
+-- catch list, the sound switch, the bite, and the gear an older ForeverGo had saved.
+local world = dofile("addons/ForeverGoFishing/spec/world.lua")
 
-local FISHING = "Spell 7620"
+local FISHING = world.FISHING
 local function item(id, name, enchant) return ("|cff|Hitem:%d:%s:::::::60:::::::|h[%s]|h|r"):format(id, enchant or "", name) end
 local SWORD, SHIELD, STAFF, AXE = item(10, "Sword", 7), item(11, "Shield"), item(12, "Staff"), item(13, "Axe")
 local POOR, GOOD = item(20, "Fishing Pole"), item(21, "Big Iron Fishing Pole")
@@ -14,17 +11,16 @@ world.items = {
 	[11] = { class = 4, sub = 6 }, [12] = { sub = 10, wide = true }, [20] = { sub = 20, wide = true },
 	[21] = { sub = 20, wide = true, lines = { { leftText = "Item Level 20" }, { leftText = "Equip: Increased " .. FISHING .. " +20." } } },
 }
-local SWITCH, POLE = "ForeverGoFishingSwitch", "ForeverywhereTouchRailPole"
-local ns, chords, did, red, refuseOff
+local SWITCH, POLE = "ForeverGoFishingSwitch", "ForeverGoFishingPole"
+local mine, ns, did, red, refuseOff
 
-local function flat() return { w = 2340, h = 1080, density = 2.8125, heightIn = 2.7, cutout = 34, follows = true } end
-local function upright() return { w = 1080, h = 2340, density = 2.8125, heightIn = 5.9, cutout = 0, top = 34, middle = true, rects = {} } end
 local function f(name) return world.named[name] end
 local function shown(name) return f(name):IsVisible() end
 local function tap(name)
 	assert(shown(name), name .. " is there")
-	did, red = {}, nil
+	did, world.red = {}, nil
 	world.click(f(name))
+	red = world.red
 	return table.concat(did, ", ")
 end
 local function ids() return tostring(world.idOf(world.worn[16])) .. " " .. tostring(world.idOf(world.worn[17])) end
@@ -67,47 +63,28 @@ end
 function world.item(what, target) did[#did + 1] = ("use %s on %s"):format(what, target) end
 
 local function boot(spec)
-	world.enchant, world.counts, world.usable, world.auras = nil, spec.counts or {}, {}, {}
-	for slot, link in pairs(spec.armor or {}) do spec[slot] = link end
-	chords, did, red, refuseOff = {}, {}, nil, false
-	world.worn, world.bags, world.sizes = { [16] = spec.main, [17] = spec.off, [1] = spec[1], [8] = spec[8], [10] = spec[10] }, { [0] = spec.bag or {} }, { [0] = spec.size or 16 }
-	C_CVar = { SetTempCVar = function() end, RemoveTempCVar = function() end }
-	GetProfessions = function() return nil, nil, nil, 4 end
-	GetCurrentKeyBoardFocus, UpdateWindow = function() end, function() end
-	SetOverrideBindingClick = function(_, _, key, target, button) chords[key] = { target, button } end
-	SetOverrideBinding = function() end
-	RegisterAttributeDriver = nil
-	local up = spec.upright
-	ns = world.boot({
-		char = spec.char or { layout = { wheel = { point = "BOTTOMRIGHT", x = 100, y = 130, scale = 1.1, visible = true } } }, forms = spec.forms or 3, fishing = spec.fishing ~= false,
-		screen = up and upright() or flat(), pixels = up and { 1080, 2340 } or { 1360, 628 }, screens = { up and flat() or upright() }, core = { "Line", "Control", "Beacon" },
-		setup = function(n) n.Hub = { AddPage = function(id, page) world.page = page end, Refresh = function() end, Open = function(id) world.opened = id end, Close = function() end, IsOpen = function() return false end } end,
-	})
-	function UIErrorsFrame:AddMessage(text) red = text end
-	return ns
+	did, red, refuseOff = {}, nil, false
+	if spec.accepted == nil then spec.accepted = true end
+	spec.allow = true
+	spec.fishingChar = spec.fishingChar or {}
+	mine, ns = world.start(spec)
+	return mine
 end
-local function turn(on)
-	world.resize(on and 628 or 1360, on and 1360 or 628)
-	local target = chords[on and "CTRL-SHIFT-F6" or "CTRL-SHIFT-F7"]
-	world.click(f(target[1]), target[2])
-end
-local function icon() return f(SWITCH).fwtSlot.icon:GetTexture() end
-local function entryIcon() return f(POLE).fwtSlot.icon:GetTexture() end
--- The gear's menu, and its entry for the pole.
+local turn = world.turn
+local function saved() return ForeverGoFishingCharDB.gear end
+local function icon() return f(SWITCH).icon:GetTexture() end
+-- Our window, and its button for the pole.
+local function window() if not (f("ForeverGoFishingWindow") and shown("ForeverGoFishingWindow")) then mine.Open() end end
+local function entryIcon() return f(POLE).icon:GetTexture() end
 local function menu()
-	if not ns.railOpen then world.click(f("ForeverywhereTouchMenu")) end
+	window()
 	local what = tap(POLE)
-	assert(not ns.railOpen, "the menu closes")
+	assert(shown("ForeverGoFishingWindow") == (what == ""), "the window closes, unless nothing happened")
 	return what
 end
 local function minutes() for _ = 1, 120 do world.tick(1) end end
 
--- Without the setting nothing of it is there.
-boot({ main = SWORD, bag = { GOOD }, fishing = false })
-world.click(f("ForeverywhereTouchMenu"))
-assert(not f(SWITCH) and not f(POLE) and not ns.Fishing)
-
--- The way to the pole: an entry in the gear's menu, on both screens. The row is there while the pole is on.
+-- The way to the pole: a button in our window, on both screens. The row is there while the pole is on.
 boot({ main = SWORD, off = SHIELD, bag = { POOR, GOOD, AXE } })
 for _, up in ipairs({ false, true }) do
 	if up then turn(true) end
@@ -116,13 +93,13 @@ for _, up in ipairs({ false, true }) do
 	minutes()
 	assert(not shown(SWITCH) and ids() == "10 11" and #did == 0, "nothing by itself, and no question")
 	assert(menu() == "equip 16 Big Iron Fishing Pole" and ids() == "21 nil" and shown(SWITCH), "the pole with the most Fishing")
-	assert(ns.char.fishGear.main == SWORD and ns.char.fishGear.off == SHIELD and ns.char.fishGear.on and icon() == "item10" and entryIcon() == "item10")
+	assert(saved().main == SWORD and saved().off == SHIELD and saved().on and icon() == "item10" and entryIcon() == "item10")
 	if up then
 		turn(false)
 		assert(shown(SWITCH) and ids() == "21 nil" and #did == 1, "turning the phone changes no gear")
 		turn(true)
 	end
-	assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and ids() == "10 11" and not ns.char.fishGear and not shown(SWITCH), "both back, forgotten, and the row is gone")
+	assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and ids() == "10 11" and not saved() and not shown(SWITCH), "both back, forgotten, and the row is gone")
 	assert(menu() ~= "" and menu() == "equip 16 Sword, equip 17 Shield" and ids() == "10 11", "and back by the menu too")
 end
 assert(find("Axe") and find("Fishing Pole") and find("Big Iron Fishing Pole"), "everything is still there")
@@ -130,8 +107,7 @@ assert(find("Axe") and find("Fishing Pole") and find("Big Iron Fishing Pole"), "
 -- The pole is on through a login: the row is there and the way back too.
 boot({ main = SWORD, off = SHIELD, bag = { GOOD } })
 menu()
-local function again(char) boot({ main = world.worn[16], off = world.worn[17], bag = world.bags[0], char = char }) end
-again(ns.char)
+boot({ main = world.worn[16], off = world.worn[17], bag = world.bags[0], fishingChar = ForeverGoFishingCharDB })
 world.fire("PLAYER_ENTERING_WORLD")
 assert(shown(SWITCH) and #did == 0 and tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and ids() == "10 11")
 
@@ -140,20 +116,20 @@ boot({ main = SWORD, off = SHIELD, bag = { GOOD } })
 menu()
 world.fight(true)
 assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and ids() == "10 11")
-assert(tap(SWITCH) == "equip 16 Big Iron Fishing Pole" and ids() == "21 nil" and ns.char.fishGear.off == SHIELD)
-assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and shown(SWITCH) and ns.Fishing())
+assert(tap(SWITCH) == "equip 16 Big Iron Fishing Pole" and ids() == "21 nil" and saved().off == SHIELD)
+assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and shown(SWITCH) and mine.Fishing())
 world.fight(false)
-assert(not shown(SWITCH) and not ns.Fishing() and not ns.char.fishGear)
+assert(not shown(SWITCH) and not mine.Fishing() and not saved())
 
 -- No room for the off hand: nothing moves. One free place is enough. A two-hander needs none.
 boot({ main = SWORD, off = SHIELD, bag = { GOOD }, size = 1 })
-assert(menu() == "" and red == "Bags are full" and ids() == "10 11" and not ns.char.fishGear)
+assert(menu() == "" and red == "Bags are full" and ids() == "10 11" and not saved())
 world.sizes[0] = 2
 world.fire("BAG_UPDATE_DELAYED")
 assert(menu() ~= "" and ids() == "21 nil")
 boot({ main = STAFF, bag = { GOOD }, size = 1 })
 assert(menu() ~= "" and ids() == "21 nil")
-assert(tap(SWITCH) == "equip 16 Staff" and ids() == "12 nil" and not ns.char.fishGear)
+assert(tap(SWITCH) == "equip 16 Staff" and ids() == "12 nil" and not saved())
 
 -- No pole, and a pole with nothing to go back to.
 boot({ main = SWORD, bag = { AXE } })
@@ -163,33 +139,33 @@ assert(tap(SWITCH) == "" and red == "No weapons to switch to" and ids() == "21 n
 
 -- Bare hands.
 boot({ bag = { GOOD } })
-assert(menu() ~= "" and ids() == "21 nil" and not ns.char.fishGear)
+assert(menu() ~= "" and ids() == "21 nil" and not saved())
 
 -- Another weapon by hand: the saved ones are forgotten.
 boot({ main = SWORD, off = SHIELD, bag = { GOOD, AXE } })
 menu()
 world.macro("/equipslot 16 Axe")
-assert(ids() == "13 nil" and not ns.char.fishGear and not shown(SWITCH))
+assert(ids() == "13 nil" and not saved() and not shown(SWITCH))
 
 -- The game refuses the off hand: the next tap is for it alone.
 boot({ main = SWORD, off = SHIELD, bag = { GOOD, AXE } })
 menu()
 refuseOff = true
 tap(SWITCH)
-assert(ids() == "10 nil" and ns.char.fishGear.off == SHIELD and entryIcon() == "item11")
+assert(ids() == "10 nil" and saved().off == SHIELD and entryIcon() == "item11")
 refuseOff = false
-assert(menu() == "equip 17 Shield" and ids() == "10 11" and not ns.char.fishGear)
+assert(menu() == "equip 17 Shield" and ids() == "10 11" and not saved())
 
 -- A saved weapon is sold: forgotten once, and the other one still goes back.
 menu()
 local bag, slot = find("Sword")
 world.bags[bag][slot] = nil
 world.fire("BAG_UPDATE_DELAYED")
-assert(not ns.char.fishGear.main and ns.char.fishGear.off == SHIELD)
+assert(not saved().main and saved().off == SHIELD)
 bag, slot = find("Shield")
 world.bags[bag][slot] = nil
 world.fire("BAG_UPDATE_DELAYED")
-assert(not ns.char.fishGear and tap(SWITCH) == "" and red == "No weapons to switch to")
+assert(not saved() and tap(SWITCH) == "" and red == "No weapons to switch to")
 
 -- Two of the same weapon: each hand takes its own from its own place. One of them sold: only the other one is still wanted.
 boot({ main = SWORD, off = SWORD, bag = { GOOD, AXE } })
@@ -201,23 +177,25 @@ tap(SWITCH)
 world.macro = macro
 assert(exact[1]:match("^/equipslot 16 %d+ %d+$") and exact[2]:match("^/equipslot 17 %d+ %d+$") and exact[1]:sub(14) ~= exact[2]:sub(14), "two places")
 assert(not f(SWITCH).attrs.macrotext:find("%d+ %d+ %d+"), "by name while it waits")
-assert(ids() == "10 10" and not ns.char.fishGear, ids())
+assert(ids() == "10 10" and not saved(), ids())
 menu()
 bag, slot = find("Sword")
 world.bags[bag][slot] = nil
 world.fire("BAG_UPDATE_DELAYED")
-assert(ns.char.fishGear.main == SWORD and not ns.char.fishGear.off)
-assert(tap(SWITCH) == "equip 16 Sword" and ids() == "10 nil" and not ns.char.fishGear)
+assert(saved().main == SWORD and not saved().off)
+assert(tap(SWITCH) == "equip 16 Sword" and ids() == "10 nil" and not saved())
 
 -- The player reaches a new level with the pole on: the links change, the weapons are the same.
 boot({ main = SWORD, off = SHIELD, bag = { GOOD } })
 menu()
 for at, link in pairs(world.bags[0]) do world.bags[0][at] = link:gsub(":60:", ":61:") end
 world.fire("BAG_UPDATE_DELAYED")
-assert(ns.char.fishGear.main and tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and not ns.char.fishGear, "levelled up")
+assert(saved().main and tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and not saved(), "levelled up")
 
 -- The lure: the strongest one the character can use, on the pole, once a tap.
-local LURE, KEYCAST = "ForeverGoFishingLure", "ForeverGoFishingKey"
+local LURE = "ForeverGoFishingLure"
+-- What a tap on the main button casts.
+local function fish() return ns.Wheel.main.attrs.type == "spell" and ns.Wheel.main.attrs.spell or ns.Wheel.main.attrs.type end
 local function grey() return f(LURE).attrs.type == nil end
 local function swipe() local cd for _, one in ipairs(world.frames) do if one.kind == "Cooldown" and one.parent == f(LURE) then cd = one end end return cd end
 boot({ main = SWORD, bag = { GOOD }, counts = { [6533] = 1, [291005] = 2, [6530] = 3, [268880] = 1 } })
@@ -234,20 +212,16 @@ world.usable[6533] = nil
 world.fire("SKILL_LINES_CHANGED")
 assert(tap(LURE) == "use item:6533 on 16")
 -- Fish waits while it is being put on, and never longer.
-for _, stop in ipairs({ "UNIT_SPELLCAST_STOP", "PLAYER_REGEN_DISABLED", "FWT_TURN" }) do
+for _, stop in ipairs({ "UNIT_SPELLCAST_STOP", "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD" }) do
 	world.fire("UNIT_SPELLCAST_START", "player", "guid", 777)
 	world.fire("UNIT_SPELLCAST_START", "party1", "guid", 65330)
-	assert(tap(KEYCAST) == "cast " .. FISHING)
-	world.channeling = false
-	world.update()
+	assert(fish() == FISHING)
 	world.fire("UNIT_SPELLCAST_START", "player", "guid", 65330)
-	assert(tap(KEYCAST) == "", "a tap on Fish does nothing")
+	assert(fish() == "none" and f("ForeverGoFishingFish").attrs.type == nil, "a tap on Fish does nothing")
 	world.fire("UNIT_SPELLCAST_STOP", "party1")
-	assert(tap(KEYCAST) == "")
+	assert(fish() == "none")
 	world.fire(stop, "player")
-	assert(tap(KEYCAST) == "cast " .. FISHING, "after " .. stop)
-	world.channeling = false
-	world.update()
+	assert(fish() == FISHING and f("ForeverGoFishingFish").attrs.type == "macro", "after " .. stop)
 end
 -- With one on: none is used, and the game's cooldown has the time left.
 world.enchant = { enchantID = 266, remainingTimeMs = 120000, hasExpirationTime = true }
@@ -301,8 +275,6 @@ local function line() return shown(INFO) and f(INFO).text:GetText() or nil end
 local fishing = true
 IsFishingLoot = function() return fishing end
 GetNumLootItems = function() return 0 end
-ERR_FISH_ESCAPED = "Your fish got away!"
-GetProfessionInfo = function(i) assert(i == 4) return "Fishing", 1, 143, 150 end
 boot({ main = SWORD })
 local function catch() world.fire("LOOT_READY") world.fire("LOOT_READY") world.fire("LOOT_CLOSED") end
 catch()
@@ -326,32 +298,35 @@ for _, up in ipairs({ false, true }) do
 		local rects = ns.HudRects()
 		assert(bottom <= rects.cast.t + 0.01 and top >= rects.loot.b and top >= rects.party.b and top >= rects.tracker.b and rects.errors.b < top, "over the cast bar, under the loot window and the rest")
 	end
-	world.click(f(INFO))
-	assert(world.opened == "fishing", "a tap opens the page")
+	f(INFO).scripts.OnMouseUp(f(INFO))
+	assert(shown("ForeverGoFishingWindow"), "a tap opens the window")
+	mine.Open()
 	-- Weapons for a fight, and the pole again: it goes on. A long break ends it.
 	world.wield(SWORD)
 	assert(not line())
 	world.now = world.now + 300
 	world.wield(GOOD)
-	assert(line() == "Fishing 143/150 · 2 caught · 1 got away" and ns.FishRow.Minutes() == 0, line())
+	assert(line() == "Fishing 143/150 · 2 caught · 1 got away" and mine.Row.Minutes() == 0, line())
 	world.wield(SWORD)
 	world.now = world.now + 601
 end
 world.wield(GOOD)
 assert(line() == "Fishing 143/150 · 0 caught · 0 got away", "from zero")
 -- Away while the chat covers its place.
-world.click(f(chords["CTRL-SHIFT-F9"][1]), chords["CTRL-SHIFT-F9"][2])
-assert(ns.ChatOpen() and not line())
-world.click(f(chords["CTRL-SHIFT-F9"][1]), chords["CTRL-SHIFT-F9"][2])
-assert(line())
+ns.ChatOpen = function() return world.chat end
+world.chat = true
+ns.Fire("FWT_CHAT")
+assert(f(INFO):GetEffectiveAlpha() == 0)
+world.chat = false
+ns.Fire("FWT_CHAT")
+assert(f(INFO):GetEffectiveAlpha() == 1)
 -- The other fishing addon has a display and soft targets of its own; our buttons work beside it.
-local feel
-world.addons = { SchmendrickFishingForever = true }
-boot({ main = SWORD, bag = { GOOD } })
-C_CVar.SetTempCVar = function(name) if name:find("SoftTarget") then feel = name end end
+boot({ main = SWORD, bag = { GOOD }, addons = { "SchmendrickFishingForever" }, fishingDb = { accepted = true, quiet = true } })
 menu()
-assert(not line() and not feel and shown(SWITCH))
-world.addons = nil
+assert(not f(INFO) and not world.ours() and shown(SWITCH) and fish() == FISHING)
+mine.Open()
+mine.Open()
+world.fine()
 
 -- Hat, boots and gloves go with the pole, and only for a tap outside a fight.
 local HELM, LUCKY, WORN, BOOTS, ANGLER, MITTS, GRIPS, CAP = item(30, "Helm"), item(19972, "Lucky Fishing Hat"), item(7996, "Worn Fishing Hat"), item(31, "Boots"), item(19969, "Angler Boots"), item(32, "Mitts"), item(33, "Grips", 846), item(34, "Cap")
@@ -364,30 +339,69 @@ local function armor() return ("%s %s %s"):format(tostring(world.idOf(world.worn
 local function geared(bag) boot({ main = SWORD, off = SHIELD, armor = { [1] = HELM, [8] = BOOTS, [10] = MITTS }, bag = bag or { GOOD, CAP, WORN, LUCKY, ANGLER, GRIPS } }) end
 geared()
 assert(menu() == "equip 16 Big Iron Fishing Pole, equip 1 Lucky Fishing Hat, equip 8 Angler Boots, equip 10 Grips" and ids() == "21 nil" and armor() == "19972 19969 33", armor())
-assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield, equip 1 Helm, equip 8 Boots, equip 10 Mitts" and ids() == "10 11" and armor() == "30 31 32" and not ns.char.fishGear, "all of the old ones")
+assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield, equip 1 Helm, equip 8 Boots, equip 10 Mitts" and ids() == "10 11" and armor() == "30 31 32" and not saved(), "all of the old ones")
 -- In a fight the weapons only. The armour comes with the next tap after it, on the menu's entry: the row is gone by then.
 menu()
 world.fight(true)
 assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and armor() == "19972 19969 33" and icon():find("Fishingpole"))
 assert(tap(SWITCH) == "equip 16 Big Iron Fishing Pole" and tap(SWITCH) == "equip 16 Sword, equip 17 Shield")
 world.fight(false)
-assert(not shown(SWITCH) and entryIcon() == "item30" and menu() == "equip 1 Helm, equip 8 Boots, equip 10 Mitts" and not ns.char.fishGear and entryIcon():find("Fishingpole"))
+assert(not shown(SWITCH) and entryIcon() == "item30" and menu() == "equip 1 Helm, equip 8 Boots, equip 10 Mitts" and not saved() and entryIcon():find("Fishingpole"))
 -- Changed by hand: left alone. Sold: forgotten. A UI load keeps the rest.
 geared()
 menu()
 world.macro("/equipslot 1 Cap")
-assert(not ns.char.fishGear.armor[1] and ns.char.fishGear.armor[8].on)
+assert(not saved().armor[1] and saved().armor[8].on)
 bag, slot = find("Boots")
 if world.bags[bag][slot] ~= BOOTS then for at, link in pairs(world.bags[bag]) do if link == BOOTS then slot = at end end end
 world.bags[bag][slot] = nil
 world.fire("BAG_UPDATE_DELAYED")
-assert(not ns.char.fishGear.armor[8] and tap(SWITCH) == "equip 16 Sword, equip 17 Shield, equip 10 Mitts" and armor() == "34 19969 32")
+assert(not saved().armor[8] and tap(SWITCH) == "equip 16 Sword, equip 17 Shield, equip 10 Mitts" and armor() == "34 19969 32")
 -- Nothing better in the bags, or nothing worn there before: that piece stays on and is not asked for.
 boot({ main = SWORD, armor = { [1] = LUCKY }, bag = { GOOD, WORN, ANGLER } })
-assert(menu() == "equip 16 Big Iron Fishing Pole, equip 8 Angler Boots" and tap(SWITCH) == "equip 16 Sword" and armor() == "19972 19969 nil" and not ns.char.fishGear)
--- What an older version saved still goes back.
-boot({ main = GOOD, bag = { SWORD, SHIELD }, char = { fishGear = { main = SWORD, off = SHIELD, on = true, keep = true } } })
-assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and not ns.char.fishGear)
+assert(menu() == "equip 16 Big Iron Fishing Pole, equip 8 Angler Boots" and tap(SWITCH) == "equip 16 Sword" and armor() == "19972 19969 nil" and not saved())
+
+-- What ForeverGo up to Beta 6 saved is offered once, and only read. A yes: it goes back as if we had saved it.
+local function press(words) for _, one in ipairs(world.frames) do if one.kind == "Button" and one:IsVisible() and one.text == words then return world.click(one) end end error(words) end
+local function theirs() return { fishGear = { main = SWORD, off = SHIELD, on = true, keep = true, armor = { [1] = { old = HELM, piece = LUCKY, on = true }, [8] = "broken" } } } end
+local function older(o)
+	o = o or {}
+	boot({ main = GOOD, armor = { [1] = LUCKY }, bag = { SWORD, SHIELD, HELM }, go = { char = theirs() }, fishingChar = o.char, fishingDb = o.db })
+	return world.text(ForeverGoCharDB.fishGear)
+end
+local function asked() return f("ForeverGoFishingWindow") and shown("ForeverGoFishingWindow") and f("ForeverGoFishingWindow").page == "gear" end
+local was = older()
+assert(asked() and not saved(), "offered at the login")
+press(YES)
+assert(not asked() and saved().main == SWORD and tap(SWITCH) == "equip 16 Sword, equip 17 Shield, equip 1 Helm" and not saved())
+assert(world.text(ForeverGoCharDB.fishGear) == was, "never written")
+local mineNow = ForeverGoFishingCharDB
+older({ char = mineNow })
+assert(not asked(), "once")
+older()
+press(NO)
+assert(not saved() and tap(SWITCH) == "" and red == "No weapons to switch to")
+older({ char = ForeverGoFishingCharDB })
+assert(not asked(), "a No counts too")
+-- A fight closes it, and that is no answer. Gear of our own is worth more.
+older()
+world.fight(true)
+world.fight(false)
+assert(not asked())
+mine.Open()
+assert(asked())
+older({ char = { gear = { main = AXE, on = true } } })
+assert(not asked() and saved().main == AXE)
+-- With the warning still to come it waits for that, and comes with the yes.
+older({ db = { warned = true } })
+assert(not asked())
+mine.Open()
+assert(f("ForeverGoFishingWindow").page == "warning")
+ForeverGoFishingWindow:Hide()
+for _, broken in ipairs({ "text", { main = 5 }, {} }) do
+	boot({ main = GOOD, go = { char = { fishGear = broken } } })
+	assert(not asked())
+end
 
 -- Food: a button only when there was some as the pole went on. One tap eats one, none while eating or with the bonus on.
 local FOOD, BONUS = "ForeverGoFishingFood", 1249521
@@ -420,7 +434,7 @@ C_Item.GetItemSpell = spells
 -- Two notices, once each.
 boot({ main = GOOD, bag = { SWORD }, size = 2, counts = { [6529] = 1 } })
 local function throw(spell) world.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", spell or 7620) end
-local function notice(what) local was = red red = nil return was == what end
+local function notice(what) local was = world.red world.red = nil return was == what end
 notice()
 throw()
 assert(notice(nil))
@@ -461,20 +475,10 @@ GetNumLootItems = function() return #slots end
 GetLootSlotInfo = function(i) return "icon", "name", slots[i][2] end
 GetLootSlotLink = function(i) return slots[i][1] end
 local TROUT, BOOT = item(40, "Trout"), item(41, "Old Boot")
-local page
-local function build()
-	local rows, ui = {}, {}
-	for _, kind in ipairs({ "Section", "Info", "Toggle" }) do ui[kind] = function(a, b, c) rows[#rows + 1] = { kind, a, b, c } end end
-	page = { content = CreateFrame("Frame", nil, UIParent), y = 100, rows = {} }
-	page.content:SetSize(400, 100)
-	world.page.build(page, ui)
-	page.rows[1].refresh()
-	return rows
-end
 local function list()
-	page.rows[1].refresh()
+	if not (f("ForeverGoFishingWindow") and shown("ForeverGoFishingWindow")) then mine.Open() end
 	local out = {}
-	for _, one in ipairs(world.frames) do if one.parent == page.content and one.count and one:IsVisible() then out[#out + 1] = one.name:GetText():match("%[(.-)%]") .. " " .. one.count:GetText() end end
+	for _, one in ipairs(world.frames) do if rawget(one, "count") and rawget(one, "name") and type(one.name) == "table" and one:IsVisible() then out[#out + 1] = one.name:GetText():match("%[(.-)%]") .. " " .. one.count:GetText() end end
 	return table.concat(out, ", ")
 end
 local function land(what, taken)
@@ -486,7 +490,6 @@ local function land(what, taken)
 end
 slots = {}
 boot({ main = GOOD })
-local rows = build()
 assert(list() == "")
 throw() throw()
 land({ { TROUT, 1 } })
@@ -512,40 +515,32 @@ throw()
 land({ { TROUT, 1 } })
 world.fire("UI_ERROR_MESSAGE", 1, ERR_FISH_ESCAPED)
 world.now = world.now + 600
-local values = {}
-for _, row in ipairs(rows) do if row[1] == "Info" then values[#values + 1] = row[2] .. " " .. row[3]() end end
-assert(table.concat(values, ", ") == "Time 2 min, Casts 2, Got away 1, Caught 5" and list() == "Trout 3, Old Boot 2", table.concat(values, ", "))
+local C = mine.Row.Catches
+assert(mine.Row.Minutes() == 2 and C.casts == 2 and C.away == 1 and C.caught == 5 and list() == "Trout 3, Old Boot 2")
 world.now = world.now + 1
 world.wield(GOOD)
 assert(list() == "", "from zero with the next time")
 
--- The sound switch. player: what is saved, temp: over it. Only what a temp value covers can change, and only with the switch on.
-local player, temp, reads = {}, {}, 0
-local getCVar = GetCVar
-GetCVar = function(name)
-	if name:find("^Sound_") then reads = reads + 1 end
-	return temp[name] or player[name] or "1"
-end
+-- The sound switch. world.cvars: what is saved, world.temp: over it. Only what a temp value covers can change, and only with the switch on.
+local player, temp = {}, world.temp
 local MUSIC, SFX, MASTER = "Sound_MusicVolume", "Sound_SFXVolume", "Sound_MasterVolume"
-local function cvars()
-	C_CVar = { SetTempCVar = function(name, v) temp[name] = v world.fire("CVAR_UPDATE", name, v) end, RemoveTempCVar = function(name) temp[name] = nil world.fire("CVAR_UPDATE", name, player[name] or "1") end }
-end
 local function volumes() local out = {} for name, v in pairs(temp) do if name:find("^Sound_") then out[#out + 1] = name:match("_(%a+)Volume") .. "=" .. v end end table.sort(out) return table.concat(out, " ") end
-player = { [MUSIC] = "0.4", Sound_AmbienceVolume = "0.6", Sound_DialogVolume = "0", [SFX] = "0.5", [MASTER] = "0.8" }
-local saved = "0.4 0.6 0 0.5 0.8"
+world.cvars = { [MUSIC] = "0.4", Sound_AmbienceVolume = "0.6", Sound_DialogVolume = "0", [SFX] = "0.5", [MASTER] = "0.8" }
+player = world.cvars
+local volumesSaved = "0.4 0.6 0 0.5 0.8"
 local function own() return ("%s %s %s %s %s"):format(player[MUSIC], player.Sound_AmbienceVolume, player.Sound_DialogVolume, player[SFX], player[MASTER]) end
 boot({ main = SWORD })
-cvars()
+world.reads = 0
 world.wield(GOOD)
-assert(volumes() == "" and reads == 0 and not ns.FishingQuiet(), "off at first, and then nothing is even read")
-ns.FishingQuiet(true)
-assert(volumes() == "Ambience=0.150 Music=0.100 SFX=1.000" and ns.FishingLoud() == 1 and own() == saved, volumes())
+assert(volumes() == "" and world.reads == 0 and not mine.Quiet(), "off at first, and then nothing is even read")
+mine.Quiet(true)
+assert(volumes() == "Ambience=0.150 Music=0.100 SFX=1.000" and mine.Loud() == 1 and own() == volumesSaved, volumes())
 world.wield(SWORD)
-assert(volumes() == "" and not ns.FishingLoud() and own() == saved, "back with the weapons")
+assert(volumes() == "" and not mine.Loud() and own() == volumesSaved, "back with the weapons")
 world.wield(GOOD)
-ns.FishingQuiet(false)
-assert(volumes() == "" and own() == saved and not ns.db.fishQuiet, "back with the switch")
-ns.FishingQuiet(true)
+mine.Quiet(false)
+assert(volumes() == "" and own() == volumesSaved and not ForeverGoFishingDB.quiet, "back with the switch")
+mine.Quiet(true)
 world.fight(true)
 world.wield(SWORD)
 assert(volumes() ~= "", "it follows after the fight")
@@ -560,78 +555,123 @@ world.wield(SWORD)
 assert(volumes() == "" and player[MUSIC] == "0.9")
 -- Ours still there after a UI load: taken off first, never made quieter twice.
 world.wield(GOOD)
-local db = ForeverGoDB
-local early = C_CVar
-local boots = world.boot
-world.boot = function(spec) spec.db = db C_CVar = early return boots(spec) end
-boot({ main = GOOD, upright = true })
-world.boot = boots
-cvars()
+boot({ main = GOOD, upright = true, fishingDb = ForeverGoFishingDB })
 assert(volumes() == "Ambience=0.150 Music=0.225 SFX=1.000", volumes())
 world.wield(SWORD)
 assert(volumes() == "")
--- Beside the other addon, which writes back what it finds.
-world.addons = { SchmendrickFishingForever = true }
+assert(own() == "0.9 0.6 0 0.5 0.8", "the player's own, exactly")
+
+-- A bite: one strong haptic, once a line and only on the player's own line, out of a fight, with the switch in our window on. It is the one sound
+-- about as loud as a splash; a throw is louder, the lake quieter.
+local SPLASH, THROW, LAKE = 0.78, 1, 0.33
+local function box(words)
+	for _, one in ipairs(world.frames) do if one.kind == "CheckButton" and one:IsVisible() and rawget(one, "words") and one.words.text == words then return one end end
+	error("no check box: " .. words)
+end
+local newest, loud, muted, played = 100, {}, false, 0
+PlaySound = function(_, _, _, _, _, level)
+	assert(level == 0, "heard by nobody")
+	played = played + 1
+	if muted then return end
+
+	newest = newest + 1
+	return true, newest
+end
+StopSound = function(handle) assert(handle == newest) end
+C_Sound = { GetSoundScaledVolume = function(handle) return loud[handle] or 0 end }
+local SFX = "Sound_SFXVolume"
+local function flip() return math.floor(ns.BeaconPayload()[1] / 32) % 2 end
+-- The haptics after a sound this loud, half a second long.
+local function felt(level)
+	local count, last = 0, flip()
+	if level then
+		newest = newest + 1
+		loud[newest] = level * GetCVar("Sound_MasterVolume") * GetCVar(SFX)
+	end
+	for _ = 1, 5 do
+		world.tick(0.1)
+		if flip() ~= last then count, last = count + 1, flip() end
+	end
+	return count
+end
+local function wait() for _ = 1, 31 do world.tick(0.1) end end
+local function cast(what)
+	world.channel(false)
+	world.channel(what)
+	wait()
+end
+for _, up in ipairs({ false, true }) do
+	for _, on in ipairs({ true, false }) do
+		player["Sound_MasterVolume"], player[SFX], muted, played = "1", "1", false, 0
+		boot({ main = GOOD, upright = up })
+		mine.Open()
+		assert(not box(mine.T.bite):GetChecked() and not box(mine.T.quiet):GetChecked(), "both off at first")
+		if on then
+			local one = box(mine.T.bite)
+			one:SetChecked(true)
+			world.click(one)
+			assert(ForeverGoFishingDB.bite)
+		end
+		mine.Open()
+		local bites = on and 1 or 0
+		assert(felt(SPLASH) == 0 and played == 0, "no line out: nothing runs")
+		cast("Hearthstone")
+		assert(felt(SPLASH) == 0 and played == 0, "another channel")
+		world.channel(false)
+		world.channel(FISHING)
+		assert(felt() == 0 and felt(SPLASH) == 0, "a splash in the first seconds of the throw")
+		wait()
+		assert(felt() == 0 and felt(THROW) == 0 and felt(LAKE) == 0, "other sounds")
+		did = {}
+		assert(felt(SPLASH) == bites, "the bite")
+		assert(felt(SPLASH) == 0 and #did == 0 and world.channeling == FISHING, "once, and nothing but the haptic")
+		-- Throw again: the line stays out, and it is a new one.
+		world.fire("UNIT_SPELLCAST_CHANNEL_START", "party1")
+		wait()
+		assert(felt(SPLASH) == 0, "another player's channel")
+		world.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+		assert(felt(SPLASH) == 0, "its first seconds")
+		wait()
+		assert(felt(SPLASH) == bites, "a new throw")
+		cast(false)
+		assert(felt(SPLASH) == 0, "the line is in")
+		player[SFX] = "0.2"
+		cast(FISHING)
+		assert(felt(LAKE) == 0 and felt(SPLASH) == bites, "the game turned down")
+		mine.Quiet(true)
+		cast(FISHING)
+		assert(GetCVar(SFX) == "1.000" and felt(LAKE) == 0 and felt(SPLASH) == bites, "with our own volumes")
+		mine.Quiet(false)
+		muted = true
+		cast(FISHING)
+		assert(felt(SPLASH) == 0, "the game muted")
+		muted = false
+		cast(FISHING)
+		world.fight(true)
+		assert(felt(SPLASH) == 0, "not in a fight")
+		world.fight(false)
+		assert(on == (played > 0), "with the switch off nothing listens")
+		world.channel(false)
+		world.fine()
+	end
+end
+
+-- The two switches keep what the player chose, and ForeverGo's menu shows that the pole is on.
+boot({ main = GOOD, fishingDb = { accepted = true, bite = true, quiet = true } })
+mine.Open()
+assert(box(mine.T.bite):GetChecked() and box(mine.T.quiet):GetChecked())
+for _, words in ipairs({ mine.T.bite, mine.T.quiet }) do
+	local one = box(words)
+	one:SetChecked(false)
+	world.click(one)
+end
+assert(not ForeverGoFishingDB.bite and not ForeverGoFishingDB.quiet and ForeverGoFishingDB.accepted and volumes() == "")
+local ring
+ns.Slot.Selected = function(button, on) if button == ns.Buttons.railEntries["addon:forevergofishing"] then ring = not not on end end
+world.wield(SWORD)
+assert(ring == false, "no ring without the pole")
 world.wield(GOOD)
-assert(volumes() == "")
-world.addons = nil
-GetCVar = getCVar
+assert(ring == true, "the ring with it")
+world.fine()
 
--- Their places: in line, clear of the stick, the wheel, the stances and the custom buttons, and a tap reaches them.
-for _, forms in ipairs({ 0, 3, 7 }) do
-	for _, n in ipairs({ 0, 2, 6 }) do
-		local list = {}
-		for i = 1, n do list[i] = { kind = "spell", id = 100 + i, name = "Spell " .. 100 + i } end
-		boot({ main = GOOD, forms = forms, counts = n == 2 and { [4594] = 1 } or nil, char = { quickSeed = 1, quick = { n = n, v = 3, slotless = 1, list = list }, wheelSets = { v = 1, migrated = 1 }, layout = {} } })
-		turn(true)
-		world.channeling = FISHING
-		world.update()
-		local boxes, W, H = {}, ns.Screen()
-		local L = ns.UPRIGHT_DP
-		for i = 1, 4 do
-			local button = ns.FishRow.buttons[i]
-			if n == 2 or i ~= 3 then
-				local l, t, r, b = world.rect(button)
-				assert(l >= ns.Dp(L.latch) - 0.01 and b <= H - ns.Dp(L.wheel) and t >= H - ns.Dp(L.controls), "over the stick and the wheel, under the cast bar")
-				assert(world.at((l + r) / 2, (t + b) / 2) == button)
-				boxes[#boxes + 1] = { l, t, r, b }
-			end
-		end
-		for i = 1, forms do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchStance" .. i)) } end
-		for i = 1, n do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchQuick" .. i)) } end
-		assert(#boxes == forms + n + (n == 2 and 4 or 3))
-		for i, a in ipairs(boxes) do
-			assert(a[1], ("%d stances, %d buttons: %d has no place"):format(forms, n, i))
-			assert(a[1] >= 0 and a[3] <= W + 0.01)
-			for j = i + 1, #boxes do
-				local b = boxes[j]
-				assert(a[3] <= b[1] + 0.01 or b[3] <= a[1] + 0.01 or a[4] <= b[2] + 0.01 or b[4] <= a[2] + 0.01, ("%d stances, %d buttons: %d and %d"):format(forms, n, i, j))
-			end
-		end
-	end
-end
-
--- Behind an open window as faint as the wheel: the row is one of the elements Windows.lua fades.
-ns.SHEET_ALPHA = 0.25
-for _, open in ipairs({ true, false }) do
-	ns.Fire("FWT_SHEET", open)
-	assert(f(INFO):GetAlpha() == (open and ns.SHEET_ALPHA or 1), "faint: " .. tostring(open))
-end
-
--- Any window of the game lies over them.
-for _, name in ipairs({ SWITCH, LURE, AGAIN, FOOD, "ForeverGoFishingFish", INFO }) do assert(f(name):GetFrameStrata() == "LOW", name) end
-
--- Every language has every text.
-for code, texts in pairs(ns.FishRow.STRINGS) do for key in pairs(ns.FishRow.STRINGS.enUS) do assert(texts[key], code .. ": " .. key) end end
-
--- Nothing runs by itself, looks at the bobber or the sound, or moves items other than by equipping them.
-for _, name in ipairs(world.FISHING) do
-	if name ~= "Button" and name ~= "Bite" then
-		local source = assert(io.open("app/src/main/assets/wow/addons/ForeverGo_Fishing/" .. name .. ".lua")):read("a"):gsub("%-%-[^\n]*", "")
-		for _, word in ipairs({ "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "PlaySound", "EquipItemByName", "PickupContainerItem", "PickupInventoryItem", "UseContainerItem", "DeleteCursorItem", "UseInventoryItem", "Binding", "EnableKeyboard" }) do
-			assert(not source:find(word), name .. ": " .. word)
-		end
-	end
-end
-
-io.write("fishing_row_spec ok\n")
+io.write("row_spec ok\n")
