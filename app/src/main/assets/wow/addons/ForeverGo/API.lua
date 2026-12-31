@@ -623,46 +623,63 @@ define("Vibrate", function(addon, kind)
 end)
 
 -- Menu entry -----------------------------------------------------------------------------------------------------------------
-local NAME_MAX = 24
--- How each addon's button works, for good: a secure one keeps the attributes it was given.
+local NAME_MAX, ID_MAX, MOST_ENTRIES = 24, 24, 2
+
+local function idWord(id, what)
+	if type(id) ~= "string" or #id > ID_MAX or not id:find("^[%w_]+$") then wrong("%s must be a word of 1 to %d letters, digits or _", what, ID_MAX) end
+end
+
+-- By entry: the addon, and after a colon the entry's id if it has one. kinds: how its button works, for good: a secure one keeps the attributes
+-- it was given.
+local function entryKey(who, id) return id and who .. ":" .. id or who end
 local kinds, placed = {}, {}
 local menuListening = false
 
-local function setEntry(who, spec)
-	placed[who] = spec and true or nil
-	ns.Buttons.SetEntry("addon:" .. who, spec)
+local function setEntry(key, spec)
+	placed[key] = spec and spec.who or nil
+	ns.Buttons.SetEntry("addon:" .. key, spec)
 end
 
 -- Now, or once after the fight: the last call counts.
-local function queueEntry(who, spec)
-	if not InCombatLockdown() then return setEntry(who, spec) end
+local function queueEntry(key, spec)
+	if not InCombatLockdown() then return setEntry(key, spec) end
 
-	pending[who] = spec
-	if spec then ns.AddonStatus(who, "AddMenuEntry", "waiting", "fight") end
-	ns.AfterCombat("api-menu:" .. who, function()
-		local waiting = pending[who]
-		pending[who] = nil
+	pending[key] = spec
+	if spec then ns.AddonStatus(spec.who, "AddMenuEntry", "waiting", "fight") end
+	ns.AfterCombat("api-menu:" .. key, function()
+		local waiting = pending[key]
+		pending[key] = nil
 		if waiting == nil then return end
 
-		setEntry(who, waiting)
-		if waiting then ns.AddonStatus(who, "AddMenuEntry", "active") end
+		setEntry(key, waiting)
+		if waiting then ns.AddonStatus(waiting.who, "AddMenuEntry", "active") end
 	end)
+end
+
+-- The addon's entries besides this one, also those that wait for the end of the fight.
+local function otherEntries(who, key)
+	local count = 0
+	for other, owner in pairs(placed) do if owner == who and other ~= key and pending[other] == nil then count = count + 1 end end
+	for other, spec in pairs(pending) do if spec and spec.who == who and other ~= key then count = count + 1 end end
+	return count
 end
 
 define("AddMenuEntry", function(addon, entry)
 	local who = addonKey(addon)
-	fields(entry, "entry", { name = "string", icon = "string number", active = "boolean", dimmed = "boolean", onClick = "function", secure = "function" })
-	local name, icon, onClick, secure = entry.name, entry.icon, entry.onClick, entry.secure
+	fields(entry, "entry", { id = "string", name = "string", icon = "string number", active = "boolean", dimmed = "boolean", onClick = "function", secure = "function" })
+	local id, name, icon, onClick, secure = entry.id, entry.name, entry.icon, entry.onClick, entry.secure
+	if id then idWord(id, "entry.id") end
 	local _, letters = (name or ""):gsub("[^\128-\191]", "")
 	if letters < 1 or letters > NAME_MAX then wrong("entry.name must have 1 to %d characters", NAME_MAX) end
 	if not icon then wrong("entry.icon must be a texture path or a file id") end
 	if not onClick == not secure then wrong("entry needs onClick or secure, and not both") end
 
-	local kind = onClick and "onClick" or "secure"
-	if kinds[who] and kinds[who] ~= kind then wrong("this entry was made with %s and stays so", kinds[who]) end
+	local key, kind = entryKey(who, id), onClick and "onClick" or "secure"
+	if kinds[key] and kinds[key] ~= kind then wrong("this entry was made with %s and stays so", kinds[key]) end
 	if not (ns.Session() and ns.Buttons and ns.Buttons.SetEntry) then return false, "mode" end
+	if otherEntries(who, key) >= MOST_ENTRIES then return false, "limit" end
 
-	kinds[who] = kind
+	kinds[key] = kind
 	if not menuListening then
 		menuListening = true
 		ns.Listen("FWT_ENABLED", function()
@@ -670,25 +687,27 @@ define("AddMenuEntry", function(addon, entry)
 
 			local lost = pending
 			pending = {}
-			for other, spec in pairs(lost) do if spec then ns.AddonStatus(other, "AddMenuEntry", "revoked", "mode") end end
+			for _, spec in pairs(lost) do if spec then ns.AddonStatus(spec.who, "AddMenuEntry", "revoked", "mode") end end
 		end)
 	end
-	queueEntry(who, {
-		id = "addon:" .. who, frame = "Addon" .. who, name = name, icon = icon, names = {}, active = entry.active, dimmed = entry.dimmed,
+	queueEntry(key, {
+		id = "addon:" .. key, who = who, frame = "Addon" .. key, name = name, icon = icon, names = {}, active = entry.active, dimmed = entry.dimmed,
 		onClick = onClick and function() call(who, onClick) end,
 		make = secure and function(button) call(who, secure, button) end,
 	})
 	return true
 end)
 
-define("RemoveMenuEntry", function(addon)
+define("RemoveMenuEntry", function(addon, id)
 	local who = addonKey(addon)
-	if placed[who] then queueEntry(who, false) else pending[who] = nil end
+	if id ~= nil then idWord(id, "id") end
+	local key = entryKey(who, id)
+	if placed[key] then queueEntry(key, false) else pending[key] = nil end
 	return true
 end)
 
 -- Buttons on the screen -----------------------------------------------------------------------------------------------------------
-local ID_MAX, MOST_ELEMENTS = 24, 4
+local MOST_ELEMENTS = 4
 local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
 
 -- Macro conditions: one or more groups in brackets, nothing else. They go into a rule of the game's, never into code.
@@ -714,9 +733,7 @@ local function placeOf(value, what, words)
 	return { point = value[1], x = value[2], y = value[3] }
 end
 
-local function elementId(id)
-	if type(id) ~= "string" or #id > ID_MAX or not id:find("^[%w_]+$") then wrong("id must be a word of 1 to %d letters, digits or _", ID_MAX) end
-end
+local function elementId(id) idWord(id, "id") end
 
 local function scaleOf(value, what, default)
 	value = value or default
