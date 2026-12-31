@@ -44,6 +44,20 @@ data class InstalledAddon(
 /** Folders TouchAddonInstaller writes (`TouchSpec.ADDON_FOLDERS`), by exact name: a player's own `ForeverGo_Plugin` is theirs. Compared without case. */
 internal fun isBundledAddonFolder(name: String) = TouchSpec.ADDON_FOLDERS.any { it.equals(name, ignoreCase = true) }
 
+/** What a maker puts in an addon's name to say it is made for this app. */
+const val MADE_FOR_NAME = "ForeverGo"
+
+private val madeForName = Regex("""(?<![\p{L}\p{N}])$MADE_FOR_NAME(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+
+/** The name has [MADE_FOR_NAME] as a word of its own: "Bags (ForeverGo)" and "ForeverGo_Bags", not "ForeverGold". Only the maker says so; nobody checked it. */
+internal fun isMadeForForeverGo(name: String) = madeForName.containsMatchIn(name)
+
+/** The CurseForge account of ForeverGo's owner, by id: names can be copied. */
+internal const val OWNER_CURSEFORGE_ID = 146247035L
+
+/** [repo] (`owner/name`) belongs to the GitHub account of ForeverGo's owner. */
+internal fun isOwnersRepo(repo: String) = repo.substringBefore('/').equals("racha", ignoreCase = true)
+
 /** Provider ids used in [SourceRef.provider] and `AddonProvider.id`. */
 object ProviderIds {
     const val CURSEFORGE = "curseforge"

@@ -87,12 +87,16 @@ private const val SMART_GRAPHICS_ID = "1812448"
 /** Coming back to the app within this time doesn't look for updates again. */
 private const val AUTO_UPDATE_PAUSE_MS = 15 * 60_000L
 
-internal data class BrowseCacheKey(val category: AddonCategory?, val query: String)
+internal data class BrowseCacheKey(val category: AddonCategory?, val query: String, val made: Boolean = false)
+
+/** The addons made for ForeverGo; typed text narrows them without another search. */
+internal val MADE_KEY = BrowseCacheKey(category = null, query = "", made = true)
 
 /**
  * Small in-memory LRU+TTL cache for addon Browse pages so switching Installed <-> Browse
  * or toggling categories doesn't re-fetch the same catalog page over the network.
- * Empty results are never cached so transient offline states recover immediately.
+ * Empty results are never cached so transient offline states recover immediately, except for [MADE_KEY]:
+ * only a search that worked is put there, and that nothing is made for ForeverGo is an answer.
  */
 internal class AddonsBrowseCache(
     private val ttlMs: Long = DEFAULT_TTL_MS,
@@ -114,7 +118,7 @@ internal class AddonsBrowseCache(
     }
 
     fun put(key: BrowseCacheKey, items: List<AddonListing>, nowMs: Long) {
-        if (items.isEmpty()) return
+        if (items.isEmpty() && !key.made) return
         entries[key] = Entry(items, nowMs)
     }
 
@@ -164,6 +168,17 @@ class AddonsController internal constructor(
         private set
     var category by mutableStateOf<AddonCategory?>(null)
         private set
+
+    /** "Made for ForeverGo" is chosen in the category row. */
+    var made by mutableStateOf(false)
+        private set
+
+    /** What the last search that worked said; one that failed changes nothing. */
+    private var madeInCatalog by mutableStateOf(false)
+    private var madeJob: Job? = null
+
+    /** The category row offers "Made for ForeverGo" only where it leads to an addon. */
+    val madeOffered get() = if (mode == Mode.BROWSE) madeInCatalog else installed?.any { it.madeForForeverGo } == true
 
     /** Long descriptions by addon key, loaded when an addon is selected. */
     var descriptions by mutableStateOf<Map<String, String?>>(emptyMap())
@@ -269,6 +284,7 @@ class AddonsController internal constructor(
             loading = false
         }
         selected = null
+        made = made && madeOffered
         if (newMode == Mode.INSTALLED) show(installed.orEmpty()) else load()
     }
 
@@ -279,6 +295,13 @@ class AddonsController internal constructor(
 
     fun selectCategory(value: AddonCategory?) {
         category = value
+        made = false
+        if (mode == Mode.INSTALLED) show(installed.orEmpty()) else load()
+    }
+
+    fun selectMade() {
+        category = null
+        made = true
         if (mode == Mode.INSTALLED) show(installed.orEmpty()) else load()
     }
 
@@ -299,7 +322,7 @@ class AddonsController internal constructor(
     private fun load(debounce: Boolean = false) {
         loadJob?.cancel()
         browseError = null
-        val key = BrowseCacheKey(category, query.trim().lowercase(Locale.ROOT))
+        val key = if (made) MADE_KEY else BrowseCacheKey(category, query.trim().lowercase(Locale.ROOT))
         browseCache.get(key, clockMs())?.let { cached ->
             loading = false
             show(cached)
@@ -312,11 +335,14 @@ class AddonsController internal constructor(
             loading = true
             try {
                 // CurseForge when a key is set; otherwise the keyless GitHub catalog. GitHub links still use the + button.
-                val found = withContext(Dispatchers.IO) {
+                val found = if (key.made) fetchMade() else withContext(Dispatchers.IO) {
                     if (query.isBlank()) manager.popular(false, category, browseProvider) else manager.search(query, false, category, browseProvider)
                 }
-                browseCache.put(key, found, clockMs())
+                // The last one is gone, and its entry with it.
+                if (key.made && found.isEmpty()) return@launch selectCategory(null)
+                if (!key.made) browseCache.put(key, found, clockMs())
                 show(found)
+                if (!key.made) lookForMade()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -330,11 +356,33 @@ class AddonsController internal constructor(
         }
     }
 
+    /** Asks whether the catalog has addons made for ForeverGo. Only after a search that worked, so a page from the cache costs no request. */
+    private fun lookForMade() {
+        if (madeJob?.isActive == true || browseCache.get(MADE_KEY, clockMs()) != null) return
+        madeJob = scope.launch {
+            try {
+                fetchMade()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Looking for addons made for ForeverGo failed")
+            }
+        }
+    }
+
+    private suspend fun fetchMade(): List<AddonListing> {
+        val found = withContext(Dispatchers.IO) { manager.madeForForeverGo(browseProvider) }
+        browseCache.put(MADE_KEY, found, clockMs())
+        madeInCatalog = found.isNotEmpty()
+        return found
+    }
+
     internal fun show(items: List<AddonListing>) {
         val q = query.trim().lowercase()
         listings = items.filter { listing ->
             (mode == Mode.BROWSE || category == null || category in listing.remote.categories) &&
-                (mode == Mode.BROWSE || q.isEmpty() || q in listing.remote.name.lowercase())
+                (!made || listing.madeForForeverGo) &&
+                ((mode == Mode.BROWSE && !made) || q.isEmpty() || q in listing.remote.name.lowercase())
         }.let { shown ->
             // The installed list puts favorites first, then the addons with an update, each group in its usual order
             if (mode == Mode.INSTALLED) shown.sortedWith(compareBy({ it.installed?.favorite != true }, { !it.updateAvailable })) else shown
@@ -450,6 +498,7 @@ class AddonsController internal constructor(
         if (!curseForgeEnabled) return
         linking = listing
         category = null
+        made = false
         query = listing.remote.name
         mode = Mode.BROWSE
         selected = null
@@ -542,6 +591,7 @@ class AddonsController internal constructor(
                 installed.orEmpty()
             }
             browseCache.patch(::refreshed)
+            if (mode == Mode.INSTALLED) made = made && madeOffered
             if (mode == Mode.INSTALLED) show(installed.orEmpty()) else show(listings.map { l -> refreshed(l) })
             // Not in a finally: a replaced read would end the "reading" of the one that replaced it.
             reading = false

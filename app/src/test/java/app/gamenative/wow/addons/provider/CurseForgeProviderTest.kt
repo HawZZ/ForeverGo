@@ -112,6 +112,38 @@ class CurseForgeProviderTest {
     }
 
     @Test
+    fun madeForForeverGoTakesOnlyTheWholeWordFromTheNameMatches() = runBlocking {
+        // The relay's answer of 2026-12-31, when no addon had the word yet.
+        val recorded = JSONObject(Fixtures.load("cf-search-forevergo.json"))
+        server.dispatcher = Fixtures.dispatcher { Fixtures.json(recorded.toString()) }
+        assertEquals(emptyList<String>(), provider.madeForForeverGo().map { it.name })
+        val url = server.takeRequest().url
+        assertEquals(listOf("ForeverGo", "1", "desc", "0"), listOf("searchFilter", "sortField", "sortOrder", "index").map(url::queryParameter))
+        assertEquals("the page ends in loose matches, so no second one is asked for", 1, server.requestCount)
+
+        recorded.getJSONArray("data").getJSONObject(3).put("name", "Bags for ForeverGo")
+        assertEquals(listOf("Bags for ForeverGo"), provider.madeForForeverGo().map { it.name })
+    }
+
+    @Test
+    fun madeForForeverGoStopsAfterThreePagesOfNameMatches() = runBlocking {
+        val mods = List(50) { """{"id":$it,"name":"ForeverGold $it"}""" }
+        server.dispatcher = Fixtures.dispatcher { Fixtures.json("""{"data":$mods}""") }
+        assertTrue(provider.madeForForeverGo().isEmpty())
+        assertEquals(listOf("0", "50", "100"), List(server.requestCount) { server.takeRequest().url.queryParameter("index") })
+    }
+
+    @Test
+    fun onlyTheOwnersAccountMakesAProjectOfficial() = runBlocking {
+        val owner = """{"id":146247035,"name":"HouseLegend"}"""
+        val namesake = """{"id":7,"name":"HouseLegend"}"""
+        val authors = listOf(owner, """{"id":146247035,"name":"Renamed"}""", namesake, "$owner,$namesake", """{"name":"HouseLegend"}""", "")
+        val mods = authors.mapIndexed { i, it -> """{"id":$i,"name":"Forever Smart Graphics","authors":[$it]}""" }
+        server.dispatcher = Fixtures.dispatcher { Fixtures.json("""{"data":$mods}""") }
+        assertEquals(listOf("0", "1"), provider.getMany(listOf("0")).filter { it.official }.map { it.projectId })
+    }
+
+    @Test
     fun unknownModIsNull() = runBlocking {
         assertNull(provider.get("1"))
     }
