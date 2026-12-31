@@ -2,7 +2,7 @@
 
 Can you help us get ForeverGo running on more phones and tablets? We want to know which drivers work best on your GPU, which settings improve FPS and where the game gets stuck. No computer or coding experience needed.
 
-**Start here** → <https://racha.github.io/ForeverGo/testing.html>
+**Start here** → <https://forevergo.app/testing.html>
 
 **1 · Get it working.** Note your settings. Start with Automatic graphics, 720p and frame generation off. Try moving and turning the camera for five minutes, then exit and launch again. If you're stuck, tell us the last thing that worked. Stop if the phone freezes, reboots or overheats.
 

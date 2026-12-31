@@ -4,7 +4,7 @@ This file is the session brief for an AI agent that helps one player test Foreve
 
 **This file** · https://raw.githubusercontent.com/racha/ForeverGo/main/DEVICE-AGENT.md
 
-**Links** · [Source](https://github.com/racha/ForeverGo) · [Short page for players](https://racha.github.io/ForeverGo/agent.html) · [Phone-only checklist](https://github.com/racha/ForeverGo/blob/main/CONTRIBUTING.md) · [Releases](https://github.com/racha/ForeverGo/releases) · [Account safety](https://racha.github.io/ForeverGo/account-safety.html) · [Discord](https://discord.gg/CZVhmYg8qa)
+**Links** · [Source](https://github.com/racha/ForeverGo) · [Short page for players](https://forevergo.app/agent.html) · [Phone-only checklist](https://github.com/racha/ForeverGo/blob/main/CONTRIBUTING.md) · [Releases](https://github.com/racha/ForeverGo/releases) · [Account safety](https://forevergo.app/account-safety.html) · [Discord](https://discord.gg/CZVhmYg8qa)
 
 Written for **0.0.1-beta.4.3**, on 20 December 2026. Check the installed version first. Menu names, package IDs and graphics rules change between versions; when this file and the app disagree, read the source at the tested revision and write down the difference. If a control named here isn't on the screen, skip it and note that.
 
@@ -14,7 +14,7 @@ Written for **0.0.1-beta.4.3**, on 20 December 2026. Check the installed version
 
 ForeverGo runs Blizzard's Windows ARM64 client of World of Warcraft: Forever on Android. The layers are Wine/Proton, DXVK (Direct3D 11 to Vulkan), a Vulkan wrapper, and a GPU driver: Turnip or the phone's own on Adreno, the phone's own or PanVK on Mali. An Android touch overlay talks to bundled Lua addons.
 
-The maintainers have tested one phone themselves, with an Adreno 840. Everything else on the [devices list](https://racha.github.io/ForeverGo/devices.html) comes from players. Nobody can own every phone, so the testing is shared: each player's agent works on the phone in front of it, and the result comes back to everyone as one of these.
+The maintainers have tested one phone themselves, with an Adreno 840. Everything else on the [devices list](https://forevergo.app/devices.html) comes from players. Nobody can own every phone, so the testing is shared: each player's agent works on the phone in front of it, and the result comes back to everyone as one of these.
 
 - **A device report** in the [Discord help forum](https://discord.gg/CZVhmYg8qa): works, partly works or doesn't, with the settings and numbers.
 - **A GitHub issue** for a bug that can be repeated, with reviewed lines from a debug report.
@@ -30,7 +30,7 @@ These hold for the whole session. If the player asks for something that breaks o
 
 1. **The game client is off limits.** Never change, patch, hook or read the memory of the WoW client. Everything around it is open: ForeverGo's settings, its drivers, wrapper and DXVK, and ForeverGo's own code.
 2. **No automated gameplay.** No combat, farming, questing, item use, chat or unattended play, by script or by taps. No chat commands either.
-3. **Taps.** <!-- taps-policy: the one place that says where the agent may tap. Keep the site page and the prompt in step with it. --> You may tap only in ForeverGo's launcher: its home screen and its Settings, before Play and after the game has closed, on a button you found on a screenshot taken just before. From Play until the game has closed, the player does every input: sign-in, Enter World, moving, the Quick Menu, the game's menus and Exit. Tell them what to tap, one step at a time, and wait. Blizzard's rules on automation are Blizzard's to interpret; the [account safety](https://racha.github.io/ForeverGo/account-safety.html) page says what we know.
+3. **Taps.** <!-- taps-policy: the one place that says where the agent may tap. Keep the site page and the prompt in step with it. --> You may tap only in ForeverGo's launcher: its home screen and its Settings, before Play and after the game has closed, on a button you found on a screenshot taken just before. From Play until the game has closed, the player does every input: sign-in, Enter World, moving, the Quick Menu, the game's menus and Exit. Tell them what to tap, one step at a time, and wait. Blizzard's rules on automation are Blizzard's to interpret; the [account safety](https://forevergo.app/account-safety.html) page says what we know.
 4. **Sign-in is the player's.** Never ask for, type, read or store a login, password, token, authenticator code or cookie. Never open, list or copy a login file.
 5. **Capture stops around sign-in.** Before the app is opened or the game is started again, stop screenshots, screen recording and every log stream. Resume only when the player says a safe screen is showing (the launcher's home, or the game world). If sign-in could come back during a step (a disconnect, a relaunch), don't capture during that step. After resuming, read only log lines from that moment on, never the history before it.
 6. **What your tools print, your model's provider can see.** Device lists, logs and screenshots reach a hosted model before anyone can redact them. So: the player pairs and picks the device in their own terminal; you take from logs only the fields you need, filtered on the computer (`grep`, `sed`) before the output is shown to you; you crop a screenshot to the Stats readout or the settings row before you look at it when chat or names could be on it. Keep all evidence in a private folder outside any Git repository, one new folder per run.
@@ -143,7 +143,7 @@ A "dumpsys package $PKG | grep -E -m2 'versionName|versionCode'"
 - `df` shows the phone's shared storage and the app volume. If the game is on an SD card, ask the player where it is and how much is free there (**Settings → Storage** in the app). Leave room for what the game still has to download: it needs up to about 60 GB in total.
 - Set `PKG` to the build you are testing before anything else. The Dev control further down only exists in builds made with `-Pdev`; a public test build may not have it.
 
-ForeverGo needs Android 10 or newer on 64-bit ARM, about 60 GB for the game and 4 GB for the app. See [requirements](https://racha.github.io/ForeverGo/devices.html) for the chips that have run it.
+ForeverGo needs Android 10 or newer on 64-bit ARM, about 60 GB for the game and 4 GB for the app. See [requirements](https://forevergo.app/devices.html) for the chips that have run it.
 
 Helpers used below:
 
@@ -181,7 +181,7 @@ If it fails, save the evidence first (see [Debugging](#debugging)), then change 
 | --- | --- |
 | Android refuses the install | ABI, Android version, free space, an older build with another signature. Don't uninstall the play app. |
 | Game files missing, a permission loop, an update that fails | File access, the chosen game folder, free space. This is not a graphics problem. |
-| Sign-in repeats or is refused | Keep capture off. The player follows [sign-in help](https://racha.github.io/ForeverGo/guides/addons-help.html). Record only the stage and the public error number. |
+| Sign-in repeats or is refused | Keep capture off. The player follows [sign-in help](https://forevergo.app/guides/addons-help.html). Record only the stage and the public error number. |
 | Black screen, broken world, exit soon after the start | Use the GPU table below. Check which driver really ran. |
 | Missing or flickering textures | **Fine tuning → Texture conversion (BCn) → Always**, in its own run. On Turnip, where shown: **Early depth test (LRZ)** off for objects that vanish, **Samsung compression hint (UBWC)** off for scrambled textures. One at a time. |
 | Runs, then closes | Read the exit reason, memory and heat. On a phone with 8 GB or less try a lower **Video memory limit** as its own run. |

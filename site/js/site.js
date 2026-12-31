@@ -15,7 +15,7 @@
 		img.src = href;
 		img.alt = alt;
 		document.getElementById('box-cap').textContent = parts.join(' · ') || cap?.textContent || alt;
-		document.getElementById('box-n').textContent = `${at + 1} of ${links.length}`;
+		document.getElementById('box-n').textContent = box.dataset.count.replace('{n}', at + 1).replace('{total}', links.length);
 	};
 
 	links.forEach((a, i) => a.addEventListener('click', (e) => {
@@ -72,15 +72,16 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 	document.querySelectorAll('[data-clip]').forEach((link) => {
 		const video = document.createElement('video');
 		const toggle = document.createElement('button');
+		const { clip, play: playLabel, pause: pauseLabel } = link.dataset;
 		let stopped = false;
 
-		Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'none', src: link.dataset.clip });
+		Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'none', src: clip });
 		video.setAttribute('aria-hidden', 'true');
 		Object.assign(toggle, { type: 'button', className: 'clip-toggle', hidden: true });
 
 		const label = () => {
 			toggle.textContent = stopped ? '▶' : '❚❚';
-			toggle.setAttribute('aria-label', stopped ? 'Play clip' : 'Pause clip');
+			toggle.setAttribute('aria-label', stopped ? playLabel : pauseLabel);
 		};
 		// A phone that refuses to autoplay keeps the still picture.
 		const play = () => video.play().catch(() => {});
