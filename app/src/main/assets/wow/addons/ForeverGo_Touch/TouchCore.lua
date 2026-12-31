@@ -63,8 +63,10 @@ function ns.Layer(window)
 
 	-- Every frame. The higher window is gone: back to MEDIUM, behind the window that took its place.
 	function layer.settle()
+		if window:GetFrameStrata() == "MEDIUM" then return end
+
 		local strata = ns.WindowStrata()
-		if window:GetFrameStrata() == "MEDIUM" or (strata and strata ~= "MEDIUM") then return end
+		if strata and strata ~= "MEDIUM" then return end
 
 		window:SetFrameStrata("MEDIUM")
 		if strata then window:Lower() else window:Raise() end

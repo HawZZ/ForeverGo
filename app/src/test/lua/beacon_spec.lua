@@ -87,7 +87,9 @@ _G.ForeverGoHub = {
 	GetRight = function() return (live.hubLeft or 0) + 416 end,
 }
 
+local focusTold = {}
 local ns = {
+	Fire = function(event, box) if event == "FWT_FOCUS" then focusTold[#focusTold + 1] = box or "none" end end,
 	app = {}, Upright = function() return live.upright or false end,
 	Hub = { IsOpen = function() return hubOpen end, Open = function() hubOpen = true end, Close = function() hubOpen = false end },
 	Book = { Right = function() return live.bookRight or 0 end },
@@ -419,7 +421,7 @@ for row in io.lines("app/src/test/lua/beacon_line_fixture.txt") do
 		local bits, bytes = {}, {}
 		for n = 0, 24 do bits[n] = math.floor(tonumber(state, 16) / 2 ^ n) % 2 end
 		for byte in ui:gmatch("%x%x") do bytes[#bytes + 1] = tonumber(byte, 16) end
-		local got = table.concat(ns.BeaconCells(bits, up == "1", bytes)):gsub("%.0", "")
+		local got = table.concat((ns.BeaconCells(bits, up == "1", bytes))):gsub("%.0", "")
 		assert(got == want, "fixture " .. state .. ": " .. got)
 		fixtures = fixtures + 1
 	end
@@ -545,5 +547,93 @@ assert(decode():sub(25, 25) == "1", "reload wanted sets bit 24")
 ns.reloadWanted = nil
 fire("FWT_ENABLED")
 assert(decode():sub(25, 25) == "0", "no reload wanted clears bit 24")
+
+-- What other addons ask for is a block of its own, pixels 378 to 417: only for an app that says it knows it, and only while there is something.
+-- The message before it is the same, pixel for pixel. The rows are the fixture's, from the same independent encoder.
+local function asked()
+	local out, all = {}, pixels()
+	for i = 1, 40 do
+		local t = all[377 + i]
+		out[i] = t and math.floor((t.r * 4 + t.g * 2 + t.b) * 255 / 16 + 0.5) or 0
+	end
+	return table.concat(out), all[378] ~= nil
+end
+local rows = {}
+for row in io.lines("app/src/test/lua/ask_line_fixture.txt") do
+	local bytes, cells, want = row:match("^(%x+) (%d+) (%d+)$")
+	if bytes then rows[#rows + 1] = { bytes = bytes, cells = cells, want = want } end
+end
+assert(#rows == 5, "all rows read")
+reset({})
+fire("FWT_SETTING", "line")
+local plain = table.concat(digits())
+local wish
+ns.Asks = function() return wish end
+wish = { 0x41, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+for _, signal in ipairs({ "none", { asks = 2 }, { controls = true } }) do
+	ns.app.signal = type(signal) == "table" and signal or nil
+	fire("FWT_SETTING", "line")
+	assert(select(2, asked()) == false and table.concat(digits()) == plain, "an app that does not know it: not even a pixel made")
+end
+ns.app.signal = { asks = 1, controls = true }
+wish = nil
+fire("FWT_SETTING", "line")
+assert(select(2, asked()) == false, "nobody asks: no pixel made either")
+local idleRow
+for _, row in ipairs(rows) do
+	if row.cells == plain then
+		idleRow, wish = true, {}
+		for byte in row.bytes:gmatch("%x%x") do wish[#wish + 1] = tonumber(byte, 16) end
+		fire("FWT_SETTING", "line")
+		assert(asked() == row.want, "row " .. row.bytes .. ": " .. asked())
+		assert(table.concat(digits()) == plain, "the message is as it was")
+	end
+end
+assert(idleRow, "the rows hold for this message: " .. plain)
+wish = nil
+fire("FWT_SETTING", "line")
+assert(asked() == ("0"):rep(40) and lineFrame.shown, "dark again")
+screenWidth = 417
+wish = { 0x41, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+fire("FWT_SETTING", "line")
+assert(asked() == ("0"):rep(40), "no room in the picture")
+screenWidth, wish, ns.Asks, ns.app.signal = 1920, nil, nil, nil
+
+-- Any edit box is noticed within one sample, also a change from one to another; told once each.
+local other = { HasFocus = function() return true end, GetRect = function() return 0, 0, 192, 108 end, GetEffectiveScale = function() return 1 end }
+reset({})
+fire("FWT_SETTING", "line")
+focusTold = {}
+local counted = ns.focusCount
+local function sample() sampler.scripts.OnUpdate(sampler, 0.03) end
+live.keyFocus = box
+sample()
+assert(decode():sub(4, 4) == "1" and close(u16(message().payload, 6), 0.3), "a box got the focus without an event")
+live.keyFocus = other
+sample()
+assert(close(u16(message().payload, 6), 0.1), "the next box: its place")
+live.keyFocus = nil
+sample()
+assert(decode():sub(4, 4) == "0" and message().payload[1] == 0)
+assert(ns.focusCount == counted + 3, "each change counts")
+assert(#focusTold == 3 and focusTold[1] == box and focusTold[2] == other and focusTold[3] == "none", "told once each")
+
+-- What that costs: one more read a sample, and with nothing changed no paint and no memory.
+local reads, read = 0, GetCurrentKeyBoardFocus
+function GetCurrentKeyBoardFocus() reads = reads + 1 return read() end
+local nothing = {}
+live.foci = nothing
+sample()
+local painted, ticks = lineFrame.textures[10].colours, 1000
+reads = 0
+ns.AnyBagShown = function() return false end
+collectgarbage() collectgarbage("stop")
+local before = collectgarbage("count")
+for _ = 1, ticks do sample() end
+local grown = collectgarbage("count") - before
+collectgarbage("restart")
+assert(reads == ticks, "one read a sample: " .. reads)
+assert(lineFrame.textures[10].colours == painted, "nothing painted")
+assert(grown < 0.1, "no garbage: " .. grown .. " KB")
 
 print("beacon_spec: ok")

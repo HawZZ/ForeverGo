@@ -2290,11 +2290,13 @@ fun XServerScreen(
             if (container.isTouchscreenMode && touchpad != null) {
                 app.gamenative.wow.touch.WowTouchLayer.attach(
                     frameLayout, xServerView.getxServer(), touchpad,
-                    { PluviaApp.imeInputReceiver?.apply { hideOnEnter = true; showKeyboard() } },
+                    { PluviaApp.imeInputReceiver?.apply { hideOnEnter = true; digits = { app.gamenative.wow.touch.TouchSession.digits }; showKeyboard() } },
                     { PluviaApp.imeInputReceiver?.hideKeyboard() },
                     { PluviaApp.imeInputReceiver?.pasteText(it) },
                     openQuickMenu,
                     gameHost = gameHost,
+                    restartKeyboard = { PluviaApp.imeInputReceiver?.restartInput() },
+                    pasteIf = { text, wanted -> PluviaApp.imeInputReceiver?.pasteText(text, wanted) },
                 )
                 syncDesktopPointer()
             }

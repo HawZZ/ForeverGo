@@ -70,6 +70,9 @@ class IMEInputReceiver(
 
     /** Touch mode: sending chat (Enter) closes the keyboard so later taps don't type into the game. */
     var hideOnEnter = false
+
+    /** Whether the game's focused edit box wants digits. Asked for each new connection: [restartInput] makes one. */
+    var digits: () -> Boolean = { false }
     private var imeSessionActive = false
 
     // Everything typed goes through one queue so characters reach the game in order, including the
@@ -114,7 +117,7 @@ class IMEInputReceiver(
     private fun textConnection(outAttrs: EditorInfo, hardware: Boolean): InputConnection {
         // A plain text field, so the keyboard offers its languages and voice typing (#38). No suggestions,
         // so most keyboards commit each key at once; the ones that still show pending text are handled below.
-        outAttrs.inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outAttrs.inputType = if (!hardware && digits()) EditorInfo.TYPE_CLASS_NUMBER else EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or
                               EditorInfo.IME_FLAG_NO_EXTRACT_UI or
                               EditorInfo.IME_ACTION_NONE
@@ -194,9 +197,10 @@ class IMEInputReceiver(
 
     /**
      * Pastes [text] into the game the way Ctrl+V does on a PC: it becomes the X clipboard, and once Wine has had time
-     * to see it, Ctrl+V goes to the game, which then gets the whole text at once.
+     * to see it, Ctrl+V goes to the game, which then gets the whole text at once. [wanted] is asked right before those keys, on another
+     * thread: false drops the text.
      */
-    fun pasteText(text: String) {
+    fun pasteText(text: String, wanted: () -> Boolean = { true }) {
         if (text.isEmpty()) return
         typing.execute {
             // Not on the main thread: this writes to the clipboard's old owner, and a program that stopped reading holds up both
@@ -205,6 +209,7 @@ class IMEInputReceiver(
                 xServer.selectionManager.offerClipboardText(text, xServer.windowManager.rootWindow)
             }
             Thread.sleep(PASTE_DELAY_MS)
+            if (!wanted()) return@execute
             xServer.injectKeyPress(XKeycode.KEY_CTRL_L, 0)
             xServer.injectKeyPress(XKeycode.KEY_V, 0)
             xServer.injectKeyRelease(XKeycode.KEY_V)
@@ -363,6 +368,11 @@ class IMEInputReceiver(
             imm?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
             Timber.d("IMEInputReceiver: Requested to show keyboard")
         }
+    }
+
+    /** The open keyboard asks again what to show: letters or [digits]. */
+    fun restartInput() {
+        if (imeSessionActive) (displayContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.restartInput(this)
     }
 
     fun hideKeyboard() {

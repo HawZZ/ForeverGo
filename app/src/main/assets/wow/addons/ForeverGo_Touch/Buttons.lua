@@ -707,7 +707,8 @@ local function railOrder()
 	local saved = ns.char and ns.char.menuOrder
 	local order = {}
 	for _, id in ipairs(type(saved) == "table" and saved or {}) do
-		if specs[id] and not indexOf(order, id) then order[#order + 1] = id end
+		-- One of another addon keeps its place while that addon is missing.
+		if (specs[id] or tostring(id):find("^addon:")) and not indexOf(order, id) then order[#order + 1] = id end
 	end
 	for i, id in ipairs(RAIL_IDS) do
 		if not indexOf(order, id) then table.insert(order, (indexOf(order, RAIL_IDS[i - 1]) or 0) + 1, id) end
@@ -728,6 +729,20 @@ end
 function api.AddEntry(spec)
 	specs[spec.id], NO_BINDING[spec.id] = spec, true
 	table.insert(RAIL_IDS, (indexOf(RAIL_IDS, "fishing") or indexOf(RAIL_IDS, "quickoptions")) + 1, spec.id)
+end
+
+-- The entry of an addon we don't know (API.lua), in the order they came after ours: { id = "addon:...", frame, name, icon, active, dimmed,
+-- onClick or make }. A later one with the same id replaces it, false takes it away; its button stays, the game can't delete one.
+function api.SetEntry(id, spec)
+	specs[id], NO_BINDING[id] = spec or nil, true
+	if not indexOf(RAIL_IDS, id) then
+		local at = (indexOf(RAIL_IDS, "fishing") or indexOf(RAIL_IDS, "quickoptions")) + 1
+		while RAIL_IDS[at]:find("^addon:") do at = at + 1 end
+		table.insert(RAIL_IDS, at, id)
+	end
+	if not (spec and api.railEntries[id] and api.railEntries[id]:IsShown()) then return api.QueueRail() end
+
+	api.PaintEntry(id)
 end
 
 function api.MenuReordered() return not isDefault(railOrder()) end
@@ -1034,9 +1049,19 @@ local function makeEntry(spec)
 		if spec.id == "quickoptions" then ns.BeaconMenu() end
 		if spec.id == "fishing" then ns.BeaconPortrait() end
 		if spec.id == "spellbook" and ns.Book then ns.Book.Open() end
+		local now = specs[spec.id]
+		if now and now.onClick then now.onClick() end
 	end)
 
 	return button
+end
+
+function api.PaintEntry(id)
+	local spec, button = specs[id], railEntries[id]
+	paintIcon(button.icon, spec)
+	button.icon:SetDesaturated(not not spec.dimmed)
+	button.text:SetText(spec.name)
+	Slot.Selected(button, spec.active)
 end
 
 local function exists(names)
@@ -1051,7 +1076,7 @@ local function layoutRail()
 	shownIds = {}
 	for _, id in ipairs(railOrder()) do
 		local spec = specs[id]
-		if not EXTRAS[id] or exists(spec.names) then
+		if spec and (not EXTRAS[id] or exists(spec.names)) then
 			railEntries[id] = railEntries[id] or makeEntry(spec)
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
@@ -1059,6 +1084,7 @@ local function layoutRail()
 				railEntries[id].text:SetText(spec.name .. (ns.Upright() and ": on" or ""))
 				Slot.Selected(railEntries[id], ns.Upright())
 			end
+			if id:find("^addon:") then api.PaintEntry(id) end
 			shownIds[#shownIds + 1] = id
 		else
 			if railEntries[id] then railEntries[id]:Hide() end
@@ -1178,6 +1204,7 @@ ns.Listen("FWT_MENU", function(open)
 end)
 
 local function queueRail() ns.AfterCombat("menurail:build", layoutRail) end
+api.QueueRail = queueRail
 queueRail()
 for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, queueRail) end
 
@@ -1340,6 +1367,14 @@ for _, entry in ipairs(type(appKeys) == "table" and appKeys or {}) do
 			end,
 		})
 		keyFrames[#keyFrames + 1] = key
+	end
+end
+
+-- Another addon has the app's controls hidden (API.lua): their icons go with them. Textures only, so in a fight too.
+function api.HideKeys(stick, buttons)
+	for _, key in ipairs(keyFrames) do
+		local hide = key.key == "CHAT" and stick or key.key == "JUMP" and buttons
+		if key.face then key.face:SetAlpha(hide and 0 or 1) end
 	end
 end
 

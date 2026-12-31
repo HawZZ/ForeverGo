@@ -16,6 +16,7 @@ internal class LinePicture(
     private val levels: Pair<Int, Int> = 0 to 16,
     /** The rows the game's client left out of the height it told the addon. */
     short: Int = 0,
+    private val asks: IntArray? = null,
 ) {
     val data: ByteBuffer = ByteBuffer.allocateDirect(stride * height * 4).order(order)
 
@@ -29,6 +30,7 @@ internal class LinePicture(
         1 -> 7
         in 2..57 -> beacon?.get(x - 2) ?: 0
         in 58..377 -> log?.get(x - 58) ?: 0
+        in 378..417 -> asks?.get(x - 378) ?: 0
         else -> 0
     }
 

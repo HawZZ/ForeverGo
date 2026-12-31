@@ -111,6 +111,7 @@ object TouchSettingsLua {
         if (portrait) sb.appendLine("\tportrait = true,")
         if (fishing) sb.appendLine("\tfishing = true,")
         if (fishing && fishingBite) sb.appendLine("\tfishingBite = true,")
+        sb.appendLine("\t${AskLine.SETTING},")
         pad?.let { size -> sb.appendLine(if (size.isEmpty()) "\tpad = {}," else "\tpad = { w = ${size.substringBefore('x')}, h = ${size.substringAfter('x')} },") }
         sb.appendLine("\tkeysStamp = $keysStamp,")
         sb.appendLine("\tappValues = {")

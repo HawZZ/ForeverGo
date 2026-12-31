@@ -320,6 +320,13 @@ private const val BEACON_STALE_MS = 1500L
 internal fun freshBeacon(beacon: BeaconState?, beaconAt: Long, sampleAt: Long, now: Long) =
     beacon.takeIf { now - maxOf(beaconAt, sampleAt) <= BEACON_STALE_MS }
 
+/** [HOLD_RENEW_MS] is four times what the addon takes to renew one (API.lua). */
+private const val HOLD_RENEW_MS = 2000L
+
+/** An addon's hold of the controls and its areas end when they are no longer renewed, whatever the line goes on saying. */
+internal fun liveAsks(asks: Asks, renewedAt: Long, now: Long) =
+    if (asks.held && now - renewedAt > HOLD_RENEW_MS) asks.copy(hideStick = false, hideButtons = false, areas = emptyList()) else asks
+
 /** Wanted session mode, last beacon and the Back rule. Main thread only. */
 object TouchSession {
     private const val TICK_MS = 200L
@@ -330,14 +337,28 @@ object TouchSession {
         private set
     var virtualPad = false
         private set
-    var beacon: BeaconState? = null
+    @Volatile var beacon: BeaconState? = null
         private set
     var beaconAt = 0L
         private set
 
     /** Strip v2 message; it stays on screen through a cinematic, when [beacon] is gone. */
-    var ui: BeaconUi? = null
+    @Volatile var ui: BeaconUi? = null
         private set
+
+    /** What other addons ask for now ([liveAsks]). */
+    var asks = Asks.NONE
+        private set
+    private var renewedAt = 0L
+
+    /** The focused edit box of an addon that wants voice typing in it. Another one, or the same one focused again, is another target. */
+    data class VoiceTarget(val focus: Int, val box: BeaconUi.Box)
+
+    /** Any thread: asked again right before the paste. */
+    val voiceTarget get() = ui?.let { ui -> ui.edit?.takeIf { ui.asks.voice && beacon?.typing == true }?.let { VoiceTarget(ui.asks.focus, it) } }
+
+    /** The focused edit box wants the digits keyboard. */
+    val digits get() = ui?.let { it.edit != null && it.asks.numbers } == true
 
     /** Auto-run started by the stick and not cancelled yet; camera drags then steer the run. */
     @Volatile var autoRunning = false
@@ -380,6 +401,7 @@ object TouchSession {
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
             apply(current.tick(now, fresh))
             if (mode == SessionMode.TOUCH) fresh?.let(PortraitMode::inWorld)
+            if (asks.held && !liveAsks(asks, renewedAt, now).held) refresh()
             if (now - screenToldAt >= SCREEN_RESEND_MS) checkScreen(now, fresh != null)
             if ((mode == SessionMode.TOUCH || VirtualPadMode.on) && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
@@ -409,6 +431,7 @@ object TouchSession {
         listeners.clear()
         beacon = null
         ui = null
+        asks = Asks.NONE
         autoRunning = false
         mode = SessionMode.TOUCH
         virtualPad = false
@@ -426,6 +449,7 @@ object TouchSession {
 
     /** A setting the overlay reads changed: show it now. */
     fun refresh() {
+        asks = liveAsks(ui?.asks ?: Asks.NONE, renewedAt, SystemClock.uptimeMillis())
         val (current, ctx) = reducer to context
         if (current != null && ctx != null) {
             val now = SystemClock.uptimeMillis()
@@ -447,6 +471,7 @@ object TouchSession {
     }
 
     fun onBeaconUi(ui: BeaconUi?) {
+        if (ui?.asks?.renewals != this.ui?.asks?.renewals || ui?.asks?.held != this.ui?.asks?.held) renewedAt = SystemClock.uptimeMillis()
         this.ui = ui
         refresh()
     }

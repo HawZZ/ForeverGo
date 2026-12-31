@@ -33,8 +33,10 @@ private const val BRIDGE_RESUME_MS = 5000L
  * button in every mode, so touch and controller look the same; the addon's Edit Mode moves it. The transcript
  * bubble draws outside it (the touch layer does not clip), above the button or below it near the top edge, growing toward
  * the screen centre.
+ *
+ * With [onBox] it is the microphone in another addon's edit box: that is called instead of opening the chat, and nothing is pressed.
  */
-class VoiceTalkButton(context: Context, private val sink: TouchSink, private val typeText: (String) -> Unit, scale: Float = 1f) : View(context) {
+class VoiceTalkButton(context: Context, private val sink: TouchSink, private val typeText: (String) -> Unit, scale: Float = 1f, private val onBox: (() -> Unit)? = null) : View(context) {
     private val dp = resources.displayMetrics.density * scale
     private val radius get() = minOf(width, height) / 2f
     private val bubbleH = 40f * dp
@@ -124,7 +126,7 @@ class VoiceTalkButton(context: Context, private val sink: TouchSink, private val
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(context)) return showBubble("Voice typing unavailable", 1500L)
-        sink.tap(Chord(emptyList(), XKeycode.KEY_ENTER))
+        onBox?.invoke() ?: sink.tap(Chord(emptyList(), XKeycode.KEY_ENTER))
         if (recognizer == null) recognizer = SpeechRecognizer.createSpeechRecognizer(context).also { it.setRecognitionListener(listener) }
         listening = true
         pending = true
@@ -169,7 +171,7 @@ class VoiceTalkButton(context: Context, private val sink: TouchSink, private val
     }
 
     private fun fail(message: String) {
-        sink.tap(Chord(emptyList(), XKeycode.KEY_ESC))
+        if (onBox == null) sink.tap(Chord(emptyList(), XKeycode.KEY_ESC))
         showBubble(message, 1500L)
     }
 

@@ -198,18 +198,22 @@ assertOk("Bags.lua", 'hooksecurefunc("UpdateContainerFrameAnchors", layout)\n')
 -- The core and ForeverGo_Controller run in controller mode, where any hook or move of a Blizzard frame taints Edit Mode and the
 -- gamepad UI: their only hooks are the core beacon's read-only post-hooks on the chat edit box (owner = ChatFrameUtil).
 -- The core and ForeverGo_Controller hook nothing (ForeverGo_Touch hooks chat for the beacon; the core polls instead) and add no
--- chat filter.
+-- chat filter. API.lua hooks the edit box another addon gave it, after it has made sure that it is that addon's own.
+local ADDONS_BOX = 'box:HookScript("OnEditFocusLost", '
 local function controllerProblems(name, src)
 	local out = {}
 	for _, line in ipairs(codeLines(src)) do
 		local where = name .. ":" .. line.n
+		local text = line.text
+		if name == "API.lua" then text = text:gsub(ADDONS_BOX:gsub("%p", "%%%0"), "") end
 		for _, word in ipairs({ "hooksecurefunc", "HookScript", "AddMessageEventFilter", "ns.Raw", "MoveBlizz", "C_EditMode", "EditModeManagerFrame:" }) do
-			if line.text:find(word, 1, true) then out[#out + 1] = where .. " " .. word end
+			if text:find(word, 1, true) then out[#out + 1] = where .. " " .. word end
 		end
 	end
 	return out
 end
 
+assert(#controllerProblems("API.lua", 'ChatFrame1EditBox:HookScript("OnEditFocusLost", f)\n') > 0)
 assert(#controllerProblems("Beacon.lua", 'hooksecurefunc(EditModeManagerFrame, "EnterEditMode", refresh)\n') > 0)
 assert(#controllerProblems("Beacon.lua", 'if type(owner[activate]) == "function" then hooksecurefunc(owner, activate, refresh) end\n') > 0)
 assert(#controllerProblems("Control.lua", 'if addFilter then addFilter("CHAT_MSG_SYSTEM", padNotice) end\nlocal f = ChatFrameUtil.AddMessageEventFilter\n') > 0)

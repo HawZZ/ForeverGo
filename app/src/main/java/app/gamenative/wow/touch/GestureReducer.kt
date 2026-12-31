@@ -21,8 +21,8 @@ sealed interface Out {
  */
 class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = true, var taps: Map<Int, Out> = Openers().taps, private val gain: Float = TouchSpec.CAMERA_GAIN) {
     /** Latest beacon facts; `at` is the uptime of the sample, compared with a finger's down time. */
-    /** [dockRight]: right edge of the open panel or bags as a fraction of the view width (0 = none). */
-    data class Beacon(val uiHover: Boolean, val window: Boolean, val at: Long, val dockRight: Float = 0f)
+    /** [dockRight]: right edge of the open panel or bags as a fraction of the view width (0 = none). [areas]: windows and lists of other addons, in fractions. */
+    data class Beacon(val uiHover: Boolean, val window: Boolean, val at: Long, val dockRight: Float = 0f, val areas: List<BeaconUi.Box> = emptyList())
 
     private enum class Phase { IDLE, PENDING, WAIT, UI, WORLD, TWO, THREE, HELD, IGNORE }
 
@@ -50,8 +50,9 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
     var steer: () -> Boolean = { false }
     private var dragButton = MouseButton.LEFT
 
-    /** Width of the touch view in px, for [Beacon.dockRight]. */
+    /** Size of the touch view in px, for [Beacon.dockRight] and [Beacon.areas]. */
     var viewWidth = 0f
+    var viewHeight = 0f
     private var leftDown = false
     private var rightDown = false
     private var holdAt = 0L
@@ -279,7 +280,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         val rested = slopT - f.downT >= TouchSpec.REST_DRAG_MS
         // A finger that lands inside the open panel or bags is a UI drag (spell or item pickup) whatever the hover sample says:
         // that sample can be older than the cursor move to the finger.
-        val inPanel = b != null && b.dockRight > 0f && viewWidth > 0f && f.downX < b.dockRight * viewWidth
+        val inPanel = b != null && viewWidth > 0f && (b.dockRight > 0f && f.downX < b.dockRight * viewWidth ||
+            b.areas.any { f.downX / viewWidth in it.left..it.right && viewHeight > 0f && f.downY / viewHeight in it.top..it.bottom })
         val ui = when {
             inPanel || !camera -> true
             b != null && b.at > f.downT -> b.uiHover

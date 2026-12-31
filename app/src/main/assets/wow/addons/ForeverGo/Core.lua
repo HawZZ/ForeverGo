@@ -31,7 +31,8 @@
 --                               or ns.screenWanted (the phone was folded), or
 --                               ns.styleWritten (InputDeviceInterfaceStyle changed live). ns.UpdateReload() recomputes it.
 -- Messages: FWT_READY (saved variables loaded), FWT_SETTING(key), FWT_ENABLED(on) (a master changed or /ftui on|off),
--- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Upright() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
+-- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Upright() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n),
+-- FWT_FOCUS(box) (another edit box has the keyboard, or none).
 local addonName, ns = ...
 -- The app renders Settings.lua at launch and rewrites its heartbeat every 8 min while the game runs (TouchHeartbeat). The
 -- client re-reads it at every UI load (login, character switch, /reload). A heartbeat older than this, or none, means the app

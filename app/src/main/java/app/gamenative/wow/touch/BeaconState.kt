@@ -30,7 +30,7 @@ value class BeaconState(val bits: Int) {
 }
 
 /** The rest of the message. One rect: keyboard focus takes precedence over the live Use button. [fishKey]: that button is the fishing addon's and wants [FISH_CHORD]. */
-data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val upright: Boolean = false, val chat: Boolean = false, val strong: Boolean = false, val fishKey: Boolean = false) {
+data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val upright: Boolean = false, val chat: Boolean = false, val strong: Boolean = false, val fishKey: Boolean = false, val asks: Asks = Asks.NONE) {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     companion object {
@@ -65,7 +65,7 @@ object BeaconLine {
     private const val SHOWN = 1 shl 25
 
     /** [bits] is null while the game's interface is hidden, as in a movie. */
-    class Message(val bits: Int?, val ui: ByteArray)
+    class Message(val bits: Int?, val ui: ByteArray, val sums: Int, val swapped: Boolean)
 
     // 'G' and the first bit of the version, red and blue first.
     private val STARTS = listOf(intArrayOf(2, 1, 6), intArrayOf(2, 4, 3))
@@ -81,7 +81,7 @@ object BeaconLine {
         if (bytes[0] != MAGIC || bytes[1] != VERSION || sums != sums(bytes)) return null
 
         val state = (3 downTo 0).fold(0) { acc, n -> acc shl 8 or bytes[STATE + n] }
-        return Message((state and SHOWN - 1).takeIf { state and SHOWN != 0 }, ByteArray(UI_BYTES) { bytes[UI + it].toByte() })
+        return Message((state and SHOWN - 1).takeIf { state and SHOWN != 0 }, ByteArray(UI_BYTES) { bytes[UI + it].toByte() }, sums, swapped)
     }
 
     /** The sum of the running sums, then the sum, two bytes each. */

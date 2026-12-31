@@ -24,6 +24,14 @@ local function onError()
 	ns.BeaconError()
 end
 
+-- For another addon (API.lua). In the frame of an error the bit has flipped already: once more and the app sees nothing.
+function ns.HapticDouble()
+	if GetTime() == lastError then return end
+
+	lastError = GetTime()
+	ns.BeaconError()
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
 frame:RegisterEvent("UI_ERROR_MESSAGE")

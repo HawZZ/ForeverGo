@@ -49,6 +49,7 @@ class TouchSettingsLuaTest {
             	heartbeat = 0,
             	session = { v = "touch", at = 0 },
             	touch = true,
+            	signal = { asks = 1, controls = true, digits = true, voice = true, areas = true },
             	keysStamp = 3,
             	appValues = {
             		touch = true,

@@ -82,6 +82,22 @@ class GestureReducerTest {
         assertEquals(listOf<Out>(left(true), MoveTo(130f, 100f)), move(0, 130f, 100f, 60))
     }
 
+    @Test fun dragInsideAnAddonsAreaIsUiAndBesideItTurnsTheCamera() {
+        r.viewWidth = 1000f
+        r.viewHeight = 500f
+        val areas = listOf(BeaconUi.Box(0.6f, 0.2f, 0.9f, 0.8f), BeaconUi.Box(0.1f, 0.1f, 0.2f, 0.2f))
+        fun drag(x: Float, y: Float, t: Long, on: List<BeaconUi.Box> = areas): List<Out> {
+            r.beacon = Beacon(uiHover = false, window = false, at = t + 40, areas = on)
+            down(0, x, y, t)
+            return move(0, x + 30f, y, t + 50).also { r.cancel() }
+        }
+        assertEquals(listOf<Out>(left(true), MoveTo(730f, 250f)), drag(700f, 250f, 10))
+        assertEquals("the second one", listOf<Out>(left(true), MoveTo(180f, 80f)), drag(150f, 80f, 1000))
+        assertTrue("above it", drag(700f, 50f, 2000).any { it is MoveBy })
+        assertTrue("left of it", drag(500f, 250f, 3000).any { it is MoveBy })
+        assertTrue("none", drag(700f, 250f, 4000, emptyList()).any { it is MoveBy })
+    }
+
     @Test fun cameraDragSteersWithTheRightButtonWhileAutoRunning() {
         r.steer = { true }
         r.beacon = Beacon(uiHover = false, window = false, at = 50)

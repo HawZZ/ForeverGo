@@ -4,7 +4,7 @@ if not ns.app then return end
 -- most significant bit first, three bits a pixel: 'G', version 3, four bytes of state (bit n of encode() is bit n % 8 of byte n / 8, bit 25
 -- says that the interface is on screen), the 11 bytes of payload(), and sums() of all that.
 -- The client runs Lua 5.1: no bit operators, so bits are plain arithmetic.
-local PAYLOAD, UI, FIRST, CELLS, BYTES = 25, 11, 2, 56, 21
+local PAYLOAD, UI, FIRST, CELLS = 25, 11, 2, 56
 local MAGIC, VERSION = 0x47, 3
 local DOCK_STEPS, HOVER_TICK = 63, 0.03
 local ALERT_KIND = {
@@ -17,6 +17,10 @@ local ALERT_KIND = {
 local show = ns.LineCells(FIRST, CELLS)
 
 local hover, bagsOpen, bookOpen = false, false, false
+-- What the client says has the keyboard, as it was at the last refresh.
+local keyFocus, typingIn
+-- Counts every change of the edit box that has the focus.
+ns.focusCount = 0
 local addonEdit, alertFlip, alertKind, pressFlip, errorFlip = false, false, 0, false, false
 local sampler
 
@@ -159,7 +163,21 @@ local function sums(bytes)
 	return math.floor(b / 256), b % 256, math.floor(a / 256), a % 256
 end
 
--- Pixel values 0-7 (red * 4 + green * 2 + blue) of a message; three bytes are eight pixels.
+-- Pixel values 0-7 (red * 4 + green * 2 + blue); three bytes are eight pixels.
+local function toCells(bytes)
+	local out = {}
+	for n = 0, #bytes / 3 - 1 do
+		local v = bytes[3 * n + 1] * 65536 + bytes[3 * n + 2] * 256 + bytes[3 * n + 3]
+		for k = 8, 1, -1 do
+			out[8 * n + k] = v % 8
+			v = math.floor(v / 8)
+		end
+	end
+
+	return out
+end
+
+-- The pixels of a message, and its bytes.
 local function lineCells(bits, up, ui)
 	local bytes = { MAGIC, VERSION, 0, 0, 0, up and 2 or 0 }
 	for n = 0, PAYLOAD - 1 do
@@ -169,16 +187,34 @@ local function lineCells(bits, up, ui)
 	for n = 1, UI do bytes[6 + n] = ui[n] or 0 end
 	bytes[18], bytes[19], bytes[20], bytes[21] = sums(bytes)
 
-	local out = {}
-	for n = 0, BYTES / 3 - 1 do
-		local v = bytes[3 * n + 1] * 65536 + bytes[3 * n + 2] * 256 + bytes[3 * n + 3]
-		for k = 8, 1, -1 do
-			out[8 * n + k] = v % 8
-			v = math.floor(v / 8)
-		end
-	end
+	return toCells(bytes), bytes
+end
 
-	return out
+-- What other addons ask for (API.lua, ns.Asks: 11 bytes, or nil), in 40 pixels right of the log: those and the sums of the message's own
+-- four check bytes with them. A block of its own, so the message above is the same with every app. Painted only for an app that knows it
+-- (Settings.lua `signal`), and there are no pixels before the first time.
+local ASKS_FIRST, ASKS_CELLS, ASKS = 378, 40, 11
+local showAsks
+
+function ns.CanAsk()
+	local signal = ns.app.signal
+	return type(signal) == "table" and signal.asks == 1 and GetPhysicalScreenSize() >= ASKS_FIRST + ASKS_CELLS
+end
+
+local function askCells(asks, message)
+	local all, bytes = { message[18], message[19], message[20], message[21] }, {}
+	for n = 1, ASKS do all[4 + n], bytes[n] = asks[n], asks[n] end
+	bytes[ASKS + 1], bytes[ASKS + 2], bytes[ASKS + 3], bytes[ASKS + 4] = sums(all)
+
+	return toCells(bytes)
+end
+
+local function paintAsks(message)
+	local asks = message and ns.Asks and ns.CanAsk() and ns.Asks(focused()) or nil
+	if not (asks or showAsks) then return end
+
+	showAsks = showAsks or ns.LineCells(ASKS_FIRST, ASKS_CELLS)
+	showAsks(asks and askCells(asks, message))
 end
 
 -- Shown and not asking "skip?": Escape opens that dialog, and while it is up a tap must reach its buttons.
@@ -238,7 +274,12 @@ local function payload()
 	return bytes
 end
 
-local function paint() show(ns.Get("touch") and ns.Get("beacon") and lineCells(encode(), shown, payload()) or nil) end
+local function paint()
+	local cells, bytes
+	if ns.Get("touch") and ns.Get("beacon") then cells, bytes = lineCells(encode(), shown, payload()) end
+	show(cells)
+	paintAsks(bytes)
+end
 
 -- Without a parent, so it runs while a movie hides UIParent, and only then: the Escape dialog can change a movie or cinematic.
 local watcher = CreateFrame("Frame")
@@ -254,17 +295,22 @@ local function watch(_, dt)
 end
 
 local function refresh()
-	hover = ns.Session() and hoverNow() or false
+	hover, keyFocus = ns.Session() and hoverNow() or false, GetCurrentKeyBoardFocus()
+	local box = focused()
+	local moved = box ~= typingIn
+	typingIn, ns.focusCount = box, ns.focusCount + (moved and 1 or 0)
 	bagsOpen, bookOpen = not not bagShown(), bookRight() > 0
 	paint()
 	sampler:SetShown(ns.Session())
 	watcher:SetScript("OnUpdate", watching and watch or nil)
+	if moved then ns.Fire("FWT_FOCUS", typingIn) end
 end
 
 local interface = CreateFrame("Frame", nil, UIParent)
 
 -- UIHOVER changes with the mouse, not with an event, and bags are read rather than hooked (an addon OnShow handler on a
--- Blizzard frame taints the handlers after it): sample both while the touch session is live.
+-- Blizzard frame taints the handlers after it): sample both while the touch session is live. The same for the edit box with the focus:
+-- the chat's is hooked (TouchCore.lua), any other is not.
 sampler = CreateFrame("Frame", nil, UIParent)
 local elapsed = 0
 sampler:SetScript("OnUpdate", function(_, dt)
@@ -272,7 +318,7 @@ sampler:SetScript("OnUpdate", function(_, dt)
 	if elapsed < HOVER_TICK then return end
 
 	elapsed = 0
-	if hoverNow() ~= hover or bagShown() ~= bagsOpen or (bookRight() > 0) ~= bookOpen then refresh() end
+	if hoverNow() ~= hover or GetCurrentKeyBoardFocus() ~= keyFocus or bagShown() ~= bagsOpen or (bookRight() > 0) ~= bookOpen then refresh() end
 end)
 
 local function raise(kind)
@@ -321,7 +367,7 @@ ns.BeaconRefresh = refresh
 -- reads only, a few times a second.
 local POLL_TICK = 0.2
 local poller = CreateFrame("Frame")
-local polled, typed, edited = 0, false, false
+local polled, typed, edited = 0, nil, false
 poller:SetScript("OnUpdate", function(_, dt)
 	if ns.beaconHooked then
 		poller:SetScript("OnUpdate", nil)
@@ -332,7 +378,7 @@ poller:SetScript("OnUpdate", function(_, dt)
 	if polled < POLL_TICK then return end
 
 	polled = 0
-	local nowTyping, nowEdit = typing(), editOpen()
+	local nowTyping, nowEdit = focused(), editOpen()
 	if nowTyping == typed and nowEdit == edited then return end
 
 	typed, edited = nowTyping, nowEdit

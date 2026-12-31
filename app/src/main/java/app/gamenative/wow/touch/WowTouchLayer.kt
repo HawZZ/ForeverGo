@@ -35,6 +35,11 @@ object WowTouchLayer {
     private val ORDER = listOf("stick", "key:JUMP", "key:USE", "key:CHAT", "latch", "mic")
     private const val PAN_POLL_MS = 100L
     private const val PAN_MARGIN_DP = 8f
+    internal const val BOX_MIC = "boxmic"
+    // The box's height within these: API.lua (reserve) keeps the same room free in the box.
+    private const val BOX_MIC_MIN_DP = 32f
+    private const val BOX_MIC_MAX_DP = 44f
+    private val BREAKS = Regex("\\s+")
 
     var root: View? = null
         private set
@@ -48,6 +53,8 @@ object WowTouchLayer {
         typeText: (String) -> Unit,
         openQuickMenu: () -> Unit,
         gameHost: View? = null,
+        restartKeyboard: () -> Unit = {},
+        pasteIf: (String, () -> Boolean) -> Unit = { _, _ -> },
     ) {
         val context = host.context
         val sink = XServerTouchSink(xServer, touchpadView, showKeyboard, hideKeyboard)
@@ -90,6 +97,14 @@ object WowTouchLayer {
         // The upright chat's typing line: Enter, the game's own way to start typing, so nothing typed there is the addon's.
         layer.typing = View(context).apply { visibility = View.GONE; setOnClickListener { if (TouchSession.beacon?.typing == true) sink.showKeyboard() else sink.tap(KeyButton.CHAT.chord) } }
         layer.addView(layer.typing)
+        // The microphone in another addon's edit box. The text is for the box the finger pressed it in: dropped after any change of the focus.
+        var spokenInto: TouchSession.VoiceTarget? = null
+        val boxMic = VoiceTalkButton(context, sink, { text ->
+            val target = spokenInto
+            pasteIf(text.trim().replace(BREAKS, " ")) { target != null && TouchSession.voiceTarget == target }
+        }, onBox = { spokenInto = TouchSession.voiceTarget })
+        layer.boxMic = boxMic.apply { visibility = View.GONE }
+        layer.addView(boxMic)
         layer.micView = controls.firstOrNull { (id, _) -> id == "mic" }?.second
         layer.addView(OpenerButton(context, menu = false) { it.toggleKeyboard(sink) })
         layer.addView(OpenerButton(context, menu = true) { quickOptions() })
@@ -99,7 +114,7 @@ object WowTouchLayer {
         TouchSession.attach(context, sink)
         BeaconReader.arm(xServer.screenInfo.width.toInt())
         haptics.start()
-        val sync = Sync(context, sink, xServer, deck, listOf("cursor" to cursor) + controls, layer, host)
+        val sync = Sync(context, sink, xServer, deck, listOf("cursor" to cursor) + controls, layer, host, restartKeyboard)
         layer.onConfig = sync::run
         val unlisten = TouchSession.listen(sync::run)
         TouchSession.onQuickMenu = openQuickMenu
@@ -238,12 +253,16 @@ object WowTouchLayer {
      * The cursor gesture layer stays in every mode: with a controller, taps still click the game UI (its drags never turn the camera).
      * [upright]: Portrait mode's screen, where windows end above the controls. The voice button is part of its [chat].
      * [fishKey]: the function of that name.
+     * [asks]: another addon's hold only ever hides. [BOX_MIC] is the microphone in an addon's edit box.
      */
-    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, upright: Boolean = false, chat: Boolean = false, fishKey: Boolean = false) = when {
+    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, upright: Boolean = false, chat: Boolean = false, fishKey: Boolean = false, asks: Asks = Asks.NONE) = when {
         id == "cursor" -> true
         beacon == null -> false
-        mode != SessionMode.TOUCH && id != "mic" -> false
+        mode != SessionMode.TOUCH && id != "mic" && id != BOX_MIC -> false
         mode == SessionMode.PAD && !padVoice -> false
+        id == BOX_MIC -> beacon.typing && !beacon.edit
+        asks.hideStick && (id == "stick" || id == "mic" || id == "key:CHAT") -> false
+        asks.hideButtons && (id == "key:JUMP" || id == "latch" || id == "key:USE" && !fishKey) -> false
         id == "mic" && upright -> chat
         // Panels and bags dock on the left, where the stick and the voice button sit.
         id == "stick" || id == "mic" || id == "key:CHAT" -> (upright || !beacon.window) && !beacon.edit
@@ -266,6 +285,14 @@ object WowTouchLayer {
             (x + width * box.right).roundToInt(), (y + height * box.bottom).roundToInt())
     }
 
+    /** The microphone at the right end of an edit box ([box]: left, top, right, bottom in px). */
+    internal fun boxMicBounds(box: IntArray, density: Float): IntArray {
+        val (_, top, right, bottom) = box
+        val side = (bottom - top).toFloat().coerceIn(BOX_MIC_MIN_DP * density, BOX_MIC_MAX_DP * density).roundToInt()
+        val y = (top + bottom - side) / 2
+        return intArrayOf(right - side, y, right, y + side)
+    }
+
     /** Session and beacon → which Android controls show, plus the IME following the addon's edit-box focus. */
     private class Sync(
         private val context: Context,
@@ -275,8 +302,10 @@ object WowTouchLayer {
         private val controls: List<Pair<String, View>>,
         private val layer: Layer,
         private val host: View,
+        private val restartKeyboard: () -> Unit,
     ) {
         private var following = true
+        private var digits = false
         private var virtualPadOn = false
         private var lastVpadConfig: VirtualPadConfig? = null
         private val handler = Handler(Looper.getMainLooper())
@@ -331,7 +360,7 @@ object WowTouchLayer {
             val covered = at[1] + layer.pan + viewH - (layer.rootView.height - ime)
             val box = TouchSession.ui?.edit.takeIf { following }
             // With the keyboard up a tap on the line is for the game.
-            layer.typing?.visibility = if (ime == 0 && TouchSession.ui?.upright == true && TouchSession.mode == SessionMode.TOUCH && TouchSession.ui?.chat == true && TouchSession.beacon?.window == false) View.VISIBLE else View.GONE
+            layer.typing?.visibility = if (ime == 0 && TouchSession.ui?.upright == true && TouchSession.mode == SessionMode.TOUCH && TouchSession.ui?.chat == true && TouchSession.beacon?.window == false && !TouchSession.asks.hideStick) View.VISIBLE else View.GONE
             lift(KeyboardPan.shift(box, viewH.toFloat(), covered.coerceAtLeast(0f), PAN_MARGIN_DP * layer.resources.displayMetrics.density))
         }
 
@@ -388,14 +417,22 @@ object WowTouchLayer {
             if (!follow && following) keyboard.forceHide()
             keyboard.update(follow && beacon?.typing == true)
             following = follow
+            // From one box to another the keyboard stays open. When the focus goes it closes as it is.
+            if (TouchSession.ui?.edit != null && TouchSession.digits != digits) {
+                digits = TouchSession.digits
+                restartKeyboard()
+            }
             handler.removeCallbacks(panPoll)
             panPoll.run()
             val padVoice = TouchSettings.bool(context, TouchOption.PAD_VOICE)
             val upright = TouchSession.ui?.upright == true
             layer.use = TouchSession.ui?.use
             layer.followScaling()
+            layer.voiceBox = TouchSession.voiceTarget?.box
+            val voice = TouchLayoutStore.enabled(context, "mic") && (layer.micView?.tag as? Placed)?.visible == true
+            layer.boxMic?.visibility = if (voice && layer.voiceBox != null && shown(BOX_MIC, mode, beacon, padVoice)) View.VISIBLE else View.GONE
             controls.forEach { (id, view) ->
-                val visible = (TouchSession.ui?.fishKey == true && id == "key:USE" || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, upright, TouchSession.ui?.chat == true, fishKey(TouchSession.ui, beacon)) && (id != "mic" || TouchLayoutStore.enabled(context, id))
+                val visible = (TouchSession.ui?.fishKey == true && id == "key:USE" || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, upright, TouchSession.ui?.chat == true, fishKey(TouchSession.ui, beacon), TouchSession.asks) && (id != "mic" || TouchLayoutStore.enabled(context, id))
                 view.visibility = if (visible && (id != "key:USE" || layer.use != null)) View.VISIBLE else View.GONE
             }
         }
@@ -426,6 +463,13 @@ object WowTouchLayer {
         var letterboxed: () -> Boolean = { false }
         private var filled = false
         var use: BeaconUi.Box? = null
+            set(value) {
+                if (field == value) return
+                field = value
+                requestLayout()
+            }
+        var boxMic: View? = null
+        var voiceBox: BeaconUi.Box? = null
             set(value) {
                 if (field == value) return
                 field = value
@@ -577,6 +621,11 @@ object WowTouchLayer {
                     }
                 }
                 if (child is OpenerButton) return@forEach child.place(w, viewH, safe)
+                if (child === boxMic) {
+                    val box = voiceBox ?: return@forEach child.layout(0, 0, 0, 0)
+                    val (l, t, r, b) = boxMicBounds(useBounds(box, w, viewH, xWidth, xHeight, fullscreen()), density)
+                    return@forEach child.layout(l, t, r, b)
+                }
                 if (child === typing) return@forEach TouchLayoutStore.typingLine(w, h, density).let { (l, t, r, b) -> child.layout(l, t, r, b) }
                 val p = placed(child, w, h)
                 if (p == null) return@forEach child.layout(0, 0, w, viewH)

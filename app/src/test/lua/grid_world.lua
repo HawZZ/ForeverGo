@@ -46,6 +46,7 @@ local frames, named, drivers, envs = {}, {}, {}, {}
 world.frames, world.named, world.drivers = frames, named, drivers
 
 local M = {}
+world.methods = M
 -- An unknown method does nothing; any other unknown field is nil, as on a real frame.
 local VERBS = {}
 for verb in ("Set Get Is Has Create Clear Register Unregister Enable Disable Add Remove Play Stop Raise Lower Lock Unlock Update Init Reset Insert"):gmatch("%S+") do VERBS[verb] = true end

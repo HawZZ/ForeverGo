@@ -1,9 +1,11 @@
 package app.gamenative.externaldisplay
 
+import android.app.Activity
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.Uri
+import android.os.Looper
 import android.view.inputmethod.EditorInfo
 import com.winlator.xserver.Atom
 import com.winlator.xserver.Keyboard
@@ -25,8 +27,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import timber.log.Timber
 
@@ -100,6 +104,32 @@ class IMEInputReceiverTest {
         assertEquals(text, offered())
         assertEquals(listOf("+KEY_CTRL_L", "+KEY_V", "-KEY_V", "-KEY_CTRL_L", "+KEY_A", "-KEY_A"), keys.toList())
         assertFalse("$log", log.any { "Line one" in it })
+    }
+
+    /** Asked after the wait, right before the keys: the focus may have gone in between. */
+    @Test fun aPasteThatIsNoLongerWantedPressesNothing() {
+        var asked = 0
+        receiver.pasteText("spoken", { asked++; false })
+        receiver.typeText("a")
+        waitForKeys(2)
+        assertEquals(1, asked)
+        assertEquals(listOf("+KEY_A", "-KEY_A"), keys.toList())
+        receiver.pasteText("spoken") { true }
+        waitForKeys(6)
+    }
+
+    @Test fun digitsAreAskedForWithEachConnection() {
+        val text = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        fun type() = EditorInfo().also { receiver.onCreateInputConnection(it) }.inputType
+        Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(receiver)
+        receiver.showKeyboard()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(text, type())
+        receiver.digits = { true }
+        assertEquals(EditorInfo.TYPE_CLASS_NUMBER, type())
+        assertEquals("a keyboard with keys types anything", text, EditorInfo().also { receiver.hardwareConnection(it) }.inputType)
+        receiver.digits = { false }
+        assertEquals(text, type())
     }
 
     @Test fun aGameThatStoppedReadingNeverHoldsUpTheCaller() {

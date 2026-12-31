@@ -14,4 +14,5 @@ Control.lua
 ForeverGo.lua
 Beacon.lua
 Haptics.lua
+API.lua
 Options.lua

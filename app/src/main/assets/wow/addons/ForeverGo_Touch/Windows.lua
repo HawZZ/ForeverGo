@@ -67,8 +67,10 @@ for group, names in pairs({
 end
 
 local info, rights, pending, known = {}, {}, {}, {}
+-- The keys of info, for loops in which another addon's code can run and add or take back a window: walked from the end.
+local names = {}
 local closes = setmetatable({}, { __mode = "k" })
-local current, dim, loggedIn, refresh, panelDown
+local current, dim, loggedIn, refresh, panelDown, tellOther
 
 local function safe(fn, ...)
 	local ok, err = pcall(fn, ...)
@@ -235,6 +237,9 @@ end
 
 -- SetHitRectInsets is a frame mutation, so it waits out of combat. Nothing is written on the Blizzard frame.
 local function syncHits(name)
+	-- An addon we don't know: its small buttons may stand side by side.
+	if info[name].addon then return end
+
 	ns.AfterCombat("winhit:" .. name, function()
 		local entry = info[name]
 		if not (entry and entry.kind == "panel") then return end
@@ -256,6 +261,8 @@ local function restore(name)
 	local old = frame:GetScale()
 	local point, rel, relPoint, x, y = frame:GetPoint(1)
 	entry.applied, rights[name] = nil, nil
+	if entry.own then return closeTargets(name, false) end
+
 	frame:SetScale(orig.scale)
 	setChildScale(name, orig.scale)
 	if entry.kind == "panel" then
@@ -444,6 +451,16 @@ local function dockPanel(name)
 	ns.Fire("FWT_DOCK_CHANGED")
 end
 
+-- A window that its addon places by itself: only where it is counts. At the right, the game's hover tells the app, as with the hub.
+local function readOwn(name)
+	local entry = info[name]
+	local frame = entry.frame
+	local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	local left, right = num(frame:GetLeft()), num(frame:GetRight())
+	entry.applied, rights[name] = true, left and right and left * k < ns.Screen() / 2 and right * k or nil
+	closeTargets(name, ns.On("bigClose"))
+end
+
 local function note(name, what)
 	if not ns.debugOn then return end
 
@@ -461,12 +478,26 @@ local function apply(name, force)
 	local on = enabled(name)
 	if on and entry.kind == "panel" and not (force or frame:IsShown()) then return end
 	if not ns.CanTouch(frame) then return ns.AfterCombat("win:" .. name, function()
+		if info[name] ~= entry then return end
+
 		apply(name)
 		refresh()
+		if entry.addon and entry.state then tellOther(entry, "active") end
 	end) end
 	if not on then
 		if entry.applied then note(name, "back to the game's place") end
+		if entry.applied and entry.addon then tellOther(entry, "revoked", ns.Session() and "setting" or "mode") end
 		return restore(name)
+	end
+	if entry.own then readOwn(name) end
+	if entry.addon then
+		if not entry.own then dockPanel(name) end
+		if entry.quiet or entry.unseen then rights[name] = nil end
+		if not entry.unseen ~= not entry.hiddenTold then
+			entry.hiddenTold = entry.unseen
+			if not entry.quiet then tellOther(entry, entry.unseen and "revoked" or "active", entry.unseen and "hidden" or nil) end
+		end
+		return
 	end
 	if frame.IsMaximized and frame:IsMaximized() then return end
 
@@ -550,7 +581,7 @@ function ns.WindowStrata()
 		local strata = frame:GetFrameStrata()
 		for i = best + 1, #STRATA do if STRATA[i] == strata then best = i end end
 	end
-	for _, window in pairs(info) do if window.kind == "panel" then add(window.frame) end end
+	for _, window in pairs(info) do if window.kind == "panel" and not window.addon then add(window.frame) end end
 
 	return STRATA[best]
 end
@@ -631,7 +662,7 @@ local function releaseCloses()
 end
 
 local function refreshAll()
-	for name in pairs(info) do safe(apply, name) end
+	for i = #names, 1, -1 do if info[names[i]] then safe(apply, names[i]) end end
 	releaseCloses()
 	refresh()
 end
@@ -640,13 +671,14 @@ local function register(name, kind)
 	if info[name] or SKIP[name] then return end
 
 	local frame = _G[name]
-	if not (frame and frame.HookScript) then return end
+	if not (frame and frame.HookScript) or known[frame] then return end
 
 	local layout = UIPanelWindows and UIPanelWindows[name]
 	if kind == "panel" and not (layout and AREAS[layout.area]) and not MAPS[name] then return end
 
 	local orig = { scale = frame:GetScale() }
 	info[name] = { frame = frame, kind = kind, group = GROUPS[name] or "winOther", orig = orig }
+	names[#names + 1] = name
 	known[frame] = true
 end
 
@@ -688,6 +720,195 @@ local function checkWindow(name)
 	return true, true, wasOpen
 end
 
+-- Windows of addons we don't know (API.lua) ----------------------------------------------------------------------------------
+-- They are in info like the game's, under a key of their own. Their frames can do anything, so each look at them is in a pcall, and one
+-- that fails takes the window out. quiet: it no longer counts as docked, which gives the stick back. A fight does that, and so does an
+-- error of the addon; it counts again when it is opened the next time.
+-- Escape goes through one binding for all of them, and its click closes the one in front. A fight locks bindings, so it is given back as
+-- one starts: a window closed in the fight would leave Escape dead.
+local EXTENT_TICK = 0.25
+local others, added, escape, bound, fighting = {}, 0, nil, nil, false
+
+function tellOther(entry, state, reason) ns.AddonStatus(entry.who, "RegisterWindow", state, reason, entry.frame) end
+
+local function forget(name, entry)
+	info[name], others[entry.frame], known[entry.frame], rights[name] = nil, nil, nil, nil
+	for i = #names, 1, -1 do if names[i] == name then table.remove(names, i) end end
+	if current == name then current = nil end
+	refresh()
+end
+
+-- What pcall gave for one of them: the results, or its end.
+local function result(name, entry, ok, ...)
+	if ok then return ... end
+
+	forget(name, entry)
+	ns.AddonFault(entry.who, (...))
+end
+
+-- Closed: one IsVisible. Open: its place and size every frame, what hangs over its edges and whether it can be seen a few times a second.
+local function checkOther(name, entry, step)
+	local frame, state = entry.frame, entry.state
+	if not frame:IsVisible() then
+		entry.state = nil
+		return state ~= nil, false, state ~= nil
+	end
+
+	local wasOpen = state ~= nil
+	if not wasOpen then
+		state = { wait = 0 }
+		entry.state, entry.quiet = state, fighting or InCombatLockdown()
+	end
+	local w, h, x, y, scale = num(frame:GetWidth()), num(frame:GetHeight()), num(frame:GetLeft()), num(frame:GetTop()), num(frame:GetScale())
+	x, y = x and math.floor(x + 0.5), y and math.floor(y + 0.5)
+	local diff = not wasOpen or state.w ~= w or state.h ~= h or state.x ~= x or state.y ~= y or state.scale ~= scale
+	state.w, state.h, state.x, state.y, state.scale = w, h, x, y, scale
+	state.wait = state.wait - step
+	if state.wait > 0 and not diff then return false, true, wasOpen end
+
+	state.wait = EXTENT_TICK
+	local uw, uh, unseen = not entry.own and w and unionWidth(name, w), not entry.own and h and unionHeight(name, h), not ns.FrameSeen(frame)
+	diff = diff or state.uw ~= uw or state.uh ~= uh or entry.unseen ~= unseen
+	state.uw, state.uh, entry.unseen = uw, uh, unseen
+	return diff, true, wasOpen
+end
+
+local function above(a, b)
+	if not b then return true end
+
+	local sa, sb = 0, 0
+	for i, strata in ipairs(STRATA) do
+		if strata == a:GetFrameStrata() then sa = i end
+		if strata == b:GetFrameStrata() then sb = i end
+	end
+	return sa > sb or sa == sb and a:GetFrameLevel() > b:GetFrameLevel()
+end
+
+local function frontWindow()
+	local front
+	for frame, name in pairs(others) do
+		if info[name].escape and info[name].state and above(frame, front) then front = frame end
+	end
+
+	return front
+end
+
+local function syncEscape()
+	local want = not fighting and frontWindow() ~= nil
+	if want == bound or InCombatLockdown() then return end
+
+	bound = want
+	ns.BindEscape(escape, want and "ForeverGoWindowEscape" or nil)
+end
+
+-- who: one addon's, or nil for all.
+function ns.QuietWindows(who, reason)
+	local list = {}
+	for _, name in pairs(others) do
+		local entry = info[name]
+		if (not who or entry.who == who) and entry.state and not entry.quiet then
+			entry.quiet, rights[name] = true, nil
+			list[#list + 1] = entry
+		end
+	end
+	if #list == 0 then return end
+
+	refresh()
+	for _, entry in ipairs(list) do tellOther(entry, "revoked", reason) end
+end
+
+local function startOthers()
+	if escape then return end
+
+	escape = CreateFrame("Button", "ForeverGoWindowEscape", UIParent)
+	bound, fighting = false, InCombatLockdown()
+	escape:SetScript("OnClick", function()
+		local front = frontWindow()
+		if not front or not ns.CanTouch(front) then return end
+
+		local entry = info[others[front]]
+		local ok, err = pcall(front.Hide, front)
+		if not ok then ns.AddonFault(entry.who, err) end
+	end)
+	ns.Listen("PLAYER_REGEN_DISABLED", function()
+		fighting = true
+		ns.QuietWindows(nil, "fight")
+		syncEscape()
+	end)
+	ns.Listen("PLAYER_REGEN_ENABLED", function()
+		fighting = false
+		syncEscape()
+	end)
+end
+
+-- Now, or after the fight for a window that is protected. Not when it was taken back meanwhile.
+local function whenFree(what, name, entry, fn)
+	local function run() if info[name] == entry then fn() end end
+	if ns.CanTouch(entry.frame) then run() else ns.AfterCombat(what .. name, run) end
+end
+
+-- One of the game's windows, which we place already.
+function ns.WindowTaken(frame) return known[frame] and not others[frame] or false end
+function ns.WindowsOn() return ns.On("dockLeft") and ns.On("winOther") end
+-- Open, and whether the app has its place already as the docked edge.
+function ns.WindowOpen(frame)
+	local name = others[frame]
+	return name ~= nil and info[name].state ~= nil, name ~= nil and rights[name] ~= nil
+end
+
+-- options: own (the addon sizes and places it), escape. Later calls change them.
+function ns.AddWindow(who, frame, options)
+	startOthers()
+	local name = others[frame]
+	if not name then
+		added = added + 1
+		name = "addon window " .. added
+		info[name] = {
+			who = who, frame = frame, kind = "panel", group = "winOther", addon = true, own = options.own,
+			orig = { scale = frame:GetScale(), strata = frame:GetFrameStrata(), toplevel = frame:IsToplevel() },
+		}
+		others[frame], known[frame], names[#names + 1] = name, true, name
+		local entry = info[name]
+		whenFree("winlayer:", name, entry, function() entry.layer = ns.Layer(frame) end)
+	end
+	local entry = info[name]
+	entry.escape = options.escape
+	-- Back to its own size first, then as if it had just opened.
+	whenFree("winown:", name, entry, function()
+		if entry.own == options.own then return end
+
+		restore(name)
+		entry.own, entry.state = options.own, nil
+	end)
+	syncEscape()
+end
+
+function ns.RemoveWindow(frame)
+	local name = others[frame]
+	if not name then return end
+
+	local entry = info[name]
+	entry.escape, entry.quiet, rights[name] = false, true, nil
+	refresh()
+	syncEscape()
+	whenFree("windrop:", name, entry, function()
+		restore(name)
+		if entry.layer then
+			frame:SetFrameStrata(entry.orig.strata)
+			frame:SetToplevel(entry.orig.toplevel)
+		end
+		forget(name, entry)
+	end)
+end
+
+-- After its check: the layer, and what its addon hears when it opens.
+local function tendOther(entry, opened)
+	local free = ns.CanTouch(entry.frame)
+	if opened then tellOther(entry, not free and "waiting" or entry.quiet and "refused" or "active", (entry.quiet or not free) and "fight" or nil) end
+	if not (entry.layer and free) then return end
+	if opened then entry.layer.front() else entry.layer.settle() end
+end
+
 local function scan()
 	for name in pairs(UIPanelWindows or {}) do
 		register(name, "panel")
@@ -721,15 +942,29 @@ poller:SetScript("OnUpdate", function(_, dt)
 
 	elapsed = 0
 	local changed = false
-	for name in pairs(info) do
-		local diff, isOpen, wasOpen = checkWindow(name)
+	for i = #names, 1, -1 do
+		-- One taken back in this round moves the rest down.
+		local name = names[i] or names[1]
+		if not name then break end
+
+		local entry = info[name]
+		local other = entry.addon
+		local diff, isOpen, wasOpen
+		if other then diff, isOpen, wasOpen = result(name, entry, pcall(checkOther, name, entry, step)) else diff, isOpen, wasOpen = checkWindow(name) end
+		if other and isOpen then result(name, entry, pcall(tendOther, entry, not wasOpen)) end
 		if diff then
 			if isOpen and not wasOpen then current = name end
-			if not isOpen then info[name].noted = nil end
-			if info[name].kind == "panel" and wasOpen ~= isOpen and (isOpen or SHORTCUTS[name]) then closeHudMenu() end
+			if not isOpen then entry.noted = nil end
+			if entry.kind == "panel" and wasOpen ~= isOpen and (isOpen or SHORTCUTS[name]) then closeHudMenu() end
 			changed = true
-			safe(apply, name)
-			checkWindow(name)
+			if not other then
+				safe(apply, name)
+				checkWindow(name)
+			elseif info[name] then
+				result(name, entry, pcall(apply, name))
+				-- Its place now is ours, not a change.
+				if info[name] then result(name, entry, pcall(checkOther, name, entry, 0)) end
+			end
 		end
 	end
 	local bags = not not bagsShown()
@@ -742,6 +977,7 @@ poller:SetScript("OnUpdate", function(_, dt)
 	if not changed then return end
 
 	safe(refresh)
+	if escape then safe(syncEscape) end
 	-- A window just opened or moved: its close button grows now, not at the next scan.
 	if loggedIn then safe(scanCloses) end
 end)

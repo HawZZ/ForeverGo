@@ -19,6 +19,7 @@ object BeaconReader {
     private const val TAG = "BeaconReader"
     private const val STALE_MS = 1500L
     private const val STALE_POLL_MS = 500L
+    private const val NEAR = 12
 
     // What step found new.
     internal const val STATE = 1
@@ -43,9 +44,15 @@ object BeaconReader {
     private val cells = IntArray(BeaconLine.CELLS) { NONE }
     private var message: BeaconLine.Message? = null
     private var ui: BeaconUi? = null
+    // The other addons' part ([AskLine]): its pixels while it is lit, what they said last, and when.
+    private val askCells = IntArray(AskLine.CELLS) { NONE }
+    private var asking = false
+    private var asks = Asks.NONE
+    private var asksAt = 0L
     private var uiAt = 0L
     private var uiEmitted: BeaconUi? = null
-    @Volatile private var pendingUi: BeaconUi? = null
+    @Volatile internal var pendingUi: BeaconUi? = null
+        private set
     private var menuTaps = NONE
     private var menuDue = false
     private var portraitTaps = NONE
@@ -121,7 +128,8 @@ object BeaconReader {
             // Without the line nothing is sent, and the stale check says so after STALE_MS.
             if (!row.open(data, stride.toInt(), width.toInt(), height.toInt())) return
             val short = row.short
-            val due = step(read(data, row, width.toInt()), SystemClock.uptimeMillis())
+            val changed = read(data, row, width.toInt())
+            val due = step(readAsks(data, row, width.toInt()) || changed, SystemClock.uptimeMillis())
             if (DebugTimeline.on) runCatching { DebugStrip.onFrame(data, row, width.toInt()) }
             missingRows = row.short
             if (row.short != short) Log.i(TAG, "line in ${width}x$height, drawn for ${height - row.short} rows")
@@ -180,15 +188,70 @@ object BeaconReader {
         return changed
     }
 
+    /** The same for [AskLine], after [read]. Its first pixel, and the few it can be moved to, while no addon asks for anything. */
+    internal fun readAsks(data: ByteBuffer, row: LineRow, width: Int): Boolean {
+        val found = !lit(data, row, width) && findAsks(data, row, width)
+        if (!found && !lit(data, row, width)) {
+            if (!asking) return false
+            asking = false
+            askCells.fill(NONE)
+            return true
+        }
+        asking = true
+        if (found) return true
+        if (!askCells(data, row)) return false
+
+        if (decodedAsks(decoded()) == null && !findAsks(data, row, width)) askCells(data, row)
+        return true
+    }
+
+    private fun lit(data: ByteBuffer, row: LineRow, width: Int) =
+        row.reaches(data, AskLine.FIRST + AskLine.CELLS - 1, width) && row.cell(data, AskLine.FIRST) == AskLine.START
+
+    /** Out here only one [LineRow.short] fits, as for the log (DebugStrip.find). The beacon itself reads the same with the first few as with none. */
+    private fun findAsks(data: ByteBuffer, row: LineRow, width: Int): Boolean {
+        val about = row.short
+        for (short in (about - NEAR).coerceAtLeast(0)..about + NEAR) {
+            if (!row.fits(short, width)) continue
+            row.short = short
+            if (!lit(data, row, width)) continue
+            askCells(data, row)
+            if (decodedAsks(decoded()) != null) return true
+        }
+        row.short = about
+        return false
+    }
+
+    private fun askCells(data: ByteBuffer, row: LineRow): Boolean {
+        var changed = false
+        for (i in askCells.indices) {
+            val cell = row.cell(data, AskLine.FIRST + i)
+            if (askCells[i] == cell) continue
+            askCells[i] = cell
+            changed = true
+        }
+        return changed
+    }
+
+    private fun decodedAsks(of: BeaconLine.Message?) = of?.let { AskLine.decode(askCells, it.sums, it.swapped) }
+
+    /** A torn frame keeps what was asked before, for as long as the beacon itself may be missing. */
+    private fun asksOf(message: BeaconLine.Message, now: Long): Asks {
+        val read = if (asking) decodedAsks(message) else Asks.NONE
+        if (read != null || now - asksAt >= STALE_MS) asks = read ?: Asks.NONE
+        if (read != null) asksAt = now
+        return asks
+    }
+
     /**
      * After [read]: [STATE] when the state differs from the last one handed over and is now [pending], [UI] when the rest does and is now
      * [pendingUi]. The checksum drops a torn frame, so one good frame is enough. Decodes only when a pixel changed: a steady line costs no allocation.
      */
     @Synchronized
     internal fun step(changed: Boolean, now: Long): Int {
-        if (changed) {
+        if (changed || asks !== Asks.NONE && now - asksAt >= STALE_MS) {
             message = decoded()
-            ui = message?.ui?.let(BeaconUi::of)
+            ui = message?.let { BeaconUi.of(it.ui).copy(asks = asksOf(it, now)) }
         }
         val read = message ?: return 0
 
@@ -263,6 +326,10 @@ object BeaconReader {
         missingRows = 0
         message = null
         ui = null
+        askCells.fill(NONE)
+        asking = false
+        asks = Asks.NONE
+        asksAt = 0L
         uiAt = 0L
         uiEmitted = null
         pendingUi = null
