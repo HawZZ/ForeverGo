@@ -297,7 +297,7 @@
 	"In Settings, under Controls, choose Controller. Controller leaves the screen free for a gamepad. Applies the next time you press Play.": "「設定」の「操作」で「コントローラー」を選びます。「コントローラー」にすると、ゲームパッド用に画面が広く使えます。次に「プレイ」を押したときに反映されます。",
 	"Controller. It applies the next time you press Play.": "「コントローラー」。次に「プレイ」を押したときに反映されます。",
 	"3. The game's controller UI": "3. ゲームのコントローラー UI",
-	"Gamepad interface style while a controller is connected is on by default, so the game draws its own controller UI. Press Play again after you change Controls.": "コントローラーの接続中にゲームパッド用の画面表示にする設定は最初からオンなので、ゲーム自体のコントローラー UI が表示されます。「操作」を変更したら、もう一度「プレイ」を押してください。",
+	"Gamepad interface style while a controller is connected is on by default, so the game draws its own controller UI. Press Play again after you change Controls.": "Gamepad interface style with a controller（コントローラー接続中はゲームパッド用の画面にする設定）は最初からオンなので、ゲーム自体のコントローラー UI が表示されます。「操作」を変更したら、もう一度「プレイ」を押してください。",
 	"4. Check a button": "4. ボタンを確認する",
 	"If a button doesn't work in the game, the controller test shows what each press sends and whether the game receives it. Open it under Settings, Fix a problem, Test controller. While this screen is open the buttons only test, so hold B for two seconds or tap Back to leave.": "ゲーム内でボタンが効かない場合は、コントローラーテストで、ボタンを押すたびに何が送られ、ゲームが受け取っているかを確認できます。「設定」→「問題を解決」→「コントローラーを確認」で開きます。この画面を開いている間、ボタンはテスト専用になります。終了するには B を2秒間長押しするか、「戻る」をタップしてください。",
 	"Test controller. Hold B or tap Back to leave.": "「コントローラーを確認」。終了するには B を長押しするか「戻る」をタップ。",
@@ -722,5 +722,6 @@
 	"\"Doesn't have the frame generation shaders\"? Use the file from a current Steam install of Lossless Scaling.": "「フレーム生成シェーダーが含まれていません」と表示されたら、最新の Steam 版 Lossless Scaling に入っているファイルを使用してください。",
 	"Credits": "クレジット",
 	"LSFG is the work of <a1>Lossless Scaling</a1> and the <a2>lsfg-vk</a2> project (PancakeTAS and contributors), with the Android port by <a3>FrankBarretta</a3> and the <a4>GameNative fork</a4>. <a5>ZeroFG</a5> is by the ZeroFG contributors, and WFG is from <a6>WinNative</a6>. ForeverGo is not affiliated with any of them.": "LSFG は <a1>Lossless Scaling</a1> と <a2>lsfg-vk</a2> プロジェクト（PancakeTAS と貢献者）によるもので、Android への移植は <a3>FrankBarretta</a3> と <a4>GameNative のフォーク</a4>によるものです。<a5>ZeroFG</a5> は ZeroFG の貢献者によるもので、WFG は <a6>WinNative</a6> のものです。ForeverGo はこれらのいずれとも提携していません。",
-	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "ForeverGo のフレーム生成。無料のエンジン2つ、または自分で用意した Lossless.dll で使う LSFG。"
+	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "ForeverGo のフレーム生成。無料のエンジン2つ、または自分で用意した Lossless.dll で使う LSFG。",
+	"<a1>WoWForeverywhere</a1>, <a2>GameNative</a2> and <a3>Winlator</a3> (GPL-3.0)": "<a1>WoWForeverywhere</a1>、<a2>GameNative</a2>、<a3>Winlator</a3>（GPL-3.0）"
 }

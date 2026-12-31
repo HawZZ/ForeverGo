@@ -297,7 +297,7 @@
 	"In Settings, under Controls, choose Controller. Controller leaves the screen free for a gamepad. Applies the next time you press Play.": "在“设置”的“操作方式”中选择“手柄”。“手柄”会把屏幕空出来，方便用手柄游玩。下次点“开始游戏”时生效。",
 	"Controller. It applies the next time you press Play.": "“手柄”，下次点“开始游戏”时生效。",
 	"3. The game's controller UI": "3. 游戏自带的手柄界面",
-	"Gamepad interface style while a controller is connected is on by default, so the game draws its own controller UI. Press Play again after you change Controls.": "连接手柄时使用的 Gamepad interface style（手柄界面风格）默认开启，所以游戏会显示自带的手柄界面。更改“操作方式”后，请再按一次“开始游戏”。",
+	"Gamepad interface style while a controller is connected is on by default, so the game draws its own controller UI. Press Play again after you change Controls.": "Gamepad interface style with a controller（连接手柄时使用手柄界面风格）默认开启，所以游戏会显示自带的手柄界面。更改“操作方式”后，请再按一次“开始游戏”。",
 	"4. Check a button": "4. 检查按键",
 	"If a button doesn't work in the game, the controller test shows what each press sends and whether the game receives it. Open it under Settings, Fix a problem, Test controller. While this screen is open the buttons only test, so hold B for two seconds or tap Back to leave.": "如果某个按键在游戏里没反应，手柄测试会显示每次按下发送了什么，以及游戏是否收到。在“设置”的“解决问题”中打开“测试手柄”。这个界面打开时按键只用于测试，所以要离开请按住 B 两秒，或点“返回”。",
 	"Test controller. Hold B or tap Back to leave.": "测试手柄。按住 B 或点“返回”离开。",
@@ -722,5 +722,6 @@
 	"\"Doesn't have the frame generation shaders\"? Use the file from a current Steam install of Lossless Scaling.": "提示“不包含帧生成着色器”？请使用 Steam 上当前安装的 Lossless Scaling 中的文件。",
 	"Credits": "致谢",
 	"LSFG is the work of <a1>Lossless Scaling</a1> and the <a2>lsfg-vk</a2> project (PancakeTAS and contributors), with the Android port by <a3>FrankBarretta</a3> and the <a4>GameNative fork</a4>. <a5>ZeroFG</a5> is by the ZeroFG contributors, and WFG is from <a6>WinNative</a6>. ForeverGo is not affiliated with any of them.": "LSFG 是 <a1>Lossless Scaling</a1> 和 <a2>lsfg-vk</a2> 项目（PancakeTAS 及贡献者）的成果，Android 移植由 <a3>FrankBarretta</a3> 和 <a4>GameNative 分支</a4>完成。<a5>ZeroFG</a5> 由 ZeroFG 贡献者开发，WFG 来自 <a6>WinNative</a6>。ForeverGo 与它们均无关联。",
-	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "ForeverGo 中的帧生成：两个免费引擎，或搭配你自己的 Lossless.dll 使用 LSFG。"
+	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "ForeverGo 中的帧生成：两个免费引擎，或搭配你自己的 Lossless.dll 使用 LSFG。",
+	"<a1>WoWForeverywhere</a1>, <a2>GameNative</a2> and <a3>Winlator</a3> (GPL-3.0)": "<a1>WoWForeverywhere</a1>、<a2>GameNative</a2> 和 <a3>Winlator</a3>（GPL-3.0）"
 }

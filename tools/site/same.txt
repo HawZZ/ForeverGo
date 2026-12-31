@@ -65,4 +65,3 @@ AYN Thor, 8 GB
 GPT-6.3 Astra
 GPT-6.2 Sol
 <a>lsfg-vk</a> (MIT / GPL-3.0)
-<a1>WoWForeverywhere</a1>, <a2>GameNative</a2> and <a3>Winlator</a3> (GPL-3.0)

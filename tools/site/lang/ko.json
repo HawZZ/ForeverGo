@@ -297,7 +297,7 @@
 	"In Settings, under Controls, choose Controller. Controller leaves the screen free for a gamepad. Applies the next time you press Play.": "설정의 조작에서 컨트롤러를 선택하세요. 컨트롤러를 선택하면 게임패드를 쓸 수 있도록 화면이 비워집니다. 다음에 플레이를 누를 때 적용됩니다.",
 	"Controller. It applies the next time you press Play.": "컨트롤러. 다음에 플레이를 누를 때 적용됩니다.",
 	"3. The game's controller UI": "3. 게임의 컨트롤러 UI",
-	"Gamepad interface style while a controller is connected is on by default, so the game draws its own controller UI. Press Play again after you change Controls.": "Gamepad interface style(게임패드 방식 인터페이스)은 컨트롤러가 연결되어 있는 동안 적용되며 기본으로 켜져 있어, 게임이 자체 컨트롤러 UI를 표시합니다. 조작을 바꾼 뒤에는 플레이를 다시 누르세요.",
+	"Gamepad interface style while a controller is connected is on by default, so the game draws its own controller UI. Press Play again after you change Controls.": "Gamepad interface style with a controller(게임패드 방식 인터페이스)는 컨트롤러가 연결되어 있는 동안 적용되며 기본으로 켜져 있어, 게임이 자체 컨트롤러 UI를 표시합니다. 조작을 바꾼 뒤에는 플레이를 다시 누르세요.",
 	"4. Check a button": "4. 버튼 확인하기",
 	"If a button doesn't work in the game, the controller test shows what each press sends and whether the game receives it. Open it under Settings, Fix a problem, Test controller. While this screen is open the buttons only test, so hold B for two seconds or tap Back to leave.": "게임에서 버튼이 작동하지 않으면 컨트롤러 테스트로 누를 때마다 무엇이 전송되는지, 게임이 그것을 받는지 확인할 수 있습니다. 설정, 문제 해결, 컨트롤러 테스트에서 여세요. 이 화면이 열려 있는 동안 버튼은 테스트용으로만 작동하므로, 나가려면 B를 2초간 길게 누르거나 뒤로를 탭하세요.",
 	"Test controller. Hold B or tap Back to leave.": "컨트롤러 테스트. 나가려면 B를 길게 누르거나 뒤로를 탭하세요.",
@@ -722,5 +722,6 @@
 	"\"Doesn't have the frame generation shaders\"? Use the file from a current Steam install of Lossless Scaling.": "“프레임 생성 셰이더가 없습니다”라고 나오나요? 최신 Steam 설치본의 Lossless Scaling에 있는 파일을 사용하세요.",
 	"Credits": "제작자 정보",
 	"LSFG is the work of <a1>Lossless Scaling</a1> and the <a2>lsfg-vk</a2> project (PancakeTAS and contributors), with the Android port by <a3>FrankBarretta</a3> and the <a4>GameNative fork</a4>. <a5>ZeroFG</a5> is by the ZeroFG contributors, and WFG is from <a6>WinNative</a6>. ForeverGo is not affiliated with any of them.": "LSFG는 <a1>Lossless Scaling</a1>과 <a2>lsfg-vk</a2> 프로젝트(PancakeTAS 및 기여자들)의 작업이며, Android 포팅은 <a3>FrankBarretta</a3>와 <a4>GameNative 포크</a4>가 맡았습니다. ZeroFG 기여자들이 <a5>ZeroFG</a5>를 만들었고, WFG는 <a6>WinNative</a6>에서 가져왔습니다. ForeverGo는 이들 중 누구와도 제휴 관계가 없습니다.",
-	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "ForeverGo의 프레임 생성: 무료 엔진 두 가지 또는 본인의 Lossless.dll을 쓰는 LSFG."
+	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "ForeverGo의 프레임 생성: 무료 엔진 두 가지 또는 본인의 Lossless.dll을 쓰는 LSFG.",
+	"<a1>WoWForeverywhere</a1>, <a2>GameNative</a2> and <a3>Winlator</a3> (GPL-3.0)": "<a1>WoWForeverywhere</a1>, <a2>GameNative</a2>, <a3>Winlator</a3>(GPL-3.0)"
 }

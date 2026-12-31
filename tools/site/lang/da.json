@@ -722,5 +722,6 @@
 	"\"Doesn't have the frame generation shaders\"? Use the file from a current Steam install of Lossless Scaling.": "Står der, at filen ”mangler shaderne til billedgenerering”? Brug filen fra en aktuel Steam-installation af Lossless Scaling.",
 	"Credits": "Kreditering",
 	"LSFG is the work of <a1>Lossless Scaling</a1> and the <a2>lsfg-vk</a2> project (PancakeTAS and contributors), with the Android port by <a3>FrankBarretta</a3> and the <a4>GameNative fork</a4>. <a5>ZeroFG</a5> is by the ZeroFG contributors, and WFG is from <a6>WinNative</a6>. ForeverGo is not affiliated with any of them.": "LSFG er lavet af <a1>Lossless Scaling</a1> og projektet <a2>lsfg-vk</a2> (PancakeTAS og bidragydere), med Android-porten af <a3>FrankBarretta</a3> og <a4>GameNative-forken</a4>. <a5>ZeroFG</a5> er lavet af ZeroFG-bidragyderne, og WFG er fra <a6>WinNative</a6>. ForeverGo er ikke tilknyttet nogen af dem.",
-	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "Billedgenerering i ForeverGo: to gratis motorer, eller LSFG med din egen Lossless.dll."
+	"Frame generation in ForeverGo: two free engines, or LSFG with your own Lossless.dll.": "Billedgenerering i ForeverGo: to gratis motorer, eller LSFG med din egen Lossless.dll.",
+	"<a1>WoWForeverywhere</a1>, <a2>GameNative</a2> and <a3>Winlator</a3> (GPL-3.0)": "<a1>WoWForeverywhere</a1>, <a2>GameNative</a2> og <a3>Winlator</a3> (GPL-3.0)"
 }
