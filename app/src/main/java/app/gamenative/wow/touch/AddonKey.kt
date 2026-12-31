@@ -10,7 +10,7 @@ data class AddonKey(val owner: Int, val box: BeaconUi.Box) {
          * The one switch of the whole part: whether Settings.lua tells the addon that this app sends the key. Off until it has been seen on a phone that a key
          * arriving just after a fight began meets the button that does nothing.
          */
-        const val ON = false
+        const val ON = true
 
         /** What a finger can mean, dp a side, as in InteractKey.lua. */
         const val LEAST_DP = 26f
