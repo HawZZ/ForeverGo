@@ -124,7 +124,7 @@ class TouchScreenKeyTest {
         assertEquals(listOf(Control.UPRIGHT_OFF), pressed)
     }
 
-    /** In a fight a second UPRIGHT_ON would shrink buttons that already lie upright (fishing_spec.lua). A lost one is still sent again. */
+    /** In a fight a second UPRIGHT_ON would shrink buttons that already lie upright (portrait_spec.lua). A lost one is still sent again. */
     @Test
     fun inPortraitModeMissingRowsOnlyAskForTheSize() {
         var upright = false

@@ -29,17 +29,11 @@ class TouchScreensTest {
     }
 
     @Test
-    fun theUprightScreenAndFishingAreToldApart() {
+    fun theUprightScreenIsTold() {
         val file = AppSettingsFile(1, true, closed)
-        TouchSettingsLua.render(file).let { assertFalse("nothing of them without the settings", "fishing" in it || "portrait" in it) }
-        val upright = TouchSettingsLua.render(file.copy(portrait = true))
-        assertTrue(upright, "\tportrait = true,\n" in upright && "fishing" !in upright)
-        val text = TouchSettingsLua.render(file.copy(fishing = true, others = listOf(OtherScreen(closed.upright(), emptyMap()))))
-        assertTrue(text, text.contains("\tfishing = true,\n"))
-        assertFalse("portrait" in text)
-        assertFalse("the switch is off", text.contains("fishingBite"))
-        assertTrue(TouchSettingsLua.render(file.copy(fishing = true, fishingBite = true)).contains("\tfishingBite = true,\n"))
-        assertFalse("nothing of it without the setting", TouchSettingsLua.render(file.copy(fishingBite = true)).contains("fishing"))
+        assertFalse("nothing of it without the setting", "portrait" in TouchSettingsLua.render(file))
+        val text = TouchSettingsLua.render(file.copy(portrait = true, others = listOf(OtherScreen(closed.upright(), emptyMap()))))
+        assertTrue(text, "\tportrait = true,\n" in text)
         assertTrue(text, text.contains("\t\t{ w = 1080, h = 2520, density = 2.625, heightIn = 5.978, cutout = 0, top = 38.857, rects = {  } },"))
     }
 

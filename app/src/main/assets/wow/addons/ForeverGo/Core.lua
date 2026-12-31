@@ -281,11 +281,7 @@ local function loadMode(mode)
 	loadedAddon = modeAddon(mode)
 	local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
 	local ok, loaded, reason = pcall(load, loadedAddon)
-	if not (ok and loaded) then return ns.Print(("%s did not load: %s"):format(loadedAddon, tostring(ok and reason or loaded))) end
-	if mode ~= "touch" or not app.fishing then return end
-
-	ok, loaded, reason = pcall(load, "ForeverGo_Fishing")
-	if not (ok and loaded) then ns.Print(("ForeverGo_Fishing did not load: %s"):format(tostring(ok and reason or loaded))) end
+	if not (ok and loaded) then ns.Print(("%s did not load: %s"):format(loadedAddon, tostring(ok and reason or loaded))) end
 end
 
 local waiting, order = {}, {}

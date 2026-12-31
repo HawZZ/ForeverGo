@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fw_portrait_mode">Портретный режим</string>
+    <string name="fw_portrait_refused">Не удалось повернуть игру вертикально</string>
+    <string name="fw_portrait_start">Запускать игру в портретном режиме</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fw_portrait_mode">Tryb pionowy</string>
+    <string name="fw_portrait_refused">Nie udało się obrócić gry do pionu</string>
+    <string name="fw_portrait_start">Uruchamiaj grę w trybie pionowym</string>
+</resources>

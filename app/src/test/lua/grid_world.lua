@@ -599,18 +599,11 @@ API = {
 }
 
 -- What the character wears and carries: item links in world.worn by slot, and in world.bags by bag and slot. world.items by id: class and
--- subclass, Fishing on the tooltip.
+-- subclass.
 world.worn, world.bags, world.items, world.sizes = {}, { [0] = {} }, {}, { [0] = 16 }
 function world.idOf(link) return link and tonumber(link:match("item:(%d+)")) end
 function GetInventoryItemLink(_, slot) return world.worn[slot] end
 function GetInventoryItemID(_, slot) return world.idOf(world.worn[slot]) end
-function GetProfessionInfo() return "Fishing", 1, 1, 75 end
--- A fishing pole, and what goes into a hand (nil: nothing), as when the player equips it by any way.
-world.POLE, world.items[9001] = "|Hitem:9001|h[Pole]|h", { sub = 20 }
-function world.wield(link)
-	world.worn[16] = link
-	if ns then ns.Fire("PLAYER_EQUIPMENT_CHANGED", 16) end
-end
 C_Container = {
 	GetContainerNumSlots = function(bag) return world.bags[bag] and world.sizes[bag] or 0 end,
 	GetContainerItemInfo = function(bag, slot) local link = world.bags[bag][slot] return link and { hyperlink = link, itemID = world.idOf(link) } or nil end,
@@ -625,14 +618,6 @@ C_Item.GetItemInfoInstant = function(id)
 	local item = world.items[id] or {}
 	return id, "", "", item.loc or "", 1, item.class or 2, item.sub or 7
 end
--- world.enchant: the temporary one on the main hand. world.usable: item ids the character lacks the skill for are false in it.
-C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot) return slot == 16 and world.enchant or nil end }
-C_Item.IsUsableItem = function(id) return (world.usable or {})[id] ~= false, false end
-local function lines(link) return link and { lines = (world.items[world.idOf(link)] or {}).lines or {} } or nil end
-C_TooltipInfo = { GetBagItem = function(bag, slot) return lines(world.bags[bag][slot]) end, GetInventoryItem = function(_, slot) return lines(world.worn[slot]) end }
--- The player's auras by spell id.
-C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return (world.auras or {})[id] end }
-ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:"
 
 -- What the app sends: places of the wheel's controls on this phone.
 local KEYS = {
@@ -643,9 +628,6 @@ local KEYS = {
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
 world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Portrait", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
-
-world.FISHING = {}
-for line in io.lines("app/src/main/assets/wow/addons/ForeverGo_Fishing/ForeverGo_Fishing.toc") do world.FISHING[#world.FISHING + 1] = line:match("^(%w+)%.lua") end
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).
@@ -667,15 +649,14 @@ function world.boot(spec)
 	ForeverGoUI, ForeverGoDB, ForeverGoCharDB = nil, spec.db, spec.char
 	GetServerTime = function() return 1000 end
 	ForeverGoAppSettings = { v = 4, stamp = 1, heartbeat = 1000, keysStamp = 3, session = { v = "touch", at = 1000 }, appValues = { touch = true, addonUi = true },
-		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, fishing = spec.fishing, portrait = spec.portrait == nil and spec.fishing or spec.portrait, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
+		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, portrait = spec.portrait, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
 	SlashCmdList, ns = {}, {}
 	if spec.frames then spec.frames() end
 	world.ns = ns
 	C_AddOns = { IsAddOnLoaded = function(name) return (world.addons or {})[name] == true end, LoadAddOn = function(name)
-		assert(name == "ForeverGo_Touch" or name == "ForeverGo_Fishing" and spec.fishing)
-		local touch = name == "ForeverGo_Touch"
-		for _, file in ipairs(touch and (spec.files or world.FILES) or world.FISHING) do
-			local chunk = loadfile((touch and TOUCH or TOUCH:gsub("Touch", "Fishing")) .. file .. ".lua")
+		assert(name == "ForeverGo_Touch")
+		for _, file in ipairs(spec.files or world.FILES) do
+			local chunk = loadfile(TOUCH .. file .. ".lua")
 			if chunk then
 				local ok, err = xpcall(chunk, debug.traceback, name, {})
 				if not ok and not spec.broken then io.stderr:write(err, "\n") os.exit(1) end

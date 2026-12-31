@@ -16,6 +16,7 @@ import com.winlator.inputcontrols.ExternalController
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -25,6 +26,12 @@ import timber.log.Timber
 /** Keeps the companion addon and its generated Settings.lua in the game's AddOns folder. Never blocks a launch. */
 object TouchAddonInstaller {
     private const val SETTINGS = "Settings.lua"
+    private const val OLD_FISHING = "ForeverGo_Fishing"
+    // Beta 6; Dev 269 and 270.
+    private val OLD_FISHING_SUMS = setOf(
+        "83838994080ca41c46b8ea340cb6b11e8a3e0479ca33cd157efdedbf09837583",
+        "744d671c08b67b7249effa57fd11010c33e1d42504837cf6509d90c88c4c82e8",
+    )
 
     /** Forever always gets the addon, also in controller mode, so it can drop its bindings and give the HUD layout back. */
     fun sync(context: Context, gameRoot: File, product: WowProduct, touch: Boolean) {
@@ -33,6 +40,7 @@ object TouchAddonInstaller {
         try {
             // The addon was renamed; both folders would load.
             FileUtils.delete(File(addOns, TouchSpec.OLD_ADDON_FOLDER))
+            runCatching { removeOldFishing(addOns) }.onFailure { Timber.w(it, "Old fishing folder left alone") }
             if (product != WowProduct.FOREVER) {
                 TouchSpec.ADDON_FOLDERS.forEach { FileUtils.delete(File(addOns, it)) }
                 return
@@ -79,6 +87,25 @@ object TouchAddonInstaller {
     fun screenChanged(context: Context, pad: String = "") {
         val (settings, touch) = written ?: return
         runCatching { TouchHeartbeat.replace(settings, TouchSettingsLua.render(context, touch, screenOf(context), pad)) }.onFailure { Timber.w(it, "Settings.lua not updated") }
+    }
+
+    /**
+     * Fishing was a folder of ours in Beta 6 and Dev 269 and 270, and is no part of ForeverGo any more. The folder goes only as the app wrote
+     * it: with a file changed, added or missing it is the player's and stays. The game never loads it by itself.
+     */
+    internal fun removeOldFishing(addOns: File, ours: Set<String> = OLD_FISHING_SUMS) {
+        val dir = File(addOns, OLD_FISHING)
+        if (folderSum(dir) in ours) FileUtils.delete(dir)
+    }
+
+    /** SHA-256 of every file's name and content, by name. Null without the folder, or with a folder in it. */
+    internal fun folderSum(dir: File): String? {
+        val files = dir.listFiles()?.sortedBy { it.name } ?: return null
+        if (files.any { !it.isFile }) return null
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        files.forEach { digest.update(it.name.toByteArray() + it.readBytes()) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /**

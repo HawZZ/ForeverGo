@@ -1,7 +1,6 @@
 package app.gamenative.wow.ui
 
 import android.content.Context
-import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,12 +20,10 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.gamenative.PrefManager
-import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.touch.TouchSettings
 import app.gamenative.wow.touch.UiMode
@@ -40,62 +37,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowDialog
 
-private const val BOX = "I understand the risk and take responsibility"
-
-/** Fishing's switch: on only with the box ticked, off at once. */
+/** Settings, Controls, Extra modes. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xhdpi")
-class FishingOptInTest {
+class ExtraModesTest {
     @get:Rule
     val rule = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val row get() = rule.onNode(hasContentDescription("Fishing") and hasClickAction())
-    private val warning get() = rule.onNodeWithText("This may break Blizzard's terms. We are not sure. You use it at your own risk.")
-    private fun button(label: String) = rule.onNode(hasText(label) and hasClickAction())
 
     @Before
     fun setUp() {
         PrefManager.init(context)
         PortraitMode.setWanted(context, false)
-        FishingAddon.setWanted(context, false)
     }
 
     private fun show() = rule.setContent { ForeverGoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { ControlsPane {} } } }
-
-    @Test
-    fun staysOffUnlessTheBoxIsTicked() {
-        show()
-        row.performScrollTo().performClick()
-        warning.assertExists()
-        button("Cancel").performClick()
-        warning.assertDoesNotExist()
-        assertFalse(FishingAddon.wanted(context))
-
-        row.performClick()
-        button("Turn on").assertIsNotEnabled().performClick()
-        assertFalse("not without the tick", FishingAddon.wanted(context))
-        button(BOX).performClick()
-        button("Cancel").performClick()
-        row.assertIsOff()
-        assertFalse(FishingAddon.wanted(context))
-
-        // Back leaves it off too, and each time the box starts unticked.
-        row.performClick()
-        button(BOX).assertIsOff().performClick()
-        rule.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
-        warning.assertDoesNotExist()
-        assertFalse(FishingAddon.wanted(context))
-
-        row.performClick()
-        warning.assertExists()
-        button(BOX).assertIsOff().performClick()
-        button("Turn on").performClick()
-        row.assertIsOn()
-        assertTrue(FishingAddon.wanted(context))
-        assertFalse("the screen has its own switch", PortraitMode.wanted(context))
-    }
 
     @Test
     fun theStartSwitchIsOnThePageAndNeedsTheMode() {
@@ -114,42 +71,24 @@ class FishingOptInTest {
     }
 
     @Test
-    fun portraitModeAsksNothing() {
+    fun portraitModeGoesOnAndOffAtOnce() {
         show()
         val portrait = rule.onNode(hasContentDescription("Portrait mode") and hasClickAction())
         portrait.performScrollTo().assertIsOff().performClick().assertIsOn()
-        warning.assertDoesNotExist()
-        assertTrue(PortraitMode.wanted(context) && !FishingAddon.wanted(context))
+        assertTrue(PortraitMode.wanted(context))
         portrait.performClick().assertIsOff()
         assertFalse(PortraitMode.wanted(context))
-    }
-
-    @Test
-    fun theVibrationIsOnThePageAndNeedsFishing() {
-        val bite = rule.onNode(hasText("Vibrate on a bite") and hasClickAction())
-        var page by mutableStateOf(true)
-        rule.setContent { ForeverGoTheme { if (page) FishingPage {} } }
-        bite.assertIsNotEnabled()
-
-        rule.runOnIdle { page = false; FishingAddon.setWanted(context, true) }
-        rule.runOnIdle { page = true }
-        bite.assertIsOn().performClick().assertIsOff()
-        assertFalse(FishingAddon.vibrates(context))
-        FishingAddon.setVibrates(context, true)
     }
 
     @Test
     fun oneSwitchForEachModeAndTheirRowsOpenTheirPages() {
         val opened = mutableListOf<SettingsPage>()
         rule.setContent { ForeverGoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { ControlsPane { opened += it } } } }
-        listOf("Portrait mode", "Fishing").forEach { name ->
+        listOf("Portrait mode", "Virtual pad").forEach { name ->
             rule.onAllNodes(hasText(name) or hasContentDescription(name)).assertCountEquals(2)
             rule.onNode(hasText(name) and hasClickAction()).performScrollTo().performClick()
         }
-        rule.onNode(hasText("Virtual pad") and hasClickAction()).performScrollTo().performClick()
-        assertEquals(listOf(SettingsPage.PORTRAIT, SettingsPage.FISHING, SettingsPage.VIRTUAL_PAD), opened)
-        warning.assertDoesNotExist()
-        assertFalse(FishingAddon.wanted(context))
+        assertEquals(listOf(SettingsPage.PORTRAIT, SettingsPage.VIRTUAL_PAD), opened)
     }
 
     @Test
@@ -161,7 +100,6 @@ class FishingOptInTest {
         card("Virtual pad").assertCountEquals(0)
 
         switch.performScrollTo().assertIsOff().performClick().assertIsOn()
-        warning.assertDoesNotExist()
         card("Virtual pad").assertCountEquals(1)[0].performScrollTo().performClick().assertIsSelected()
         assertEquals(UiMode.VIRTUAL_PAD, TouchSettings.uiMode(context))
 
@@ -171,15 +109,5 @@ class FishingOptInTest {
         TouchSettings.setVirtualPad(context, true)
         assertEquals("not remembered", UiMode.AUTO, TouchSettings.uiMode(context))
         TouchSettings.setVirtualPad(context, false)
-    }
-
-    @Test
-    fun offAsksNothingAndAnOldChoiceStays() {
-        FishingAddon.setWanted(context, true)
-        show()
-        row.performScrollTo().assertIsOn().performClick()
-        warning.assertDoesNotExist()
-        row.assertIsOff()
-        assertFalse(FishingAddon.wanted(context))
     }
 }

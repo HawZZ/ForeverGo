@@ -295,8 +295,7 @@ local function uprightRects(g)
 	local target = unit((UnitExists("pet") and pet or player.art).b + ns.Dp(U.gap))
 	local focus = unit(target.art.b + ns.Dp(TARGET_AURAS_DP))
 	local columnTop = UnitExists("focus") and focus.art.b + gap or focus.art.t
-	-- ns.CastTaken: dp another addon uses over the cast bar.
-	local low = g.h - ns.Dp(U.chat + ns.UprightExtra() + (ns.CastTaken and ns.CastTaken() or 0))
+	local low = g.h - ns.Dp(U.chat + ns.UprightExtra())
 	UP.debuffed = _G.DebuffFrame ~= nil and firstRow(_G.DebuffFrame) > 0
 	local questT = (UP.debuffed and debuff or buff).b + ns.Dp(U.gap)
 	-- Its rails reach past the box, more on the right.
@@ -316,7 +315,7 @@ local function uprightRects(g)
 		player = player, pet = pet, target = target, focus = focus, tabs = box(side, columnTop, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP)), tracker = tracker, party = party,
 		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = low - gap, stickTop = g.h - ns.Dp(U.row),
 		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = chat, errors = box(side, top + ns.Dp(UP.errors), g.w - 2 * side, ns.Dp(40)),
-		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(ns.RowTaken and U.controls or U.row) - vh, vw, vh),
+		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(U.row) - vh, vw, vh),
 	}
 end
 

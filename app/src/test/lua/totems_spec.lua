@@ -30,8 +30,8 @@ local function boot(spec)
 	world.class, world.worn = spec.class or "SHAMAN", {}
 	local list = {}
 	for i = 1, spec.quick or 0 do list[i] = spell(10 + i) end
-	ns = world.boot({ forms = spec.forms or 1, fishing = spec.fishing, core = { "Line", "Control", "Beacon", "Haptics" }, db = spec.db,
-		screen = (spec.fishing or spec.small) and flat() or nil, pixels = (spec.fishing or spec.small) and { 1360, 628 } or nil, screens = spec.fishing and { upright() } or nil,
+	ns = world.boot({ forms = spec.forms or 1, portrait = spec.portrait, core = { "Line", "Control", "Beacon", "Haptics" }, db = spec.db,
+		screen = (spec.portrait or spec.small) and flat() or nil, pixels = (spec.portrait or spec.small) and { 1360, 628 } or nil, screens = spec.portrait and { upright() } or nil,
 		char = spec.char or { mode = spec.mode, quickSeed = 1, buttonPlaces = 4, layout = spec.layout or {}, quick = { n = #list, v = 3, slotless = 1, list = list }, wheelSets = { v = 1, migrated = 1, [1] = { spell(101) } },
 			grid = spec.mode and { v = 3, pages = 2, sets = { [1] = { spell(101) } } } or nil },
 		frames = function() for _, name in ipairs({ "MainActionBar", "MultiCastActionBarFrame" }) do world.blizzardBar(name) end
@@ -182,14 +182,14 @@ world.cursor = { "spell", 1, "spell", 5 }
 water.scripts.OnReceiveDrag(water)
 eq(water.attrs.type, "action") eq(water.fgEntry.id, 135)
 
--- Upright: at the stances' place, or in a row of its own with stances, clear of the fishing buttons, the custom ones and the info line.
+-- Upright: at the stances' place, or in a row of its own with stances, clear of the custom ones.
 local function turn(on)
 	world.resize(on and 628 or 1360, on and 1360 or 628)
 	local target = assert(chords[on and "CTRL-SHIFT-F6" or "CTRL-SHIFT-F7"])
 	world.click(world.named[target[1]], target[2])
 end
 -- The mode's own frames are never seen in landscape.
-local function skip(name) return name:find("Fishing") or name:find("Upright") or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
+local function skip(name) return name:find("Upright") or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
 local function rects()
 	local out = {}
 	for _, list in ipairs({ T.buttons, ns.Buttons.stance, ns.Buttons.quick }) do for _, f in ipairs(list) do if f:IsVisible() then out[f] = { world.rect(f) } end end end
@@ -198,30 +198,23 @@ end
 for _, forms in ipairs({ 0, 1, 3, 7 }) do
 	for _, quick in ipairs({ 0, 2, 6, 12 }) do
 		local what = ("upright, %d forms, %d custom"):format(forms, quick)
-		boot({ forms = forms, quick = quick, fishing = true })
+		boot({ forms = forms, quick = quick, portrait = true })
 		local before, spots, savedText = world.snapshot(skip), rects(), ns.char.layout.totems.x
 		turn(true)
-		-- All the fishing buttons are there with the line out.
-		world.wield(world.POLE)
-		world.channeling = "Spell 7620" world.update()
 		eq(#shown(), 6, what)
 		local all, SW, SH = {}, ns.Screen()
 		local function add(f) if f and f:IsVisible() then local a, b, c, d = world.rect(f) all[#all + 1] = { a, b, c, d, f.name } end end
 		for _, b in ipairs(T.buttons) do add(b) end
-		for _, b in ipairs(ns.FishRow.buttons) do add(b) end
 		for i = 1, forms > 1 and forms or 0 do add(ns.Buttons.stance[i]) end
 		for i = 1, quick do add(ns.Buttons.quick[i]) end
-		assert(world.rect(world.named.ForeverGoFishingInfo), "the info line is there")
-		eq(#all, 6 + 4 + (forms > 1 and forms or 0) + quick, what)
-		local cast, info = ns.HudRects().cast, { world.rect(world.named.ForeverGoFishingInfo) }
+		eq(#all, 6 + (forms > 1 and forms or 0) + quick, what)
+		local cast = ns.HudRects().cast
 		for i, a in ipairs(all) do
 			assert(a[1] >= 0 and a[3] <= SW + 0.01 and a[4] <= SH - ns.Dp(ns.UPRIGHT_DP.wheel) + 0.01 and a[2] >= cast.b - 0.01, what .. ": in the rows: " .. a[5])
 			for j = i + 1, #all do assert(not hits(a, all[j]), what .. ": " .. a[5] .. " and " .. all[j][5]) end
-			assert(not (info[1] and hits(a, info)), what .. ": the info line")
 		end
 		eq(ns.char.layout.totems.x, savedText, "nothing saved")
 		-- The way back, in a fight on every other one.
-		world.channeling = false world.wield() world.update()
 		local fight = quick == 2 or quick == 12
 		if fight then world.fight(true) end
 		turn(false)

@@ -19,7 +19,10 @@ import app.gamenative.wow.touch.UiMode
 object PortraitMode {
     private const val PREFS = "wow_settings"
     private const val KEY = "portraitMode"
-    private const val START_KEY = "fishingStart"
+    private const val START_KEY = "portraitStart"
+    // Beta 6 had this together with a fishing mode, under these names. For one release: read once, and left as they are for a way back to Beta 6.
+    private const val OLD_KEY = "fishingMode"
+    private const val OLD_START_KEY = "fishingStart"
 
     /** The running game was started with room for the upright screen. */
     @Volatile var ready = false
@@ -32,21 +35,26 @@ object PortraitMode {
     /** The game is upright, or still waiting to turn upright in the world. */
     val active get() = on || waits
 
-    /** One switch was both modes once: its value counts until this one has its own. */
-    fun wanted(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { it.getBoolean(KEY, it.getBoolean(FishingAddon.KEY, false)) }
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).also { prefs ->
+        if (KEY in prefs && START_KEY in prefs) return@also
+
+        prefs.edit().apply {
+            if (KEY !in prefs) putBoolean(KEY, prefs.getBoolean(OLD_KEY, false))
+            if (START_KEY !in prefs) putBoolean(START_KEY, prefs.getBoolean(OLD_START_KEY, false))
+        }.apply()
+    }
+
+    fun wanted(context: Context) = prefs(context).getBoolean(KEY, false)
 
     fun setWanted(context: Context, wanted: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, wanted).apply { if (!wanted) remove(START_KEY) }.apply()
+        prefs(context).edit().putBoolean(KEY, wanted).apply { if (!wanted) putBoolean(START_KEY, false) }.apply()
         if (!wanted) set(false)
     }
 
-    /** Before [FishingAddon] changes the switch that was both: what counts here now is this mode's own from then on. */
-    internal fun keep(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, wanted(context)).apply()
-
     /** The game turns upright in the world by itself. */
-    fun startsGame(context: Context) = wanted(context) && context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(START_KEY, false)
+    fun startsGame(context: Context) = wanted(context) && prefs(context).getBoolean(START_KEY, false)
 
-    fun setStartsGame(context: Context, value: Boolean) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(START_KEY, value).apply()
+    fun setStartsGame(context: Context, value: Boolean) = prefs(context).edit().putBoolean(START_KEY, value).apply()
 
     fun gameStarts(context: Context) {
         ready = wanted(context) && GameScreen.canResize(context)

@@ -115,12 +115,12 @@ class GameScreenTest {
         assertEquals("asked again", "1466x628" to 0, asked[1])
     }
 
-    private fun fishing(on: Boolean) = PortraitMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, on)
+    private fun portrait(on: Boolean) = PortraitMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, on)
 
     @After
     fun tearDown() {
         PortraitMode.set(false)
-        fishing(false)
+        portrait(false)
     }
 
     private fun play() {
@@ -128,7 +128,7 @@ class GameScreenTest {
         resize(waiting!!)
         windows.mapWindow(game!!)
         pass(10)
-        fishing(true)
+        portrait(true)
     }
 
     @Test

@@ -35,7 +35,6 @@ class PortraitModeTest {
     fun tearDown() {
         context.getSharedPreferences("wow_settings", Context.MODE_PRIVATE).edit().clear().commit()
         PortraitMode.setWanted(context, false)
-        FishingAddon.gameStarts(context)
         ready(false)
     }
 
@@ -49,46 +48,32 @@ class PortraitModeTest {
         assertEquals("1466x628", GameScreen.startSize(context, "1466x628"))
     }
 
-    /** What the app saved before Portrait mode and Fishing were apart. */
-    private fun saved(vararg values: Pair<String, Boolean>) =
-        context.getSharedPreferences("wow_settings", Context.MODE_PRIVATE).edit().clear().apply { values.forEach { (key, value) -> putBoolean(key, value) } }.commit()
+    private val prefs get() = context.getSharedPreferences("wow_settings", Context.MODE_PRIVATE)
+    private fun saved(vararg values: Pair<String, Boolean>) = prefs.edit().clear().apply { values.forEach { (key, value) -> putBoolean(key, value) } }.commit()
 
     @Test
-    fun neverSwitchedOnBothStayOff() {
-        saved()
-        assertFalse(PortraitMode.wanted(context) || FishingAddon.wanted(context))
-        saved("fishingMode" to false, "fishingBite" to false)
-        assertFalse(PortraitMode.wanted(context) || FishingAddon.wanted(context) || FishingAddon.vibrates(context))
-    }
+    fun theOldNamesAreReadOnceAndStay() {
+        saved("fishingMode" to false)
+        assertFalse(PortraitMode.wanted(context))
 
-    @Test
-    fun theOldSwitchIsBothAndItsOptionsStay() {
-        saved("fishingMode" to true, "fishingStart" to true, "fishingBite" to false)
-        assertTrue(PortraitMode.wanted(context) && PortraitMode.startsGame(context))
-        assertTrue(FishingAddon.wanted(context) && !FishingAddon.vibrates(context))
-        FishingAddon.gameStarts(context)
-        assertTrue(FishingAddon.ready)
-    }
-
-    @Test
-    fun afterTheOldSwitchEachGoesOffAndOnByItself() {
         saved("fishingMode" to true, "fishingStart" to true)
-        FishingAddon.setWanted(context, false)
-        assertTrue("Portrait mode stays, with its start", PortraitMode.wanted(context) && PortraitMode.startsGame(context) && !FishingAddon.wanted(context))
+        assertTrue("Beta 6 with its fishing mode on", PortraitMode.wanted(context) && PortraitMode.startsGame(context))
+        assertTrue("left for a way back", prefs.getBoolean("fishingMode", false) && prefs.getBoolean("fishingStart", false))
+        PortraitMode.setWanted(context, false)
+        assertFalse(PortraitMode.wanted(context))
+        PortraitMode.setWanted(context, true)
+        assertFalse("the start switch went off with the mode", PortraitMode.startsGame(context))
 
         saved("fishingMode" to true)
-        PortraitMode.setWanted(context, false)
-        assertTrue(FishingAddon.wanted(context) && !PortraitMode.wanted(context))
+        assertTrue(PortraitMode.wanted(context) && !PortraitMode.startsGame(context))
+    }
 
-        saved()
-        FishingAddon.setWanted(context, true)
-        assertTrue("Fishing alone turns no screen", FishingAddon.wanted(context) && !PortraitMode.wanted(context))
-        play()
-        FishingAddon.gameStarts(context)
-        assertTrue("and does not keep the Virtual pad from opening on a fold", FishingAddon.ready && !PortraitMode.active)
-        PortraitMode.setWanted(context, true)
-        FishingAddon.setWanted(context, false)
-        assertTrue(PortraitMode.wanted(context) && !FishingAddon.wanted(context))
+    @Test
+    fun aSwitchOfItsOwnCountsMoreThanTheOldOne() {
+        saved("portraitMode" to false, "fishingMode" to true)
+        assertFalse("only fishing was on", PortraitMode.wanted(context))
+        saved("portraitMode" to true, "fishingMode" to false, "fishingStart" to true)
+        assertTrue(PortraitMode.wanted(context) && PortraitMode.startsGame(context))
     }
 
     @Test

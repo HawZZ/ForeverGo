@@ -5,7 +5,7 @@ import android.os.Looper
 import app.gamenative.wow.debug.DebugTimeline
 import app.gamenative.wow.touch.Chord
 import app.gamenative.wow.touch.Control
-import app.gamenative.wow.touch.FISH_CHORD
+import app.gamenative.wow.touch.KeyButton
 import app.gamenative.wow.touch.LatchMode
 import app.gamenative.wow.touch.TouchSpec
 import app.gamenative.wow.touch.XServerTouchSink
@@ -187,7 +187,7 @@ class KeyReleaseWindowTest {
         server.injectKeyPress(SHIFT, 0, false)
         turn(Control.UPRIGHT_ON)
         assertEquals(setOf("SHIFT_L"), game.held())
-        sink.tap(FISH_CHORD)
+        sink.tap(KeyButton.USE.chord)
         pass(100)
         assertEquals(setOf("SHIFT_L"), game.held())
         server.injectKeyRelease(SHIFT)

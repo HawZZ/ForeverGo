@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fw_portrait_mode">Mode portrait</string>
+    <string name="fw_portrait_refused">Le jeu n’a pas pu passer à la verticale</string>
+    <string name="fw_portrait_start">Lancer le jeu en mode portrait</string>
+</resources>

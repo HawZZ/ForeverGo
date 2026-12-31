@@ -29,8 +29,8 @@ value class BeaconState(val bits: Int) {
     val reload get() = bit(24)
 }
 
-/** The rest of the message. One rect: keyboard focus takes precedence over the live Use button. [fishKey]: that button is the fishing addon's and wants [FISH_CHORD]. */
-data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val upright: Boolean = false, val chat: Boolean = false, val strong: Boolean = false, val fishKey: Boolean = false) {
+/** The rest of the message. One rect: keyboard focus takes precedence over the live Use button. */
+data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val upright: Boolean = false, val chat: Boolean = false, val strong: Boolean = false) {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     companion object {
@@ -39,7 +39,7 @@ data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, va
             val flags = bytes[0].toInt()
             val rect = if (flags and 6 != 0) Box(u16(1), u16(3), u16(5), u16(7)) else null
             val use = rect?.takeIf { flags and 6 == 4 && it.left < it.right && it.top < it.bottom }
-            return BeaconUi(flags and 1 != 0, if (flags and 2 != 0) rect else null, use, flags and 8 != 0, flags and 16 != 0, flags and 32 != 0, flags and 64 != 0)
+            return BeaconUi(flags and 1 != 0, if (flags and 2 != 0) rect else null, use, flags and 8 != 0, flags and 16 != 0, flags and 32 != 0)
         }
     }
 }

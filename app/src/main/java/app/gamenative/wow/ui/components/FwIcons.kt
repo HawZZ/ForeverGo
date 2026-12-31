@@ -45,7 +45,6 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Phishing
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonChecked
@@ -92,7 +91,6 @@ object FwIcons {
     val External get() = Icons.AutoMirrored.Rounded.OpenInNew
     val Fast get() = Icons.Rounded.Speed
     val Files get() = Icons.Rounded.Folder
-    val Fishing get() = Icons.Rounded.Phishing
     val FixStick get() = Icons.Rounded.Refresh
     val FrameGen get() = Icons.Rounded.FilterNone
     val Game get() = Icons.Rounded.Shield

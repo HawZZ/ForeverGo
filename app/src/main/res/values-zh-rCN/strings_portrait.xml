@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fw_portrait_mode">竖屏模式</string>
+    <string name="fw_portrait_refused">游戏无法切换为竖屏</string>
+    <string name="fw_portrait_start">以竖屏模式启动游戏</string>
+</resources>

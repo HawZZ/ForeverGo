@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fw_portrait_mode">縦画面モード</string>
-    <string name="fw_portrait_refused">ゲームを縦向きにできませんでした</string>
-    <string name="fw_portrait_start">縦画面モードでゲームを開始</string>
     <string name="fw_fishing">釣り</string>
     <string name="fw_fishing_warning">これはBlizzardの規約に違反する可能性があります。確かなことは分かりません。自己責任で使用してください。</string>
     <string name="fw_fishing_ask">釣りをオンにしますか？</string>

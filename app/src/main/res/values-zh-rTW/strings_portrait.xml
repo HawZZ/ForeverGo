@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fw_portrait_mode">直向模式</string>
+    <string name="fw_portrait_refused">遊戲無法切換為直向</string>
+    <string name="fw_portrait_start">以直向模式啟動遊戲</string>
+</resources>

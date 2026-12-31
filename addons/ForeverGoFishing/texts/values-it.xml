@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fw_portrait_mode">Modalità verticale</string>
-    <string name="fw_portrait_refused">Il gioco non è passato in verticale</string>
-    <string name="fw_portrait_start">Avvia il gioco in modalità verticale</string>
     <string name="fw_fishing">Pesca</string>
     <string name="fw_fishing_warning">Questo potrebbe violare i termini di Blizzard. Non ne siamo sicuri. Lo usi a tuo rischio.</string>
     <string name="fw_fishing_ask">Attivare la pesca?</string>
