@@ -47,6 +47,7 @@ function M:Lower() end
 function M:IsPassword() return rawget(self, "password") or false end
 function M:GetTextInsets() return unpack(rawget(self, "insets") or { 3, 5, 0, 0 }) end
 function M:SetTextInsets(...) self.insets = { ... } end
+function M:GetHitRectInsets() return unpack(rawget(self, "hit") or { 0, 0, 0, 0 }) end
 local focus
 function M:HasFocus() return focus == self end
 function GetCurrentKeyBoardFocus() return focus end
@@ -83,8 +84,9 @@ local function boot(options)
 	options = options or {}
 	focus, escape, heard, reported, handler = nil, nil, {}, {}, gameHandler
 	world.addons = { TestAddon = true, Other = true, testaddon = true }
-	ns = world.boot({ files = FILES, char = options.char, core = { "Line", "Control", "Beacon", "Haptics", "API" }, setup = function(n)
+	ns = world.boot({ files = FILES, char = options.char, screen = options.screen, pixels = options.pixels, screens = options.screens, portrait = options.portrait, core = { "Line", "Control", "Beacon", "Haptics", "API" }, setup = function(n)
 		n.Hub = { AddPage = function() end, Refresh = function() end, Open = function() end, Close = function() end, IsOpen = function() return false end }
+		n.ChatOpen = function() return false end
 		n.app.signal = options.signal == nil and SIGNAL or options.signal or nil
 		if options.setup then options.setup(n) end
 	end })
@@ -676,5 +678,161 @@ for _, signal in ipairs({ false, { asks = 2, controls = true, digits = true, voi
 	ticks(1)
 	assert(ns.PanelRight() and flags() == 0 and asked()[7] == 0 and select(2, box:GetTextInsets()) == 5)
 end
+
+-- The addon for the phone checks ----------------------------------------------------------------------------------------------------------
+-- tools/ForeverGo_ApiTest, as the client loads it: each step of the list that this mock can do.
+local TEST = "ForeverGo_ApiTest"
+assert(not io.open("app/src/main/assets/wow/addons/" .. TEST .. "/ApiTest.lua"), "never packed into the app")
+local file = assert(io.open("tools/" .. TEST .. "/ApiTest.lua"))
+local source = file:read("*a")
+file:close()
+for _, word in ipairs({ "CastSpell", "RunMacro", "SendChat", "Secure", "C_ChatInfo", "SetAttribute", "UseAction", "Target" }) do assert(not source:find(word, 1, true), "it does nothing in the world: " .. word) end
+local chunk = assert(load(source, "@Interface/AddOns/" .. TEST .. "/ApiTest.lua"))
+
+local realCreate = CreateFrame
+local function start(options)
+	CreateFrame = realCreate
+	boot(options)
+	world.addons[TEST] = true
+	local made = {}
+	CreateFrame = function(...)
+		local f = realCreate(...)
+		-- What a click on a menu button makes comes from the addon's file as well; ours are made by our files.
+		if debug.getinfo(2, "S").source:find(TEST, 1, true) then
+			f.src = "Interface/AddOns/" .. TEST .. "/ApiTest.lua:1"
+			made[#made + 1] = f
+		end
+		return f
+	end
+	chunk(TEST, {})
+	made[1].scripts.OnEvent(made[1], "PLAYER_LOGIN")
+	local entryButton = ns.Buttons.railEntries["addon:forevergo_apitest"]
+	assert(entryButton and #made == 1, "one entry, and nothing else before it is opened")
+	return entryButton, made
+end
+local function testWindow()
+	local menu, made = start()
+	world.click(menu)
+	local t = { menu = menu, window = made[2], boxes = {} }
+	for _, f in ipairs(made) do
+		if f.kind == "EditBox" then t.boxes[#t.boxes + 1] = f elseif f.kind == "ScrollFrame" then t.list = f elseif f.kind == "Button" then t[f.label.text] = f end
+	end
+	-- Its two lines of text are the only regions the spec can't reach by a frame.
+	t.says = function(text) for _, f in ipairs(t.texts) do if f.text == text then return true end end return false end
+	return t
+end
+local texts = {}
+local createText = M.CreateFontString
+function M:CreateFontString(...)
+	local f = createText(self, ...)
+	texts[#texts + 1] = f
+	return f
+end
+local function says(t, text)
+	t.texts = texts
+	assert(t.says(text), "it shows: " .. text)
+end
+
+-- A and B: free, the controls go with it, and a fight brings them back.
+local t = testWindow()
+assert(t.window:IsShown() and flags() == 3 and ns.PanelRight() == nil)
+says(t, "Answer: HideControls true")
+local l, top, r, b = world.rect(t.window)
+local room = API.GetScreen().area
+assert(math.abs(l - room.left) < 1 and math.abs(r - room.right) < 1 and math.abs(top - room.top) < 1 and math.abs(b - room.bottom) < 1, "over the room for windows")
+world.click(t.X)
+assert(not t.window:IsShown() and flags() == 0)
+says(t, "STATUS: HideControls revoked hidden")
+world.click(t.menu)
+assert(flags() == 3)
+says(t, "STATUS: HideControls active")
+world.fight(true)
+assert(flags() == 0 and t.window:IsShown())
+says(t, "STATUS: HideControls revoked fight")
+world.fight(false)
+assert(flags() == 0)
+world.click(t.menu) world.click(t.menu)
+assert(flags() == 3, "opened again")
+
+-- D and E: digits in one box, the microphone in the other.
+ticks(0.2)
+setFocus(t.boxes[1]) ticks(0.1)
+assert(flags() == 3 + 4)
+setFocus(t.boxes[2]) ticks(0.1)
+assert(flags() == 3 + 8)
+setFocus(nil) ticks(0.1)
+
+-- F: the list is an area right of the middle, and follows the finger within its ends.
+local a = asked()
+assert(a[7] > 0 and a[10] == 0, "one area")
+local _, listTop, listRight = world.rect(t.list)
+assert(listRight > UIParent:GetWidth() / 2, "it reaches into the right half")
+t.list:SetVerticalScroll(0)
+world.mouse = { listRight - 20, listTop + 200 }
+t.list.scripts.OnMouseDown(t.list)
+world.mouse = { listRight - 20, listTop + 80 }
+world.tick(0.02)
+assert(math.abs(t.list:GetVerticalScroll() - 120) < 1, "up by as much as the finger")
+world.mouse = { listRight - 20, listTop + 900 }
+world.tick(0.02)
+assert(t.list:GetVerticalScroll() == 0)
+t.list.scripts.OnMouseUp(t.list)
+
+-- The vibrations show their answer.
+world.now = world.now + 2
+for _, kind in ipairs({ "tap", "double", "strong" }) do
+	world.click(t[kind])
+	says(t, "Answer: Vibrate " .. kind .. " true")
+	world.now = world.now + 0.5
+end
+
+-- H: the error arrives under its name, the controls are back, and it has to ask again.
+local errorButton = t["Raise an error"]
+script(errorButton.scripts.OnClick, errorButton)
+assert(#reported == 1 and reported[1]:find("AddOns/ForeverGo_ApiTest/ApiTest.lua:%d+: on purpose") and flags() == 0)
+world.click(t.menu) world.click(t.menu)
+assert(flags() == 0, "not by itself")
+
+-- C and G: docked, Escape closes it; and free again it asks anew.
+world.click(t["Now free"])
+ticks(0.3)
+assert(ns.PanelRight() and flags() == 0 and escape and t.window.scale ~= 1)
+says(t, "Answer: RegisterWindow true")
+world.fight(true)
+assert(ns.PanelRight() == nil and t.window:IsShown() and not escape)
+world.fight(false)
+world.click(t.menu) ticks(0.1) world.click(t.menu) ticks(0.3)
+assert(ns.PanelRight())
+world.click(ForeverGoWindowEscape) ticks(0.1)
+assert(not t.window:IsShown())
+world.click(t.menu) ticks(0.1)
+world.click(t["Now free"]) ticks(0.3)
+assert(ns.PanelRight() == nil and flags() == 3 and t.window.scale == 1 and not escape)
+assert(math.abs(world.rect(t.window) - room.left) < 1, "at its own place again")
+
+-- Everything stays in the window and apart, also upright.
+for _, screen in ipairs({ { w = 3120, h = 1440, density = 3.75, cutout = 0 }, { w = 1440, h = 3120, density = 3.75, cutout = 0 } }) do
+	local upright = screen.h > screen.w
+	local menu, made = start({ screen = screen, pixels = { screen.w, screen.h }, portrait = upright, screens = upright and { { w = 3120, h = 1440, density = 3.75, cutout = 0 } } or nil })
+	assert(API.GetScreen().portrait == upright)
+	world.click(menu)
+	local wl, wt, wr, wb = world.rect(made[2])
+	local seen = {}
+	for i = 3, #made do
+		local f = made[i]
+		if f.parent == made[2] then
+			local fl, ft, fr, fb = world.rect(f)
+			assert(fl >= wl - 1 and ft >= wt - 1 and fr <= wr + 1 and fb <= wb - 36 * ns.Dp(1) + 1, "inside, over the two lines of text")
+			assert(fr - fl >= ns.Dp(32) and fb - ft >= ns.Dp(32), "big enough for a finger")
+			for _, o in ipairs(seen) do assert(fr <= o[1] + 1 or fl >= o[3] - 1 or fb <= o[2] + 1 or ft >= o[4] - 1, "apart") end
+			seen[#seen + 1] = { fl, ft, fr, fb }
+		end
+	end
+	assert(#seen == 9, #seen)
+end
+CreateFrame = realCreate
+-- Without ForeverGo, as on a PC, it does nothing.
+ForeverGoAPI = nil
+chunk(TEST, {})
 
 io.write("api_spec ok\n")
