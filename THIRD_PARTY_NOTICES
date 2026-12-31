@@ -645,8 +645,8 @@ https://github.com/The412Banner/Banners-Turnip (GPL-3.0). The build script is to
 ZIP carries the licence texts. Turnip-Banners-A8xx-20261223-r3-a845, for the Adreno 845, is the same build with a chip entry added,
 from commit f1f941082c3e22240192edf8f8f2d82f87c91d52 with the script in that commit.
 
-Mesa Turnip v27.0.0-20261229-A8xx, for the Adreno 850, comes from https://github.com/The412Banner/Banners-Turnip (GPL-3.0),
-release v27.0.0-20261229. It is Mesa 44a9ebb (mostly MIT) with that repository's Adreno 8xx patches. The build script is
+Mesa Turnip v27.0.0-20261231-r2-A8xx, for the Adreno 850, comes from https://github.com/The412Banner/Banners-Turnip (GPL-3.0),
+release v27.0.0-20261231-r2. It is Mesa 995ba81 (mostly MIT) with that repository's Adreno 8xx patches. The build script is
 build_turnip.sh at that tag.
 
 ## We Have Phones

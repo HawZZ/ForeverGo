@@ -176,6 +176,52 @@ class AddonManagerTest {
     }
 
     @Test
+    fun anAddonMadeForForeverGoStaysApartFromItsNamesake() = runBlocking {
+        val file = mapOf(AddonFlavor.MAIN to file("f"))
+        cf.addons = listOf(
+            remote("curseforge", "1", "Bags", downloads = 900, latest = file),
+            remote("curseforge", "2", "Bags (ForeverGo)", downloads = 10, latest = file),
+        )
+        gh.addons = listOf(remote("github", "b", "Bags [Inventory]", latest = file), remote("github", "bf", "Bags [ForeverGo]", latest = file))
+
+        val results = manager().search("")
+
+        assertEquals(listOf("Bags", "Bags (ForeverGo)"), results.map { it.remote.name })
+        assertEquals(listOf(mapOf("curseforge" to "1", "github" to "b"), mapOf("curseforge" to "2", "github" to "bf")), results.map { it.sourceIds })
+        assertEquals(listOf(false, true), results.map { it.madeForForeverGo })
+    }
+
+    @Test
+    fun theOwnersAddonStaysApartFromACopyOfItsName() = runBlocking {
+        val file = mapOf(AddonFlavor.MAIN to file("f"))
+        installedOnDisk(record("curseforge:7", listOf("Copy"), AddonFlavor.MAIN, SourceRef("curseforge", "7", "f")))
+        cf.addons = listOf(
+            remote("curseforge", "7", "Forever Smart Graphics", downloads = 900, latest = file),
+            remote("curseforge", "1812448", "Forever Smart Graphics", downloads = 10, latest = file).copy(official = true),
+        )
+        val (copy, own) = manager().search("").sortedBy { it.official }
+        assertEquals(listOf("7", "1812448"), listOf(copy, own).map { it.remote.projectId })
+        assertEquals(listOf(false, true), listOf(copy, own).map { it.official })
+        assertEquals(listOf(true, false), listOf(copy, own).map { it.installed != null })
+    }
+
+    @Test
+    fun anInstalledCopyIsOfficialOnlyWhenTheAppDownloadedIt() = runBlocking {
+        val file = mapOf(AddonFlavor.MAIN to file("f"))
+        cf.addons = listOf("1", "2").map { remote("curseforge", it, "Own $it", latest = file).copy(official = true) }
+        // The app's own, one whose TOC only claims the project, the owner's repo and another's (both not in the catalog), and one from nowhere.
+        installedOnDisk(record("curseforge:1", listOf("Downloaded"), AddonFlavor.MAIN, SourceRef("curseforge", "1", "f")))
+        installedOnDisk(record("curseforge:2", listOf("Claimed"), AddonFlavor.MAIN, SourceRef("curseforge", "2")))
+        installedOnDisk(record("github:racha/a", listOf("OwnRepo"), AddonFlavor.MAIN, SourceRef("github", "racha/a", "f")))
+        installedOnDisk(record("github:racha2/a", listOf("OtherRepo"), AddonFlavor.MAIN, SourceRef("github", "racha2/a", "f")))
+        installedOnDisk(record("local:Nowhere", listOf("Nowhere"), AddonFlavor.MAIN, null))
+        installedOnDisk(record("curseforge:1b", listOf("ForeverGo"), AddonFlavor.MAIN, SourceRef("curseforge", "1", "f")))
+        val listings = manager().installed()
+        assertEquals(6, listings.size)
+        assertEquals(setOf("Downloaded", "OwnRepo"), listings.filter { it.official }.map { it.installed!!.folders.single() }.toSet())
+    }
+
+    @Test
     fun classicOnlyAddonIsMarkedClassic() = runBlocking {
         cf.addons = listOf(remote("curseforge", "1", "OldThing", latest = mapOf(AddonFlavor.FALLBACK to file("c1"))))
         val listing = manager().search("old").single()

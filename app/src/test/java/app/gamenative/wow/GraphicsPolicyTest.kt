@@ -321,25 +321,25 @@ class GraphicsPolicyTest {
         (all - gpu).forEach { assertFalse(it.label, plan(it, build).env.contains("flushall")) }
     }
 
-    @Test fun theMsaaBuildIsOfferedAndFlushedOnTheAdreno850Only() {
-        val build = "Mesa Turnip v27.0.0-20261229-A8xx"
+    @Test fun theMsaaBuildsAreFlushedOnTheAdreno850Only() {
+        // The second one was the download before. Players keep it, picked or not.
+        val builds = listOf("Mesa Turnip v27.0.0-20261231-r2-A8xx", "Mesa Turnip v27.0.0-20261229-A8xx")
         val automatic = all.associateWith { plan(it) }
-        val second = "$build-0123456789ab"
-        listOf(build, second).forEach { addDriver(it, declared = build) }
+        val ids = builds.flatMap { build -> listOf(build, "$build-0123456789ab").onEach { addDriver(it, declared = build) } }
         val gpu = GpuProfile.ADRENO_85X
-        listOf(build, second).forEach {
+        ids.forEach {
             assertEquals(it, plan(gpu, it).driver)
             assertEquals(it, "noconform,flushall", plan(gpu, it).env("TU_DEBUG"))
         }
         assertEquals(GraphicsDrivers.SYSTEM, plan(gpu).driver)
         automatic.forEach { (profile, before) -> assertEquals(profile.label, before, plan(profile)) }
-        (all - gpu).forEach {
-            assertFalse(it.label, TurnipCatalog.options(it, 4096).any { offered -> offered.name == build })
-            assertFalse(it.label, plan(it, build).env.contains("flushall"))
+        assertEquals(builds.take(1), TurnipCatalog.options(gpu, 4096).map { it.name }.filter { it in builds })
+        (all - gpu).forEach { profile ->
+            assertFalse(profile.label, TurnipCatalog.options(profile, 4096).any { it.name in builds })
+            ids.forEach { assertFalse(profile.label, plan(profile, it).env.contains("flushall")) }
         }
-        // Added by hand on another 8xx, it runs with that profile's flags.
-        for (profile in listOf(GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) for (id in listOf(build, second)) {
-            assertTrue(profile.label, TurnipCatalog.matchesProfile(build, profile))
+        // Added by hand on another 8xx, they run with that profile's flags.
+        for (profile in listOf(GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) for (id in ids) {
             assertEquals(profile.label, id, plan(profile, id).driver)
             assertEquals(profile.label, "noconform,sysmem", plan(profile, id).env("TU_DEBUG"))
         }

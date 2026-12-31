@@ -37,7 +37,16 @@ data class AddonListing(
     val sourceIds: Map<String, String> = emptyMap(),
     /** The addon's page on each source site, primary source first. */
     val pages: Map<String, String> = emptyMap(),
-)
+) {
+    /** By its name, see [isMadeForForeverGo]; the app's own addons don't count. */
+    val madeForForeverGo: Boolean get() = installed?.bundled != true && isMadeForForeverGo(remote.name)
+
+    /**
+     * Made by ForeverGo's owner, see [RemoteAddon.official]. An installed copy counts only when the app downloaded it, which
+     * its file id tells: one found on disk is linked by what its TOC says, and that can be copied.
+     */
+    val official: Boolean get() = remote.official && (installed == null || (!installed.bundled && installed.source?.fileId != null))
+}
 
 /**
  * Searches, installs, updates and removes addons in one `Interface/AddOns` folder.
@@ -82,6 +91,8 @@ class AddonManager(
 
     suspend fun popular(includeClassic: Boolean = true, category: AddonCategory? = null, provider: String? = null): List<AddonListing> =
         browse(includeClassic, category, provider) { it.popular(0, category) }
+
+    suspend fun madeForForeverGo(provider: String): List<AddonListing> = browse(includeClassic = false, category = null, provider) { it.madeForForeverGo() }
 
     /** The long description from the first of [listing]'s sources that has one. */
     suspend fun description(listing: AddonListing): String? {
@@ -278,7 +289,7 @@ class AddonManager(
     }
 
     private fun merge(results: List<RemoteAddon>, records: List<InstalledAddon>): List<AddonListing> {
-        val groups = LinkedHashMap<String, MutableList<RemoteAddon>>()
+        val groups = LinkedHashMap<Triple<Boolean, Boolean, String>, MutableList<RemoteAddon>>()
         results.forEach { groups.getOrPut(mergeKey(it)) { mutableListOf() } += it }
         return groups.values.map { group ->
             val primary = group.maxWith(compareBy<RemoteAddon>({ AddonFlavor.MAIN in it.latest }, { it.downloads }))
@@ -304,9 +315,10 @@ class AddonManager(
     /**
      * Listings of one addon on different sites carry different author names (an org on GitHub, a
      * person on CurseForge) and decorated titles ("BigWigs (Boss Timers & Tools)"), so they merge
-     * on the name alone, without any bracketed suffix.
+     * on the name alone, without any bracketed suffix. "Bags (ForeverGo)" is another addon than "Bags",
+     * so one made for ForeverGo merges only with others that are, and the owner's own only with the owner's.
      */
-    private fun mergeKey(remote: RemoteAddon): String = nameKey(remote.name)
+    private fun mergeKey(remote: RemoteAddon) = Triple(isMadeForForeverGo(remote.name), remote.official, nameKey(remote.name))
 
     private fun bestFlavor(group: List<RemoteAddon>): AddonFlavor = when {
         group.any { AddonFlavor.MAIN in it.latest } -> AddonFlavor.MAIN
@@ -364,6 +376,7 @@ class AddonManager(
             downloads = 0,
             latest = emptyMap(),
             websiteUrl = site?.takeIf { source?.provider == ProviderIds.CURSEFORGE && it.startsWith("https://") },
+            official = source?.provider == ProviderIds.GITHUB && isOwnersRepo(source.projectId),
         )
     }
 

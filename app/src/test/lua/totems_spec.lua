@@ -93,6 +93,11 @@ local function clear(what)
 	for _, box in ipairs(boxes()) do assert(not hits(bar, box), what .. ": over " .. box[5]) end
 	for _, b in ipairs(shown()) do assert(world.at(middle(b)) == b, what .. ": a tap reaches " .. b.name) end
 end
+-- Left and top by the number of custom buttons, and on the small phone: as they were before other addons' elements got a search of their own.
+local FIRST = {
+	wheel = { [0] = { 729.8, 500, 729, 500 }, [6] = { 720, 496, 720.4, 503.8 }, [12] = { 648, 496, 643.2, 503.8 }, [24] = { 496, 384, 489.2, 384 } },
+	grid = { [0] = { 624, 384, 626.2, 384 }, [6] = { 624, 384, 626.2, 384 }, [12] = { 624, 384, 626.2, 384 }, [24] = { 496, 384, 489.2, 384 } },
+}
 for _, mode in ipairs({ false, "grid" }) do
 	for _, quick in ipairs({ 0, 6, 12, 24 }) do
 		for _, forms in ipairs({ 1, 3 }) do
@@ -102,6 +107,9 @@ for _, mode in ipairs({ false, "grid" }) do
 				eq(#shown(), 6, what)
 				clear(what)
 				assert(ns.char.layout.totems, what .. ": saved")
+				local was, at = FIRST[mode or "wheel"][quick], { world.rect(T.root) }
+				local x, y = was[small and 3 or 1], was[small and 4 or 2]
+				assert(math.abs(at[1] - x) < 0.1 and math.abs(at[2] - y) < 0.1, ("%s: at %.1f %.1f, was %.1f %.1f"):format(what, at[1], at[2], x, y))
 			end
 		end
 	end

@@ -99,10 +99,12 @@ class MoveStickView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val index = event.actionIndex
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && pointerId >= 0) return true
                 if (autoRunning) { autoRunning = false; sink.tap(TouchSpec.AUTORUN_CHORD) }
-                pointerId = event.getPointerId(0)
-                downX = event.x; downY = event.y; fingerX = downX; fingerY = downY
+                pointerId = event.getPointerId(index)
+                downX = event.getX(index); downY = event.getY(index); fingerX = downX; fingerY = downY
                 downTime = event.eventTime
                 maxTravel = 0f; pressedAny = false; held = false; stick = Stick(0f, 0f, 0f); showLock = false; armed = false; tilted = false
                 StickMath.origin(locked(), downX, downY, restX, height * TouchSpec.STICK_REST_Y_FRAC).let { (x, y) -> originX = x; originY = y }
@@ -125,7 +127,9 @@ class MoveStickView(
                     invalidate()
                 }
             }
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                // Only the finger that drives the stick ends it. One left resting in the zone never takes over.
+                if (event.getPointerId(event.actionIndex) != pointerId) return true
                 val isTap = !held && event.eventTime - downTime < TouchSpec.TAP_MAX_MS && maxTravel < tapTravel && !pressedAny
                 val lock = autorun && isArmed()
                 finish()

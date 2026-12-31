@@ -319,6 +319,7 @@ Grid.Reserved = reserved
 -- What is on the screen now: { m, k, set = { id = place } }: the saved places. One that would be off this screen, or is at this size, is
 -- held at the edge; what is saved does not change, so it is back with the size.
 local live, liveKey
+local function hold(set, m) for _, p in pairs(set) do p[3], p[4] = math.max(0, math.min(p[3], m.cols - p[5])), math.max(0, math.min(p[4], m.rows - p[6])) end end
 function Grid.Live()
 	local grid = Grid.Data()
 	if not grid then return nil end
@@ -331,10 +332,22 @@ function Grid.Live()
 	local m, k = here(grid.cell)
 	local set = reserved(grid)
 	if not Grid.Bars() then set = { bags = set.bags } end
-	for _, p in pairs(set) do p[3], p[4] = math.max(0, math.min(p[3], m.cols - p[5])), math.max(0, math.min(p[4], m.rows - p[6])) end
+	hold(set, m)
 	live, liveKey = { m = m, k = k, set = set }, now
 
 	return live
+end
+
+-- The rects { l, t, r, b } of all its buttons, also while the Action bars switch hides them.
+function Grid.Rects()
+	local now, set, out = Grid.Live(), reserved(Grid.Data()), {}
+	hold(set, now.m)
+	for _, p in pairs(set) do
+		local l, t, w, h = Grid.Pixels(Grid.Abs(p, now.m), now.m)
+		out[#out + 1] = { l * now.k, t * now.k, (l + w) * now.k, (t + h) * now.k }
+	end
+
+	return out
 end
 
 -- The cell at a point (UIParent units).

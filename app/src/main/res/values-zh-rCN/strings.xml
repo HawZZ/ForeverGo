@@ -388,6 +388,8 @@
     <string name="fw_allow_app_installs">允许安装应用</string>
     <string name="fw_browse">浏览</string>
     <string name="fw_all_categories">全部分类</string>
+    <string name="fw_made_for_forevergo">专为 ForeverGo 制作</string>
+    <string name="fw_addon_official">官方</string>
     <string name="fw_link">链接</string>
     <string name="fw_reading_your_addons_folder">正在读取 AddOns 文件夹…</string>
     <string name="fw_no_addons_installed_yet_switch_to_browse">尚未安装插件。请切换到浏览页面查找。</string>

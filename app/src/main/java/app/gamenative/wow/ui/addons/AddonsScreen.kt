@@ -21,6 +21,10 @@ import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -114,6 +118,7 @@ import app.gamenative.wow.ui.components.FwTab
 import app.gamenative.wow.ui.components.FwTabs
 import app.gamenative.wow.ui.components.FwField
 import app.gamenative.wow.ui.components.FwIcons
+import app.gamenative.wow.ui.components.FwBadge
 import app.gamenative.wow.ui.components.FwTopBar
 import app.gamenative.wow.ui.components.keepFocus
 import app.gamenative.wow.ui.components.fwTabsRange
@@ -153,7 +158,7 @@ fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
     // Another list starts at its top, and stays there when rows arrive above the first one, until the player scrolls.
     var atTop by remember { mutableStateOf(true) }
     LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress }.collect { scrolling -> if (!scrolling) atTop = !listState.canScrollBackward } }
-    LaunchedEffect(c.mode, c.category, c.query) { listState.scrollToItem(0) }
+    LaunchedEffect(c.mode, c.category, c.made, c.query) { listState.scrollToItem(0) }
     LaunchedEffect(c.recommendedMissing, c.looseJobs.size, c.listings.firstOrNull()?.remote?.projectId) { if (atTop) listState.scrollToItem(0) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -172,7 +177,7 @@ fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
                 DetailPage(c, page, closeDetail)
                 return@Column
             }
-            AddonsBar(c, wide) { showUrlDialog = true }
+            AddonsBar(c, this@BoxWithConstraints.maxWidth, wide) { showUrlDialog = true }
 
             FilterRow(c)
 
@@ -227,13 +232,24 @@ fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AddonsBar(c: AddonsController, wide: Boolean, onAdd: () -> Unit) {
+private fun AddonsBar(c: AddonsController, width: Dp, wide: Boolean, onAdd: () -> Unit) {
     val browse = c.mode == AddonsController.Mode.BROWSE
     val tabs = listOf(FwTab(stringResource(R.string.fw_installed), count = c.installed?.size?.takeIf { !c.reading }?.toString() ?: "…"), FwTab(stringResource(R.string.fw_browse)))
-    val room = fwTabsRange(tabs).first
+    val (room, least) = fwTabsRange(tabs)
     val pick = { index: Int -> c.switchMode(if (index == 0) AddonsController.Mode.INSTALLED else AddonsController.Mode.BROWSE) }
+    val title = stringResource(R.string.fw_addons)
+    val updates = c.updates?.takeIf { it > 0 }
+    val updateAll = updates?.let { stringResource(R.string.fw_update_all_count, it) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun widthOf(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp() } + 1.dp
+    // Beside the tabs the button keeps only its icon and number where its words don't fit, and then the title goes too.
+    val titleRoom = widthOf(title, Fw.Title) + 25.dp
+    val left = width - 42.dp - least
+    val worded = wide || updateAll == null || titleRoom + widthOf(updateAll, UpdateAllStyle) + 28.dp <= left
+    val titled = worded || titleRoom + widthOf(updates.toString(), UpdateAllStyle) + 53.dp <= left
     FwTopBar(
-        stringResource(R.string.fw_addons),
+        title.takeIf { titled },
         gap = 12.dp,
         middle = {
             if (!wide) return@FwTopBar FwTabs(tabs, if (browse) 1 else 0, pick, Modifier.weight(1f))
@@ -242,7 +258,7 @@ private fun AddonsBar(c: AddonsController, wide: Boolean, onAdd: () -> Unit) {
             SearchField(c, Modifier.weight(1f).padding(start = 18.dp, end = 9.dp))
         },
     ) {
-        UpdateAllButton(c)
+        if (updateAll != null) UpdateAllButton(c, updateAll, updates.toString().takeIf { !worded })
 
         if (!wide) return@FwTopBar
         BarButton(FwIcons.Reload, stringResource(R.string.fw_reload), c::refreshInstalled)
@@ -289,10 +305,14 @@ private fun ClearButton(onClick: () -> Unit) {
     }
 }
 
+/** The text of a small [FwButton]. */
+private val UpdateAllStyle = Fw.RowTitle.copy(fontSize = 13.sp)
+
+/** [short] stands with an icon in place of [label], which a screen reader still says. */
 @Composable
-private fun UpdateAllButton(c: AddonsController) {
-    val count = c.updates?.takeIf { it > 0 } ?: return
-    FwButton(stringResource(R.string.fw_update_all_count, count), c::updateAll, kind = FwButtonKind.Ghost, enabled = c.jobs.values.none { it.active && it.update }, small = true)
+private fun UpdateAllButton(c: AddonsController, label: String, short: String?) {
+    val enabled = c.jobs.values.none { it.active && it.update }
+    FwButton(short ?: label, c::updateAll, Modifier.semantics { contentDescription = label }, FwButtonKind.Ghost, enabled, FwIcons.Download.takeIf { short != null }, small = true)
 }
 
 @Composable
@@ -329,7 +349,9 @@ private fun FilterRow(c: AddonsController) {
             .absolutePadding(left = 21.dp + left, right = 21.dp + right),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FwChip(stringResource(R.string.fw_all_categories), c.category == null, { c.selectCategory(null) })
+        FwChip(stringResource(R.string.fw_all_categories), c.category == null && !c.made, { c.selectCategory(null) })
+
+        if (c.madeOffered) FwChip(stringResource(R.string.fw_made_for_forevergo), c.made, c::selectMade)
 
         AddonCategory.entries.forEach { category -> FwChip(categoryLabel(category), c.category == category, { c.selectCategory(category) }) }
     }
@@ -464,6 +486,18 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
     }
 }
 
+/** Beside each other where they fit; see [AddonListing.madeForForeverGo] and [AddonListing.official]. */
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun Marks(listing: AddonListing) {
+    if (!listing.madeForForeverGo && !listing.official) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (listing.madeForForeverGo) FwBadge(stringResource(R.string.fw_made_for_forevergo))
+
+        if (listing.official) FwBadge(stringResource(R.string.fw_addon_official))
+    }
+}
+
 /** One store row: logo, name, author and, in Browse, the summary and download count; Installed shows installed vs latest. */
 @Composable
 private fun AddonRow(
@@ -497,6 +531,7 @@ private fun AddonRow(
 
         Column(Modifier.weight(1f)) {
             Text(remote.name, style = Fw.RowTitle.copy(fontSize = 14.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
+            Marks(listing)
             if (meta.isNotEmpty()) Text(meta, style = Fw.Data, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (failed != null) return@Column Text(failed, style = small.copy(color = Fw.Warn), maxLines = 2, overflow = TextOverflow.Ellipsis)
             val last = if (browse) remote.summary else version.orEmpty()
@@ -602,6 +637,7 @@ private fun Detail(c: AddonsController, listing: AddonListing, modifier: Modifie
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(remote.name, style = Fw.Title.copy(fontSize = 18.sp, lineHeight = 22.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(subtitle, style = Fw.Data, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Marks(listing)
                     }
                 }
                 DetailNotes(c, listing, job, file)

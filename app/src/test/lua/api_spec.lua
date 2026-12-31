@@ -668,6 +668,50 @@ world.fight(false)
 assert(not button.shown)
 refused("mode", API.AddMenuEntry("TestAddon", entry()))
 
+-- Two entries of one addon: each is changed, moved and taken back alone, one with onClick and one secure. A third is refused.
+boot() listen()
+clicked, prepared = 0, 0
+local rail = ns.Buttons.railEntries
+assert(API.AddMenuEntry("TestAddon", entry({ name = "Window", onClick = function() clicked = clicked + 1 end })))
+assert(API.AddMenuEntry("TestAddon", { id = "pole", name = "Pole", icon = 5, secure = function(b) prepared = prepared + 1 b:SetAttribute("type", "macro") end }))
+local first, second = rail["addon:testaddon"], rail["addon:testaddon:pole"]
+assert(first and second and first ~= second and first.name ~= second.name and first.shown and second.shown)
+assert(first.attrs.type == nil and second.attrs.type == "macro" and prepared == 1)
+world.click(second)
+assert(clicked == 0)
+world.click(first)
+assert(clicked == 1)
+refused("limit", API.AddMenuEntry("TestAddon", entry({ id = "third" })))
+assert(rail["addon:testaddon:third"] == nil and API.AddMenuEntry("Other", entry({ id = "pole" })), "another addon has its own two")
+assert(API.AddMenuEntry("TestAddon", { id = "pole", name = "Weapons", icon = 6, active = true, secure = function() prepared = prepared + 1 end }))
+assert(second.text.text == "Weapons" and first.text.text == "Window" and prepared == 1, "only this one is changed")
+wrong("AddMenuEntry", "made with secure and stays so", "TestAddon", entry({ id = "pole" }))
+wrong("AddMenuEntry", "entry.id must be a string", "TestAddon", entry({ id = 5 }))
+for _, id in ipairs({ "", "two words", "a:b", ("n"):rep(25) }) do wrong("AddMenuEntry", "entry.id must be a word", "TestAddon", entry({ id = id })) end
+wrong("RemoveMenuEntry", "id must be a word", "TestAddon", 5)
+-- Each has its own place in the player's order, also after a reload.
+local function top(b) return select(2, world.rect(b)) end
+assert(top(first) < top(second), "in the order they came")
+ns.char.menuOrder = { "addon:testaddon:pole", "gamemenu", "addon:testaddon" }
+ns.Buttons.QueueRail()
+world.update()
+assert(top(second) < top(first), "the player's order")
+API.RemoveMenuEntry("TestAddon", "pole")
+assert(not second.shown and first.shown)
+assert(API.AddMenuEntry("TestAddon", entry({ id = "third" })) and rail["addon:testaddon:third"].shown, "there is room again")
+API.RemoveMenuEntry("TestAddon")
+assert(not first.shown and rail["addon:testaddon:third"].shown and rail["addon:other:pole"].shown)
+-- What waits in a fight counts too, and what is taken back there does not.
+heard = {}
+world.fight(true)
+assert(API.AddMenuEntry("TestAddon", entry()))
+refused("limit", API.AddMenuEntry("TestAddon", entry({ id = "fourth" })))
+API.RemoveMenuEntry("TestAddon", "third")
+assert(API.AddMenuEntry("TestAddon", entry({ id = "fourth" })))
+world.fight(false)
+assert(first.shown and rail["addon:testaddon:fourth"].shown and not rail["addon:testaddon:third"].shown)
+told("AddMenuEntry waiting fight", "AddMenuEntry waiting fight", "AddMenuEntry active", "AddMenuEntry active")
+
 -- An older app -------------------------------------------------------------------------------------------------------------------------
 -- It has no `signal`: what needs it says so, what doesn't works, and nothing is painted beside the message.
 for _, signal in ipairs({ false, { asks = 2, controls = true, digits = true, voice = true, areas = true }, { asks = 1 } }) do

@@ -74,17 +74,40 @@ local function uprightPlace(e)
 end
 
 -- Landscape -------------------------------------------------------------------------------------------------------------------------
--- Until the player moves it: the nearest place to the wheel that covers nothing, looked for once for each size of the screen, and again
--- only when the element has grown. Not while the screen changes: the others are not at their places then.
-local function freePlace(e, w, h)
+-- Until the player moves it: the nearest place to the wheel that covers nothing, looked for once for each size of the screen and
+-- each layout, wheel or grid, and again only when the element has grown. Not while the screen changes: the others are not at their places then.
+local function searchKey()
 	local W, H = ns.Screen()
-	local size = W .. " " .. H
+	return ("%s %s %s"):format(W, H, ns.Grid.On() and "grid" or "wheel")
+end
+local function search(e, w, h) return ns.EditMode.Free(e.frame, ns.WheelLeft() - w - ns.Dp(2 * GAP), select(2, ns.Screen()) - ns.Grid().B - h, w, h, true) end
+
+local function freePlace(e, w, h)
+	local size = searchKey()
 	if e.freeFor == size and w <= e.freeW + 0.5 and h <= e.freeH + 0.5 then return end
 	if not entered or not ns.ScreenSettled() then return end
 
 	e.freeFor, e.freeW, e.freeH = size, w, h
-	local l, t = ns.EditMode.Free(e.frame, ns.WheelLeft() - w - ns.Dp(2 * GAP), H - ns.Grid().B - h, w, h, true)
-	e.def.default.point, e.def.default.x, e.def.default.y = "BOTTOMLEFT", ns.Unit(l), ns.Unit(H - t - h)
+	local l, t = search(e, w, h)
+	e.def.default.point, e.def.default.x, e.def.default.y = "BOTTOMLEFT", ns.Unit(l), ns.Unit(select(2, ns.Screen()) - t - h)
+end
+
+-- info.fits of layout: whether that search finds a place for this size, off the character and the loot too. An answer stays until the screen or
+-- the layout in use is another one: what comes and goes on the screen, or the player's own place and scale, never changes an element's shape.
+local function fits(e, w, h)
+	if not (type(w) == "number" and type(h) == "number" and w > 0 and h > 0) then error("ForeverGoAPI.AddElement: fits needs a width and a height", 0) end
+	if e.removed or e.spec.place ~= "free" or ns.Upright() then return false end
+
+	local key, size = searchKey(), ("%.1f %.1f"):format(w, h)
+	local answers = e.fitsFor == key and e.fits or {}
+	if answers[size] ~= nil then return answers[size] end
+	if not entered or not ns.ScreenSettled() then return false end
+
+	-- Its first scale, and what makes the player's custom buttons large enough for a finger.
+	local scale = math.max(e.spec.minScale, math.min(e.spec.maxScale, 1), LEAST / ns.Buttons.QuickGrid().slot)
+	answers[size] = select(3, search(e, w * scale, h * scale))
+	e.fitsFor, e.fits = key, answers
+	return answers[size]
 end
 
 local function widePlace(e, w, h)
@@ -116,7 +139,7 @@ local function arrange(e, place)
 	local ok, err = pcall(function()
 		e.spec.layout(e.frame, {
 			size = ns.Dp(ns.Buttons.QuickGrid().slot), gap = upright and ns.Dp(ns.UPRIGHT_DP.gap) or ns.Grid().gap, square = square, standing = not upright and e.spec.turns and place.vertical or false,
-			portrait = upright, editing = editing,
+			portrait = upright, editing = editing, fits = function(w, h) return fits(e, w, h) end,
 		})
 		check(e)
 	end)

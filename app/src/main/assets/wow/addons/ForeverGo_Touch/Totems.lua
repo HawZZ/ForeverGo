@@ -195,6 +195,7 @@ ns.Element({
 		for _, button in ipairs(buttons) do if button:IsShown() then out[#out + 1] = button end end
 		return out
 	end,
+	barred = function() return #present() > 0 and ns.Place("totems").visible ~= false end,
 })
 
 -- Its first place ---------------------------------------------------------------------------------------------------------------------

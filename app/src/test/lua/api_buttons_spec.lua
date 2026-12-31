@@ -651,6 +651,163 @@ for slot, fits in pairs({ [28] = true, [26] = false }) do
 	assert(one.frame:IsVisible() == fits, "slot " .. slot)
 end
 
+-- The free place and info.fits: only the layout in use counts --------------------------------------------------------------------------------
+local function char(mode, more)
+	return copy({ mode = mode, quickSeed = 1, buttonPlaces = 4, layout = {}, quick = { n = 2, v = 3, slotless = 1, list = {} }, wheelSets = { v = 1, migrated = 1 }, grid = { v = 3, pages = 2, sets = { [1] = {} } } }, more)
+end
+local function rectOf(f) return { world.rect(f) } end
+local function alike(a, b, what) for i = 1, 4 do assert(math.abs(a[i] - b[i]) < 0.6, ("%s: edge %d: %.1f, was %.1f"):format(what, i, a[i], b[i])) end end
+-- Off the character, the loot and each visible button and box, or the first of them it covers.
+local function covers(e)
+	local b, SW, SH = rectOf(e.frame), ns.Screen()
+	local own = ns.HudRects().loot
+	local list = { { SW / 2 - 0.2 * SH, 0.25 * SH, SW / 2 + 0.2 * SH, 0.85 * SH, "the character" }, { own.l, own.t, own.r, own.b, "the loot" } }
+	for _, f in ipairs(world.frames) do
+		if f.mouse and f:IsVisible() and type(f.name) == "string" and f.name:find("^Forever") and world.rect(f) and f.parent ~= e.frame then list[#list + 1] = { world.rect(f) } list[#list][5] = f.name end
+	end
+	for _, key in ipairs({ "player", "target", "party", "tracker", "minimap", "chat", "cast" }) do local r = ns.HudRects()[key] list[#list + 1] = { r.l, r.t, r.r, r.b, key } end
+	for _, o in ipairs(list) do if b[1] < o[3] - 0.5 and o[1] < b[3] - 0.5 and b[2] < o[4] - 0.5 and o[2] < b[4] - 0.5 then return o[5] end end
+	return b[1] < 0 and "the edge" or nil
+end
+local function switch(mode)
+	assert(ns.Grid.SetMode(mode))
+	later()
+end
+-- A line of five has a place beside the grid, and none beside the wheel. A switch looks again, the way back gives the first place again.
+boot({ char = char("grid") })
+local five = maker(5)
+API.AddElement("TestAddon", "row", five.options)
+assert(not covers(five), "grid: over " .. tostring(covers(five)))
+local onGrid = rectOf(five.frame)
+switch("wheel")
+local onWheel = rectOf(five.frame)
+assert(covers(five) == nil or covers(five) == "the character", "wheel: over " .. tostring(covers(five)))
+switch("grid")
+alike(rectOf(five.frame), onGrid, "the grid again")
+world.fight(true)
+assert(not ns.Grid.SetMode("wheel"))
+alike(rectOf(five.frame), onGrid, "nothing in a fight")
+world.fight(false)
+-- Small enough for the wheel too: clear of all on both, and at the place each layout alone would give.
+local pair
+for _, mode in ipairs({ "wheel", "grid" }) do
+	boot({ char = char(mode == "grid" and "grid" or nil) })
+	pair = maker(2)
+	API.AddElement("TestAddon", "row", pair.options)
+	assert(not covers(pair), mode .. ": over " .. tostring(covers(pair)))
+	local alone = rectOf(pair.frame)
+	switch(mode == "grid" and "wheel" or "grid")
+	assert(not covers(pair), mode .. ", then the other: over " .. tostring(covers(pair)))
+	switch(mode)
+	alike(rectOf(pair.frame), alone, mode .. " again")
+end
+-- One the player moved stays, whatever the layout. After Reset it has the place of the layout in use.
+boot({ char = char("grid") })
+five = maker(5)
+API.AddElement("TestAddon", "row", five.options)
+ns.SetPlace("addon:testaddon:row", { point = "TOPLEFT", x = 60, y = 100, scale = 1.2, visible = true })
+local own = rectOf(five.frame)
+switch("wheel")
+alike(rectOf(five.frame), own, "the player's place on the wheel")
+switch("grid")
+alike(rectOf(five.frame), own, "and on the grid")
+-- The Action bars switch: its buttons still count while it hides them, so nothing moves and nothing is covered when they are back. On the wheel
+-- with custom buttons and a target button of the player's beside it, where the element would be.
+local function besides(mode)
+	local list = {}
+	for i = 1, 8 do list[i] = { kind = "spell", id = i, name = "Spell " .. i } end
+	return char(mode, mode == nil and { quick = { n = 8, v = 3, slotless = 1, list = list }, layout = { ["target:clear"] = { link = "wheel", x = -201, y = 0, scale = 1, visible = true } } } or nil)
+end
+for _, mode in ipairs({ "wheel", "grid" }) do
+	boot({ char = besides(mode == "grid" and "grid" or nil) })
+	pair = maker(2)
+	API.AddElement("TestAddon", "row", pair.options)
+	assert(not covers(pair), mode .. ": over " .. tostring(covers(pair)))
+	local on = rectOf(pair.frame)
+	boot({ char = besides(mode == "grid" and "grid" or nil) })
+	ns.Set("wheel", false)
+	later()
+	assert(not ns.Wheel.main:IsVisible(), "the bars are off")
+	pair = maker(2)
+	API.AddElement("TestAddon", "row", pair.options)
+	alike(rectOf(pair.frame), on, mode .. " with the bars off")
+	ns.Set("wheel", true)
+	later()
+	alike(rectOf(pair.frame), on, mode .. " and on again")
+	assert(ns.Wheel.main:IsVisible() and not covers(pair), mode .. ": over " .. tostring(covers(pair)))
+end
+
+-- info.fits: an addon that takes one line where that has a place, and two columns where not. n buttons.
+local function shaper(n)
+	local e = maker(n)
+	e.options.layout = function(frame, info)
+		local pitch = info.size + info.gap
+		e.info, e.line = info, info.fits(n * pitch - info.gap, info.size)
+		local columns = (info.portrait or e.line) and n or 2
+		frame:SetSize(columns * pitch - info.gap, math.ceil(n / columns) * pitch - info.gap)
+		for i, b in ipairs(e.buttons) do
+			b:SetSize(info.size, info.size)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", frame, "TOPLEFT", (i - 1) % columns * pitch, -math.floor((i - 1) / columns) * pitch)
+		end
+	end
+	return e
+end
+local function again(e)
+	API.RequestLayout(e.frame)
+	later()
+end
+boot({ char = char("grid") })
+local shape = shaper(5)
+API.AddElement("TestAddon", "row", shape.options)
+assert(shape.line == true and not covers(shape), "one line on the grid: over " .. tostring(covers(shape)))
+local home = rectOf(shape.frame)
+again(shape)
+assert(shape.line, "its own place does not count against it")
+switch("wheel")
+assert(shape.line == false and not covers(shape), "two columns on the wheel: over " .. tostring(covers(shape)))
+switch("grid")
+assert(shape.line)
+alike(rectOf(shape.frame), home, "one line again")
+-- What comes later changes no answer: another addon's button on its place, a window, the player's own place and scale.
+local block = maker(6)
+API.AddElement("Other", "block", copy(block.options, { place = { "BOTTOMLEFT", ns.Unit(home[1]), ns.Unit(select(2, ns.Screen()) - home[4]) } }))
+again(shape)
+assert(shape.line, "another button")
+alike(rectOf(shape.frame), home, "and it stays")
+ns.SetPlace("addon:testaddon:row", { point = "TOPLEFT", x = 60, y = 100, scale = 1.4, visible = true })
+again(shape)
+local moved = rectOf(shape.frame)
+assert(shape.line, "moved and scaled")
+again(shape)
+assert(shape.line)
+alike(rectOf(shape.frame), moved, "the player's place")
+-- Upright it is false, and true again after the way back. A turn in a fight too.
+boot({ char = char("grid") })
+shape = shaper(5)
+API.AddElement("TestAddon", "row", shape.options)
+home = rectOf(shape.frame)
+for _, fight in ipairs({ false, true }) do
+	turn(true)
+	assert(shape.info.portrait and shape.line == false)
+	if fight then world.fight(true) end
+	turn(false)
+	if fight then world.fight(false) later() end
+	assert(shape.line)
+	alike(rectOf(shape.frame), home, "back from upright")
+end
+-- No question for another place, too large is false, and wrong sizes are the addon's error.
+assert(shape.info.fits(1e6, 10) == false)
+for _, place in ipairs({ "castbar", { "CENTER", 0, 0 } }) do
+	local other = shaper(2)
+	API.AddElement("Other", type(place) == "table" and "point" or "line", copy(other.options, { place = place }))
+	assert(other.line == false, "another place")
+end
+assert(#reported == 0, reported[1])
+local bad = maker(1)
+API.AddElement("TestAddon", "bad", copy(bad.options, { layout = function(_, info) info.fits(10) end }))
+assert(reported[1] and reported[1]:find("fits needs a width and a height", 1, true))
+
 -- The line over the cast bar.
 boot({ upright = true })
 local line = maker(1, nil, 40)
