@@ -39,6 +39,9 @@ function M:GetEffectiveAlpha()
 	return a
 end
 function M:IsObjectType(kind) return self.kind == kind or kind == "Frame" and self.isFrame == true end
+function M:GetSize() return self:GetWidth(), self:GetHeight() end
+function M:GetChildren() return table.unpack(self:GetChildList({})) end
+function M:GetNumPoints() return #self.points end
 function M:GetSourceLocation() return rawget(self, "src") end
 function M:IsToplevel() return rawget(self, "top") or false end
 function M:SetToplevel(v) self.top = v end
@@ -686,7 +689,7 @@ assert(not io.open("app/src/main/assets/wow/addons/" .. TEST .. "/ApiTest.lua"),
 local file = assert(io.open("tools/" .. TEST .. "/ApiTest.lua"))
 local source = file:read("*a")
 file:close()
-for _, word in ipairs({ "CastSpell", "RunMacro", "SendChat", "Secure", "C_ChatInfo", "SetAttribute", "UseAction", "Target" }) do assert(not source:find(word, 1, true), "it does nothing in the world: " .. word) end
+for _, word in ipairs({ "CastSpell", "RunMacro", "SendChat", "SecureHandler", "C_ChatInfo", "SetAttribute", "UseAction", "Target" }) do assert(not source:find(word, 1, true), "it does nothing in the world: " .. word) end
 local chunk = assert(load(source, "@Interface/AddOns/" .. TEST .. "/ApiTest.lua"))
 
 local realCreate = CreateFrame
@@ -710,8 +713,8 @@ local function start(options)
 	assert(entryButton and #made == 1, "one entry, and nothing else before it is opened")
 	return entryButton, made
 end
-local function testWindow()
-	local menu, made = start()
+local function testWindow(options)
+	local menu, made = start(options)
 	world.click(menu)
 	local t = { menu = menu, window = made[2], boxes = {} }
 	for _, f in ipairs(made) do
@@ -810,6 +813,38 @@ world.click(t["Now free"]) ticks(0.3)
 assert(ns.PanelRight() == nil and flags() == 3 and t.window.scale == 1 and not escape)
 assert(math.abs(world.rect(t.window) - room.left) < 1, "at its own place again")
 
+-- J: the offer does nothing, and a fight has the player's own button back at once.
+heard = {}
+world.click(t.Offer)
+says(t, "Answer: SetMainAction true")
+local own = ns.Wheel.main.attrs
+assert(own.type == "none" and ns.Wheel.Picked() == "1" and own.spell == nil and own.macrotext == nil)
+world.combat = true world.update()
+assert(own.type == "macro" and ns.Wheel.Picked() == "own")
+world.combat = false world.update()
+world.click(t.Offer)
+says(t, "Answer: ClearMainAction true")
+assert(ns.Wheel.Picked() == "own")
+
+-- K: with this app the key is not there. L: three buttons, of which only the first says something.
+world.click(t.Interact)
+says(t, "Answer: SetInteractKey false needs Row first")
+world.click(t.Row)
+says(t, "Answer: AddElement true")
+local row = world.named.ForeverGoAddon_forevergo_apitest_row
+local buttons = { row:GetChildren() }
+assert(row:IsVisible() and #buttons == 3 and buttons[2]:IsProtected())
+for i, one in ipairs(buttons) do assert(math.abs(one:GetWidth() - ns.Dp(32)) < 1 and (i == 1 or world.rect(one) >= select(3, world.rect(buttons[i - 1])))) end
+assert(next(buttons[2].attrs or {}) == nil, "the secure one has no action")
+world.click(buttons[1])
+says(t, "Answer: plain button, tap 1")
+world.click(t.Interact)
+says(t, "Answer: SetInteractKey false app")
+world.click(t.Row)
+assert(not row:IsVisible())
+world.click(t.Row)
+assert(row:IsVisible())
+
 -- Everything stays in the window and apart, also upright.
 for _, screen in ipairs({ { w = 3120, h = 1440, density = 3.75, cutout = 0 }, { w = 1440, h = 3120, density = 3.75, cutout = 0 } }) do
 	local upright = screen.h > screen.w
@@ -828,8 +863,25 @@ for _, screen in ipairs({ { w = 3120, h = 1440, density = 3.75, cutout = 0 }, { 
 			seen[#seen + 1] = { fl, ft, fr, fb }
 		end
 	end
-	assert(#seen == 9, #seen)
+	assert(#seen == 12, #seen)
 end
+-- K with an app that sends the key: the question, then Interact on the third button, and never in a fight.
+t = testWindow({ signal = { asks = 1, controls = true, digits = true, voice = true, areas = true, interact = true } })
+world.click(t.Row)
+world.click(t.Interact)
+says(t, "STATUS: SetInteractKey waiting asked")
+assert(ns.InteractKey.Bytes() == nil and world.named.ForeverGoInteractQuestion:IsShown())
+world.click(world.named.ForeverGoInteractQuestion.yes)
+says(t, "STATUS: SetInteractKey active")
+local place, third = ns.InteractKey.Bytes(), select(3, world.named.ForeverGoAddon_forevergo_apitest_row:GetChildren())
+assert(math.abs((place[5] * 256 + place[6]) / 65535 * UIParent:GetWidth() - world.rect(third)) < 1)
+assert(world.bindings["CTRL-SHIFT-F2"] == "INTERACTTARGET")
+world.fight(true)
+assert(ns.InteractKey.Bytes() == nil and world.bindings["CTRL-SHIFT-F2"] == "CLICK ForeverGoInteractNothing:LeftButton")
+world.fight(false)
+world.click(t.Interact)
+says(t, "Answer: ClearInteractKey true")
+assert(ns.InteractKey.Bytes() == nil)
 CreateFrame = realCreate
 -- Without ForeverGo, as on a PC, it does nothing.
 ForeverGoAPI = nil

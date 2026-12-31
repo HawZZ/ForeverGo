@@ -652,4 +652,13 @@ assert(not world.named.ForeverGoInteract and ns.InteractKey.Bytes() == nil and w
 boot({ upright = true })
 assert(API.GetScreen().portrait == true)
 
+-- Also without the app's Portrait mode, and with a controller.
+boot({ upright = true, db = ns.db })
+ns.app.portrait = nil
+assert(API.GetScreen().portrait == true)
+ns.SetSession(false, "pad")
+assert(API.GetScreen().portrait == true)
+world.resize(LANDSCAPE.w, LANDSCAPE.h)
+assert(API.GetScreen().portrait == false)
+
 io.write("api_buttons_spec ok\n")

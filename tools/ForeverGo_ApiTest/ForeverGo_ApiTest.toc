@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: ForeverGo API Test
 ## Notes: One window for the phone checks of ForeverGoAPI. For developers only, never part of the app or a release.
-## Version: 1
+## Version: 2
 ## OptionalDeps: ForeverGo
 
 ApiTest.lua
