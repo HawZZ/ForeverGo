@@ -12,7 +12,7 @@ A real example is [the Pixel 9 Pro XL investigation](https://github.com/racha/Fo
 
 ## Give an agent the guide
 
-An AI agent that can run commands on your computer, such as Claude Code, Codex CLI or Antigravity CLI, can do the test with you over ADB: read the phone's facts, try drivers and settings one at a time, measure and draft the report. The [AI agent guide](https://racha.github.io/ForeverGo/agent.html) has the full prompt, the model choice and the rules. The short form:
+An AI agent that can run commands on your computer, such as Claude Code, Codex CLI or Antigravity CLI, can do the test with you over ADB: read the phone's facts, try drivers and settings one at a time, measure and draft the report. The [AI agent guide](https://forevergo.app/agent.html) has the full prompt, the model choice and the rules. The short form:
 
 ```text
 Help me test and tune ForeverGo on my Android phone. First read this whole
@@ -32,15 +32,15 @@ If your agent can't open the link, [open the file on GitHub](DEVICE-AGENT.md) an
 
 ### Prepare the phone
 
-1. Use a real 64-bit ARM Android 10+ device. Allow roughly 80 GB for game data and 4 GB for the app. Start with a comfortable, cool phone and a reliable connection. See [device requirements](https://racha.github.io/ForeverGo/devices.html) and [account considerations](https://racha.github.io/ForeverGo/account-safety.html) before deciding to play.
+1. Use a real 64-bit ARM Android 10+ device. Allow roughly 80 GB for game data and 4 GB for the app. Start with a comfortable, cool phone and a reliable connection. See [device requirements](https://forevergo.app/devices.html) and [account considerations](https://forevergo.app/account-safety.html) before deciding to play.
 2. If you're already playing, first write down your current settings and result. **Keep your working installation.** Close the game cleanly and back up your game folder's `WTF` and `Interface` folders privately before sharing a game folder with a test build. Layouts can sync across devices. Avoid changing Edit Mode layouts or keybinds during tests.
-3. For a first install use the [official release](https://github.com/racha/ForeverGo/releases/latest). Match the versioned APK's SHA-256 to the file beside it. On a computer, run `shasum -a 256 filename.apk` or PowerShell `Get-FileHash .\filename.apk -Algorithm SHA256` and compare every digit. Stop on a mismatch or a signing conflict. [Install instructions](https://racha.github.io/ForeverGo/guides/install.html) cover file access, **Install fresh** and **Choose folder**. Never uninstall your play app to make a test build fit.
+3. For a first install use the [official release](https://github.com/racha/ForeverGo/releases/latest). Match the versioned APK's SHA-256 to the file beside it. On a computer, run `shasum -a 256 filename.apk` or PowerShell `Get-FileHash .\filename.apk -Algorithm SHA256` and compare every digit. Stop on a mismatch or a signing conflict. [Install instructions](https://forevergo.app/guides/install.html) cover file access, **Install fresh** and **Choose folder**. Never uninstall your play app to make a test build fit.
 4. Record the app version from **Settings → Fix a problem → Device report → Copy diagnostics** and the game build if shown. Note fresh install or update, internal or removable storage, input method and optional addons. If you don't know your GPU, leave it unknown. Phones with the same marketing name can use different chips.
 
 ### Make one baseline run
 
 1. In **Settings → Graphics**, note the current choices. Use **Automatic** for driver, wrapper and **Fine tuning** (all on the **Driver** page), **720p** for resolution and frame generation off for this comparison. These are test conditions. Keep a note of anything unavailable. If you want to clear overrides, **Driver → Reset all** resets the driver, wrapper and Fine tuning together. Check resolution and frame generation separately.
-2. Press **Play**. [Sign in yourself](https://racha.github.io/ForeverGo/guides/sign-in.html). Record the last checkpoint you actually saw. Track progress through the launcher, Play, sign-in, character selection and entry into the world. The order may vary by sign-in method. Initial downloads and shader compilation can make the first visit unusually slow.
+2. Press **Play**. [Sign in yourself](https://forevergo.app/guides/sign-in.html). Record the last checkpoint you actually saw. Track progress through the launcher, Play, sign-in, character selection and entry into the world. The order may vary by sign-in method. Initial downloads and shader compilation can make the first visit unusually slow.
 3. Enter a quiet area and spend **five minutes** in the world. Walk, turn the camera, open and close bags, tap a button and check text, terrain, textures and sound. With a controller, check both sticks and a button separately. Note missing controls, flashes, black surfaces, stops or disconnects and when they occurred.
 4. Exit cleanly through the game menu. Check diagnostics before another launch. Start again with the same settings and confirm you can enter the world and move again. Report both attempts. Two entries with usable controls and correct rendering, including the five-minute run, are our threshold for starting Stage 2. A successful sign-in or a single good launch is a **partial** result.
 
@@ -48,7 +48,7 @@ If your agent can't open the link, [open the file on GitHub](DEVICE-AGENT.md) an
 | --- | --- |
 | APK won't install or launcher closes | Record the exact Android error, version, available space and whether an older install exists. Avoid uninstalling or downgrading. |
 | Can't write files, find the game or finish an update | Check file access, chosen root, space and client build. Report the step, percentage and error without the path. Leave graphics alone. |
-| Login repeats or disconnects | Pause logs and screen sharing. Follow [sign-in help](https://racha.github.io/ForeverGo/guides/addons-help.html). Share only the error number and stage. |
+| Login repeats or disconnects | Pause logs and screen sharing. Follow [sign-in help](https://forevergo.app/guides/addons-help.html). Share only the error number and stage. |
 | Play returns to launcher, black screen or corrupt world | Note whether audio or input continues, elapsed time and the driver evidence below. Try one relevant change from the table below. |
 | World looks right but controls fail | Try **Settings → Fix a problem → Test controller** for a pad. Say which physical control registered there and what the game did. For touch, describe the gesture, open windows and screen orientation. |
 | Works at first, then slows down or exits | Note the minute, heat warning, battery, charging, downloads, scene and last exit reason. Stop at overheating, a device freeze or a reboot. |

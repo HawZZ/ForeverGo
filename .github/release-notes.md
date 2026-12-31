@@ -107,7 +107,7 @@ You can check these files with GitHub's attestation: [how to check a download](h
 
 Close the game, then open **Settings → App** and tap **Update app**. It installs over the top; your sign-in, settings and addons stay.
 
-New install: [racha.github.io/ForeverGo](https://racha.github.io/ForeverGo). ForeverGo Dev test builds install separately, so you can keep or remove them.
+New install: [forevergo.app](https://forevergo.app). ForeverGo Dev test builds install separately, so you can keep or remove them.
 
 Tell us how it runs in the [ForeverGo Discord](https://discord.gg/CZVhmYg8qa). Include your phone model, GPU and Android version. For confirmed bugs, open a [GitHub issue](https://github.com/racha/ForeverGo/issues).
 

@@ -59,7 +59,7 @@ body:
       label: Device testing results
       description: |
         For graphics or performance issues, include GPU, wrapper, driver choice and what DXVK reported, resolution, frame generation and any comparison runs.
-        See the [testing guide](https://racha.github.io/ForeverGo/testing.html) for the two stages.
+        See the [testing guide](https://forevergo.app/testing.html) for the two stages.
       placeholder: |
         GPU and settings, chosen vs observed driver:
         Last working setup and result after relaunch:
