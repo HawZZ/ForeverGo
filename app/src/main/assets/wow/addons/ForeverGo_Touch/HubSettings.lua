@@ -107,7 +107,8 @@ end })
 Hub.AddPage("dockwindows", { title = "Which windows", parent = "windows", build = function(_, ui) rows(ui, WINDOWS) end })
 
 -- The client's own action camera (ForeverGo/Camera.lua).
-local function cameraRows(ui)
+-- The title is the camera's own word in the game's language, as the rows are.
+Hub.AddPage("camera", { title = ns.Camera.T.camera, order = 3.5, build = function(_, ui)
 	local T, other = ns.Camera.T, ns.Camera.Other
 	local function taken() return other() and "" or nil end
 	local function idle() return ns.Get("cameraSide") == "off" and "" or taken() end
@@ -115,12 +116,11 @@ local function cameraRows(ui)
 	ui.Choice("cameraSide", T.action, { "off", "left", "right" }, { T.off, T.left, T.right }, { disabled = taken })
 	ui.Stepper("cameraDistance", T.distance, { min = 50, max = 250, step = 25, unit = "%", slide = false, sub = true, disabled = idle })
 	ui.Toggle("cameraTilt", T.tilt, { sub = true, disabled = idle })
-	ui.Toggle("cameraFocus", T.focus, { sub = true, disabled = idle })
-end
+	ui.Choice("cameraFocus", T.focus, { "off", "gentle", "lock" }, { T.off, T.gentle, T.lock }, { sub = true, disabled = idle })
+	ui.Toggle("cameraRealOnly", T.ignore, { sub = true, disabled = function() return ns.Get("cameraFocus") == "off" and "" or idle() end })
+end })
 
 Hub.AddPage("game", { title = "Game", order = 6, build = function(_, ui)
-	cameraRows(ui)
-
 	ui.Section("Play", LAUNCH_NOTE)
 	rows(ui, { "feelTargeting", "feelCamera", "autoLoot", "castOnDown", "bigNameplates", "hideTutorials" })
 

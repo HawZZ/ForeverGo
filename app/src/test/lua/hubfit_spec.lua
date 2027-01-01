@@ -14,6 +14,9 @@ local SIZES = {
 	{ name = "upright", w = 816, h = 1766, height = 1200, screen = up },
 	{ name = "landscape", w = 1766, h = 816, height = 725, screen = flat, wide = true },
 	{ name = "pad", w = 1342, h = 1074, height = 820, screen = flat },
+	-- A phone 360 dp high, and one lower still.
+	{ name = "small", w = 1600, h = 720, height = 725, screen = { w = 1600, h = 720, density = 2, heightIn = 2.5, cutout = 0 }, wide = true },
+	{ name = "low", w = 1600, h = 640, height = 725, screen = { w = 1600, h = 640, density = 2, heightIn = 2.2, cutout = 0 }, wide = true },
 	{ name = "fold", w = 2184, h = 1968, height = 1000, screen = { w = 2184, h = 1968, density = 2.6, heightIn = 5, cutout = 0 }, wide = true },
 }
 
@@ -43,12 +46,22 @@ local function check(size)
 		if rawget(f, "active") and f:IsVisible() then entries[#entries + 1] = f end
 		if f.kind == "link" and f:IsVisible() then links[#links + 1] = f end
 	end
-	assert(#entries == (size.wide and 7 or 0), size.name .. ": the list beside the page: " .. #entries)
-	assert(size.wide or #links == 7 and not hub.back:IsShown(), size.name .. ": else the list first: " .. #links)
-	for _, f in ipairs(entries) do inside(f, f.label:GetText(), hub) end
+	assert(#entries == (size.wide and 8 or 0), size.name .. ": the list beside the page: " .. #entries)
+	assert(size.wide or #links == 8 and not hub.back:IsShown(), size.name .. ": else the list first: " .. #links)
+	-- None lower than a finger needs and none over another.
+	for i, f in ipairs(entries) do
+		inside(f, f.label:GetText(), hub)
+		local l, t, r, b = world.rect(f)
+		assert(f.h >= 44 and f.w >= 75, ("%s: %s is %.0f x %.0f dp"):format(size.name, f.label:GetText(), f.w, f.h))
+		for j = 1, i - 1 do
+			local L, T, R, B = world.rect(entries[j])
+			assert(l >= R - 1e-6 or r <= L + 1e-6 or t >= B - 1e-6 or b <= T + 1e-6, size.name .. ": over another")
+		end
+	end
+	for _, f in ipairs(size.wide and {} or links) do assert(f.h >= 44, size.name .. ": a link") end
 	-- Every row of every group is inside the window's width; the page scrolls.
 	local hubLeft, _, hubRight = world.rect(hub)
-	for _, id in ipairs({ "controls", "buttons", "shape", "each", "heal", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
+	for _, id in ipairs({ "controls", "buttons", "shape", "each", "heal", "camera", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
 		ns.Hub.Open(id)
 		local rows = 0
 		for _, f in ipairs(world.frames) do

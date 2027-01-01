@@ -20,7 +20,7 @@ local function rows(id)
 end
 local function tap(row) world.click(row.button or row) end
 local function boot(char)
-	ns = world.boot({ char = char, forms = 3, core = { "Control", "Options" }, setup = function(n) n.WindowStrata = function() end end })
+	ns = world.boot({ char = char, forms = 3, core = { "Control", "Camera", "Options" }, setup = function(n) n.WindowStrata = function() end end })
 	return ns
 end
 
