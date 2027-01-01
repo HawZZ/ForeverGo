@@ -132,6 +132,7 @@ function Camera.Note(turn)
 
 	-- The same enemy can become another kind.
 	if span and span.who ~= turn.who then finish() end
+	if not span then say(("engaged (%s): %s"):format(turn.who, Camera.Rule(turn.who))) end
 	span = span or { who = turn.who, at = GetTime(), since = GetTime(), held = 0, behind = 0, drags = 0, samples = 0, strength = 0, near = 0, turned = 0, fastest = 0, slowest = 0, switches = 0, writes = Camera.writes, recent = {} }
 	if span.switch ~= GetCVar(FOCUS) then span.switch, span.switches = GetCVar(FOCUS), span.switches + (span.switch and 1 or 0) end
 	if turn.drag and not (was and was.drag) then span.drags = span.drags + 1 end
@@ -140,7 +141,7 @@ end
 
 -- Another enemy, after Camera.lua has looked at it.
 local function other(soft)
-	if not (ns.debugOn and span and now and now.on) or soft and now.who ~= "soft" then return end
+	if not (ns.debugOn and span and now and now.on) or span.at == GetTime() or soft and now.who ~= "soft" then return end
 
 	finish()
 	Camera.Note(now)
