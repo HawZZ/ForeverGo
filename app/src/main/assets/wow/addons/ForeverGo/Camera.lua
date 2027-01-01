@@ -32,7 +32,7 @@ local code = GetLocale and GetLocale() or "enUS"
 local Camera = { STRINGS = STRINGS, T = STRINGS[ALIASES[code] or code] or STRINGS.enUS }
 ns.Camera = Camera
 
--- The note on the hub's rows while another addon has the camera.
+-- The note beside the group's title while another addon has the camera.
 function Camera.Other() return C_AddOns ~= nil and C_AddOns.IsAddOnLoaded(OTHER) and Camera.T.other or nil end
 
 -- held: the settings that have a value of ours. looking, turning: a drag with the left button, with the right one.
