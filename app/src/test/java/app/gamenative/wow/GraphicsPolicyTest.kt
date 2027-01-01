@@ -1,5 +1,6 @@
 package app.gamenative.wow
 
+import app.gamenative.BuildConfig
 import app.gamenative.ui.screen.wow.DXVK_CACHED
 import app.gamenative.ui.screen.wow.DXVK_LAB
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
@@ -507,6 +508,21 @@ class GraphicsPolicyTest {
             assertEquals(listOf(variable), p.env.split(" ") - before.toSet())
             assertEquals(before, p.env.split(" ") - variable)
             assertTrue(p.summary, "${option.key}:on" in p.summary)
+        }
+    }
+
+    @Test fun onlyTheLabTurnipHasTheOtherScheduler() {
+        val on = mapOf(GraphicsOption.ADAPTIVE_SCHED to "on")
+        for (gpu in all) for (dev in listOf(false, true)) assertEquals(gpu.label, plan(gpu).env, plan(gpu, saved = on, dev = dev).env)
+        // A release treats a pick from a Dev build as Automatic.
+        for (gpu in all) if (!BuildConfig.DEV) assertEquals(gpu.label, plan(gpu), plan(gpu, GraphicsDrivers.V32_LAB))
+        if (!BuildConfig.DEV) return
+
+        for (gpu in listOf(GpuProfile.ADRENO_8XX, GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) {
+            val picked = plan(gpu, GraphicsDrivers.V32_LAB, dev = true)
+            assertEquals(gpu.label, GraphicsDrivers.V32_LAB, picked.driver)
+            assertEquals(gpu.label, plan(gpu).copy(driver = "", summary = "", choices = emptyMap(), config = ""), picked.copy(driver = "", summary = "", choices = emptyMap(), config = ""))
+            assertEquals(gpu.label, listOf("TU_SCHED_ADAPTIVE=1"), plan(gpu, GraphicsDrivers.V32_LAB, on, dev = true).env.split(" ") - picked.env.split(" ").toSet())
         }
     }
 

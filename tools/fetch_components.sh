@@ -53,7 +53,7 @@ if [ -n "${DEV:-}" ]; then
         curl -fL --retry 3 -o "$DEV_DEST/$WRAPPER.part" "https://downloads.gamenative.app/graphics_driver/$WRAPPER"
         mv "$DEV_DEST/$WRAPPER.part" "$DEV_DEST/$WRAPPER"
     fi
-    # The archives to measure are not published. They come from the folder in $1 or from tools/dxvk/build.sh.
+    # The archives to measure are not published. They come from the folder in $1 or from tools/dxvk/build.sh and tools/turnip/build.sh.
     while read -r sum f; do
         if [ ! -s "$DEV_DEST/$f" ] && [ -n "${1:-}" ] && [ -s "$1/$f" ]; then cp "$1/$f" "$DEV_DEST/$f"; fi
         if [ -s "$DEV_DEST/$f" ]; then
@@ -61,7 +61,7 @@ if [ -n "${DEV:-}" ]; then
         else
             echo "missing $f, so that choice won't work in this Dev build"
         fi
-    done < "$REPO_DIR/tools/dxvk/dev-archives.sha256"
+    done < <(cat "$REPO_DIR/tools/dxvk/dev-archives.sha256" "$REPO_DIR/tools/turnip/dev-archives.sha256")
     (cd "$DEV_DEST" && shasum -a 256 -c "$REPO_DIR/tools/dev-components.sha256")
 fi
 

@@ -590,6 +590,7 @@ internal fun graphicsEnvironment(
         }
         if (GraphicsOption.ASYNC_READBACK in options) append(" DXVK_ASYNC_READBACK=1")
         if (GraphicsOption.SHARE_COPIES in options) append(" DXVK_SHARE_COPIES=1")
+        if (GraphicsOption.ADAPTIVE_SCHED in options) append(" TU_SCHED_ADAPTIVE=1")
         // Only DXVK's "compiling shaders" note, and its memory use in Dev builds. The app has its own FPS display.
         val hud = listOfNotNull("compiler".takeIf { GraphicsOption.SHADER_HUD in options }, "memory".takeIf { GraphicsOption.MEMORY_HUD in options })
         if (hud.isNotEmpty()) append(" DXVK_HUD=${hud.joinToString(",")}")
@@ -856,6 +857,7 @@ private fun installBundledComponents(context: Context, gpu: GpuProfile, onStatus
         installDriver(context, DEFAULT_DRIVER, "turnip-wow-26.3.zip", onStatus)
         installDriver(context, ADRENO_8XX_DRIVER, "turnip-gen8-kgsl.zip", onStatus)
         if (gpu.driver == ADRENO_8XX_DRIVER) installDriver(context, GraphicsDrivers.V32_FGFIX, "turnip-gen8-fgfix.zip", onStatus)
+        if (BuildConfig.DEV && gpu.driver == ADRENO_8XX_DRIVER) installDriver(context, GraphicsDrivers.V32_LAB, "turnip-gen8-lab1.zip", onStatus)
     }
 
     val sharedProtonDir = ImageFs.getSharedProtonDir(context)

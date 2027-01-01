@@ -605,6 +605,10 @@ https://github.com/racha/ForeverGo/releases/tag/components-v2. The last patch ad
 https://github.com/whitebelyash/mesa-unified/pull/12 by Aydar Kamaltdinov. Mesa is MIT licensed. The complete
 notices ship as NOTICE.txt inside the driver ZIP.
 
+turnip-gen8-lab1.zip, only in Dev builds, is the same source built by tools/turnip/build.sh without the last patch and with
+tools/turnip/sched-adaptive.patch, adapted from https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu (MIT
+License).
+
 ## DXVK 2.6.2 (patched for PowerVR)
 
 dxvk-2.6.2-wow-aarch64-powervr2.wcp is DXVK v2.6.2 (https://github.com/doitsujin/dxvk, zlib/libpng license)

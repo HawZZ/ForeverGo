@@ -117,6 +117,7 @@ private val GraphicsOption.icon: ImageVector
         GraphicsOption.TEXTURE_CACHE, GraphicsOption.SHADER_CACHE -> FwIcons.Storage
         GraphicsOption.MEMORY, GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.SHARE_COPIES -> FwIcons.Chip
         GraphicsOption.SHADER_HUD, GraphicsOption.MEMORY_HUD, GraphicsOption.ASYNC_READBACK -> FwIcons.Stats
+        GraphicsOption.ADAPTIVE_SCHED -> FwIcons.Detailed
         GraphicsOption.DXVK -> FwIcons.Addons
     }
 
@@ -134,6 +135,7 @@ private val GraphicsOption.title: Int
         GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads
         GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks
         GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud
+        GraphicsOption.ADAPTIVE_SCHED -> R.string.fw_tuning_adaptive_sched
         GraphicsOption.SHARE_COPIES -> R.string.fw_tuning_share_copies
         GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback
     }
@@ -152,6 +154,7 @@ private val GraphicsOption.detail: Int
         GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads_detail
         GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks_detail
         GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud_detail
+        GraphicsOption.ADAPTIVE_SCHED -> R.string.fw_tuning_adaptive_sched_detail
         GraphicsOption.SHARE_COPIES -> R.string.fw_tuning_share_copies_detail
         GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback_detail
     }

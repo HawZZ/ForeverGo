@@ -1,0 +1,419 @@
+ir3: schedule shaders again that spill or can't run with the maximum number of threads.
+
+TU_SCHED_ADAPTIVE=1, off by default. The scheduler only limits register pressure loosely, and a shader that needs too many
+registers runs with fewer threads or spills. With the option such a shader is scheduled again with lower and lower limits for
+live values, and the order that allows the most threads is kept.
+
+After https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu (TU_SCHED_ADAPTIVE there, MIT license like Mesa).
+Ported to the Mesa of Turnip V32. What is different from the original:
+- The option is part of the shader cache key. In the original, shaders from before the option was changed were used again.
+- An attempt never splits an address register, as that changes the shader. It is given up and the next limit is tried, so a
+  shader that compiled before can't fail now.
+- Register pressure is estimated with the merge sets of vectors. Without them it is too high for everything that uses textures.
+- Orders are compared by threads and not waves, since fewer waves of twice the size can be more threads.
+- The log says if the option is on, and how many shaders it changed and how long that took.
+
+diff --git a/src/freedreno/ir3/ir3.h b/src/freedreno/ir3/ir3.h
+index 6adb992..94fe050 100644
+--- a/src/freedreno/ir3/ir3.h
++++ b/src/freedreno/ir3/ir3.h
+@@ -2289,7 +2289,7 @@ bool ir3_imm_const_to_preamble(struct ir3 *ir, struct ir3_shader_variant *so);
+ 
+ /* scheduling: */
+ bool ir3_sched_add_deps(struct ir3 *ir);
+-int ir3_sched(struct ir3 *ir);
++int ir3_sched(struct ir3 *ir, struct ir3_shader_variant *so);
+ 
+ struct ir3_context;
+ bool ir3_postsched(struct ir3 *ir, struct ir3_shader_variant *v);
+diff --git a/src/freedreno/ir3/ir3_compiler.h b/src/freedreno/ir3/ir3_compiler.h
+index 999414d..74f3aaf 100644
+--- a/src/freedreno/ir3/ir3_compiler.h
++++ b/src/freedreno/ir3/ir3_compiler.h
+@@ -55,6 +55,12 @@ struct ir3_compiler_options {
+    /* "dual_color_blend_by_location" workaround is enabled: */
+    bool dual_color_blend_by_location;
+ 
++   /* Schedule shaders again that spill or can't run with the maximum number of
++    * threads, see ir3_sched(). Changes the code, so it must be part of the key
++    * of every shader cache.
++    */
++   bool sched_adaptive;
++
+    uint64_t uche_trap_base;
+ };
+ 
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+index 613c7e1..35f883b 100644
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -6081,7 +6081,7 @@ ir3_compile_shader_nir(struct ir3_compiler *compiler,
+    /* At this point, all the dead code should be long gone: */
+    assert(!IR3_PASS(ir, ir3_dce, so));
+ 
+-   ret = ir3_sched(ir);
++   ret = ir3_sched(ir, so);
+    if (ret) {
+       DBG("SCHED failed!");
+       goto out;
+diff --git a/src/freedreno/ir3/ir3_sched.c b/src/freedreno/ir3/ir3_sched.c
+index 6bea405..ca1daaa 100644
+--- a/src/freedreno/ir3/ir3_sched.c
++++ b/src/freedreno/ir3/ir3_sched.c
+@@ -6,11 +6,16 @@
+  *    Rob Clark <robclark@freedesktop.org>
+  */
+ 
++#include "util/bitscan.h"
+ #include "util/dag.h"
++#include "util/os_time.h"
++#include "util/u_atomic.h"
+ #include "util/u_math.h"
+ 
+ #include "ir3.h"
+ #include "ir3_compiler.h"
++#include "ir3_ra.h"
++#include "ir3_shader.h"
+ 
+ #if MESA_DEBUG
+ #define SCHED_DEBUG (ir3_shader_debug & IR3_DBG_SCHEDMSGS)
+@@ -102,6 +107,12 @@ struct ir3_sched_ctx {
+     */
+    int sy_index, first_outstanding_sy_index;
+    int ss_index, first_outstanding_ss_index;
++
++   /* If non-zero, prefer to not add live values while there are this many.
++    * live_regs only counts values that were defined in the current block.
++    */
++   int live_limit;
++   int live_regs;
+ };
+ 
+ struct ir3_sched_node {
+@@ -161,6 +172,7 @@ static void sched_node_init(struct ir3_sched_ctx *ctx,
+ static void sched_node_add_dep(struct ir3_sched_ctx *ctx,
+                                struct ir3_instruction *instr,
+                                struct ir3_instruction *src, int i);
++static int live_effect(struct ir3_instruction *instr);
+ 
+ static bool
+ is_scheduled(struct ir3_instruction *instr)
+@@ -303,6 +315,9 @@ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
+       }
+    }
+ 
++   if (ctx->live_limit)
++      ctx->live_regs = MAX2(ctx->live_regs + live_effect(instr), 0);
++
+    instr->flags |= IR3_INSTR_MARK;
+ 
+    di(instr, "schedule");
+@@ -667,6 +682,10 @@ should_defer(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
+    if (ctx->ss_index - ctx->first_outstanding_ss_index >= 8 && is_ss_producer(instr))
+       return true;
+ 
++   if (ctx->live_limit && ctx->live_regs >= ctx->live_limit &&
++       (is_sy_producer(instr) || is_ss_producer(instr)))
++      return true;
++
+    return false;
+ }
+ 
+@@ -770,6 +789,10 @@ choose_instr_dec(struct ir3_sched_ctx *ctx, struct ir3_sched_notes *notes,
+       return chosen;
+    }
+ 
++   /* Rather wait for a result than add live values */
++   if (ctx->live_limit && defer && ctx->live_regs >= ctx->live_limit)
++      return NULL;
++
+    return choose_instr_inc(ctx, notes, defer, true);
+ }
+ 
+@@ -1167,6 +1190,7 @@ sched_block(struct ir3_sched_ctx *ctx, struct ir3_block *block)
+    ctx->ss_delay = 0;
+    ctx->sy_index = ctx->first_outstanding_sy_index = 0;
+    ctx->ss_index = ctx->first_outstanding_ss_index = 0;
++   ctx->live_regs = 0;
+ 
+    /* The terminator has to stay at the end. Instead of trying to set up
+     * dependencies to achieve this, it's easier to just remove it now and add it
+@@ -1236,6 +1260,14 @@ sched_block(struct ir3_sched_ctx *ctx, struct ir3_block *block)
+          struct ir3_instruction *new_instr = NULL;
+          struct ir3 *ir = block->shader;
+ 
++         /* Splitting an address register changes the shader, so an attempt
++          * that is only made to compare the result must not do that.
++          */
++         if (ctx->live_limit) {
++            ctx->error = true;
++            return;
++         }
++
+          /* nothing available to schedule.. if we are blocked on
+           * address/predicate register conflict, then break the
+           * deadlock by cloning the instruction that wrote that
+@@ -1274,12 +1306,13 @@ sched_block(struct ir3_sched_ctx *ctx, struct ir3_block *block)
+       list_addtail(&terminator->node, &block->instr_list);
+ }
+ 
+-int
+-ir3_sched(struct ir3 *ir)
++static int
++sched_with_limit(struct ir3 *ir, int live_limit)
+ {
+    struct ir3_sched_ctx *ctx = rzalloc(NULL, struct ir3_sched_ctx);
+ 
+    ctx->compiler = ir->compiler;
++   ctx->live_limit = live_limit;
+ 
+    foreach_block (block, &ir->block_list) {
+       foreach_instr (instr, &block->instr_list) {
+@@ -1293,6 +1326,8 @@ ir3_sched(struct ir3 *ir)
+ 
+    foreach_block (block, &ir->block_list) {
+       sched_block(ctx, block);
++      if (ctx->error && live_limit)
++         break;
+    }
+ 
+    int ret = ctx->error ? -1 : 0;
+@@ -1302,6 +1337,202 @@ ir3_sched(struct ir3 *ir)
+    return ret;
+ }
+ 
++struct sched_order {
++   struct ir3_instruction **instrs;
++   unsigned count;
++};
++
++static struct sched_order
++save_order(void *mem_ctx, struct ir3 *ir)
++{
++   struct sched_order order = {0};
++
++   foreach_block (block, &ir->block_list)
++      order.count += list_length(&block->instr_list);
++
++   order.instrs = ralloc_array(mem_ctx, struct ir3_instruction *, order.count);
++
++   unsigned i = 0;
++   foreach_block (block, &ir->block_list) {
++      foreach_instr (instr, &block->instr_list)
++         order.instrs[i++] = instr;
++   }
++
++   return order;
++}
++
++/* Scheduling never moves an instruction to another block. */
++static void
++restore_order(struct ir3 *ir, const struct sched_order *order)
++{
++   foreach_block (block, &ir->block_list)
++      list_inithead(&block->instr_list);
++
++   for (unsigned i = 0; i < order->count; i++) {
++      struct ir3_instruction *instr = order->instrs[i];
++      list_addtail(&instr->node, &instr->block->instr_list);
++   }
++}
++
++static void
++reset_merge_sets(struct ir3 *ir)
++{
++   foreach_block (block, &ir->block_list) {
++      foreach_instr (instr, &block->instr_list) {
++         foreach_dst (dst, instr) {
++            dst->merge_set = NULL;
++            dst->merge_set_offset = 0;
++            dst->interval_start = dst->interval_end = 0;
++         }
++      }
++   }
++}
++
++struct sched_result {
++   /* Half registers that don't fit, so the shader has to spill if non-zero. */
++   unsigned excess;
++   unsigned regs;
++   unsigned threads;
++};
++
++/* Estimate what RA will make of the current order. */
++static struct sched_result
++get_sched_result(struct ir3 *ir, struct ir3_shader_variant *so)
++{
++   struct ir3_liveness *live = ir3_calc_liveness(NULL, ir);
++   struct ir3_pressure limit = ir3_ra_get_reg_file_limits(so);
++   struct ir3_pressure pressure;
++
++   /* Vectors and their components use the same registers. Without merge sets,
++    * all of them would be counted. Phis are left out, since these can only be
++    * merged after parallel copies were added, and RA does that again anyway.
++    */
++   reset_merge_sets(ir);
++   ir3_calc_dominance(ir);
++   ir3_index_instrs_for_merge_sets(ir);
++   foreach_block (block, &ir->block_list) {
++      foreach_instr (instr, &block->instr_list) {
++         if (instr->opc == OPC_META_SPLIT || instr->opc == OPC_META_COLLECT)
++            ir3_aggressive_coalesce(live, instr);
++      }
++   }
++   live->interval_offset = 0;
++   ir3_update_merge_sets_index(live, ir);
++
++   ir3_calc_pressure(so, live, &pressure);
++
++   reset_merge_sets(ir);
++   ralloc_free(live);
++
++   struct sched_result result = {
++      .excess = pressure.full - MIN2(pressure.full, limit.full) +
++                pressure.half - MIN2(pressure.half, limit.half),
++      .regs = DIV_ROUND_UP(pressure.full, 2 * 4),
++   };
++
++   if (!result.excess) {
++      /* Fewer waves of twice the size can still be more threads. */
++      bool dbl = ir3_should_double_threadsize(so, result.regs);
++      result.threads =
++         MIN2(ir3_get_reg_independent_max_waves(so, dbl),
++              ir3_get_reg_dependent_max_waves(so->compiler, result.regs, dbl)) *
++         (dbl ? 2 : 1);
++   }
++
++   return result;
++}
++
++static void
++log_sched_stats(const struct sched_result *before,
++                const struct sched_result *after, int64_t time_ns)
++{
++   static uint32_t shaders, changed, spilling, fixed;
++   static uint64_t time_us;
++
++   uint32_t n = p_atomic_inc_return(&shaders);
++   if (after->threads != before->threads || after->excess != before->excess)
++      p_atomic_inc(&changed);
++   if (before->excess)
++      p_atomic_inc(&spilling);
++   if (before->excess && !after->excess)
++      p_atomic_inc(&fixed);
++   p_atomic_add(&time_us, time_ns / 1000);
++
++   /* Log the first one and then less and less often */
++   if (util_is_power_of_two_nonzero(n)) {
++      mesa_logi("ir3: adaptive scheduler: %u shaders, %u changed, %u would "
++                "spill, %u of them no longer do, %" PRIu64 " ms",
++                n, p_atomic_read(&changed), p_atomic_read(&spilling),
++                p_atomic_read(&fixed), p_atomic_read(&time_us) / 1000);
++   }
++}
++
++/* Schedule as usual. If the shader then needs to spill or can't run with the
++ * maximum number of threads, schedule it again with lower and lower limits for
++ * live values, and keep the order that allows the most threads.
++ */
++static void
++sched_adaptive(struct ir3 *ir, struct ir3_shader_variant *so,
++               const struct sched_order *orig)
++{
++   static const int limits[] = {48, 44, 40, 36, 32, 28, 24, 20, 16};
++
++   int64_t start = os_time_get_nano();
++   struct sched_result first = get_sched_result(ir, so);
++   struct sched_result best = first;
++   bool max_dbl = ir3_should_double_threadsize(so, 1);
++   unsigned max_threads =
++      ir3_get_reg_independent_max_waves(so, max_dbl) * (max_dbl ? 2 : 1);
++
++   if (best.threads < max_threads) {
++      void *mem_ctx = ralloc_context(NULL);
++      struct sched_order best_order = save_order(mem_ctx, ir);
++
++      for (unsigned i = 0; i < ARRAY_SIZE(limits); i++) {
++         restore_order(ir, orig);
++         if (sched_with_limit(ir, limits[i]))
++            continue;
++
++         struct sched_result result = get_sched_result(ir, so);
++
++         if (result.excess < best.excess || result.threads > best.threads) {
++            best = result;
++            best_order = save_order(mem_ctx, ir);
++
++            if (best.threads >= max_threads)
++               break;
++         }
++      }
++
++      restore_order(ir, &best_order);
++      ralloc_free(mem_ctx);
++   }
++
++   log_sched_stats(&first, &best, os_time_get_nano() - start);
++}
++
++int
++ir3_sched(struct ir3 *ir, struct ir3_shader_variant *so)
++{
++   if (!ir->compiler->options.sched_adaptive)
++      return sched_with_limit(ir, 0);
++
++   void *mem_ctx = ralloc_context(NULL);
++   struct sched_order orig = save_order(mem_ctx, ir);
++   uint32_t instr_count = ir->instr_count;
++
++   int ret = sched_with_limit(ir, 0);
++
++   /* If an address register was split, then the shader has other instructions
++    * now, and the saved order is not valid anymore.
++    */
++   if (!ret && ir->instr_count == instr_count)
++      sched_adaptive(ir, so, &orig);
++
++   ralloc_free(mem_ctx);
++   return ret;
++}
++
+ static unsigned
+ get_array_id(struct ir3_instruction *instr)
+ {
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index 78b3c7f..96d0179 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -105,6 +105,9 @@ tu_physical_device_compiler_options_init(struct tu_physical_device *device,
+     */
+    device->compiler_options.no_multi_pos = TU_DEBUG(NOMULTIPOS);
+    device->compiler_options.compute_round_robin = TU_DEBUG(COMPUTE_ROUND_ROBIN);
++
++   device->compiler_options.sched_adaptive = debug_get_bool_option("TU_SCHED_ADAPTIVE", false);
++   mesa_logi("TU_SCHED_ADAPTIVE is %s", device->compiler_options.sched_adaptive ? "on" : "off");
+ }
+ 
+ static int
+@@ -3055,6 +3058,7 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
+          .storage_16bit = physical_device->info->props.storage_16bit,
+          .storage_8bit = physical_device->info->props.storage_8bit,
+          .shared_push_consts = !TU_DEBUG(PUSH_CONSTS_PER_STAGE),
++         .sched_adaptive = physical_device->compiler_options.sched_adaptive,
+          .uche_trap_base = physical_device->uche_trap_base,
+       };
+       device->compiler = ir3_compiler_create(
+diff --git a/src/freedreno/vulkan/tu_device.h b/src/freedreno/vulkan/tu_device.h
+index a0295de..4e2e83a 100644
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -159,7 +159,8 @@ struct tu_physical_device
+       bool allow_oob_indirect_ubo_loads : 1;
+       bool no_multi_pos : 1;
+       bool compute_round_robin : 1;
+-      uint32_t padding : 27;
++      bool sched_adaptive : 1;
++      uint32_t padding : 26;
+    } compiler_options;
+ 
+    struct {

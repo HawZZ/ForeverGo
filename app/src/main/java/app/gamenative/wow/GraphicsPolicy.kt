@@ -122,7 +122,8 @@ internal enum class GraphicsOption(val key: String, vararg values: String) {
     SMALL_CHUNKS("small_chunks", "on"),
     MEMORY_HUD("memory_hud", "on"),
     ASYNC_READBACK("async_readback", "on"),
-    SHARE_COPIES("share_copies", "on");
+    SHARE_COPIES("share_copies", "on"),
+    ADAPTIVE_SCHED("adaptive_sched", "on");
 
     val overrides: List<String> = values.toList()
 }
@@ -158,6 +159,7 @@ internal fun supportedOverrides(
             GraphicsOption.DXVK -> value in dxvkChoices(gpu, kind, dev)
             GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> dev && dxvk == DXVK_LAB
             GraphicsOption.MEMORY_HUD -> dev
+            GraphicsOption.ADAPTIVE_SCHED -> dev && driver == GraphicsDrivers.V32_LAB
             GraphicsOption.SHARE_COPIES -> dev && dxvk == DXVK_LAB
             GraphicsOption.ASYNC_READBACK -> dev && dxvk == DXVK_LAB
         }
