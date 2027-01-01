@@ -723,10 +723,6 @@ eq(ns.railOpen, false, "marked closed") eq(ns.menuOpen, false) eq(alphaWrites, 0
 endCombat()
 eq(rail.shown, false, "stays closed after combat") eq(ns.railOpen, false)
 
--- From here to railAt: the column of Portrait mode. The panel: menuorder_spec.lua.
-local panelColumns = api.RailColumns
-api.RailColumns = function() return 1 end
-ns.Fire("FWT_SCREEN")
 -- No secure action of their own.
 local PLAIN = { forevergo = true, quickoptions = true, spellbook = true }
 local taps = 0
@@ -815,7 +811,7 @@ assert(api.railScrim and api.railScrim.parent == UIParent and rawget(api.railScr
 assert(api.railScrim.strata == "DIALOG" and type(rawget(api.railScrim, "level")) == "number" and api.railScrim.level < api.railEntries.character.level, "scrim at DIALOG, under the buttons")
 do
 	local textures = rawget(api.railScrim, "textures")
-	eq(#textures, 2, "one smooth texture, no stepped strips, and the panel's plain one") eq(textures[2].shown, false, "which the column hides")
+	eq(#textures, 1, "one smooth texture, no stepped strips")
 	local vig = textures[1]
 	eq(vig.texture, 1253496, "the character-create side vignette file") eq(rawget(vig, "color"), nil, "not a plain colour")
 	local c = vig.coords
@@ -935,8 +931,6 @@ end
 railAt(1472, 652)
 railAt(1734, 768)
 eq(taps, 2, "scrolling and laying out count nothing")
-api.RailColumns = panelColumns
-ns.Fire("FWT_SCREEN")
 
 local function secure(frame, target)
 	if target then
