@@ -12,6 +12,7 @@ Line.lua
 Debug.lua
 Control.lua
 Camera.lua
+CameraZoom.lua
 ForeverGo.lua
 Beacon.lua
 Haptics.lua

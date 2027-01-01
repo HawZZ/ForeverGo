@@ -642,7 +642,7 @@ local function paintList()
 		local half = i > single
 		entry:SetSize(half and LIST_W / 2 or LIST_W, pitch)
 		entry:SetPoint("TOPLEFT", half and past % 2 * LIST_W / 2 or 0, -(half and single + math.floor(past / 2) or i - 1) * pitch)
-		entry.label:SetPoint("LEFT", half and PAD or PAD * 2, 0)
+		entry.label:SetPoint("LEFT", half and past % 2 == 1 and PAD or PAD * 2, 0)
 		entry.label:SetText(page.spec.title)
 		entry.label:SetFontObject(on and "GameFontHighlightMed2" or "GameFontNormalMed2")
 		entry.active:SetShown(on)

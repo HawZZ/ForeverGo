@@ -163,6 +163,7 @@ end
 -- The addon -------------------------------------------------------------------------------------------------------------------
 local layout = {}
 local ns = {
+	Camera = { T = { swap = "Swap camera side" }, Swap = function() end },
 	Upright = function() return false end,
 	app = { keysStamp = 0, keys = {} }, char = { quick = { n = 0, slotless = 1 }, layout = layout }, db = {}, Secure = frame("Secure", UIParent, "SecureHandlerStateTemplate"),
 	Dp = function(v) return v end, Screen = function() return 800, 400 end, Cutout = function() return 0 end, On = function() return true end, Dirty = function() end,

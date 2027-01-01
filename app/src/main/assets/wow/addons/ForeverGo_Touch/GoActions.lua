@@ -82,6 +82,7 @@ local CATALOG = {
 	{ "Misc", "MinimapZoom", "Minimap zoom", "INV_Misc_Spyglass_03", button = "ForeverGoMinimapZoom" },
 	{ "Misc", "ZoomIn", "Zoom in", "Ability_Hunter_EagleEye", button = "ForeverGoZoomIn" },
 	{ "Misc", "ZoomOut", "Zoom out", "INV_Misc_Spyglass_02", button = "ForeverGoZoomOut" },
+	{ "Misc", "SwapSide", ns.Camera.T.swap, "Ability_Hunter_MasterMarksman", button = "ForeverGoSwapSide" },
 }
 for i = 0, 8 do
 	CATALOG[#CATALOG + 1] = { "Targeting", i == 0 and "MarkClear" or "Mark" .. i, i == 0 and "Clear raid marker" or "Raid marker " .. i, "INV_Misc_Gem_Variety_01", text = "/tm " .. i }
@@ -214,6 +215,7 @@ local FARTHEST, YARDS_PER_FACTOR, ZOOM_TAPS = "cameraDistanceMaxZoomFactor", 15,
 local function zoomStep() return (tonumber(call(GetCVar, FARTHEST)) or 2) * YARDS_PER_FACTOR / ZOOM_TAPS end
 plain("ForeverGoZoomIn", function() call(CameraZoomIn, zoomStep()) end)
 plain("ForeverGoZoomOut", function() call(CameraZoomOut, zoomStep()) end)
+plain("ForeverGoSwapSide", ns.Camera.Swap)
 
 -- Random favorite mount; while mounted it dismounts, as the journal's own. A usable favorite, else any usable mount, else one that
 -- isn't usable, so the game says why. Our own pick: the journal's (SummonByID(0)) is hidden on WoW Forever and unproven there.
