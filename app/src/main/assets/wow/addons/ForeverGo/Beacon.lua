@@ -22,7 +22,7 @@ local arch, portrait = false, false
 local keyFocus, typingIn
 -- Counts every change of the edit box that has the focus.
 ns.focusCount = 0
-local addonEdit, alertFlip, alertKind, pressFlip, errorFlip = false, false, 0, false, false
+local addonEdit, alertFlip, alertKind, pressFlip, doubleFlip = false, false, 0, false, false
 local sampler
 
 -- Touch only: a controller session only reads Blizzard frames, and not these. Allocation-free fast check for the 30 ms sampler.
@@ -38,6 +38,7 @@ local function hoverNow()
 	local focus = (GetMouseFoci() or {})[1] or (GetMouseFocus and GetMouseFocus())
 	return focus ~= nil and focus ~= WorldFrame and not ns.seeThrough[focus]
 end
+ns.OverUI = hoverNow
 
 -- Two places where a camera drag needs another press than usual (GestureReducer.kt): heal mode's arch is open, and the pointer is on the pet
 -- portrait. The portrait has no mouse motion, so GetMouseFoci never names it.
@@ -142,9 +143,8 @@ local function encode()
 	put(21, ns.IsDirty())
 	-- UI state: flips on every touch press of one of our buttons, so the app taps the phone like its own Jump button.
 	put(22, pressFlip)
-	-- The one exception to UI-only, the user's call (2026-12-11): flips on a failed cast or a red error, so the app can tap
-	-- twice. It carries no spell, unit, value or message, and the app never acts on it beyond the haptic.
-	put(23, errorFlip)
+	-- Flips when another addon asks for two taps (API.lua).
+	put(23, doubleFlip)
 	-- The mode changed since this UI load, or the voice button's Edit Mode saved: the app sends RELOAD (Core ns.reloadWanted).
 	put(24, ns.reloadWanted)
 	put(26, arch)
@@ -344,8 +344,8 @@ function ns.BeaconPress()
 	refresh()
 end
 
-function ns.BeaconError()
-	errorFlip = not errorFlip
+function ns.BeaconDouble()
+	doubleFlip = not doubleFlip
 	refresh()
 end
 

@@ -83,7 +83,7 @@ for _, upright in ipairs({ false, true }) do
 		buttons = { "Size", "Main button", "Same size in both rows", "Spell buttons", "Inner row buttons", "Outer row buttons", "Pages", "Shape", "How many", "Button size", "Gap", "Each button" },
 		heal = { "Where friends show", "Size", "After a cast", "Tap the spell again" },
 		shape = { "Main to inner row", "Between rows", "Arc start", "Arc span", "Reset wheel" }, screen = { "Group frames size", "Show details", "Blizzard Edit Mode" },
-		windows = { "Which windows" }, camera = { "Quick setup", "Action camera", "Distance to the side", "Tilt", "Turn to target", "Ignore soft targets", "Calmer indoors", "Zoom out farther", "Zoom by situation", "Close-up when talking", "Strength" },
+		windows = { "Which windows" }, camera = { "Quick setup", "Action camera", "Distance to the side", "Tilt", "Turn to target", "Turn to soft target", "Calmer indoors", "Zoom out farther", "Zoom by situation", "Close-up when talking", "Strength" },
 		camerazoom = { "In fights", "Mounted", "In dungeons" }, game = { "Combat, low health and alerts" }, about = { "What's new", "From the app", "Changes", "Save & reload", "Re-sync" },
 		app = { "Mode", "App settings", "Screen", "Beacon", "Touch mode", "Touch-friendly windows and HUD", "UI mode", "Movement stick", "Stick auto-run", "Voice button", "Jump and Use buttons", "Shift, Ctrl and Alt buttons",
 			"Two-finger turn", "Hide controls with a controller", "Vibration", "Controller keyboard", "Controller voice" },

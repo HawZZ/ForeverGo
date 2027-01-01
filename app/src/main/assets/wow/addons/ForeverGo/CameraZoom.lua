@@ -159,7 +159,7 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 	-- The camera has its distance a moment after the loading screen.
 	C_Timer.After(GLIDE, step)
 end)
-for _, event in ipairs({ "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_STOPPED_LOOKING", "PLAYER_STOPPED_TURNING", "FWT_ENABLED" }) do ns.Listen(event, function() step() end) end
+for _, event in ipairs({ "PLAYER_MOUNT_DISPLAY_CHANGED", "FWT_CAMERA_FREE", "FWT_ENABLED" }) do ns.Listen(event, function() step() end) end
 ns.Listen("FWT_SCREEN", function() if ns.Upright() then talk(false) end end)
 ns.Listen("FWT_SETTING", function(key)
 	if key == "cameraTalk" and not ns.Get(key) then talk(false) end

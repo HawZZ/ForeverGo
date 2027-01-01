@@ -57,7 +57,7 @@ class TouchHaptics(private val context: Context) {
         val next = TouchSession.beacon
         val buzzes = buzzesFor(previous, next)
         val pressed = flipped(previous, next) { it.press } && !pressEcho.takes(SystemClock.uptimeMillis())
-        val failed = flipped(previous, next) { it.error }
+        val double = flipped(previous, next) { it.double }
         previous = next
         // Without a beacon the interface is loading, and its flips start over.
         val ui = TouchSession.ui.takeIf { next != null }
@@ -66,7 +66,7 @@ class TouchHaptics(private val context: Context) {
         if (strong && TouchSettings.bool(context, TouchOption.HAPTICS)) vibrator?.takeIf { it.hasVibrator() }?.vibrate(VibrationEffect.createOneShot(STRONG_MS, STRONG_LEVEL))
         view?.let { v ->
             if (pressed && SystemClock.uptimeMillis() - lastTickMs > ECHO_MS) v.post { v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }
-            if (failed) repeat(2) { i -> v.postDelayed({ v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }, i * ERROR_GAP_MS) }
+            if (double) repeat(2) { i -> v.postDelayed({ v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }, i * DOUBLE_GAP_MS) }
         }
         if (buzzes.isEmpty() || !TouchSettings.bool(context, TouchOption.HAPTICS)) return
 
@@ -93,9 +93,9 @@ class TouchHaptics(private val context: Context) {
         private const val STRONG_MS = 80L
         private const val STRONG_LEVEL = 128
 
-        private const val ERROR_GAP_MS = 90L
+        private const val DOUBLE_GAP_MS = 90L
 
-        /** Bit 22 flips on a touch press of one of the addon's buttons, bit 23 on a failed cast or a red error. */
+        /** Bit 22 flips on a touch press of one of the addon's buttons, bit 23 when another addon asks for two taps. */
         fun flipped(prev: BeaconState?, next: BeaconState?, bit: (BeaconState) -> Boolean) = prev != null && next != null && next.session && bit(next) != bit(prev)
 
         fun strong(prev: BeaconUi?, next: BeaconUi?) = prev != null && next != null && prev.strong != next.strong

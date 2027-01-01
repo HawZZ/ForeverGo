@@ -1,6 +1,7 @@
 package app.gamenative.wow.touch
 
 import android.app.Application
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
@@ -18,12 +19,14 @@ import com.winlator.xserver.XServer
 import io.mockk.every
 import io.mockk.mockk
 import java.lang.reflect.Proxy
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Two fingers in the stick's zone: only the one that drives it moves it or ends it. */
@@ -34,7 +37,7 @@ class MoveStickViewTest {
     private val others = mutableListOf<String>()
     private val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
     private val sink = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(TouchSink::class.java)) { _, method, args ->
-        if (method.name == "leftStick") sticks += args[0] as Float to args[1] as Float else others += method.name
+        if (method.name == "leftStick") sticks += args[0] as Float to args[1] as Float else others += if (method.name == "control") "${args[0]}" else method.name
         null
     } as TouchSink
     private val view = MoveStickView(activity, sink).also { activity.setContentView(FrameLayout(activity).apply { addView(it, ViewGroup.LayoutParams(400, 400)) }) }
@@ -94,6 +97,29 @@ class MoveStickViewTest {
         touch(MotionEvent.ACTION_UP, rest, time = 1100)
         assertEquals(0f to 0f, sticks.last())
         assertEquals(listOf("tap"), others)
+    }
+
+    /** The addon hears of it after the key itself, and of a start that is over by then not at all. */
+    @Test fun autoRunIsToldToTheAddon() {
+        fun start() { drive(-400f); touch(MotionEvent.ACTION_POINTER_UP, Finger(0, 200f, -400f), rest, time = 1000); touch(MotionEvent.ACTION_UP, rest, time = 1100) }
+        fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
+        start()
+        wait(TouchSpec.AUTORUN_TELL_MS - 10)
+        assertEquals(listOf("tap"), others)
+        wait(20)
+        assertEquals(listOf("tap", "AUTORUN_ON"), others)
+
+        others.clear()
+        touch(MotionEvent.ACTION_DOWN, Finger(0, 200f, 200f))
+        wait(200)
+        assertEquals(listOf("tap", "AUTORUN_OFF"), others.filter { it != "rightClickAt" })
+
+        touch(MotionEvent.ACTION_CANCEL, Finger(0, 200f, 200f))
+        others.clear()
+        start()
+        touch(MotionEvent.ACTION_DOWN, Finger(0, 200f, 200f))
+        wait(200)
+        assertEquals(listOf("tap", "tap", "AUTORUN_OFF"), others.filter { it != "rightClickAt" })
     }
 
     @Test fun quickTapClicksOnTheTappingFingersLift() {

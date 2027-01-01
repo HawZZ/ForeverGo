@@ -7,6 +7,7 @@ local KEYS = {
 	SESSION_TOUCH = "CTRL-SHIFT-;", SESSION_PAD = "CTRL-SHIFT-'", SESSION_DESKTOP = "CTRL-SHIFT-,", RESYNC = "CTRL-SHIFT-.", RELOAD = "CTRL-SHIFT-/",
 	WHEEL_ON = "CTRL-SHIFT-[", WHEEL_OFF = "CTRL-SHIFT-]", OPEN_HUB = "CTRL-SHIFT-\\",
 	DEBUG_ON = "CTRL-SHIFT-=", DEBUG_OFF = "CTRL-SHIFT--", DEBUG_MARK = "CTRL-SHIFT-`", SCREEN = "CTRL-SHIFT-F5", CHAT = "CTRL-SHIFT-F9",
+	AUTORUN_ON = "CTRL-SHIFT-F10", AUTORUN_OFF = "CTRL-SHIFT-F11",
 }
 -- SCREEN for a game with portrait mode: a secure button, which can move the buttons in a fight too (Portrait.lua).
 local UPRIGHT_KEYS = { UPRIGHT_ON = "CTRL-SHIFT-F6", UPRIGHT_OFF = "CTRL-SHIFT-F7" }
@@ -33,6 +34,9 @@ local COMMANDS = {
 	SCREEN = function() ns.ScreenChanged() end,
 	-- The chat button on portrait mode's upright screen.
 	CHAT = function() if ns.ToggleChat then ns.ToggleChat() end end,
+	-- The stick's auto-run, after the key for it (MoveStickView.kt).
+	AUTORUN_ON = function() ns.Camera.AutoRun(true) end,
+	AUTORUN_OFF = function() ns.Camera.AutoRun(false) end,
 }
 
 -- Reload. C_UI.Reload is forbidden to addon code on this client (ADDON_ACTION_FORBIDDEN "Reload()", 2026-12-11), from a key or a

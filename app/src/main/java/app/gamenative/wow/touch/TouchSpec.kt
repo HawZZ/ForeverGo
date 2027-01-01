@@ -37,6 +37,7 @@ enum class Control(val key: XKeycode) {
     WHEEL_ON(XKeycode.KEY_BRACKET_LEFT), WHEEL_OFF(XKeycode.KEY_BRACKET_RIGHT), RELOAD(XKeycode.KEY_SLASH), OPEN_HUB(XKeycode.KEY_BACKSLASH),
     DEBUG_ON(XKeycode.KEY_EQUAL), DEBUG_OFF(XKeycode.KEY_MINUS), DEBUG_MARK(XKeycode.KEY_GRAVE), SCREEN(XKeycode.KEY_F5),
     UPRIGHT_ON(XKeycode.KEY_F6), UPRIGHT_OFF(XKeycode.KEY_F7), CHAT(XKeycode.KEY_F9),
+    AUTORUN_ON(XKeycode.KEY_F10), AUTORUN_OFF(XKeycode.KEY_F11),
 }
 
 // CHAT is Enter, the game's own open-chat key: the edit box takes focus and the IME follows it (Sync).
@@ -72,6 +73,7 @@ object TouchSpec {
     const val STICK_FADE_MS = 150f
     const val STICK_GOLD_HI = 0xFFF6D77A.toInt(); const val STICK_GOLD_MID = 0xFFB8862E.toInt(); const val STICK_GOLD_LO = 0xFF6E4A16.toInt()
     val AUTORUN_CHORD = cs(XKeycode.KEY_F3)
+    const val AUTORUN_TELL_MS = 150L   // after the chord, so that its Ctrl+Shift never lies over that key
     val STICK_FWD = XKeycode.KEY_W; val STICK_BACK = XKeycode.KEY_S
     val STICK_LEFT = XKeycode.KEY_Q; val STICK_RIGHT = XKeycode.KEY_E          // strafe, WoW defaults
 

@@ -127,7 +127,6 @@ public class WinHandler {
     private static final int OFF_CONNECTED = 40;
     private static final int CONTROLLER_RUMBLE_DURATION_MS = 1000;
     private static final int STANDALONE_PHONE_RUMBLE_THROTTLE_MS = 40;
-    private static final long STANDALONE_ERROR_GAP_MS = 90;
 
     // Add method to set InputControlsView
     public void setInputControlsView(InputControlsView view) {
@@ -968,8 +967,8 @@ public class WinHandler {
 
         // --- Step 3: No controller rumble (the touch pad registers an input device without a vibrator).
         if (!controllerVibrated) {
-            // No controller: the addon's rumble is a touch haptic. Low = a tap, the same feel as the Jump button; High = an
-            // error, two short taps. The game view plays it, so the Haptics switch and the system's touch feedback apply.
+            // No controller: a rumble is a touch haptic, a tap with the same feel as the Jump button. The game view plays it, so the
+            // Haptics switch and the system's touch feedback apply.
             long now = SystemClock.uptimeMillis();
             if (now - lastStandalonePhoneRumbleMs < STANDALONE_PHONE_RUMBLE_THROTTLE_MS) return false;
             lastStandalonePhoneRumbleMs = now;
@@ -977,9 +976,7 @@ public class WinHandler {
             while (!(c instanceof Activity) && c instanceof ContextWrapper) c = ((ContextWrapper) c).getBaseContext();
             if (!(c instanceof Activity)) return false;
             View view = ((Activity) c).getWindow().getDecorView();
-            boolean error = unsignedHighFreq > unsignedLowFreq;
             view.post(() -> TouchHapticsKt.tick(view, HapticFeedbackConstants.KEYBOARD_TAP));
-            if (error) view.postDelayed(() -> TouchHapticsKt.tick(view, HapticFeedbackConstants.KEYBOARD_TAP), STANDALONE_ERROR_GAP_MS);
             phoneVibrated = true;
         }
         return controllerVibrated || phoneVibrated;

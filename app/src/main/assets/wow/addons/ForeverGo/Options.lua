@@ -191,6 +191,7 @@ local function handle(input)
 	end
 	if cmd == "scale" then return setScale(rest) end
 	if cmd == "pad" then return pad() end
+	if cmd == "cam" then return ns.Camera.Command(rest) end
 	if cmd == "status" then return status() end
 	if cmd == "open" then
 		if not ns.OpenWindow then return say("open is in touch mode") end
@@ -217,7 +218,7 @@ local function handle(input)
 		return say("diag cleared")
 	end
 
-	say("/ftui [on|off|scale <n>|status|pad|open <window>|dump|debug [on/off]|hud|edit|diag clear]")
+	say("/ftui [on|off|scale <n>|status|pad|cam|open <window>|dump|debug [on/off]|hud|edit|diag clear]")
 end
 
 SLASH_FTUI1 = "/ftui"

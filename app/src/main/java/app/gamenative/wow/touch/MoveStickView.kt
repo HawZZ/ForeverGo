@@ -71,7 +71,16 @@ class MoveStickView(
     private var fingerY = 0f
     private var held = false
     private var autoRunning = false
-        set(value) { field = value; TouchSession.autoRunning = value }
+        set(value) {
+            field = value
+            TouchSession.autoRunning = value
+            sink.tap(TouchSpec.AUTORUN_CHORD)
+            removeCallbacks(tellAutorun)
+            postDelayed(tellAutorun, TouchSpec.AUTORUN_TELL_MS)
+        }
+
+    /** The addon's camera rests its turn towards an enemy meanwhile: nothing may bend the run. */
+    private val tellAutorun = Runnable { sink.control(if (autoRunning) Control.AUTORUN_ON else Control.AUTORUN_OFF) }
     private var showLock = false
     private var armed = false
     private var tilted = false
@@ -102,7 +111,7 @@ class MoveStickView(
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val index = event.actionIndex
                 if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && pointerId >= 0) return true
-                if (autoRunning) { autoRunning = false; sink.tap(TouchSpec.AUTORUN_CHORD) }
+                if (autoRunning) autoRunning = false
                 pointerId = event.getPointerId(index)
                 downX = event.getX(index); downY = event.getY(index); fingerX = downX; fingerY = downY
                 downTime = event.eventTime
@@ -136,7 +145,6 @@ class MoveStickView(
                 if (isTap) sink.clickAt(this, downX, downY)
                 else if (lock) {
                     autoRunning = true
-                    sink.tap(TouchSpec.AUTORUN_CHORD)
                     tick(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
                     invalidate()
                 }
