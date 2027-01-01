@@ -605,6 +605,10 @@ https://github.com/racha/ForeverGo/releases/tag/components-v2. The last patch ad
 https://github.com/whitebelyash/mesa-unified/pull/12 by Aydar Kamaltdinov. Mesa is MIT licensed. The complete
 notices ship as NOTICE.txt inside the driver ZIP.
 
+turnip-gen8-lab1.zip, only in Dev builds, is the same source built by tools/turnip/build.sh without the last patch and with
+tools/turnip/sched-adaptive.patch, adapted from https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu (MIT
+License).
+
 ## DXVK 2.6.2 (patched for PowerVR)
 
 dxvk-2.6.2-wow-aarch64-powervr2.wcp is DXVK v2.6.2 (https://github.com/doitsujin/dxvk, zlib/libpng license)
@@ -624,6 +628,44 @@ https://github.com/racha/ForeverGo/pull/8. The DXVK 2.6.2 above has the same pat
 set (used on proprietary/System Vulkan drivers that do not use Mesa's disk shader cache under Wine), it persists the
 Vulkan binary VkPipelineCache alongside the DXVK state cache. Turnip and PanVK keep using
 dxvk-2.4.1-wow-aarch64-test.wcp, which doesn't have this change.
+
+## DXVK 2.4.1 lab build (only in Dev builds)
+
+dxvk-2.4.1-wow-aarch64-lab1.wcp is DXVK v2.4.1 (https://github.com/doitsujin/dxvk, zlib/libpng license) built for Windows
+ARM64 by tools/dxvk/build.sh. The licenses of DXVK and the libraries built into it are in licenses/ inside the archive. Its
+patches do nothing until they are switched on, except the second, which only acts on Arm GPUs:
+
+- tools/dxvk/share-upload-buffers.patch, adapted from https://github.com/ashmerra/wehavephones (WeHavePhones, MIT License).
+- tools/dxvk/arm-release-command-pools.patch, from a finding of the same project.
+- tools/dxvk/small-memory-chunks.patch, the rule of https://github.com/Droid-Deck/DroidDeck/pull/5083 by Kurt Himebauch
+  (xXJSONDeruloXx, GPL-3.0), written again for this version.
+- tools/dxvk/async-readback.patch and tools/dxvk/share-copies.patch, adapted from
+  https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu (zlib/libpng license).
+
+The WeHavePhones patch is under this license:
+
+MIT License
+
+Copyright (c) 2023 BrunoSX
+Copyright (c) 2026 ashmerra
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ## Proton Wine 11.0-3 (arm64ec)
 

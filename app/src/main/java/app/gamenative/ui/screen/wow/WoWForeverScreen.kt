@@ -27,6 +27,7 @@ import app.gamenative.wow.ProtonMouseFix
 import app.gamenative.wow.STANDARD_WRAPPER
 import app.gamenative.wow.isGameNativeWrapper
 import app.gamenative.wow.GraphicsWrapper
+import app.gamenative.wow.MainThreadCores
 import app.gamenative.wow.GraphicsOption
 import app.gamenative.wow.GraphicsPlan
 import app.gamenative.wow.DriverKind
@@ -154,6 +155,12 @@ internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
 
 /** A newer DXVK with the same patch and tools/dxvk/powervr-bgra8-memcap.patch, for PowerVR only. */
 internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"
+
+/**
+ * Dev builds: 2.4.1 from tools/dxvk/build.sh with every patch that is only there to be measured. Each has its own switch in Fine
+ * tuning and is off without it. The archive is in src/dev/assets, see tools/dxvk/dev-archives.sha256.
+ */
+internal const val DXVK_LAB = "2.4.1-wow-aarch64-lab1"
 
 internal data class GpuProfile(
     val driver: String,
@@ -582,16 +589,26 @@ internal fun graphicsEnvironment(
             if (debug.isNotEmpty()) append(" TU_DEBUG=${debug.joinToString(",")}")
             if (manufacturer.equals("samsung", true) && options[GraphicsOption.UBWC] != "off") append(" FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1")
         }
-        // Only DXVK's "compiling shaders" note. The app has its own FPS display.
-        if (options[GraphicsOption.SHADER_HUD] == "on") append(" DXVK_HUD=compiler")
+        if (GraphicsOption.ASYNC_READBACK in options) append(" DXVK_ASYNC_READBACK=1")
+        if (GraphicsOption.SHARE_COPIES in options) append(" DXVK_SHARE_COPIES=1")
+        if (GraphicsOption.ADAPTIVE_SCHED in options) append(" TU_SCHED_ADAPTIVE=1")
+        if (GraphicsOption.MAIN_THREAD in options) append(" ${MainThreadCores.ENV}=1")
+        // Only DXVK's "compiling shaders" note, and its memory use in Dev builds. The app has its own FPS display.
+        val hud = listOfNotNull("compiler".takeIf { GraphicsOption.SHADER_HUD in options }, "memory".takeIf { GraphicsOption.MEMORY_HUD in options })
+        if (hud.isNotEmpty()) append(" DXVK_HUD=${hud.joinToString(",")}")
     }
     return "$common$flags VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144"
 }
 
-/** DXVK's settings. Only the patched build gets the memory cap; Standard never had one, and other GPUs keep it that way. */
+/**
+ * DXVK's settings. Only the patched build gets the memory cap; Standard never had one, and other GPUs keep it that way.
+ * DXVKHelper turns the rest into DXVK options.
+ */
 internal fun dxwrapperConfig(plan: GraphicsPlan): String {
     val memory = if (plan.dxvk == DXVK_PATCHED) KeyValueSet(plan.config).get("maxDeviceMemory") else ""
-    return "version=${plan.dxvk}-1" + if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory"
+    return "version=${plan.dxvk}-1" + (if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory") +
+        (if (GraphicsOption.SHARE_UPLOADS in plan.overrides) ",shareUploads=1" else "") +
+        (if (GraphicsOption.SMALL_CHUNKS in plan.overrides) ",smallChunks=1" else "")
 }
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {
@@ -842,6 +859,7 @@ private fun installBundledComponents(context: Context, gpu: GpuProfile, onStatus
         installDriver(context, DEFAULT_DRIVER, "turnip-wow-26.3.zip", onStatus)
         installDriver(context, ADRENO_8XX_DRIVER, "turnip-gen8-kgsl.zip", onStatus)
         if (gpu.driver == ADRENO_8XX_DRIVER) installDriver(context, GraphicsDrivers.V32_FGFIX, "turnip-gen8-fgfix.zip", onStatus)
+        if (BuildConfig.DEV && gpu.driver == ADRENO_8XX_DRIVER) installDriver(context, GraphicsDrivers.V32_LAB, "turnip-gen8-lab1.zip", onStatus)
     }
 
     val sharedProtonDir = ImageFs.getSharedProtonDir(context)

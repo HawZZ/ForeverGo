@@ -1,6 +1,8 @@
 package app.gamenative.wow
 
+import app.gamenative.BuildConfig
 import app.gamenative.ui.screen.wow.DXVK_CACHED
+import app.gamenative.ui.screen.wow.DXVK_LAB
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
 import app.gamenative.ui.screen.wow.DXVK_STANDARD
 import app.gamenative.ui.screen.wow.GpuProfile
@@ -155,7 +157,8 @@ class GraphicsPolicyTest {
         saved: Map<GraphicsOption, String> = emptyMap(),
         wrapper: GraphicsWrapper = GraphicsWrapper.AUTO,
         manufacturer: String = "samsung",
-    ) = planGraphics(temp.root, gpu, driver, wrapper, saved, manufacturer)
+        dev: Boolean = false,
+    ) = planGraphics(temp.root, gpu, driver, wrapper, saved, manufacturer, dev = dev)
 
     private fun GraphicsPlan.env(name: String) = EnvVars(env).get(name)
 
@@ -434,7 +437,7 @@ class GraphicsPolicyTest {
         val profiles = listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_840, GpuProfile.ADRENO_85X, panVkMali)
         for (gpu in profiles) {
             val normal = plan(gpu, saved = everything - GraphicsOption.MEMORY)
-            val lowRam = planGraphics(temp.root, gpu, null, GraphicsWrapper.AUTO, everything - GraphicsOption.MEMORY, "samsung", 2048)
+            val lowRam = planGraphics(temp.root, gpu, null, GraphicsWrapper.AUTO, everything - GraphicsOption.MEMORY, "samsung", 2048, dev = false)
             assertEquals(gpu.label, normal.copy(config = "${normal.config},maxDeviceMemory=2048"), lowRam)
         }
     }
@@ -470,6 +473,73 @@ class GraphicsPolicyTest {
             assertTrue(gpu.label, "dxvk=${plan(gpu).dxvk} " in plan(gpu).summary)
         }
         assertTrue(GraphicsTuning.decode("dxvk=2.7.1").isEmpty())
+    }
+
+    @Test fun graphicsMemoryIsShownOnlyInDevBuilds() {
+        val saved = mapOf(GraphicsOption.MEMORY_HUD to "on")
+        assertEquals("", plan(GpuProfile.ADRENO_840, saved = saved).env("DXVK_HUD"))
+        assertEquals("memory", plan(GpuProfile.ADRENO_840, saved = saved, dev = true).env("DXVK_HUD"))
+        assertEquals("compiler,memory", plan(powerVr, saved = saved + (GraphicsOption.SHADER_HUD to "on"), dev = true).env("DXVK_HUD"))
+    }
+
+    private val lab = mapOf(GraphicsOption.DXVK to "lab")
+    private val labSwitches = listOf(GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.ASYNC_READBACK, GraphicsOption.SHARE_COPIES).associateWith { "on" }
+
+    /** What is only there to be measured never reaches a player, and a Dev build without a choice launches like a release. */
+    @Test fun labChoicesDoNothingUnlessADevBuildPicksThem() {
+        for (gpu in all) {
+            val automatic = plan(gpu)
+            for (p in listOf(plan(gpu, dev = true), plan(gpu, saved = lab + labSwitches), plan(gpu, saved = labSwitches, dev = true))) {
+                assertEquals(gpu.label, automatic.env, p.env)
+                assertEquals(gpu.label, automatic.config, p.config)
+                assertEquals(gpu.label, dxwrapperConfig(automatic), dxwrapperConfig(p))
+            }
+            val offered = automaticKind(gpu) != DriverKind.OTHER && !gpu.isPowerVr
+            val picked = plan(gpu, saved = lab, dev = true)
+            assertEquals(gpu.label, if (offered) DXVK_LAB else automatic.dxvk, picked.dxvk)
+            assertEquals(gpu.label, automatic.env, picked.env)
+        }
+    }
+
+    /** The environment gets one more variable per switch and nothing else. */
+    @Test fun everySpeedSwitchOfTheLabDxvkIsOneVariable() {
+        val before = plan(GpuProfile.ADRENO_840, dev = true).env.split(" ")
+        mapOf(GraphicsOption.ASYNC_READBACK to "DXVK_ASYNC_READBACK=1", GraphicsOption.SHARE_COPIES to "DXVK_SHARE_COPIES=1").forEach { (option, variable) ->
+            val p = plan(GpuProfile.ADRENO_840, saved = lab + (option to "on"), dev = true)
+            assertEquals(listOf(variable), p.env.split(" ") - before.toSet())
+            assertEquals(before, p.env.split(" ") - variable)
+            assertTrue(p.summary, "${option.key}:on" in p.summary)
+        }
+    }
+
+    @Test fun onlyTheLabTurnipHasTheOtherScheduler() {
+        val on = mapOf(GraphicsOption.ADAPTIVE_SCHED to "on")
+        for (gpu in all) for (dev in listOf(false, true)) assertEquals(gpu.label, plan(gpu).env, plan(gpu, saved = on, dev = dev).env)
+        // A release treats a pick from a Dev build as Automatic.
+        for (gpu in all) if (!BuildConfig.DEV) assertEquals(gpu.label, plan(gpu), plan(gpu, GraphicsDrivers.V32_LAB))
+        if (!BuildConfig.DEV) return
+
+        for (gpu in listOf(GpuProfile.ADRENO_8XX, GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) {
+            val picked = plan(gpu, GraphicsDrivers.V32_LAB, dev = true)
+            assertEquals(gpu.label, GraphicsDrivers.V32_LAB, picked.driver)
+            assertEquals(gpu.label, plan(gpu).copy(driver = "", summary = "", choices = emptyMap(), config = ""), picked.copy(driver = "", summary = "", choices = emptyMap(), config = ""))
+            assertEquals(gpu.label, listOf("TU_SCHED_ADAPTIVE=1"), plan(gpu, GraphicsDrivers.V32_LAB, on, dev = true).env.split(" ") - picked.env.split(" ").toSet())
+        }
+    }
+
+    @Test fun mainThreadSwitchIsOneVariableAndOnlyInDevBuilds() {
+        val on = mapOf(GraphicsOption.MAIN_THREAD to "on")
+        for (gpu in all) {
+            assertEquals(gpu.label, plan(gpu).env, plan(gpu, saved = on).env)
+            assertEquals(gpu.label, listOf("${MainThreadCores.ENV}=1"), plan(gpu, saved = on, dev = true).env.split(" ") - plan(gpu).env.split(" ").toSet())
+        }
+    }
+
+    @Test fun memoryPatchesAreSwitchesOfTheLabDxvk() {
+        fun config(saved: Map<GraphicsOption, String>) = dxwrapperConfig(plan(GpuProfile.ADRENO_840, saved = lab + saved, dev = true))
+        assertEquals("version=$DXVK_LAB-1", config(emptyMap()))
+        assertEquals("version=$DXVK_LAB-1,shareUploads=1,smallChunks=1", config(labSwitches))
+        assertEquals("version=$DXVK_LAB-1,smallChunks=1", config(labSwitches - GraphicsOption.SHARE_UPLOADS))
     }
 
     @Test fun otherGpusNeverGetThePatchedDxvkOrTheTilerFlag() {

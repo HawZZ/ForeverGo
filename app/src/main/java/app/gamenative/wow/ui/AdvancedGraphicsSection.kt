@@ -115,8 +115,10 @@ private val GraphicsOption.icon: ImageVector
         GraphicsOption.UBWC -> FwIcons.Phone
         GraphicsOption.BCN -> FwIcons.Picture
         GraphicsOption.TEXTURE_CACHE, GraphicsOption.SHADER_CACHE -> FwIcons.Storage
-        GraphicsOption.MEMORY -> FwIcons.Chip
-        GraphicsOption.SHADER_HUD -> FwIcons.Stats
+        GraphicsOption.MEMORY, GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.SHARE_COPIES -> FwIcons.Chip
+        GraphicsOption.SHADER_HUD, GraphicsOption.MEMORY_HUD, GraphicsOption.ASYNC_READBACK -> FwIcons.Stats
+        GraphicsOption.ADAPTIVE_SCHED -> FwIcons.Detailed
+        GraphicsOption.MAIN_THREAD -> FwIcons.Chip
         GraphicsOption.DXVK -> FwIcons.Addons
     }
 
@@ -131,6 +133,13 @@ private val GraphicsOption.title: Int
         GraphicsOption.SHADER_CACHE -> R.string.fw_tuning_shader_cache
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice
+        GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads
+        GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks
+        GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud
+        GraphicsOption.MAIN_THREAD -> R.string.fw_tuning_main_thread
+        GraphicsOption.ADAPTIVE_SCHED -> R.string.fw_tuning_adaptive_sched
+        GraphicsOption.SHARE_COPIES -> R.string.fw_tuning_share_copies
+        GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback
     }
 
 private val GraphicsOption.detail: Int
@@ -144,17 +153,25 @@ private val GraphicsOption.detail: Int
         GraphicsOption.SHADER_CACHE -> R.string.fw_tuning_shader_cache_detail
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud_detail
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice_detail
+        GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads_detail
+        GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks_detail
+        GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud_detail
+        GraphicsOption.MAIN_THREAD -> R.string.fw_tuning_main_thread_detail
+        GraphicsOption.ADAPTIVE_SCHED -> R.string.fw_tuning_adaptive_sched_detail
+        GraphicsOption.SHARE_COPIES -> R.string.fw_tuning_share_copies_detail
+        GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback_detail
     }
 
 @StringRes
 private fun valueLabel(option: GraphicsOption, value: String?): Int = when (value) {
-    null -> if (option == GraphicsOption.SHADER_HUD) R.string.fw_off else R.string.fw_wrapper_automatic
+    null -> if ("on" in option.overrides) R.string.fw_off else R.string.fw_wrapper_automatic
     "on" -> R.string.fw_on
     "sysmem" -> R.string.fw_tuning_sysmem
     "gmem" -> R.string.fw_tuning_gmem
     "full" -> R.string.fw_tuning_always
     "standard" -> R.string.fw_wrapper_standard
     "patched" -> R.string.fw_tuning_dxvk_patched
+    "lab" -> R.string.fw_tuning_dxvk_lab
     "1024" -> R.string.fw_tuning_memory_1024
     "1536" -> R.string.fw_tuning_memory_1536
     "2048" -> R.string.fw_tuning_memory_2048

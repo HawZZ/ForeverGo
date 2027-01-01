@@ -35,4 +35,22 @@
     <string name="fw_tuning_dxvk_choice_detail">The patched version fixes a black screen on Pixel 10 and 11, and Automatic already uses it. DXVK turns the game\'s graphics into something your phone understands.</string>
     <string name="fw_tuning_dxvk_patched">Patched for Pixel</string>
     <string name="fw_tuning_dxvk_failed">Couldn\'t unpack the patched DXVK. Free up some storage, then press Play again.</string>
+
+    <!-- Only Dev builds show these. -->
+    <string name="fw_tuning_dxvk_lab" translatable="false">2.4.1 lab</string>
+    <string name="fw_tuning_share_uploads" translatable="false">Share upload memory</string>
+    <string name="fw_tuning_share_uploads_detail" translatable="false">d3d11.evictIdleDynamicBuffers. Uses less memory in crowds. Look for missing or flickering objects.</string>
+    <string name="fw_tuning_small_chunks" translatable="false">Smaller memory reserve</string>
+    <string name="fw_tuning_small_chunks_detail" translatable="false">dxvk.smallMemoryChunks. DXVK keeps less unused memory.</string>
+    <string name="fw_tuning_memory_hud" translatable="false">Show graphics memory</string>
+    <string name="fw_tuning_memory_hud_detail" translatable="false">DXVK shows how much memory it holds and how much of that is in use.</string>
+    <string name="fw_tuning_async_readback" translatable="false">Don\'t wait for the GPU</string>
+    <string name="fw_tuning_async_readback_detail" translatable="false">DXVK_ASYNC_READBACK. The game gets a small result that is up to three frames old instead of waiting. Look for wrong targets and light that lags.</string>
+    <string name="fw_tuning_share_copies" translatable="false">Share copied buffers</string>
+    <string name="fw_tuning_share_copies_detail" translatable="false">DXVK_SHARE_COPIES. A full copy of a buffer uses the memory of the first one. Look for missing or flickering objects.</string>
+    <string name="fw_tuning_adaptive_sched" translatable="false">Schedule shaders again</string>
+    <string name="fw_tuning_adaptive_sched_detail" translatable="false">TU_SCHED_ADAPTIVE. Turnip looks for an order that needs fewer registers, so more of the GPU works at once. Shaders are compiled again the first time.</string>
+    <string name="fw_driver_v32_lab" translatable="false">Turnip V32 lab</string>
+    <string name="fw_tuning_main_thread" translatable="false">Main thread on the fastest cores</string>
+    <string name="fw_tuning_main_thread_detail" translatable="false">The game\'s main thread stays on the fastest cores. Needs a phone with two or more of them.</string>
 </resources>

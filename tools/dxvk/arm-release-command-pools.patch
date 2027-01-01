@@ -1,0 +1,27 @@
+DXVK: release the memory of command pools on Arm GPUs.
+
+DXVK resets its command pools without VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT. Arm's driver then keeps blocks of host
+memory for good, so the game grew by about 13 MB per minute on a Pixel 8a until it froze. Found by
+https://github.com/ashmerra/wehavephones (commit 4653d15, MIT License), where a Vulkan layer adds the flag. Every GPU with
+another vendor ID keeps the reset without flags.
+
+diff --git a/src/dxvk/dxvk_cmdlist.cpp b/src/dxvk/dxvk_cmdlist.cpp
+index 3bd3aa9..77833d2 100644
+--- a/src/dxvk/dxvk_cmdlist.cpp
++++ b/src/dxvk/dxvk_cmdlist.cpp
+@@ -159,7 +159,14 @@ namespace dxvk {
+     auto vk = m_device->vkd();
+ 
+     if (m_next) {
+-      if (vk->vkResetCommandPool(vk->device(), m_commandPool, 0))
++      // Arm's driver otherwise keeps memory of the old command
++      // buffers for good, so that every pool grows over time
++      constexpr uint32_t ArmVendorId = 0x13b5;
++
++      VkCommandPoolResetFlags flags = m_device->properties().core.properties.vendorID == ArmVendorId
++        ? VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT : 0;
++
++      if (vk->vkResetCommandPool(vk->device(), m_commandPool, flags))
+         throw DxvkError("DxvkCommandPool: Failed to reset command pool");
+ 
+       m_next = 0;

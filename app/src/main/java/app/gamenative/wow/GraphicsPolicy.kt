@@ -2,6 +2,7 @@ package app.gamenative.wow
 
 import app.gamenative.BuildConfig
 import app.gamenative.ui.screen.wow.DXVK_CACHED
+import app.gamenative.ui.screen.wow.DXVK_LAB
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
 import app.gamenative.ui.screen.wow.DXVK_STANDARD
 import app.gamenative.ui.screen.wow.GpuProfile
@@ -43,11 +44,20 @@ internal fun resolveWrapper(gpu: GpuProfile, choice: GraphicsWrapper): String = 
 /**
  * PowerVR (Pixel 10 and 11) can't show the world on the standard DXVK. [choice] is a saved [GraphicsOption.DXVK] value; null is
  * Automatic. Turnip and PanVK keep compiled shaders themselves, so only the other drivers get the DXVK that does it for them.
+ * Only Dev builds offer the lab build, see [dxvkChoices].
  */
 internal fun resolveDxvk(gpu: GpuProfile, choice: String?, kind: DriverKind): String {
     if (choice == "patched" || (choice != "standard" && gpu.isPowerVr)) return DXVK_PATCHED
+    if (choice == "lab") return DXVK_LAB
 
     return if (kind == DriverKind.OTHER) DXVK_CACHED else DXVK_STANDARD
+}
+
+/** The [GraphicsOption.DXVK] values for this GPU and driver. The patched build has only run on PowerVR, and the lab build keeps no pipelines. */
+private fun dxvkChoices(gpu: GpuProfile, kind: DriverKind, dev: Boolean): List<String> = when {
+    gpu.isPowerVr -> listOf("standard", "patched")
+    dev && kind != DriverKind.OTHER -> listOf("lab")
+    else -> emptyList()
 }
 
 /** PanVK only for the Mali models [PanVk.profile] marked supported on Android 12+. */
@@ -107,12 +117,22 @@ internal enum class GraphicsOption(val key: String, vararg values: String) {
     MEMORY("memory", "1024", "1536", "2048", "3072", "4096"),
     SHADER_CACHE("shader_cache", "off"),
     SHADER_HUD("shader_hud", "on"),
-    DXVK("dxvk", "standard", "patched");
+    DXVK("dxvk", "standard", "patched", "lab"),
+    SHARE_UPLOADS("share_uploads", "on"),
+    SMALL_CHUNKS("small_chunks", "on"),
+    MEMORY_HUD("memory_hud", "on"),
+    ASYNC_READBACK("async_readback", "on"),
+    SHARE_COPIES("share_copies", "on"),
+    ADAPTIVE_SCHED("adaptive_sched", "on"),
+    MAIN_THREAD("main_thread", "on");
 
     val overrides: List<String> = values.toList()
 }
 
-/** The overrides of [option] that work on this device with this driver and wrapper. Anything else stays Automatic. */
+/**
+ * The overrides of [option] that work on this device with this driver and wrapper. Anything else stays Automatic.
+ * [dev] builds also offer what is only there to be measured. [dxvk] is the DXVK that the launch will use.
+ */
 internal fun supportedOverrides(
     driversDir: File,
     option: GraphicsOption,
@@ -121,6 +141,8 @@ internal fun supportedOverrides(
     kind: DriverKind,
     wrapper: String,
     manufacturer: String,
+    dev: Boolean,
+    dxvk: String,
 ): List<String> {
     val turnip = kind == DriverKind.TURNIP
     return option.overrides.filter { value ->
@@ -135,8 +157,13 @@ internal fun supportedOverrides(
             GraphicsOption.MEMORY -> gpu.maxDeviceMemory == 0 || value.toInt() < gpu.maxDeviceMemory
             // Mesa's own cache, or DXVK's for the other drivers.
             GraphicsOption.SHADER_CACHE, GraphicsOption.SHADER_HUD -> true
-            // The patched build has only run on PowerVR.
-            GraphicsOption.DXVK -> gpu.isPowerVr
+            GraphicsOption.DXVK -> value in dxvkChoices(gpu, kind, dev)
+            GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> dev && dxvk == DXVK_LAB
+            GraphicsOption.MEMORY_HUD -> dev
+            GraphicsOption.MAIN_THREAD -> dev
+            GraphicsOption.ADAPTIVE_SCHED -> dev && driver == GraphicsDrivers.V32_LAB
+            GraphicsOption.SHARE_COPIES -> dev && dxvk == DXVK_LAB
+            GraphicsOption.ASYNC_READBACK -> dev && dxvk == DXVK_LAB
         }
     }
 }
@@ -168,17 +195,18 @@ internal fun planGraphics(
     saved: Map<GraphicsOption, String>,
     manufacturer: String,
     ramCapMb: Int = 0,
+    dev: Boolean = BuildConfig.DEV,
 ): GraphicsPlan {
     val selected = GraphicsDrivers.applyTo(driversDir, gpu, driver)
     val metadata = runCatching { JSONObject(File(driversDir, "${selected.driver}/meta.json").readText()) }.getOrNull()
     val kind = driverKind(selected, metadata)
     val wrapperId = resolveWrapper(selected, wrapper)
+    val dxvk = resolveDxvk(selected, saved[GraphicsOption.DXVK]?.takeIf { it in dxvkChoices(gpu, kind, dev) }, kind)
     val choices = GraphicsOption.entries.associateWith {
-        supportedOverrides(driversDir, it, gpu, selected.driver, kind, wrapperId, manufacturer)
+        supportedOverrides(driversDir, it, gpu, selected.driver, kind, wrapperId, manufacturer, dev, dxvk)
     }
     val (used, unused) = saved.entries.partition { (option, value) -> value in choices.getValue(option) }
     val overrides = used.associate { it.key to it.value }
-    val dxvk = resolveDxvk(selected, overrides[GraphicsOption.DXVK], kind)
     fun label(entries: List<Map.Entry<GraphicsOption, String>>) =
         entries.sortedBy { it.key }.joinToString(",") { "${it.key.key}:${it.value}" }.ifEmpty { "none" }
     return GraphicsPlan(

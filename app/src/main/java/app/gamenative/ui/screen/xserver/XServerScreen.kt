@@ -29,6 +29,7 @@ import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.GameCloser
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsRecovery
+import app.gamenative.wow.MainThreadCores
 import app.gamenative.wow.WrapperArchive
 import app.gamenative.wow.isGameNativeWrapper
 import androidx.compose.foundation.background
@@ -2057,6 +2058,12 @@ fun XServerScreen(
 
                             taskAffinityMask = ProcessHelper.getAffinityMask(container.getCPUList(true)).toShort().toInt()
                             taskAffinityMaskWoW64 = ProcessHelper.getAffinityMask(container.getCPUListWoW64(true)).toShort().toInt()
+                            if (BuildConfig.DEV && EnvVars(container.envVars).has(MainThreadCores.ENV)) {
+                                // The whole game gets every core otherwise, which would undo it. 0 sends nothing.
+                                taskAffinityMask = 0
+                                taskAffinityMaskWoW64 = 0
+                                MainThreadCores.watch(extractExecutableBasename(container.executablePath)) { GameLaunch.isCurrent(launch) }
+                            }
                             win32AppWorkarounds?.setTaskAffinityMasks(taskAffinityMask, taskAffinityMaskWoW64)
                             val appliedVariantSeen = container.getExtra("appliedContainerVariant")
                             val appliedWineVersionSeen = container.getExtra("appliedWineVersion")
