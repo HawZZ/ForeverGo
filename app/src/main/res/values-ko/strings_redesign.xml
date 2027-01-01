@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">그래픽을 초기화할까요?</string>
     <string name="fw_set_reset_graphics_done">완료. 이제 자동입니다</string>
     <string name="fw_set_reset">초기화</string>
-    <string name="fw_set_record">문제 기록</string>
+    <string name="fw_set_record">문제 디버깅</string>
     <string name="fw_set_record_hint">문제가 생길 때까지 플레이</string>
     <string name="fw_set_record_on">디버깅 켜짐. 탭하면 중지</string>
     <string name="fw_set_share">보고서 공유</string>

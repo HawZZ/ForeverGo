@@ -267,7 +267,7 @@
     <string name="fw_debug_report_contents">В отчёте журналы и данные о телефоне и игре. Данные для входа, чат и имена удаляются.</string>
     <string name="fw_debug_pictures">Снимки остаются на телефоне. В отчёт они не входят.</string>
     <string name="fw_debug_picture">Проблема %1$d</string>
-    <string name="fw_debug_delete_title">Удалить запись?</string>
+    <string name="fw_debug_delete_title">Удалить журнал отладки?</string>
     <string name="fw_debug_delete_text">Если отчёт ещё нужен, сначала отправьте его.</string>
     <string name="fw_debug_keep">Оставить</string>
     <string name="fw_qm_mark_problem">Отметить проблему</string>

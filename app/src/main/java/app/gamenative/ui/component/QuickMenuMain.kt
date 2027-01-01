@@ -179,7 +179,7 @@ private fun MarkProblemRow(onDismiss: () -> Unit) {
     FwSettingRow(
         title = stringResource(R.string.fw_qm_mark_problem),
         modifier = Modifier.padding(horizontal = PanelSide),
-        icon = FwIcons.Record,
+        icon = FwIcons.Debug,
         card = true,
         onClick = {
             val number = DebugMark.mark(context)

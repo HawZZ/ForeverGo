@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">重置画面？</string>
     <string name="fw_set_reset_graphics_done">完成。现在为自动</string>
     <string name="fw_set_reset">重置</string>
-    <string name="fw_set_record">记录问题</string>
+    <string name="fw_set_record">调试问题</string>
     <string name="fw_set_record_hint">一直玩到问题出现</string>
     <string name="fw_set_record_on">调试已开启，点按停止</string>
     <string name="fw_set_share">分享报告</string>

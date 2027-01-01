@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">Nulstil grafik?</string>
     <string name="fw_set_reset_graphics_done">Færdig. Nu på automatisk</string>
     <string name="fw_set_reset">Nulstil</string>
-    <string name="fw_set_record">Optag et problem</string>
+    <string name="fw_set_record">Fejlfind et problem</string>
     <string name="fw_set_record_hint">Spil, til det sker</string>
     <string name="fw_set_record_on">Fejlfinding er slået til. Tryk for at stoppe</string>
     <string name="fw_set_share">Del rapporten</string>
