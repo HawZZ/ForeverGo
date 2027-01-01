@@ -173,7 +173,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	moving = true ns.Fire("PLAYER_ENTERING_WORLD") pick(near(0, 30)) assert(not on(), "a load during a run may be an auto-run")
 	ns.Fire("PLAYER_STOPPED_MOVING") assert(on())
 
-	-- 9. Buttons of ours and of the game: a tap, a hold and a swipe on one are no drag. Right is never theirs: the app turns the camera with it.
+	-- 9. Buttons of ours and of the game: a tap, a hold and a swipe on one are no drag.
 	start(fps, guess)
 	pick(near(0, 60)) sim.stick(0, 1) sim.run(1) writes = 0
 	under = { GetName = function() return "ForeverGoTouchWheel1" end }
