@@ -109,17 +109,17 @@ class BeaconLineTest {
         assertEquals(32 / 63f, state(1 shl 10).dockRight, 0.001f)
     }
 
-    @Test fun hubDirtyPressErrorAndReloadBits() {
+    @Test fun hubDirtyPressDoubleAndReloadBits() {
         val hub = state(1 shl 20)
         assertTrue(hub.hub && hub.window)
         assertFalse(hub.dirty)
         val dirty = state(1 shl 21)
         assertTrue(dirty.dirty)
         assertFalse(dirty.hub || dirty.window)
-        assertTrue(state(1 shl 22).press && state(1 shl 23).error)
+        assertTrue(state(1 shl 22).press && state(1 shl 23).double)
         val reload = state(1 shl 24)
         assertTrue(reload.reload)
-        assertFalse(reload.dirty || reload.error || reload.session)
+        assertFalse(reload.dirty || reload.double || reload.session)
         assertFalse(state(1 shl 23).reload)
         assertTrue(state(1 shl 26).healArch && !state(1 shl 26).petPortrait && state(1 shl 27).petPortrait && !state(1 shl 24).healArch)
         assertEquals(1 or (1 shl 26) or (1 shl 27), BeaconLine.decode(LinePicture.message(1 or (1 shl 26) or (1 shl 27)))?.bits)
