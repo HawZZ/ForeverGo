@@ -23,4 +23,24 @@ class MainThreadCoresTest {
         assertFalse(runs("Z:\\wow-session-bridge.exe\u0000D:\\_forever_\\Wow-arm64.exe\u0000"))
         assertFalse(runs(""))
     }
+
+    /** The command lines of a Proton 11 arm64ec container on a phone, where Wine's own name comes first. */
+    @Test fun findsTheGameBehindWinesOwnName() {
+        val game = "G:\\_forever_\\Wow-arm64.exe\u0000-launcherlogin\u0000-uid\u0000wowf\u0000-d3d11\u0000"
+        fun runs(cmdline: String) = MainThreadCores.runs("wow-arm64", cmdline)
+        assertTrue(runs("wine\u0000$game"))
+        assertFalse("starts the game and ends", runs("wine\u0000wine\u0000$game"))
+        assertFalse(runs("wine\u0000C:\\windows\\system32\\explorer.exe\u0000/desktop=shell,1280x720\u0000C:\\wow-session\\wow-session-bridge.exe\u0000$game"))
+        assertFalse(runs("wine\u0000C:\\wow-session\\wow-session-bridge.exe\u0000$game"))
+        assertFalse(runs("wine\u0000start.exe\u0000/exec\u0000explorer\u0000$game"))
+        assertFalse(runs("wine\u0000./Utils/WowVoiceProxy.exe\u0000"))
+        assertFalse(runs("wine"))
+    }
+
+    @Test fun theLogNamesProgramsAndNotTheirArguments() {
+        assertEquals("Wow-arm64", MainThreadCores.program("wine\u0000G:\\_forever_\\Wow-arm64.exe\u0000-launcherlogin\u0000-token\u0000secret\u0000"))
+        assertEquals("Wow-arm64", MainThreadCores.program("G:\\_forever_\\Wow-arm64.exe -launcherlogin -token secret"))
+        assertEquals("WowVoiceProxy", MainThreadCores.program("wine\u0000./Utils/WowVoiceProxy.exe\u0000"))
+        assertEquals("wineserver", MainThreadCores.program("/data/imagefs/opt/proton/bin/wineserver -token secret"))
+    }
 }
