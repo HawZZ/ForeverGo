@@ -622,12 +622,13 @@ which doesn't have this change.
 
 ## DXVK 2.4.1 (persistent VkPipelineCache)
 
-dxvk-2.4.1-wow-aarch64-vkcache1.wcp is DXVK v2.4.1 (https://github.com/doitsujin/dxvk, zlib/libpng license) built for
+dxvk-2.4.1-wow-aarch64-vkcache3.wcp is DXVK v2.4.1 (https://github.com/doitsujin/dxvk, zlib/libpng license) built for
 Windows ARM64 by tools/dxvk/build.sh with tools/dxvk/vk-pipeline-cache.patch, contributed to ForeverGo by Valkhes in
 https://github.com/racha/ForeverGo/pull/8. The DXVK 2.6.2 above has the same patch. When DXVK_VK_PIPELINE_CACHE=1 is
 set (used on proprietary/System Vulkan drivers that do not use Mesa's disk shader cache under Wine), it persists the
 Vulkan binary VkPipelineCache alongside the DXVK state cache. Turnip and PanVK keep using
-dxvk-2.4.1-wow-aarch64-test.wcp, which doesn't have this change.
+dxvk-2.4.1-wow-aarch64-test.wcp, which doesn't have this change. tools/dxvk/arm-release-command-pools.patch, which stops a leak with
+Arm's Mali driver, is from a finding of https://github.com/ashmerra/wehavephones (commit 4653d15, WeHavePhones, MIT License, below).
 
 ## DXVK 2.4.1 (shared buffer copies)
 
@@ -749,6 +750,8 @@ From DroidDeck, read at the mirror https://github.com/The412Banner/DroidDeck:
 
 - The412Banner: commit 41a46c1a (which motion the LSFG delta passes read, `app/src/main/cpp/lsfg/`, its test, and
   `tools/patches/lsfg-vk-delta-motion.patch`). Its message credits Camille LaVey for reporting the fault.
+- Kurt Himebauch (xXJSONDeruloXx): commits 531d1015 and 55e19ada, https://gitlab.com/droiddeck/DroidDeck (even spacing of generated pictures,
+  `app/src/main/cpp/framegen/framegen_spacing.h`, and the patterns in `framegen_rhythm_test.cpp`)
 - MaxsTechReview: pull request 4994, commit 0617416f (`RegistryRepair.kt`)
 
 From gi4c0's wow-forever-android, https://github.com/gi4c0/wow-forever-android: commit 6ac53e0 (Caps Lock and Num Lock, `Keyboard.java`,

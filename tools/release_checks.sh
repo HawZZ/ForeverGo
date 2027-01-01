@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # What release.yml checks around a build. The tag's name alone decides what kind of run it is, so nobody can start the wrong one:
-#   v0.0.1-beta.7+700                 a release: both editions, marked latest
-#   v0.0.1-beta.6.0.1-cn-test+135     a China test: China's file alone, a pre-release, never latest (see tools/build_editions.sh)
+#   v0.0.1-beta.7+700          a release: both editions, marked latest
+#   v0.0.1-beta.6-cn.1+135     a China test: China's file alone, a pre-release, never latest (see tools/build_editions.sh)
+# Anything else with "-cn" in it is refused, so such a tag never publishes World's file.
 #
 #   tools/release_checks.sh before TAG          before the build
 #   tools/release_checks.sh publish TAG DIST    checks the draft against the files in DIST and publishes it
@@ -13,7 +14,7 @@ STEP=${1:?before or publish}
 TAG=${2:?tag}
 API=repos/${GITHUB_REPOSITORY:?}
 GRADLE=app/build.gradle.kts
-case $TAG in *-cn-test+*) TEST=true ;; *) TEST=false ;; esac
+case $TAG in *-[cC][nN]*) TEST=true ;; *) TEST=false ;; esac
 
 fail() { echo "::error::$*"; exit 1; }
 # The first of each is the release's; the dev build has its own below it.
@@ -21,7 +22,7 @@ version_code() { sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' | sed -n 1p; 
 version_name() { sed -n 's/.*versionName = "\(.*\)".*/\1/p' | sed -n 1p; }
 releases() { gh api --paginate "$API/releases?per_page=100" --jq "$1"; }
 # The highest version code a China test was published with; 0 without one.
-last_test_code() { releases '.[] | select(.draft | not) | .tag_name | select(contains("-cn-test+")) | split("+")[1]' | sort -n | tail -1 | grep . || echo 0; }
+last_test_code() { releases '.[] | select(.draft | not) | .tag_name | select(contains("-cn.")) | split("+")[1]' | sort -n | tail -1 | grep . || echo 0; }
 
 before() {
   # This endpoint finds published releases only, so a draft left by a failed run passes.
@@ -40,11 +41,10 @@ before() {
     return
   fi
 
-  # Newer than the last release and older than whatever comes next, also a subversion of it: beta.6 < beta.6.0.1 < beta.6.1 < beta.7.
   local last last_code
   last=$(gh api "$API/releases/latest" --jq .tag_name)
   name=${last%%+*}
-  [[ "$TAG" =~ ^"$name"\.0\.[1-9][0-9]*-cn-test\+([1-9][0-9]*)$ ]] || fail "The last release is $last, so a China test is called $name.0.1-cn-test+CODE, not $TAG"
+  [[ "$TAG" =~ ^"$name"-cn\.[1-9][0-9]*\+([1-9][0-9]*)$ ]] || fail "The last release is $last, so a China test is called $name-cn.1+CODE, not $TAG"
   code=${BASH_REMATCH[1]}
   last_code=$(gh api "$API/contents/$GRADLE?ref=${last//+/%2B}" -H "Accept: application/vnd.github.raw+json" | version_code)
   [ -n "$last_code" ] || fail "Can't read the version code of $last"
@@ -66,6 +66,10 @@ $china.sha256" ]; then fail "A China test has China's file alone, but $dist hold
     [ "$(gh api "$API/releases/latest" --jq .tag_name)" != "$TAG" ] || fail "$TAG is marked latest. Older apps would install it: mark the last release as latest again, now."
     return
   fi
+
+  # China's updater knows a release only by this name, with the version code its testers' apps compare.
+  china=Mainland-China-ForeverGo-v$(version_name < $GRADLE)-cn+$(version_code < $GRADLE).apk
+  grep -qxF "$china" <<< "$files" || fail "$china is missing"
 
   # Apps from before the two editions install the first .apk listed here, so it has to be World's. Nothing can be changed after this.
   first=$(grep -m1 '\.apk$' <<< "$files")

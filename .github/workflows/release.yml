@@ -2,7 +2,7 @@ name: Release
 
 # Builds the signed APKs of both editions (World and China, see tools/build_editions.sh) and the addon zip for a version tag
 # (v0.0.1-beta.1) and publishes them as a GitHub release, which is also where the app's built-in updater looks.
-# A tag like v0.0.1-beta.6.0.1-cn-test+135 is a China test instead: China's APK alone, as a pre-release that is never marked latest. The
+# A tag like v0.0.1-beta.6-cn.1+135 is a China test instead: China's APK alone, as a pre-release that is never marked latest. The
 # checks for both kinds are in tools/release_checks.sh.
 # Betas publish as normal (latest) releases: releases/latest, which the updater and the site's Download button use, skips
 # pre-releases.
@@ -36,7 +36,7 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # By the same rule as in tools/release_checks.sh.
-      CHINA_TEST: ${{ contains(github.event.inputs.tag || github.ref_name, '-cn-test+') }}
+      CHINA_TEST: ${{ contains(github.event.inputs.tag || github.ref_name, '-cn') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -127,8 +127,8 @@ jobs:
         run: |
           [ -n "$CURSEFORGE_PROXY" ] || { echo "::error::Repository variable CURSEFORGE_PROXY is not set"; exit 1; }
           test=()
-          # The version and its code are in the tag: 0.0.1-beta.6.0.1+135.
-          if [ "$CHINA_TEST" = true ]; then version=${TAG#v}; test=("-PchinaTest=${version/-cn-test/}"); fi
+          # The version and its code are in the tag: 0.0.1-beta.6-cn.1+135.
+          if [ "$CHINA_TEST" = true ]; then test=("-PchinaTest=${TAG#v}"); fi
           tools/build_editions.sh "$TAG" dist -PCURSEFORGE_PROXY="$CURSEFORGE_PROXY" "${test[@]}"
 
       - name: Prepare the other downloads
@@ -165,8 +165,8 @@ jobs:
           files: |
             dist/ForeverGo-${{ env.TAG }}.apk
             dist/ForeverGo-${{ env.TAG }}.apk.sha256
-            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk
-            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk.sha256
+            dist/Mainland-China-ForeverGo-*-cn+*.apk
+            dist/Mainland-China-ForeverGo-*-cn+*.apk.sha256
             dist/ForeverGo-addon-${{ env.TAG }}.zip
             dist/WoW-Foreverywhere.apk
 

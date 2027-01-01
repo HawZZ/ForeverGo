@@ -46,9 +46,9 @@ val china = edition == "china"
 // China has no dev app: its test build is the normal app, without any of that.
 val testBuild = providers.gradleProperty("dev").isPresent
 val dev = testBuild && !china
-// -PchinaTest=0.0.1-beta.6.0.1+135: a China test for testers, with its version and version code. Only the release workflow builds it.
+// -PchinaTest=0.0.1-beta.6-cn.1+135: a China test for testers, with its version and version code. Only the release workflow builds it.
 val chinaTest = providers.gradleProperty("chinaTest").orNull?.split('+')
-require(chinaTest == null || china && !testBuild && chinaTest.size == 2) { "-PchinaTest=VERSION+CODE goes with -Pedition=china and without -Pdev" }
+require(chinaTest == null || china && !testBuild && chinaTest.size == 2 && "-cn." in chinaTest[0]) { "-PchinaTest=VERSION-cn.N+CODE goes with -Pedition=china and without -Pdev" }
 
 android {
     namespace = "app.gamenative"
@@ -82,6 +82,8 @@ android {
 
         versionCode = 134
         versionName = "0.0.1-beta.6"
+        // China has the same version and code as World, and its name says "cn". AppUpdater and tools/release_checks.sh go by that.
+        if (china) versionName += "-cn"
         if (chinaTest != null) {
             versionName = chinaTest[0]
             versionCode = chinaTest[1].toInt()
@@ -100,7 +102,7 @@ android {
         if (dev) applicationIdSuffix = ".dev"
         if (testBuild) {
             versionCode = 299
-            versionName = "0.0.1-beta.6"
+            versionName = if (china) "0.0.1-beta.6-cn" else "0.0.1-beta.6"
             versionNameSuffix = "-test.26-dev"
         }
         val iconValue = if (china) "@mipmap/ic_launcher_cn" else if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"

@@ -9,7 +9,7 @@ PROTON_URL="${PROTON_URL:-https://github.com/GameNative/proton-wine/releases/dow
 FILES=(
     proton-11.0-3-arm64ec.wcp
     dxvk-2.4.1-wow-aarch64-test.wcp
-    dxvk-2.4.1-wow-aarch64-vkcache1.wcp
+    dxvk-2.4.1-wow-aarch64-vkcache3.wcp
     dxvk-2.4.1-wow-aarch64-lab3.wcp
     dxvk-2.6.2-wow-aarch64-powervr2.wcp
     turnip-wow-26.3.zip

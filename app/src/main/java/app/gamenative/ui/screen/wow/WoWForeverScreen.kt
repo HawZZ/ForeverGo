@@ -154,8 +154,8 @@ private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
 /** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
 internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
 
-/** The same version with tools/dxvk/vk-pipeline-cache.patch, for every driver that isn't Mesa's. */
-internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
+/** The same version with tools/dxvk/vk-pipeline-cache.patch and, for Arm's driver, arm-release-command-pools.patch. For every driver that isn't Mesa's. */
+internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache3"
 
 /** A newer DXVK with the same patch and tools/dxvk/powervr-bgra8-memcap.patch, for PowerVR only. */
 internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"

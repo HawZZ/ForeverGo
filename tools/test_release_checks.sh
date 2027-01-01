@@ -46,7 +46,7 @@ chmod +x "$T/bin/gh"
 export STUB=$T PATH="$T/bin:$PATH" GITHUB_REPOSITORY=o/r
 
 LAST=v0.0.1-beta.6+600
-TEST=v0.0.1-beta.6.0.1-cn-test+135
+TEST=v0.0.1-beta.6-cn.1+135
 NEXT=v0.0.1-beta.7+700
 bad=0
 gradle() { printf '        versionCode = %s\n        versionName = "%s"\n            versionCode = 298\n            versionName = "0.0.1-beta.6"\n' "$1" "$2"; }
@@ -73,21 +73,23 @@ patched() { [ "$(cat "$T/patch" 2> /dev/null)" = "$2" ] || { echo "FAILED: $1: $
 
 state
 ok "a first China test" before $TEST
-ok "a later one before any other" before v0.0.1-beta.6.0.12-cn-test+150
-no "the last release's code" "has to be higher" before v0.0.1-beta.6.0.1-cn-test+134
-no "read as the next release" "so a China test is called" before v0.0.1-beta.7.0.1-cn-test+135
-no "a subversion a release could have" "so a China test is called" before v0.0.1-beta.6.1-cn-test+135
-no "no number" "so a China test is called" before v0.0.1-beta.6.0.0-cn-test+135
-no "a dot is no wildcard" "so a China test is called" before v0x0.1-beta.6.0.1-cn-test+135
-no "a dev ending" "so a China test is called" before v0.0.1-beta.6.0.1-cn-test+135-dev
-no "a misspelled one is a release, which this version is not" "versionName is" before v0.0.1-beta.6.0.1-cn-tst+135
+ok "a later one before any other" before v0.0.1-beta.6-cn.12+150
+no "the last release's code" "has to be higher" before v0.0.1-beta.6-cn.1+134
+no "read as the next release" "so a China test is called" before v0.0.1-beta.7-cn.1+135
+no "cn without a number" "so a China test is called" before v0.0.1-beta.6-cn+135
+no "the names from before" "so a China test is called" before v0.0.1-beta.6.0.1-cn-test+135
+no "another way to write cn" "so a China test is called" before v0.0.1-beta.6-CN.1+135
+no "no number" "so a China test is called" before v0.0.1-beta.6-cn.0+135
+no "a dot is no wildcard" "so a China test is called" before v0x0.1-beta.6-cn.1+135
+no "a dev ending" "so a China test is called" before v0.0.1-beta.6-cn.1+135-dev
+no "without cn it is a release, which this version is not" "versionName is" before v0.0.1-beta.6.1+135
 touch "$T/offline"
 no "GitHub does not answer" "Can't tell" before $TEST
 
 state $TEST
 no "a tag that has a release" "already published" before $TEST
-no "a code a test already has" "has to be higher" before v0.0.1-beta.6.0.2-cn-test+135
-ok "the next test" before v0.0.1-beta.6.0.2-cn-test+136
+no "a code a test already has" "has to be higher" before v0.0.1-beta.6-cn.2+135
+ok "the next test" before v0.0.1-beta.6-cn.2+136
 gradle 135 0.0.1-beta.7 > "$T/repo/app/build.gradle.kts"
 no "a release the testers could not update to" "could not update" before $NEXT
 gradle 136 0.0.1-beta.7 > "$T/repo/app/build.gradle.kts"
@@ -101,7 +103,7 @@ ok "publishing a China test" publish $TEST "$T/dist"
 patched "a pre-release, not latest" "releases/7 draft=false prerelease=true make_latest=false"
 echo $TEST > "$T/latest_goes_wrong"
 no "latest moved all the same" "is marked latest" publish $TEST "$T/dist"
-for extra in "ForeverGo-$TEST.apk" WoW-Foreverywhere.apk "ForeverGo-addon-$TEST.zip"; do
+for extra in "ForeverGo-$TEST.apk" "ForeverGo-$LAST.apk" WoW-Foreverywhere.apk "ForeverGo-addon-$TEST.zip"; do
   state
   draft $TEST "$CHINA" "$CHINA.sha256" "$extra"
   no "a China test with $extra" "China's file alone" publish $TEST "$T/dist"
@@ -116,15 +118,22 @@ state
 mkdir "$T/dist" && touch "$T/dist/$CHINA" "$T/dist/$CHINA.sha256"
 no "no draft" "Expected one draft" publish $TEST "$T/dist"
 
-release=("ForeverGo-$NEXT.apk" "ForeverGo-$NEXT.apk.sha256" "Mainland-China-ForeverGo-$NEXT.apk" "ForeverGo-addon-$NEXT.zip" WoW-Foreverywhere.apk)
-state
+release=("ForeverGo-$NEXT.apk" "ForeverGo-$NEXT.apk.sha256" Mainland-China-ForeverGo-v0.0.1-beta.7-cn+135.apk "ForeverGo-addon-$NEXT.zip" WoW-Foreverywhere.apk)
+next() { state; gradle 135 0.0.1-beta.7 > "$T/repo/app/build.gradle.kts"; }
+next
 draft $NEXT "${release[@]}"
 ok "publishing a release" publish $NEXT "$T/dist"
 patched "latest" "releases/7 draft=false make_latest=true"
-state
+next
 draft $NEXT "${release[@]:2}"
 no "China's file first" "Older apps would install" publish $NEXT "$T/dist"
 patched "nothing is published" ""
+for wrong in "Mainland-China-ForeverGo-$NEXT.apk" Mainland-China-ForeverGo-v0.0.1-beta.7-cn+134.apk; do
+  next
+  draft $NEXT "${release[0]}" "$wrong"
+  no "China's file is called $wrong" "beta.7-cn+135.apk is missing" publish $NEXT "$T/dist"
+  patched "nothing is published" ""
+done
 
 [ $bad = 0 ] && echo "release checks ok"
 exit $bad

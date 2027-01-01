@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds ForeverGo's DXVKs for plain Windows ARM64, each from a DXVK tag and the patches next to this script:
 #   2.4.1-wow-aarch64-plain1    DXVK v2.4.1 without a patch that changes what it does, to compare others with
-#   2.4.1-wow-aarch64-vkcache1  DXVK v2.4.1 with vk-pipeline-cache.patch, for drivers that aren't Mesa's
+#   2.4.1-wow-aarch64-vkcache3  DXVK v2.4.1 with vk-pipeline-cache.patch and arm-release-command-pools.patch, for drivers that aren't Mesa's
+#   2.4.1-wow-aarch64-vkcache1  the one before it, without the second patch, up to Beta 6
 #   2.4.1-wow-aarch64-mem1      DXVK v2.4.1 with the memory patches, in no build
 #   2.4.1-wow-aarch64-vkcache2  DXVK v2.4.1 with those and vk-pipeline-cache.patch, in no build
 #   2.4.1-wow-aarch64-lab3      mem1 with share-copies.patch, for the Adreno 830 and 840; its memory switches are only in Dev builds
@@ -111,6 +112,9 @@ build 2.4.1-wow-aarch64-plain1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64."
 build 2.4.1-wow-aarch64-vkcache1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64 with a persistent Vulkan pipeline cache." vk-pipeline-cache.patch
+build 2.4.1-wow-aarch64-vkcache3 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
+    "DXVK 2.4.1 for Windows ARM64 with a persistent Vulkan pipeline cache and without the leak on Arm GPUs." \
+    arm-release-command-pools.patch vk-pipeline-cache.patch
 MEMORY="share-upload-buffers.patch arm-release-command-pools.patch small-memory-chunks.patch"
 build 2.4.1-wow-aarch64-mem1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64 with less memory use." $MEMORY

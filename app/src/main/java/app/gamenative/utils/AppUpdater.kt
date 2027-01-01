@@ -21,6 +21,8 @@ object AppUpdater {
     // World reads the release marked latest, as every app from before the two editions does. A release for China alone is never marked
     // latest, and the latest can lack China's file, so China looks through the list.
     private const val RELEASES = "https://api.github.com/repos/$REPO/releases"
+    // The number behind the + in the name of China's file is its version code; in a tag it is not.
+    private val CHINA_FILE = Regex("""Mainland-China-ForeverGo-v([^/+]+-cn)\+(\d+)\.apk""")
     private val RELEASES_URL = if (BuildConfig.CHINA) "$RELEASES?per_page=100" else "$RELEASES/latest"
     private const val USER_AGENT = "ForeverGo"
     private const val HTTP_NOT_FOUND = 404
@@ -76,24 +78,40 @@ object AppUpdater {
     }
 
     /**
-     * The name of an edition's file in the release [tag], as release.yml attaches it. Only this exact name counts. Apps from before the
-     * two editions take the first .apk of the latest release, and GitHub lists files by name, so China's must sort after World's.
+     * World's file in the release [tag], as tools/build_editions.sh names it. Only this exact name counts. Apps from before the two
+     * editions take the first .apk of the latest release, and GitHub lists files by name, so China's must sort after World's.
      */
-    fun apkName(tag: String, china: Boolean = BuildConfig.CHINA) = (if (china) "Mainland-China-ForeverGo-" else "ForeverGo-") + "$tag.apk"
+    fun apkName(tag: String) = "ForeverGo-$tag.apk"
 
-    /** The newest release in [jsonString], one release or a list of them, that is newer than [currentVersion] and has the edition's file. */
-    fun parseRelease(jsonString: String, currentVersion: String = BuildConfig.VERSION_NAME, china: Boolean = BuildConfig.CHINA): Release? = runCatching {
-        val json = JSONTokener(jsonString).nextValue()
-        val releases = (json as? JSONArray)?.objects() ?: listOf(json as JSONObject)
-        releases.filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }.fold(null as Release?) { best, release ->
-            val tag = release.optString("tag_name")
-            val asset = release.optJSONArray("assets")?.objects().orEmpty().firstOrNull { it.optString("name") == apkName(tag, china) }
-            val url = asset?.optString("browser_download_url").orEmpty()
-            if (url.isBlank() || !isNewer(tag, best?.version ?: currentVersion)) return@fold best
-
-            Release(tag.trimStart('v', 'V').substringBefore('+'), release.optString("name", tag), release.optString("body"), url, asset!!.optLong("size", 0L))
-        }
+    /** World's update in [jsonString], the latest release: its version is newer than [currentVersion] and it has World's file. */
+    fun parseRelease(jsonString: String, currentVersion: String = BuildConfig.VERSION_NAME): Release? = runCatching {
+        val release = JSONObject(jsonString)
+        val tag = release.optString("tag_name")
+        if (release.isOpen() && isNewer(tag, currentVersion)) release.update(release.files().firstOrNull { it.optString("name") == apkName(tag) }, versionOf(tag)) else null
     }.getOrNull()
+
+    /**
+     * China's update in [jsonString], the list of releases: the highest version code, if it is higher than [currentCode]. A file's name has
+     * the code, so how versions are numbered doesn't matter. A China test ("-cn.1") is never offered, and a tester gets the next release.
+     */
+    fun parseChinaRelease(jsonString: String, currentCode: Int = BuildConfig.VERSION_CODE, currentVersion: String = BuildConfig.VERSION_NAME): Release? = runCatching {
+        if (isTestBuild(currentVersion)) return@runCatching null
+
+        JSONArray(jsonString).objects().filter { it.isOpen() }.flatMap { release -> release.files().map { release to it } }
+            .mapNotNull { (release, file) -> CHINA_FILE.matchEntire(file.optString("name"))?.let { it.groupValues[2].toInt() to release.update(file, it.groupValues[1]) } }
+            .filter { (code) -> code > currentCode }.maxByOrNull { (code) -> code }?.second
+    }.getOrNull()
+
+    private fun versionOf(tag: String) = tag.trimStart('v', 'V').substringBefore('+')
+
+    private fun JSONObject.isOpen() = !optBoolean("draft") && !optBoolean("prerelease")
+
+    private fun JSONObject.files() = optJSONArray("assets")?.objects().orEmpty()
+
+    private fun JSONObject.update(file: JSONObject?, version: String): Release? {
+        val url = file?.optString("browser_download_url").orEmpty().ifBlank { return null }
+        return Release(version, optString("name", version), optString("body"), url, file!!.optLong("size", 0L))
+    }
 
     private fun JSONArray.objects() = (0 until length()).mapNotNull(::optJSONObject)
 
@@ -118,7 +136,8 @@ object AppUpdater {
             .build()
         Net.http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}, rate limit left ${response.header("X-RateLimit-Remaining")}")
-            parseRelease(response.body?.string() ?: error("Empty response"), currentVersion)
+            val json = response.body?.string() ?: error("Empty response")
+            if (BuildConfig.CHINA) parseChinaRelease(json) else parseRelease(json, currentVersion)
         }
     }
 
@@ -127,30 +146,38 @@ object AppUpdater {
     /** Only the latest release, which is all this page leads to. Null when it has no file for the edition. */
     internal fun fetchFromReleasesPage(
         currentVersion: String,
+        currentCode: Int = BuildConfig.VERSION_CODE,
         china: Boolean = BuildConfig.CHINA,
         site: String = SITE,
         raw: String = RAW,
     ): Result<Release?> = runCatching {
+        if (isTestBuild(currentVersion)) return@runCatching null
+
         val request = Request.Builder().url("$site/releases/latest").header("User-Agent", USER_AGENT).build()
         val location = noRedirectHttp.newCall(request).execute().use { response ->
             if (!response.isRedirect) error("HTTP ${response.code}")
             response.header("Location")
         }
         val tag = tagFromLatestRedirect(location) ?: error("No tag in redirect: $location")
+        if (china) return@runCatching chinaFromPage(tag, currentCode, site, raw)
         if (!isNewer(tag, currentVersion)) return@runCatching null
 
-        val url = "$site/releases/download/$tag/${apkName(tag, china)}"
+        val url = "$site/releases/download/$tag/${apkName(tag)}"
         // A file that is there answers with a redirect to the download.
         val head = Request.Builder().url(url).header("User-Agent", USER_AGENT).head().build()
         if (noRedirectHttp.newCall(head).execute().use { it.code } == HTTP_NOT_FOUND) return@runCatching null
 
-        Release(
-            version = tag.trimStart('v', 'V').substringBefore('+'),
-            name = tag,
-            notes = fetchReleaseNotes(tag, raw),
-            downloadUrl = url,
-            sizeBytes = 0L,
-        )
+        Release(version = versionOf(tag), name = tag, notes = fetchReleaseNotes(tag, raw), downloadUrl = url, sizeBytes = 0L)
+    }
+
+    /** The release page loads its list of files from here. Only that list has the name of China's file, with its version code. */
+    private fun chinaFromPage(tag: String, currentCode: Int, site: String, raw: String): Release? {
+        val request = Request.Builder().url("$site/releases/expanded_assets/$tag").header("User-Agent", USER_AGENT).build()
+        val page = Net.http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else error("HTTP ${it.code}") }
+        val (name, version, code) = CHINA_FILE.find(page)?.groupValues ?: return null
+        if (code.toInt() <= currentCode) return null
+
+        return Release(version = version, name = tag, notes = fetchReleaseNotes(tag, raw), downloadUrl = "$site/releases/download/$tag/$name", sizeBytes = 0L)
     }
 
     fun tagFromLatestRedirect(location: String?): String? =
