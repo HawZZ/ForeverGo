@@ -18,6 +18,8 @@ local clock = Sim.clock(world)
 local temp, writes, secure, wrote = {}, 0, false, false
 -- Auto-run, the saddle and what gives everything back may end a turn at once.
 local cut = false
+-- The turn was ended at once in this frame: the next rise begins at 0.
+local ended = false
 -- What put() found wrong, for the next frame to say: an error in a listener is swallowed.
 local bad
 -- The game's window about experimental settings: whether it would hear of a change.
@@ -42,6 +44,7 @@ local function put(name, value)
 	if name == YAW and value == nil and GetCVar(FOCUS) == "1" then bad = "the strength given back before the switch" end
 	if name:find("^test_") then wrote = true if game.heard then bad = "the window hears of " .. name end end
 	if TURN[name] then writes = writes + 1 end
+	if name == YAW and tonumber(value) == 0 then ended = true end
 end
 C_CVar = { GetCVar = GetCVar, SetTempCVar = function(name, value) put(name, tostring(value)) end, RemoveTempCVar = function(name) put(name, nil) end, GetCVarInfo = function(name) return GetCVar(name), "0", false, false, false, secure and name == FOCUS, false end }
 local under, loose, moving = nil, false, false
@@ -56,6 +59,7 @@ local MELEE, reach, asked = 1752, nil, 0
 local BOOK = { { spellID = 1, itemType = 1, isPassive = true }, { spellID = 2, itemType = 1 }, { spellID = 3, itemType = 1 }, { spellID = MELEE, itemType = 1 } }
 C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end, GetSpellBookItemInfo = function(i) return BOOK[i] end }
 C_Spell.IsSpellHarmful = function(id) return id ~= 2 end
+C_Spell.IsAutoRepeatSpell = function(id) return id == 5 end
 C_Spell.GetSpellInfo = function(id) return { maxRange = (id == MELEE or id == 2) and 5 or 30, castTime = id == 4 and 5000 or 0 } end
 
 -- Every frame of every test: no step wider than this, and no tilt switched away from its mild place.
@@ -65,7 +69,8 @@ local before
 local steps = {}
 local function look() return { yaw = num(YAW), side = num(SIDE), talk = num(TALK_YAW), focus = num(FOCUS), speaks = num(TALK), tilt = num(TILT), pad = num(PAD) } end
 local function tick(dt)
-	local was, told = before, wrote
+	local was, told, from = before, wrote, ended and 0
+	ended = false
 	assert(not bad, bad)
 	wrote = false
 	clock.tick(dt)
@@ -76,7 +81,7 @@ local function tick(dt)
 	if not was or cut then return end
 
 	local function near(a, b, most, what) assert(math.abs(a - b) <= most + 0.0101, ("%s: %.3f to %.3f in a frame, %s"):format(what, a, b, table.concat(steps, " "):sub(-80))) end
-	if was.focus == 1 and now.focus == 1 then near(was.yaw, now.yaw, 0.08, "the turn") end
+	if was.focus == 1 and now.focus == 1 then near(from or was.yaw, now.yaw, 0.08, "the turn") end
 	if was.speaks == 1 and now.speaks == 1 then near(was.talk, now.talk, 0.08, "the turn to an NPC") end
 	near(was.side, now.side, 0.25, "the offset")
 	assert(not (now.focus == 1 and now.speaks == 1), "two turns at once")
@@ -111,7 +116,9 @@ local function start(fps, guess, rows)
 end
 -- The interface goes with it: the window of the game hears again at once.
 local function unload() cut = true ns.Fire("ADDONS_UNLOADING", false) cut = false assert(game.heard) wrote = false end
-local function pick(unit) world.units.target, sim.enemy = unit, unit ns.Fire("PLAYER_TARGET_CHANGED") end
+-- give: by the client itself. A pick is a press of the player's (any button: this one is never a drag).
+local function give(unit) world.units.target, sim.enemy = unit, unit ns.Fire("PLAYER_TARGET_CHANGED") end
+local function pick(unit) ns.Fire("GLOBAL_MOUSE_DOWN", "MiddleButton") give(unit) end
 local function near(x, y) return { enemy = true, x = x, y = y } end
 -- Until it holds, in seconds; to the next frame edge.
 local function until_(check, most)
@@ -309,6 +316,46 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	start(fps, guess, { cameraFocus = "off", cameraCast = "lock" }) OWN.SoftTargetForce, loose = "1", true pick(near(0, 200)) sim.run(1) assert(not on()) world.fight(true) act(3) sim.run(2) assert(num(YAW) == 0.6, "a loose one") sim.enemy.dead = true ns.Fire("PLAYER_TARGET_DIED") sim.run(4) assert(not on()) world.fight(false)
 	OWN.SoftTargetForce, loose = nil, false
 
+	-- 7c. After a kill the client has the next enemy for its target at once, and its pull goes there. With the soft row off the view stays where
+	-- it is, until the player acts on that one. Dev 291 let it swing over for more than a second. force: the client's loose targets.
+	local function press() ns.Fire("GLOBAL_MOUSE_DOWN", "MiddleButton") end
+	local function kills(force, how, rows)
+		start(fps, guess, rows or { cameraFocus = "lock", cameraCast = "lock" })
+		OWN.SoftTargetForce, loose = force and "1" or "0", force
+		local a = near(0, 20)
+		if how == "pick" then loose = false pick(a) else world.units.softenemy = a give(force and a or nil) sim.enemy = a ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") sim.run(1) press() act(how) end
+		world.fight(true) sim.run(3) assert(num(YAW) == 0.6, "the first one" .. at)
+		return a
+	end
+	local function next_(a, force, told, given)
+		-- The press that kills is for the one that dies. Only its death tells them apart.
+		if told then press() sim.run(0.1) end
+		a.dead = true if told then ns.Fire("UNIT_FLAGS", "target") ns.Fire("UNIT_FLAGS", "softenemy") ns.Fire("PLAYER_TARGET_DIED") end
+		local b = near(20, 0)
+		world.units.softenemy, loose = b, force and not given give((force or given) and b or nil) sim.enemy = b ns.Fire("PLAYER_SOFT_ENEMY_CHANGED")
+		return b
+	end
+	local function still(seconds, what) local yaw = sim.yaw sim.run(seconds) assert(math.abs(sim.yaw - yaw) < 1, ("%s: the view swings %.0f degrees to the next one%s"):format(what, math.abs(sim.yaw - yaw), at)) assert(not on(), what) end
+	for _, force in ipairs({ true, false }) do for _, how in ipairs({ "attack", 3, "pick" }) do for _, told in ipairs({ true, false }) do for _, given in ipairs({ false, true }) do
+		local what = ("%s, %s, death %s, next %s"):format(force and "forced" or "soft", tostring(how), tostring(told), given and "given" or "offered")
+		local a = kills(force, how) next_(a, force, told, given)
+		still(6, what)
+		act(3) sim.run(5) assert(on() and num(YAW) == 0.6 and math.abs(sim.off()) < 30, what .. ": then it is attacked" .. at) world.fight(false)
+	end end end end
+	-- The auto-attack goes on by itself: no act. A press on that enemy is one.
+	for _, event in ipairs({ "PLAYER_ENTER_COMBAT", "START_AUTOREPEAT_SPELL" }) do
+		local a = kills(true, "attack") press() sim.run(0.1) ns.Fire("PLAYER_LEAVE_COMBAT") next_(a, true, true) sim.run(0.2) ns.Fire(event) act(5) still(3, event)
+		next_(world.units.target, true, true) sim.run(0.3) press() ns.Fire(event) sim.run(2) assert(on() and num(YAW) == 0.6, event .. ", pressed" .. at) world.fight(false)
+	end
+	-- The next one picked by hand goes by its row. So does one of the game's that is attacked, with no row for that.
+	kills(true, 3).dead = true ns.Fire("PLAYER_TARGET_DIED") sim.run(0.1) loose = false pick(near(20, 0)) sim.run(2) assert(num(YAW) == 0.6, "picked" .. at) give(world.units.target) sim.run(1) assert(num(YAW) == 0.6, "the same one again") world.fight(false)
+	local only = { cameraFocus = "lock", cameraCast = "off" }
+	next_(kills(true, "pick", only), true, true, true) still(3, "one row") act(3) sim.run(2) assert(num(YAW) == 0.6, "attacked" .. at) world.fight(false)
+	next_(kills(true, "pick", only), true, true) act(3) still(3, "a loose one without a row") world.fight(false)
+	-- With the soft row on it goes there, as it always did.
+	next_(kills(true, 3, { cameraFocus = "off", cameraCast = "lock", cameraSoft = "gentle" }), true, true) sim.run(3) assert(num(YAW) == 0.35, "the soft row" .. at) world.fight(false)
+	OWN.SoftTargetForce, loose = nil, false
+
 	-- 8. Auto-run: nobody steers, so nothing may. The app's two keys, and a character that stops.
 	for _, ending in ipairs({ "key", "stop" }) do
 		start(fps, guess)
@@ -458,7 +505,7 @@ said = {} sim.run(5) assert(#said >= 24 and #said <= 26 and count("r") == #said 
 drag() sim.run(1) assert(count("turn off: drag") == 1 and count("turn off: back") == 1 and count("turn on: on") == 1, table.concat(said, "\n"))
 cut = true ns.Camera.AutoRun(true) ns.Camera.AutoRun(false) cut, before = false, nil assert(count("turn off: autorun") == 1)
 world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target") assert(count("turn off: dead") == 1 and count("enemy over") == 2 and count("drags 1") == 1, table.concat(said, "\n"))
-pick(near(0, 20)) sim.run(3) said = {} pick(near(5, 20)) assert(count("enemy over") == 2, "the next one is counted alone")
+sim.run(0.1) pick(near(0, 20)) sim.run(3) said = {} pick(near(5, 20)) assert(count("enemy over") == 2, "the next one is counted alone")
 ns.Set("cameraFocus", "off") assert(count("turn off: setting") == 1, table.concat(said, "\n"))
 ns.Set("cameraFocus", "lock") ns.SetDebug(false) said = {} sim.run(3) assert(#said == 0 and clock.left() == 2, "the log off: nothing runs")
 -- An ease is one line at its end, and none for its frames; a drag is one. Mark problem is a marker.
@@ -491,6 +538,13 @@ assert(count("cast target: attack") == 1 and count("enemy over (soft)") == 2 and
 sim.run(3) assert(count("cast target over: out of the fight") == 1 and count("enemy over (cast)") == 2, table.concat(said, "\n"))
 ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) assert(count("cast target: spell") == 1)
 world.units.softenemy.dead = true ns.Fire("UNIT_FLAGS", "softenemy") assert(count("cast target over: dead") == 1, table.concat(said, "\n"))
+-- Each enemy it goes to has a line with the rule that says so, and what the game did by itself has one too.
+assert(count("engaged (soft): soft row, offered for 0.0 s, target none") == 1 and count("engaged (cast): acted, attack 0.0 s ago, offered for 3.0 s, target none") == 1, table.concat(said, "\n"))
+start(35, 3) ns.Debug = function(part, text) if part == "cam" then said[#said + 1] = text end end ns.SetDebug(true) said = {}
+pick(near(0, 20)) sim.run(1) assert(count("engaged (real): picked, last press 0.0 s ago") == 1 and count("target not loose") == 1, table.concat(said, "\n"))
+ns.Fire("PLAYER_TARGET_DIED") give(near(9, 20)) sim.run(1) assert(count("the game picked a target, last press 1.0 s ago: only offered") == 1 and count("engaged") == 1, table.concat(said, "\n"))
+ns.Fire("PLAYER_ENTER_COMBAT") assert(count("the attack went on by itself: no act") == 1 and count("engaged") == 1, table.concat(said, "\n"))
+ns.Set("cameraCast", "lock") ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) assert(count("engaged (cast): acted, spell 0.0 s ago, offered for 1.0 s, target not loose, by the game") == 1, table.concat(said, "\n"))
 for _, line in ipairs(ForeverGoDB.debug and ForeverGoDB.debug.log or {}) do assert(not tostring(line):find("Hogger"), "a name") end
 
 io.write("camerafocus_spec ok\n")
