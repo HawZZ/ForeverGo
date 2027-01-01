@@ -90,9 +90,9 @@ android {
         manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)$suffix" else if (dev) "ForeverGo Dev" else "@string/app_name"
         if (dev) {
             applicationIdSuffix = ".dev"
-            versionCode = 293
+            versionCode = 295
             versionName = "0.0.1-beta.6"
-            versionNameSuffix = "-test.24-dev"
+            versionNameSuffix = "-test.26-dev"
         }
         val iconName = listOfNotNull("ic_launcher", "cn".takeIf { china }, "dev".takeIf { dev }).joinToString("_")
         val iconValue = "@mipmap/$iconName"

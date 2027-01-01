@@ -219,10 +219,14 @@ end
 
 -- An enemy the player picked comes first, then one the client only offers (a soft one) but the player attacks, then any soft one. A soft one is
 -- a unit of its own (softenemy) and no target, except with the client's SoftTargetForce: then it is made the target too, a loose one.
-local function loose() return GetCVar("SoftTargetForce") == "1" and IsTargetLoose() end
+-- byHand: the player picked it, with a tap on the world or a targeting command (Camera.Pick). The client also gives targets by itself (an
+-- attacker, the next one after a kill): those are only offered too, as the loose ones are.
+-- changedAt: when the target changed.
+local byHand, pressedAt, changedAt = true, -math.huge, -math.huge
+local function loose() return not byHand or GetCVar("SoftTargetForce") == "1" and IsTargetLoose() end
 local function enemy(unit) return UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDeadOrGhost(unit) end
-local function offered() return enemy("softenemy") and "softenemy" or loose() and enemy("target") and "target" or nil end
--- cast: the soft enemy the player attacks; gone: since when another one or none is offered instead.
+local function offered() return loose() and enemy("target") and "target" or enemy("softenemy") and "softenemy" or nil end
+-- cast: the offered enemy the player attacks; gone: since when another one or none is offered instead.
 local cast
 local function aim()
 	if enemy("target") and not loose() then return "real", ns.Get("cameraFocus") end
@@ -348,7 +352,7 @@ local function isNear()
 		if hit == nil then hit = melee() end
 		if not hit then return nil end
 
-		return C_Spell.IsSpellInRange(hit, aim() == "real" and "target" or UnitExists("softenemy") and "softenemy" or "target")
+		return C_Spell.IsSpellInRange(hit, aim() ~= "real" and offered() or "target")
 	end)
 	if not ok or issecretvalue and issecretvalue(answer) then return true end
 	return answer ~= false and answer ~= 0
@@ -367,6 +371,17 @@ end
 -- Whether there is an enemy the turn goes to now. linger: how long the switch for it stays on without one.
 local engaged, linger = false, -math.huge
 local function away() linger = -math.huge put(turn, 0) end
+-- The turn as it was before a new target ended it, for a pick that is told of in the same frame, after the target (Camera.Pick). Until the next
+-- frame its switch stays on, without any strength.
+local before, beforeAt
+local function cut()
+	before, beforeAt = {}, GetTime()
+	for key, value in pairs(turn) do before[key] = value end
+	away()
+	linger = beforeAt + 2 * EARLY
+	C_Timer.After(2 * EARLY, Camera.Sync)
+end
+local function giveTurnBack() if beforeAt == GetTime() then for key, value in pairs(before) do turn[key] = value end end end
 
 local function strength(how) return TUNE[close and how .. "Near" or how] end
 
@@ -404,7 +419,11 @@ local function plan()
 	engaged = not not (now and now.on and not why)
 	if engaged and not was then close, other = isNear(), nil end
 	ranger = every(ranger, engaged, RANGE_LOOK, ranged)
+	-- The client pulls to whoever is its target now. Is that one nobody asked for, an ease to nothing would still swing the view over to it.
+	local stray = now and (now.how == "off" or now.who == "cast" and cast.gone and offered())
 	if Camera.autorun or riding() or not now and ns.SessionKind() ~= "touch" then away()
+	elseif stray and turn.at > 0 and changedAt == GetTime() then cut()
+	elseif stray then if beforeAt ~= GetTime() then away() end
 	elseif engaged and talk.at == 0 then
 		local how = turn.goal > 0 and "range" or turn.rested and "again" or "in"
 		send(turn, strength(now.how), TUNE[how], how)
@@ -557,6 +576,46 @@ local function identity(unit)
 	if ok and not (issecretvalue and issecretvalue(id)) then return id end
 end
 
+-- CARRY: how long after an attack the client may take it on to the next enemy by itself. offeredAt: when the enemy offered now came.
+-- pick: how the player picks a target in this very moment. pickedHow: how the one there now was picked.
+local CARRY = 1.5
+local handed, offeredAt, offeredId, foughtAt, pick, pickedHow = nil, -math.huge, nil, -math.huge, nil, nil
+-- Whether the target is one the player picked. The same one again stays what it was.
+local function pickedBy()
+	if not UnitExists("target") then byHand, handed = true, nil return end
+
+	local id, forced = identity("target"), GetCVar("SoftTargetForce") == "1" and IsTargetLoose()
+	changedAt = GetTime()
+	byHand = not forced and (pick ~= nil or id ~= nil and id == handed)
+	handed = byHand and id or nil
+	if byHand then pick, pickedHow = nil, pick or pickedHow end
+	if not ns.debugOn or byHand or forced or not enemy("target") then return end
+
+	-- The word of a pick can come just after the target.
+	local mine, ago = changedAt, GetTime() - pressedAt
+	C_Timer.After(0, function()
+		if not byHand and mine == changedAt then ns.Debug("cam", ("the game picked a target, last press %.1f s ago: only offered"):format(ago), "I", InCombatLockdown()) end
+	end)
+end
+
+local function offer()
+	local unit = offered()
+	local id = unit and identity(unit)
+	if unit and id and id == offeredId then return end
+
+	offeredAt, offeredId = GetTime(), id
+end
+
+-- For the log: what makes the turn go to this enemy.
+function Camera.Rule(who)
+	local time = GetTime()
+	local target = not UnitExists("target") and "none" or IsTargetLoose() and "loose" or byHand and "not loose" or "not loose, by the game"
+	if who == "real" then return ("picked by %s, target %s"):format(pickedHow or "the player", target) end
+
+	local rule = who == "cast" and ("acted, %s %.1f s ago"):format(cast.why, time - cast.at) or "soft row"
+	return ("%s, offered for %.1f s, target %s"):format(rule, time - offeredAt, target)
+end
+
 local function picked() return UnitExists("target") and not loose() and not UnitIsDeadOrGhost("target") end
 
 local function giveUp(why)
@@ -575,11 +634,21 @@ end
 
 local function attacks(why, seconds)
 	local unit = offered()
-	if not (ready and unit and turns() and ns.Get("cameraCast") ~= "off") or picked() then return end
+	if not (ready and unit and turns()) or picked() then return end
+	if ns.Get("cameraCast") == "off" then
+		-- A target of the game's that the player attacks is the player's.
+		if unit == "target" and not byHand and not IsTargetLoose() then
+			byHand, handed, pickedHow = true, identity(unit), "an attack"
+			sync()
+		end
+		return
+	end
 
 	if cast and cast.gone then giveUp("another one") end
-	if not cast then
-		cast = { id = identity(unit) }
+	if not cast then cast = { id = identity(unit), unit = unit, fresh = true } end
+	cast.why, cast.at = why, GetTime()
+	if cast.fresh then
+		cast.fresh = nil
 		if ns.debugOn then ns.Debug("cam", "cast target: " .. why, "I", InCombatLockdown()) end
 		if engaged then close, other = isNear(), nil end
 	end
@@ -587,13 +656,26 @@ local function attacks(why, seconds)
 	keep(TUNE.castKeep + (seconds or 0))
 	sync()
 end
-ns.Listen("PLAYER_ENTER_COMBAT", function() attacks("attack") end)
+-- An attack that goes on by itself begins again at the next enemy, without the player: after one, it takes a press since that enemy is offered.
+local function begins()
+	if GetTime() <= foughtAt + CARRY and pressedAt < offeredAt then
+		if ns.debugOn and offered() then ns.Debug("cam", "the attack went on by itself: no act", "I", InCombatLockdown()) end
+		return
+	end
+	attacks("attack")
+end
+local function fought() foughtAt = GetTime() end
+ns.Listen("PLAYER_ENTER_COMBAT", begins)
+ns.Listen("START_AUTOREPEAT_SPELL", begins)
+ns.Listen("PLAYER_LEAVE_COMBAT", fought)
+ns.Listen("STOP_AUTOREPEAT_SPELL", fought)
 ns.Listen("UNIT_SPELLCAST_SENT", function(unit, _, _, spell)
 	if unit ~= "player" or not offered() then return end
 
 	-- Of a spell the client keeps to itself nothing is known.
 	local ok, harmful, seconds = pcall(function()
-		if issecretvalue and issecretvalue(spell) then return false end
+		-- A shot that repeats goes on by itself too: begins() hears of it.
+		if issecretvalue and issecretvalue(spell) or C_Spell.IsAutoRepeatSpell(spell) then return false end
 		return C_Spell.IsSpellHarmful(spell), ((C_Spell.GetSpellInfo(spell) or {}).castTime or 0) / 1000
 	end)
 	if ok and not (issecretvalue and issecretvalue(harmful)) and harmful then attacks("spell", seconds) end
@@ -616,10 +698,17 @@ local function offers()
 end
 
 -- No event comes with its death when the client offers the next one at once: then offers() ends it.
-local function died(unit) if cast and not cast.gone and unit == (loose() and "target" or "softenemy") and UnitExists(unit) and not enemy(unit) then giveUp("dead") end end
+local function died(unit)
+	if not UnitExists(unit) or enemy(unit) then return end
+
+	if UnitIsDeadOrGhost(unit) then fought() end
+	if not cast or cast.gone then return end
+	if cast.id and identity(unit) == cast.id or not cast.id and unit == cast.unit then giveUp("dead") end
+end
 
 -- A soft enemy changes by itself while the character runs past several: the turn waits until one stays.
 local function changed()
+	offer()
 	offers()
 	if not turns() or ns.Get("cameraSoft") == "off" then return sync() end
 
@@ -629,16 +718,35 @@ local function changed()
 	C_Timer.After(TUNE.soft, sync)
 end
 ns.Listen("PLAYER_SOFT_ENEMY_CHANGED", changed)
-ns.Listen("PLAYER_TARGET_CHANGED", function()
+local function retarget()
+	pickedBy()
 	-- The client eases from one to the next by itself. Another one can be at another range.
 	if engaged then close, other = isNear(), nil end
 	if loose() then return changed() end
 
 	if picked() then giveUp("target picked") end
 	sync()
-end)
+end
+ns.Listen("PLAYER_TARGET_CHANGED", retarget)
+
+-- The player picks a target now. how: for the log. certain: what is the target after it is the player's, also when it was it before.
+-- The client changes the target and sends PLAYER_TARGET_CHANGED within the click or the command itself (a SynchronousEvent in its own
+-- documentation), so they share a frame, and only which of the two is heard first is open. One more frame is for an event that is late after
+-- all. Counted in frames, as a time would be too long at one frame rate and too short at another: at 20 a second it is at most 0.1 s.
+local picks = 0
+function Camera.Pick(how, certain)
+	pick, picks = how, picks + 1
+	local mine = picks
+	if not byHand and UnitExists("target") and (certain or changedAt == GetTime()) then
+		giveTurnBack()
+		retarget()
+	end
+	-- The second one waits for a later frame for certain: the time does not go on within one.
+	C_Timer.After(0, function() C_Timer.After(0.001, function() if mine == picks then pick = nil end end) end)
+end
 ns.Listen("PLAYER_TARGET_DIED", function()
-	if loose() then died("target") end
+	fought()
+	died("target")
 	sync()
 end)
 -- Dead, alive again, or an enemy now.
@@ -683,8 +791,30 @@ local function check(mine)
 	C_Timer.After(CHECK, function() check(mine) end)
 end
 
+-- A nameplate is a frame, but a tap on one is a tap on its enemy.
+local function onPlate()
+	local ok, is = pcall(function()
+		local plates, frame = {}, GetMouseFoci()[1]
+		for _, plate in ipairs(C_NamePlate.GetNamePlates()) do plates[plate] = true end
+		while frame and not plates[frame] do frame = frame:GetParent() end
+		return frame ~= nil
+	end)
+	return ok and is
+end
+
+-- tap: a button that went down on the world or on a nameplate, until it is a drag. The app's own clicks last 40 ms (TouchSpec.CLICK_MS).
+local tap
 ns.Listen("GLOBAL_MOUSE_DOWN", function(button)
-	if button ~= "LeftButton" and button ~= "RightButton" or not asked() or ns.OverUI() then return end
+	pressedAt, tap = GetTime(), nil
+	if button ~= "LeftButton" and button ~= "RightButton" then return end
+
+	local over = ns.OverUI()
+	if not over or onPlate() then
+		local mine = { button = button }
+		tap = mine
+		C_Timer.After(TUNE.hold, function() if tap == mine then tap = nil end end)
+	end
+	if over or not asked() then return end
 
 	pressed, presses = button, presses + 1
 	local mine = presses
@@ -699,7 +829,15 @@ ns.Listen("GLOBAL_MOUSE_DOWN", function(button)
 		C_Timer.After(CHECK, function() check(this) end)
 	end)
 end)
-ns.Listen("GLOBAL_MOUSE_UP", function(button) if button == pressed then letGo() end end)
+ns.Listen("GLOBAL_MOUSE_UP", function(button)
+	if button == pressed then letGo() end
+	if not tap or tap.button ~= button then return end
+
+	tap = nil
+	-- The enemy the game had given is tapped: no event comes, as the target stays the same.
+	local id = UnitExists("mouseover") and identity("mouseover")
+	Camera.Pick("a tap", id and id == identity("target"))
+end)
 
 -- The app says so before its auto-run key goes down and after the one that ends it (MoveStickView.kt). The client tells nobody, only that the
 -- character stands again; which it also does for a moment between the stick and the run.

@@ -64,6 +64,11 @@ local CAST_Y_DP = 82
 -- The hub's Screen group: the group frames' scale, in percent.
 local GROUP_SCALE = { min = 50, max = 150, default = 100 }
 
+-- The target frame stands this far right of the player frame, and its own target's frame as far right of it, from art to art (UP below). That
+-- one (TOT) is a child of it, h high, and what shows of it starts l and ends r inside. x, y: its place from the target frame's top right corner, in
+-- that frame's units.
+local TOT = { targetGapDp = 11, h = 49, l = 5, r = 118, gap = 3 }
+
 local function unitTop(g) return math.max(0, g.T - ns.Dp(UNIT_RAISE_DP)) end
 
 local function playerLeft(g)
@@ -98,6 +103,18 @@ local function auraLayout(frame)
 	local scale, pad, stride = c and c.iconScale, c and c.iconPadding, c and c.iconStride
 	scale = type(scale) == "number" and scale > 0 and scale or 1
 	return scale, type(pad) == "number" and pad or AURA_PAD, type(stride) == "number" and stride > 0 and stride or nil, not not (c and c.addIconsToRight)
+end
+
+-- The frame of the target's target: right of the target frame, level with it. Blizzard's place is under it, over the world and the nameplates.
+-- nil without that frame, or where the room ends (W) before it.
+TOT.x, TOT.y = TOT.gap - UP.artX - TOT.l, (TOT.h - UNIT_H) / 2
+function TOT.box(target, W)
+	if not _G.TargetFrameToT or GetCVar and GetCVar("showTargetOfTarget") == "0" then return end
+
+	local s = target.w / UNIT_W
+	local l = target.r + (TOT.x + TOT.l) * s
+	if l + (TOT.r - TOT.l) * s > W then return end
+	return box(l, target.t - TOT.y * s, (TOT.r - TOT.l) * s, TOT.h * s)
 end
 
 local AURA_MIN_SCALE = 0.4
@@ -138,7 +155,7 @@ local MOVABLE = {
 	{ key = "xp", id = "blz:xp", frame = "ForeverGoXPBar", name = translate("XP bar"), corner = "TOPLEFT" },
 	{ key = "chat", id = "blz:chat", frame = "ChatFrame1", name = translate("Chat"), corner = "BOTTOMLEFT" },
 	{ key = "cast", id = "blz:castbar", frame = "PlayerCastingBarFrame", name = translate("Cast bar"), corner = "BOTTOM" },
-	{ key = "loot", id = "blz:loot", frame = "LootFrame", name = translate("Loot window"), corner = "TOPLEFT" },
+	{ key = "loot", id = "blz:loot", frame = "LootFrame", name = translate("Loot window"), corner = "TOPLEFT", fromTop = true },
 	{ key = "vehicle", id = "blz:vehicle", frame = "MainMenuBarVehicleLeaveButton", name = translate("Leave vehicle"), corner = "TOPLEFT" },
 }
 ns.HUD_MOVABLE = MOVABLE
@@ -313,7 +330,8 @@ local function uprightRects(g)
 	local vw, vh = frameSize("MainMenuBarVehicleLeaveButton")
 
 	return {
-		player = player, pet = pet, target = target, focus = focus, tabs = box(side, columnTop, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP)), tracker = tracker, party = party,
+		player = player, pet = pet, target = target, tot = TOT.box(target, minimap.artL or minimap.l), focus = focus,
+		tabs = box(side, columnTop, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP)), tracker = tracker, party = party,
 		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = low - gap, stickTop = g.h - ns.Dp(U.row),
 		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = chat, errors = box(side, top + ns.Dp(UP.errors), g.w - 2 * side, ns.Dp(40)),
 		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(U.row) - vh, vw, vh),
@@ -334,10 +352,10 @@ function ns.HudRects()
 	local minimap = art and box(g.w - ns.Dp(MINIMAP_EDGE_R_DP) - mini, ns.Dp(MINIMAP_EDGE_T_DP), mini, mini) or box(g.w - g.R - mini, g.T, mini, mini)
 	if art then minimap.frameR, minimap.frameT, minimap.artL = minimap.r + art.dr, minimap.t - art.dt, minimap.r - art.w end
 	local miniL = minimap.artL or minimap.l
-	local target = box(player.r + ns.Dp(UNIT_GAP_DP), player.t, pw, ph)
+	local target = box(player.r - 2 * UP.artX * pw / UNIT_W + ns.Dp(TOT.targetGapDp), player.t, pw, ph)
 	local xp = box(0, 0, (ns.Screen()), ns.Dp(XP_H_DP))
 	local auraR = miniL - ns.Dp(AURA_MINIMAP_GAP_DP)
-	local auraW = auraR - target.r - g.gap
+	local auraW = auraR - (TOT.box(target, auraR) or target).r - g.gap
 	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, auraR, g.T, auraW)
 	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, auraR, buff.b + g.gap, auraW)
 	local trackerL = player.l + PORTRAIT_X * pw / UNIT_W
@@ -383,6 +401,7 @@ function ns.HudRects()
 		loot = loot, vehicle = vehicle, stickTop = stickTop,
 	}
 	moved(rects)
+	rects.tot = TOT.box(rects.target, g.w)
 	return rects
 end
 
@@ -476,7 +495,8 @@ ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or 
 ns.Listen("FWT_SCREEN", request)
 -- Upright the frames make room for a pet and a focus only while there is one.
 for _, event in ipairs(ns.app.portrait and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Upright() then request() end end) end
-ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and name:lower() == "inputdeviceinterfacestyle" then request() end end)
+local CVARS = { inputdeviceinterfacestyle = true, showtargetoftarget = true }
+ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and CVARS[name:lower()] then request() end end)
 
 -- BagsBar and MicroMenuContainer stay parked on a hidden frame while the HUD is on; the Menu sheet and the Bags button replace
 -- them. SetParent only, out of combat. With the HUD off they go back where they were.
@@ -682,6 +702,20 @@ local function placeWidth(frame, rect)
 	if type(w) ~= "number" or w <= 0 then return end
 
 	placeScaled(frame, rect.w / w, "TOPLEFT", rect.l, -rect.t)
+end
+
+-- Only from Blizzard's own place: another addon may have it. It hangs on the target frame, so it goes with a move of that one.
+function TOT.place(rect)
+	local frame, target = _G.TargetFrameToT, _G.TargetFrame
+	if not (frame and target and frame.GetPoint) or not ns.CanTouch(frame) then return end
+	if not rect then return restoreChrome(frame, true) end
+
+	local point, rel, relPoint = frame:GetPoint(1)
+	if not chromeSaved[frame] and not (point == "TOPRIGHT" and rel == target and relPoint == "BOTTOMRIGHT") then return end
+
+	captureChrome(frame)
+	ns.Raw(frame, "ClearAllPoints")
+	ns.Raw(frame, "SetPoint", "TOPLEFT", target, "TOPRIGHT", TOT.x, TOT.y)
 end
 
 -- Our own XP bar on the band. Blizzard's container sits in its bottom managed-frame container: moving or resizing it starts a
@@ -953,7 +987,7 @@ local function placeTracker(rect)
 	if clip.GetVerticalScroll then scrollTo(clip, clip:GetVerticalScroll() or 0) end
 end
 
-local CHROME_UNITS = { "PlayerFrame", "PetFrame", "TargetFrame", "FocusFrame", "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer" }
+local CHROME_UNITS = { "PlayerFrame", "PetFrame", "TargetFrameToT", "TargetFrame", "FocusFrame", "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer" }
 -- Frames only the HUD places; with it off they go back to the active layout's anchor.
 local CHROME_OWN = { "BuffFrame", "DebuffFrame", "ChatFrame1", "PlayerCastingBarFrame" }
 local chatSize, blzHider
@@ -980,14 +1014,18 @@ local function releaseChat()
 end
 
 -- LootFrame:Open re-anchors to the active layout (or the cursor) every time; LOOT_OPENED puts it back on our rect a frame
--- later. It is not protected, so this runs in combat too.
+-- later. It is not protected, so this runs in combat too. Docked, Windows.lua has its place, the player's too: it docks a window that moved again.
 local function placeLoot(rect)
 	local loot = _G.LootFrame
 	if not (loot and loot.SetPoint) then return end
-	rect = rect or ns.HudRects().loot
 
 	captureChrome(loot)
-	ns.MoveBlizz(loot, "TOPLEFT", rect.l, -rect.t)
+	if ns.DockLoot and ns.DockLoot() then return end
+
+	rect = rect or ns.HudRects().loot
+	local l, t = rect.l, rect.t
+	if ns.LootAt and ns.LootAt(rect.w, rect.h) then l, t = ns.LootAt(rect.w, rect.h) end
+	ns.MoveBlizz(loot, "TOPLEFT", l, -t)
 end
 
 -- The leave-vehicle button is a child of MainActionBar, which the HUD hides. It moves to UIParent and back only
@@ -1250,6 +1288,7 @@ applyChrome = function()
 	if ns.On("hudUnitFrames") then
 		placeWidth(_G.PlayerFrame, rects.player)
 		placeWidth(_G.TargetFrame, rects.target)
+		TOT.place(rects.tot)
 		placeWidth(_G.FocusFrame, rects.focus)
 		local petFrame, pet = _G.PetFrame, rects.pet
 		if pet.scale and petFrame and ns.CanTouch(petFrame) then
@@ -1423,7 +1462,7 @@ end
 -- Blizzard frames in our Edit Mode. Their moves feed ns.HudRects(); Reset and the hub's reset clear them like any element.
 for _, m in ipairs(MOVABLE) do
 	local frame = _G[m.frame]
-	if frame then ns.Element({ id = m.id, name = m.name, frame = frame, default = {}, blizz = true, apply = applyTracker }) end
+	if frame then ns.Element({ id = m.id, name = m.name, frame = frame, default = {}, blizz = true, fromTop = m.fromTop, apply = applyTracker }) end
 end
 for _, b in ipairs(CreateFrame and GROUP_BOXES or {}) do
 	b.frame = CreateFrame("Frame", nil, UIParent)

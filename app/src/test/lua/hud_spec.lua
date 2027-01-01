@@ -364,7 +364,9 @@ local function checkGrid(w, h)
 	assert(rects.player.b <= ns.Dp(175) + 1e-6, "player ends above the cutout band")
 	near(rects.player.t, g.T - ns.Dp(8), "player 8 dp above T")
 	near(rects.player.w, ns.Dp(170), "player 170 dp")
-	near(rects.target.l - rects.player.r, ns.Dp(8), "target 8 dp right of the player")
+	-- What shows of a unit frame starts 17 units inside each side of it.
+	local unit = rects.target.w / 232
+	near(rects.target.l + 17 * unit - (rects.player.r - 17 * unit), ns.Dp(11), "target art 11 dp right of the player's")
 	near(rects.target.t, rects.player.t, "target on the player's top")
 	assert(rects.focus.l + 1e-6 >= rects.target.l and rects.focus.l + 1e-6 >= rects.tracker.r + g.gap, "focus under the target, clear of the tracker column")
 	near(rects.focus.t, rects.tabs.b + g.gap, "focus under the tabs' row")
@@ -409,6 +411,11 @@ local function checkGrid(w, h)
 	assert(rects.tabs.l + 1e-6 >= ns.Cutout() and rects.party.l + 1e-6 >= ns.Cutout(), "the cutout band keeps its inset")
 	local cluster = { "player", "buff", "debuff", "tabs", "tracker", "target", "focus", "chat", "minimap" }
 	assert(not hits(rects.party, rects.tabs) and not hits(rects.party, rects.buff) and not hits(rects.party, rects.chat), "party clear of its neighbours")
+	-- A unit frame by what shows of it: the empty edges of the player's and the target's lie over each other.
+	for _, key in ipairs({ "player", "target", "focus" }) do
+		local r, k = rects[key], rects[key].w / 232
+		rects[key] = { l = r.l + 17 * k, r = r.r - 17 * k, t = r.t, b = r.b }
+	end
 	for i = 1, #cluster do
 		for j = i + 1, #cluster do
 			assert(not hits(rects[cluster[i]], rects[cluster[j]]), cluster[i] .. " overlaps " .. cluster[j] .. " at " .. w .. "x" .. h)
@@ -656,6 +663,46 @@ xpPlaced("unit frames off")
 ns.flags.hudUnitFrames = true
 fire("FWT_SETTING", "hudUnitFrames")
 assert(math.abs(TargetFrame.points[1][4] * TargetFrame.scale - ns.HudRects().target.l) < 1e-3, "unit frames scale then re-anchor when the option is on")
+
+-- The frame of the target's target: Blizzard's place is under the target frame, ours right of it and level, as large as before.
+do
+	local target, bare = TargetFrame, ns.HudRects()
+	assert(not bare.tot, "no such frame, no room for it")
+	local function tot(rel)
+		local f = chromeFrame(nil)
+		f.parent, f.scale, f.w, f.h = target, 1, 120, 49
+		f:SetPoint("TOPRIGHT", rel or target, "BOTTOMRIGHT", 12, 10)
+		TargetFrameToT = f
+		return f
+	end
+	local f = tot()
+	combat = true fire("FWT_SCREEN") assert(f.points[1][1] == "TOPRIGHT", "not in a fight") combat = false fire("FWT_SCREEN")
+	local p, r = f.points[1], ns.HudRects()
+	assert(#f.points == 1 and p[1] == "TOPLEFT" and p[2] == target and p[3] == "TOPRIGHT" and p[4] == -19 and p[5] == -25.5 and f.scale == 1 and f.parent == target, "right of the target, in its middle")
+	for _, size in ipairs({ { 1734, 768 }, { 1664, 768 }, { 1472, 652 }, { 1280, 768 } }) do
+		local old = ns.Screen
+		ns.Screen = function() return size[1], size[2] end
+		local all = ns.HudRects()
+		local k, one, two = all.target.w / 232, all.target, all.tot
+		if two then
+			near(two.l, one.l + 215 * k + 3 * k, "a little gap") near((two.t + two.b) / 2, (one.t + one.b) / 2, "level")
+			assert(two.r <= all.buff.l and two.r <= all.debuff.l and two.b <= all.focus.t + 15 * k, "clear of the auras and the focus frame")
+		end
+		assert(two or size[1] == 1280, size[1] .. ": there is room")
+		ns.Screen = old
+	end
+	-- It goes with the target frame the player moved, which stays where it was put; at the right edge it is back under it.
+	ns.char.layout["blz:target"] = { point = "TOPLEFT", x = 300, y = 120 } fire("FWT_SCREEN")
+	near(target.points[1][4] * target.scale, ns.Dp(300), "the moved target frame") assert(f.points[1][1] == "TOPLEFT")
+	ns.char.layout["blz:target"] = { point = "TOPRIGHT", x = 0, y = 120 } fire("FWT_SCREEN") assert(f.points[1][1] == "TOPRIGHT" and f.points[1][4] == 12, "no room: Blizzard's place")
+	ns.char.layout["blz:target"] = nil fire("FWT_SCREEN") assert(f.points[1][1] == "TOPLEFT")
+	local cvar = GetCVar GetCVar = function(name) if name == "showTargetOfTarget" then return "0" end return cvar and cvar(name) end
+	assert(not ns.HudRects().tot and ns.HudRects().buff.l == bare.buff.l, "switched off in the game: no room kept") GetCVar = cvar
+	ns.flags.hudUnitFrames = false fire("FWT_SETTING", "hudUnitFrames") assert(f.points[1][1] == "TOPRIGHT" and f.points[1][5] == 10, "given back")
+	ns.flags.hudUnitFrames = true
+	f = tot(UIParent) fire("FWT_SETTING", "hudUnitFrames") assert(f.points[1][1] == "TOPRIGHT", "another addon has it")
+	TargetFrameToT = nil fire("FWT_SCREEN")
+end
 
 -- PetFrame in its default spot is in PlayerFrame's bottom container: only its scale changes. Moved in the active layout
 -- (the account's "Desktop" has it at BOTTOM -160, 256) Blizzard puts it on UIParent: it goes under the player frame too.
