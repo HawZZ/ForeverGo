@@ -286,6 +286,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	begins() ns.Fire("PLAYER_ENTERING_WORLD") before, bad = nil, nil sim.run(1) assert(not on(), "a loading screen") world.fight(false)
 	begins() ns.Set("cameraFocus", "gentle") pick(near(5, 200)) sim.run(2) assert(num(YAW) == 0.35, "a target goes by its own row") pick(nil) sim.run(5) assert(not on(), "and the other is forgotten") world.fight(false)
 	begins() ns.Set("cameraCast", "off") sim.run(3) assert(not on(), "its row switched off") world.fight(false)
+	begins({ cameraFocus = "off", cameraSoft = "gentle", cameraCast = "lock" }) ns.Set("cameraCast", "off") sim.run(3) assert(num(YAW) == 0.35, "then it is a soft one") world.fight(false)
 	-- No fight came of it; a long cast is waited for.
 	fights() act(3) sim.run(2.9) assert(num(YAW) == 0.6) sim.run(5) assert(not on(), "no fight")
 	fights() act(4) sim.run(7) assert(num(YAW) == 0.6, "still casting") world.fight(true) sim.run(4) assert(num(YAW) == 0.6) world.fight(false)
