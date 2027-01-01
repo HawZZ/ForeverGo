@@ -30,6 +30,9 @@ import app.gamenative.wow.GraphicsWrapper
 import app.gamenative.wow.MainThreadCores
 import app.gamenative.wow.GraphicsOption
 import app.gamenative.wow.GraphicsPlan
+import app.gamenative.wow.GraphicsTuning
+import app.gamenative.wow.ADAPTIVE_SCHED_ENV
+import app.gamenative.wow.SHARE_COPIES_ENV
 import app.gamenative.wow.DriverKind
 import app.gamenative.wow.PanVk
 import app.gamenative.wow.TurnipCatalog
@@ -39,6 +42,7 @@ import app.gamenative.wow.driverKind
 import app.gamenative.wow.needsNoLrz
 import app.gamenative.wow.resolveDxvk
 import app.gamenative.wow.resolveGraphics
+import app.gamenative.wow.speedReport
 import app.gamenative.wow.resolveWrapper
 import app.gamenative.wow.probePanVk
 import app.gamenative.wow.product.GameRegion
@@ -157,10 +161,10 @@ internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
 internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"
 
 /**
- * Dev builds: 2.4.1 from tools/dxvk/build.sh with every patch that is only there to be measured. Each has its own switch in Fine
- * tuning and is off without it. The archive is in src/dev/assets, see tools/dxvk/dev-archives.sha256.
+ * 2.4.1 from tools/dxvk/build.sh that can share copied buffers, see [sharesCopiesByDefault][app.gamenative.wow.sharesCopiesByDefault].
+ * It also has memory patches that are only there to be measured: Dev builds have a switch for each, and without it they do nothing.
  */
-internal const val DXVK_LAB = "2.4.1-wow-aarch64-lab2"
+internal const val DXVK_LAB = "2.4.1-wow-aarch64-lab3"
 
 internal data class GpuProfile(
     val driver: String,
@@ -430,7 +434,7 @@ internal suspend fun prepareLaunch(
     WrapperSettings.clearUnconfirmedDriver(context, gpu)
     val selectedDriver = GraphicsDrivers.chosen(context)
     val requested = resolveGraphics(context, gpu, selectedDriver, wrapper)
-    val plan = if (requested.kind == DriverKind.PANVK) {
+    val checked = if (requested.kind == DriverKind.PANVK) {
         onStatus(context.getString(R.string.fw_panvk_check))
         val installed = requested.driver != GraphicsDrivers.PANVK || PanVk.install(dir) { context.assets.open("bundled_components/${PanVk.ASSET}") }
         val renderer = if (installed) probePanVk(context, requested.driver) else null
@@ -443,6 +447,11 @@ internal suspend fun prepareLaunch(
         }
         verified
     } else requested
+    // Automatic can do without the DXVK that shares copied buffers, so a full storage doesn't stop the game.
+    val plan = if (checked.sharesCopies && GraphicsOption.DXVK !in checked.overrides && !installDxvk(context, checked.dxvk, onStatus)) {
+        Timber.w("Couldn't unpack DXVK ${checked.dxvk}, starting without shared copies")
+        resolveGraphics(context, gpu, selectedDriver, wrapper, canShareCopies = false)
+    } else checked
     if (plan.dxvk != DXVK_STANDARD) check(installDxvk(context, plan.dxvk, onStatus)) { context.getString(R.string.fw_tuning_dxvk_failed) }
 
     check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
@@ -479,11 +488,14 @@ internal suspend fun prepareLaunch(
     onStatus(context.getString(R.string.fw_configuring_container, gpu.label))
     val containerManager = ContainerManager(context)
     Timber.i("Graphics driver: ${plan.driver} (requested ${requested.driver})")
+    val speed = speedReport(plan, GraphicsTuning.load(context), selectedDriver)
+    Timber.i(speed)
     if (BuildConfig.DEV) {
         val log = app.gamenative.wow.debug.DevLog
         log.launch(log.device(runCatching { GPUInformation.getRenderer(context) }.getOrNull() ?: "?"))
         log.launch("profile=$gpu resolution=$screenSize")
         val driverVersion = log.driverVersion(context, plan.driver)
+        log.launch(speed)
         log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$PROTON_VERSION dxvk=${plan.dxvk}")
     }
     val config = containerConfig(gameRoot, product, plan, screenSize, GameMicrophone.opensAtLaunch(context))
@@ -520,6 +532,7 @@ internal suspend fun prepareLaunch(
         mapOf(
             "chosen by the player" to "wrapper $wrapper, driver ${selectedDriver ?: "automatic"}, options ${plan.overrides.entries.joinToString { "${it.key.key}=${it.value}" }.ifEmpty { "none" }}",
             "used" to graphicsSummary,
+            "speed" to speed,
             "driver version" to app.gamenative.wow.debug.DevLog.driverVersion(context, plan.driver),
             "resolution" to "${RenderSizes.selected.label}, $screenSize",
             "Proton" to PROTON_VERSION,
@@ -589,9 +602,8 @@ internal fun graphicsEnvironment(
             if (debug.isNotEmpty()) append(" TU_DEBUG=${debug.joinToString(",")}")
             if (manufacturer.equals("samsung", true) && options[GraphicsOption.UBWC] != "off") append(" FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1")
         }
-        if (GraphicsOption.ASYNC_READBACK in options) append(" DXVK_ASYNC_READBACK=1")
-        if (GraphicsOption.SHARE_COPIES in options) append(" DXVK_SHARE_COPIES=1")
-        if (GraphicsOption.ADAPTIVE_SCHED in options) append(" TU_SCHED_ADAPTIVE=1")
+        if (options[GraphicsOption.SHARE_COPIES] == "on") append(" $SHARE_COPIES_ENV=1")
+        if (GraphicsOption.ADAPTIVE_SCHED in options) append(" $ADAPTIVE_SCHED_ENV=1")
         if (GraphicsOption.MAIN_THREAD in options) append(" ${MainThreadCores.ENV}=1")
         // Only DXVK's "compiling shaders" note, and its memory use in Dev builds. The app has its own FPS display.
         val hud = listOfNotNull("compiler".takeIf { GraphicsOption.SHADER_HUD in options }, "memory".takeIf { GraphicsOption.MEMORY_HUD in options })

@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">La versione corretta risolve lo schermo nero su Pixel 10 e 11, e Automatico la usa già. DXVK traduce la grafica del gioco in qualcosa che il telefono capisce.</string>
     <string name="fw_tuning_dxvk_patched">Corretto per Pixel</string>
     <string name="fw_tuning_dxvk_failed">Impossibile estrarre il DXVK corretto. Libera spazio, poi premi di nuovo Gioca.</string>
+    <string name="fw_tuning_share_copies">Condividi i buffer copiati</string>
+    <string name="fw_tuning_share_copies_detail">Il gioco copia meno dati grafici, quindi il telefono lavora meno. Automatico lo usa solo sui telefoni su cui è stato provato. Disattivalo se gli oggetti sfarfallano o mancano.</string>
     <string name="fw_device_test_hint">Scegli le risposte giuste, aggiungi due parole e copia il report. L\'app non invia nulla.</string>
     <string name="fw_device_test_result">Risultato</string>
     <string name="fw_device_test_works">Funziona</string>

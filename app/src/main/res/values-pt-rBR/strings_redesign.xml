@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">A versão corrigida resolve uma tela preta no Pixel 10 e 11, e o Automático já a usa. O DXVK transforma os gráficos do jogo em algo que o seu celular entende.</string>
     <string name="fw_tuning_dxvk_patched">Corrigido para Pixel</string>
     <string name="fw_tuning_dxvk_failed">Não foi possível descompactar o DXVK corrigido. Libere espaço e toque em Jogar de novo.</string>
+    <string name="fw_tuning_share_copies">Compartilhar buffers copiados</string>
+    <string name="fw_tuning_share_copies_detail">O jogo copia menos dados gráficos, então o celular trabalha menos. O Automático só usa isso em celulares em que foi testado. Desative se objetos piscarem ou sumirem.</string>
     <string name="fw_device_test_hint">Escolha o que se aplica, escreva algumas palavras e copie o relatório. O app não envia nada.</string>
     <string name="fw_device_test_result">Resultado</string>
     <string name="fw_device_test_works">Funciona</string>

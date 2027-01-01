@@ -10,6 +10,7 @@ FILES=(
     proton-11.0-3-arm64ec.wcp
     dxvk-2.4.1-wow-aarch64-test.wcp
     dxvk-2.4.1-wow-aarch64-vkcache1.wcp
+    dxvk-2.4.1-wow-aarch64-lab3.wcp
     dxvk-2.6.2-wow-aarch64-powervr2.wcp
     turnip-wow-26.3.zip
     turnip-gen8-kgsl.zip
@@ -33,7 +34,7 @@ for f in "${FILES[@]}"; do
             curl -fL --retry 3 -o "$DEST/$f.part" "$PROTON_URL/$f"
         elif [[ "$f" == mali-panvk-* ]]; then
             curl -fL --retry 3 -o "$DEST/$f.part" "https://github.com/JimVulkan/mali-panvk/releases/download/v1.6.0/$f"
-        elif [[ "$f" == turnip-* || "$f" == dxvk-*-vkcache*.wcp || "$f" == dxvk-*-powervr*.wcp ]]; then
+        elif [[ "$f" == turnip-* || "$f" == dxvk-*-vkcache*.wcp || "$f" == dxvk-*-lab*.wcp || "$f" == dxvk-*-powervr*.wcp ]]; then
             # ForeverGo's own patched builds live on the components-v2 pre-release, not upstream's.
             curl -fL --retry 3 -o "$DEST/$f.part" "$DRIVERS_URL/$f"
         else
@@ -53,7 +54,7 @@ if [ -n "${DEV:-}" ]; then
         curl -fL --retry 3 -o "$DEV_DEST/$WRAPPER.part" "https://downloads.gamenative.app/graphics_driver/$WRAPPER"
         mv "$DEV_DEST/$WRAPPER.part" "$DEV_DEST/$WRAPPER"
     fi
-    # The archives to measure are not published. They come from the folder in $1 or from tools/dxvk/build.sh and tools/turnip/build.sh.
+    # The driver to measure is not published. It comes from the folder in $1 or from tools/turnip/build.sh.
     while read -r sum f; do
         if [ ! -s "$DEV_DEST/$f" ] && [ -n "${1:-}" ] && [ -s "$1/$f" ]; then cp "$1/$f" "$DEV_DEST/$f"; fi
         if [ -s "$DEV_DEST/$f" ]; then
@@ -61,7 +62,7 @@ if [ -n "${DEV:-}" ]; then
         else
             echo "missing $f, so that choice won't work in this Dev build"
         fi
-    done < <(cat "$REPO_DIR/tools/dxvk/dev-archives.sha256" "$REPO_DIR/tools/turnip/dev-archives.sha256")
+    done < "$REPO_DIR/tools/turnip/dev-archives.sha256"
     (cd "$DEV_DEST" && shasum -a 256 -c "$REPO_DIR/tools/dev-components.sha256")
 fi
 

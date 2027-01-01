@@ -45,10 +45,10 @@ index 9ab5ef2..0427b3b 100644
      // buffer contents even if the buffer is not marked for reading.
      if (pDesc->CPUAccessFlags && pDesc->Usage != D3D11_USAGE_DYNAMIC) {
 diff --git a/src/d3d11/d3d11_buffer.h b/src/d3d11/d3d11_buffer.h
-index e587ebe..2b3f423 100644
+index ac17055..52e24f7 100644
 --- a/src/d3d11/d3d11_buffer.h
 +++ b/src/d3d11/d3d11_buffer.h
-@@ -429,11 +429,61 @@ namespace dxvk {
+@@ -331,11 +331,61 @@ namespace dxvk {
        m_evicted = false;
        m_shared = false;
        m_mappedEvicted = false;
@@ -110,7 +110,7 @@ index e587ebe..2b3f423 100644
      /**
       * \brief Checks whether idle memory of this buffer can be released
       */
-@@ -695,6 +745,11 @@ namespace dxvk {
+@@ -546,6 +596,11 @@ namespace dxvk {
      std::atomic<const D3D11Buffer*> m_shareSource = { nullptr };
      std::atomic<uint32_t>         m_shareVersion = { 0u };
  
@@ -119,9 +119,9 @@ index e587ebe..2b3f423 100644
 +    bool                          m_isSliceShared = false;
 +    bool                          m_isSliceAlias = false;
 +
-     static inline std::atomic<uint64_t> s_cookie = { 0ull };
-     const uint64_t                m_cookie = ++s_cookie;
- 
+     void MarkNewContents(void* pContents) {
+       if (!m_evictable)
+         return;
 diff --git a/src/d3d11/d3d11_cmdlist.cpp b/src/d3d11/d3d11_cmdlist.cpp
 index 31ed437..903419d 100644
 --- a/src/d3d11/d3d11_cmdlist.cpp
@@ -180,18 +180,18 @@ index 45253ec..b0c47ae 100644
      std::atomic<bool> m_submitted = { false };
      std::atomic<bool> m_warned    = { false };
 diff --git a/src/d3d11/d3d11_context.cpp b/src/d3d11/d3d11_context.cpp
-index dca77ab..fd07f5d 100644
+index 0b499e2..7c39372 100644
 --- a/src/d3d11/d3d11_context.cpp
 +++ b/src/d3d11/d3d11_context.cpp
-@@ -339,6 +339,7 @@ namespace dxvk {
+@@ -338,6 +338,7 @@ namespace dxvk {
+       return;
  
      RestoreEvictedBuffer(buf);
-     ResetReadback(buf);
 +    PrepareGpuWrite(buf, true);
  
-     if (unlikely(m_parent->GetOptions()->asyncReadback) && buf->IsForReadback()) {
-       m_parent->GetReadbackStats()->AddCopy(D3D11ReadbackStats::CopyCounter,
-@@ -3901,6 +3902,26 @@ namespace dxvk {
+     EmitCs([
+       cDstSlice = buf->GetBufferSlice(DstAlignedByteOffset),
+@@ -3885,6 +3886,26 @@ namespace dxvk {
    }
  
  
@@ -218,7 +218,7 @@ index dca77ab..fd07f5d 100644
    template<typename ContextType>
    bool D3D11CommonContext<ContextType>::CanShareBuffer(
            D3D11Buffer*                      pDstBuffer,
-@@ -3964,7 +3985,31 @@ namespace dxvk {
+@@ -3948,7 +3969,31 @@ namespace dxvk {
        return;
      }
  
@@ -250,20 +250,20 @@ index dca77ab..fd07f5d 100644
      pDstBuffer->MarkGpuWritten();
      pSrcBuffer->MarkUsed();
  
-@@ -5246,6 +5291,7 @@ namespace dxvk {
+@@ -5214,6 +5259,7 @@ namespace dxvk {
+     const void*                             pSrcData) {
      RestoreEvictedBuffer(pDstBuffer);
      pDstBuffer->MarkGpuWritten();
-     ResetReadback(pDstBuffer);
 +    PrepareGpuWrite(pDstBuffer, true);
  
      DxvkBufferSlice bufferSlice = pDstBuffer->GetBufferSlice(Offset, Length);
  
 diff --git a/src/d3d11/d3d11_context.h b/src/d3d11/d3d11_context.h
-index c792974..f0b4a60 100644
+index 59d3f7d..2c57d05 100644
 --- a/src/d3d11/d3d11_context.h
 +++ b/src/d3d11/d3d11_context.h
-@@ -843,6 +843,10 @@ namespace dxvk {
-     void ResetReadback(
+@@ -840,6 +840,10 @@ namespace dxvk {
+     void RestoreEvictedBuffer(
              D3D11Buffer*                      pBuffer);
  
 +    void PrepareGpuWrite(
@@ -315,7 +315,7 @@ index 7f1c4ee..8cb2ff0 100644
      // Info about currently mapped (sub)resources. Using a vector
      // here is reasonable since there will usually only be a small
 diff --git a/src/d3d11/d3d11_context_imm.cpp b/src/d3d11/d3d11_context_imm.cpp
-index 8f3e6c7..960db7a 100644
+index 1791a90..b46ae16 100644
 --- a/src/d3d11/d3d11_context_imm.cpp
 +++ b/src/d3d11/d3d11_context_imm.cpp
 @@ -221,6 +221,11 @@ namespace dxvk {
@@ -354,7 +354,7 @@ index 8f3e6c7..960db7a 100644
        auto buffer = pResource->GetBuffer();
        auto sequenceNumber = pResource->GetSequenceNumber();
  
-@@ -721,6 +736,11 @@ namespace dxvk {
+@@ -715,6 +730,11 @@ namespace dxvk {
  
        if (pDstBuffer->GetSharedContents())
          RestoreEvictedBuffer(pDstBuffer);
@@ -366,10 +366,12 @@ index 8f3e6c7..960db7a 100644
      }
  
      if (likely(CopyFlags != D3D11_COPY_NO_OVERWRITE) || pDstBuffer->IsMappedSliceEvicted()) {
-@@ -869,6 +889,41 @@ namespace dxvk {
+@@ -858,6 +878,43 @@ namespace dxvk {
  
-     if (unlikely(m_parent->GetOptions()->asyncReadback))
-       LogReadbackStats();
+     if (m_parent->GetOptions()->evictIdleDynamicBuffers)
+       EvictIdleBuffers();
++
++    m_frameId += 1u;
 +
 +    if (unlikely(m_parent->GetOptions()->shareCopies))
 +      LogShareStats();
@@ -409,13 +411,15 @@ index 8f3e6c7..960db7a 100644
  
  
 diff --git a/src/d3d11/d3d11_context_imm.h b/src/d3d11/d3d11_context_imm.h
-index 4303254..2e44ee4 100644
+index a6c9a1a..907b6ee 100644
 --- a/src/d3d11/d3d11_context_imm.h
 +++ b/src/d3d11/d3d11_context_imm.h
-@@ -200,6 +200,22 @@ namespace dxvk {
+@@ -144,6 +144,24 @@ namespace dxvk {
+             UINT                        Subresource,
+       const D3D11_COMMON_TEXTURE_REGION* pRegion);
  
-     void LogReadbackStats();
- 
++    uint64_t                    m_frameId = 1u;
++
 +    // Copies of an entire buffer to a dynamic one, with and
 +    // without sharing, and buffers that got their own memory back
 +    uint64_t                    m_copiesShared = 0u;
@@ -436,12 +440,12 @@ index 4303254..2e44ee4 100644
              D3D11Buffer*                pDstBuffer,
              UINT                        Offset,
 diff --git a/src/d3d11/d3d11_options.cpp b/src/d3d11/d3d11_options.cpp
-index 5cd27a1..19d47f8 100644
+index fe2ddfe..d301872 100644
 --- a/src/d3d11/d3d11_options.cpp
 +++ b/src/d3d11/d3d11_options.cpp
-@@ -48,6 +48,9 @@ namespace dxvk {
-     this->asyncReadback = env::getEnvVar("DXVK_ASYNC_READBACK") == "1";
-     Logger::info(str::format("D3D11: DXVK_ASYNC_READBACK is ", this->asyncReadback ? "on" : "off"));
+@@ -43,6 +43,9 @@ namespace dxvk {
+ 
+     this->evictIdleDynamicBuffers = std::max(config.getOption<int32_t>("d3d11.evictIdleDynamicBuffers", 0), 0);
  
 +    this->shareCopies = env::getEnvVar("DXVK_SHARE_COPIES") == "1";
 +    Logger::info(str::format("D3D11: DXVK_SHARE_COPIES is ", this->shareCopies ? "on" : "off"));
@@ -450,12 +454,12 @@ index 5cd27a1..19d47f8 100644
      this->maxDynamicImageBufferSize = maxDynamicImageBufferSize >= 0
        ? VkDeviceSize(maxDynamicImageBufferSize) << 10
 diff --git a/src/d3d11/d3d11_options.h b/src/d3d11/d3d11_options.h
-index 50d40da..6dac79b 100644
+index 2d82cde..e6ea896 100644
 --- a/src/d3d11/d3d11_options.h
 +++ b/src/d3d11/d3d11_options.h
-@@ -98,6 +98,10 @@ namespace dxvk {
-     /// frames old. Set by DXVK_ASYNC_READBACK=1.
-     bool asyncReadback;
+@@ -93,6 +93,10 @@ namespace dxvk {
+     /// ever grows. Zero disables this.
+     int32_t evictIdleDynamicBuffers;
  
 +    /// Let two dynamic buffers use the same memory instead of copying
 +    /// all of one to the other. Set by DXVK_SHARE_COPIES=1.
