@@ -67,7 +67,7 @@ ns.DEFAULTS = {
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
 	healPlace = "right", healSize = 100, healStay = false, healAgain = false,
-	cameraSide = "off", cameraDistance = 100, cameraTilt = "light", cameraFocus = "off", cameraSoft = "off", cameraDrag = "letgo", cameraIndoors = true,
+	cameraSide = "off", cameraDistance = 100, cameraTilt = "light", cameraFocus = "off", cameraCast = "off", cameraSoft = "off", cameraDrag = "letgo", cameraIndoors = true,
 	cameraFar = false, cameraFight = "off", cameraMount = "off", cameraDungeon = "off", cameraTalk = false, cameraHead = "off",
 }
 
@@ -425,8 +425,11 @@ ns.Listen("ADDON_LOADED", function(name)
 	if settings.values.cameraRealOnly == false and (settings.values.cameraFocus or "off") ~= "off" then settings.values.cameraSoft = "gentle" end
 	settings.values.cameraRealOnly = nil
 	if settings.values.cameraDrag ~= "nudge" then settings.values.cameraDrag = nil end
-	-- Numbers from before Dev 290 were for a turn without an ease.
-	if type(db.cameraTune) == "table" and db.cameraTune.v ~= 290 then db.cameraTune = nil end
+	-- The row of Dev 291 begins where the one for a picked target is.
+	if not settings.castRow and settings.values.cameraCast == nil then settings.values.cameraCast = settings.values.cameraFocus end
+	settings.castRow = true
+	-- Numbers of Dev 288 to 290, by a command that is no more.
+	db.cameraTune = nil
 	if type(db.hud) ~= "table" then db.hud = {} end
 	ForeverGoDB = db
 	ns.db = db

@@ -218,6 +218,28 @@ assert(ForeverGoDebug[1] == "~5000 2195276500" and saved:find("2195276500 test I
 for _ = 1, 4 do ns.Fire("PLAYER_LOGOUT") end
 assert(#ForeverGoDebug <= 1501 and ForeverGoDebug[1]:sub(1, 1) == "~", "the saved copy is limited and starts with a clock")
 
+-- ---- the camera's lines, a session of an hour and more ----
+do
+	local from = clock
+	local function cams()
+		local n, oldest, other = 0, nil, 0
+		for _, text in ipairs(ForeverGoDebug) do
+			if text:find("^%S+ cam ") then n, oldest = n + 1, oldest or text elseif text:sub(1, 1) ~= "~" then other = other + 1 end
+		end
+		return n, oldest, other
+	end
+	local function sample(n, at) ns.Debug("cam", "real 0.60 0.60 fm--hp- 270 15.0 -1.20 0.40 29 on " .. n, "D", true, at) end
+	ForeverGoDebug = nil
+	for n = 1, 18000 do clock = from + n / 5 sample(n, clock - 0.5) end
+	ns.Fire("PLAYER_LOGOUT")
+	local n, oldest, other = cams()
+	assert(n == 18000 and oldest:find(" 1$") and tonumber(oldest:match("^%d+")) == math.floor((from - 0.3) * 1000 + 0.01) and other >= 900, "an hour is whole, with its own times, and the other lines are still there")
+	for more = 18001, 31000 do sample(more) end
+	ForeverGoDebug = nil ns.Fire("PLAYER_LOGOUT") n, oldest = cams() assert(n == 30000 and oldest:find(" 1001$"), "then the oldest go")
+	assert(#table.concat(ForeverGoDebug, '",\n"') < 2.4e6, "the size of the file")
+	ns.Fire("PLAYER_LOGOUT") n = cams() assert(n == 30000 and ForeverGoDebug[1]:sub(1, 1) == "~", "over more loads too")
+end
+
 -- ---- off and on while playing ----
 ns.SetDebug(false)
 assert(not ns.debugOn and not line().shown and not next(listener.events) and not listener.scripts.OnUpdate, "off while playing")

@@ -8,9 +8,9 @@ for _, name in ipairs({ "Quests", "Upright", "Hub", "HubSettings" }) do table.in
 
 local SIDE, TILT, TALK, TALK_YAW = "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusInteractEnable", "test_cameraTargetFocusInteractStrengthYaw"
 local FOCUS, YAW, PITCH = "test_cameraTargetFocusEnemyEnable", "test_cameraTargetFocusEnemyStrengthYaw", "test_cameraTargetFocusEnemyStrengthPitch"
-local PAD, CUTOFF = "test_cameraDynamicPitchBaseFovPad", "test_cameraDynamicPitchSmartPivotCutoffDist"
+local PAD = "test_cameraDynamicPitchBaseFovPad"
 local STICK, PAD_STICK = "CameraFollowOnStick", "GamepadCameraFollowOnStick"
-local OWN = { [FOCUS] = "0", [YAW] = "0.5", [PITCH] = "0.4", [STICK] = "0", [PAD_STICK] = "1", cameraYawMoveSpeed = "180", [TALK_YAW] = "1", test_cameraTargetFocusInteractStrengthPitch = "0.75", [PAD] = "0.4", [CUTOFF] = "10" }
+local OWN = { [FOCUS] = "0", [YAW] = "0.5", [PITCH] = "0.4", [STICK] = "0", [PAD_STICK] = "1", cameraYawMoveSpeed = "180", [TALK_YAW] = "1", test_cameraTargetFocusInteractStrengthPitch = "0.75", [PAD] = "0.4" }
 local TURN = { [FOCUS] = true, [YAW] = true, [PITCH] = true, [STICK] = true, [PAD_STICK] = true }
 
 -- The client ------------------------------------------------------------------------------------------------------------
@@ -26,6 +26,8 @@ function game:UnregisterEvent() self.heard = false end
 function game:RegisterEvent() self.heard = true end
 function GetFramesRegisteredForEvent() if game.heard then return game end end
 GetCurrentKeyBoardFocus = function() end
+UnitGUID = function(unit) return world.units[unit] end
+TargetUnit = function() error("never") end
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }, SpellBookSpellBank = { Player = 0 }, SpellBookItemType = { Spell = 1 } }
 GetCVar = function(name) return temp[name] or OWN[name] or name:find("amera") and "0" or name == "SoftTargetForce" and "0" or "1" end
 local function put(name, value)
@@ -54,7 +56,7 @@ local MELEE, reach, asked = 1752, nil, 0
 local BOOK = { { spellID = 1, itemType = 1, isPassive = true }, { spellID = 2, itemType = 1 }, { spellID = 3, itemType = 1 }, { spellID = MELEE, itemType = 1 } }
 C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end, GetSpellBookItemInfo = function(i) return BOOK[i] end }
 C_Spell.IsSpellHarmful = function(id) return id ~= 2 end
-C_Spell.GetSpellInfo = function(id) return { maxRange = (id == MELEE or id == 2) and 5 or 30 } end
+C_Spell.GetSpellInfo = function(id) return { maxRange = (id == MELEE or id == 2) and 5 or 30, castTime = id == 4 and 5000 or 0 } end
 
 -- Every frame of every test: no step wider than this, and no tilt switched away from its mild place.
 local function num(name) return tonumber(GetCVar(name)) end
@@ -93,7 +95,7 @@ local function start(fps, guess, rows)
 	ns = world.boot({ portrait = true, core = { "Line", "Debug", "Control", "Camera", "CameraZoom", "CameraLog", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
 	clock.loading = false
 	for key, value in pairs({ cameraSide = "right", cameraFocus = "lock" }) do ns.Set(key, rows and rows[key] or value) end
-	for _, key in ipairs({ "cameraSoft", "cameraDrag", "cameraTilt" }) do if rows and rows[key] then ns.Set(key, rows[key]) end end
+	for _, key in ipairs({ "cameraCast", "cameraSoft", "cameraDrag", "cameraTilt" }) do if rows and rows[key] then ns.Set(key, rows[key]) end end
 	sim = Sim.new({ fps = fps, focus = guess, cvar = GetCVar, update = tick, fire = function(event, ...)
 		if event == "GLOBAL_MOUSE_DOWN" then world.down = true elseif event == "GLOBAL_MOUSE_UP" then world.down = false end
 		if event == "PLAYER_STARTED_MOVING" then moving = true elseif event == "PLAYER_STOPPED_MOVING" then moving = false end
@@ -250,6 +252,62 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	OWN.SoftTargetForce, loose = "1", true pick(near(0, 200)) assert(not on(), "a loose one rests" .. at)
 	until_(on, 1) sim.run(2) assert(num(YAW) == 0.35, "and goes by its own row") OWN.SoftTargetForce, loose = nil, false
 
+	-- 7b. The soft enemy the player attacks. Its own row, with the soft one off: nothing before the act, and no target is ever set.
+	local function act(how) if how == "attack" then ns.Fire("PLAYER_ENTER_COMBAT") else ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", how or 3) end end
+	local function offer(unit) world.units.softenemy, sim.enemy = unit, unit ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end
+	local function fights(rows)
+		start(fps, guess, rows or { cameraFocus = "off", cameraCast = "lock" })
+		offer(near(0, 200)) sim.run(1)
+	end
+	for _, how in ipairs({ "attack", 3 }) do
+		fights() assert(not on() and writes == 0, "only offered")
+		world.fight(true) act(how) sim.run(2) assert(num(YAW) == 0.6, "it turns" .. at)
+		sim.run(8) assert(num(YAW) == 0.6, "for the whole fight") world.fight(false)
+	end
+	-- Not by these: a spell for a friend, somebody else's, one the client keeps to itself, without a soft enemy, with a target.
+	fights() act(2) ns.Fire("UNIT_SPELLCAST_SENT", "pet", "", "cast-1", 3) sim.run(1) assert(not on())
+	issecretvalue = function(value) return value == 3 end act(3) issecretvalue = nil sim.run(1) assert(not on(), "a secret spell")
+	offer(nil) act(3) act("attack") offer(near(0, 200)) sim.run(0.3) assert(not on()) sim.run(1) assert(not on(), "nobody offered")
+	pick(near(5, 200)) act(3) act("attack") pick(nil) sim.run(1) assert(not on(), "a picked target")
+	pick({ x = 0, y = 9 }) act("attack") pick(nil) sim.run(1) assert(not on(), "a picked friend")
+	pick({ enemy = true, dead = true, x = 0, y = 9 }) act(3) sim.run(2) assert(num(YAW) == 0.6, "a dead target is none")
+	-- Each end: dead, no longer offered, another one offered, a target picked, out of the fight.
+	local function begins(rows) fights(rows) world.fight(true) act(3) sim.run(2) assert(num(YAW) == ((rows or {}).cameraCast == "gentle" and 0.35 or 0.6)) end
+	local function ends(what, within) assert(until_(function() return num(YAW) < 0.5 end, within + 0.6) >= within - 0.02, what .. at) sim.run(5) assert(not on(), what .. ", over" .. at) end
+	begins() world.units.softenemy.dead = true ns.Fire("UNIT_FLAGS", "softenemy") ends("dead", 0)
+	begins() offer(nil) sim.run(0.4) assert(num(YAW) == 0.6, "nobody for a moment") ends("nobody", 0.1)
+	begins() local mine = world.units.softenemy offer(nil) sim.run(0.3) offer(mine) sim.run(3) assert(num(YAW) == 0.6, "the same one again" .. at)
+	offer(near(9, 200)) sim.run(0.3) offer(mine) sim.run(3) assert(num(YAW) == 0.6, "another one in between" .. at)
+	offer(near(9, 200)) sim.run(0.3) assert(num(YAW) < 0.6, "it rests meanwhile") sim.run(4) assert(not on(), "another one")
+	act("attack") sim.run(2) assert(num(YAW) == 0.6, "which is attacked")
+	offer(near(0, 200)) act(3) assert(until_(function() return num(YAW) == 0.6 end, 3), "the next one at once") sim.run(3) assert(num(YAW) == 0.6)
+	begins() world.fight(false) sim.run(2.9) assert(num(YAW) == 0.6, "a moment after the fight") ends("the fight is over", 0.1)
+	begins() world.fight(false) sim.run(2) world.fight(true) sim.run(4) assert(num(YAW) == 0.6, "the next fight") world.fight(false)
+	begins() ns.Fire("PLAYER_ENTERING_WORLD") before, bad = nil, nil sim.run(1) assert(not on(), "a loading screen") world.fight(false)
+	begins() ns.Set("cameraFocus", "gentle") pick(near(5, 200)) sim.run(2) assert(num(YAW) == 0.35, "a target goes by its own row") pick(nil) sim.run(5) assert(not on(), "and the other is forgotten") world.fight(false)
+	begins() ns.Set("cameraCast", "off") sim.run(3) assert(not on(), "its row switched off") world.fight(false)
+	-- No fight came of it; a long cast is waited for.
+	fights() act(3) sim.run(2.9) assert(num(YAW) == 0.6) sim.run(5) assert(not on(), "no fight")
+	fights() act(4) sim.run(7) assert(num(YAW) == 0.6, "still casting") world.fight(true) sim.run(4) assert(num(YAW) == 0.6) world.fight(false)
+	-- The client does not say who it is: another offer is another enemy.
+	local guid = UnitGUID UnitGUID = function() return "secret" end issecretvalue = function(value) return value == "secret" end
+	begins() mine = world.units.softenemy ns.Fire("UNIT_FLAGS", "softenemy") sim.run(1) assert(num(YAW) == 0.6) offer(nil) offer(mine) sim.run(5) assert(not on(), "a secret enemy" .. at)
+	act(3) sim.run(2) assert(num(YAW) == 0.6) issecretvalue, UnitGUID = nil, guid world.fight(false)
+	-- From the soft row's strength up without a stop, and with its own row off it is a soft one as before.
+	begins({ cameraFocus = "off", cameraSoft = "gentle", cameraCast = "lock" }) world.fight(false)
+	fights({ cameraFocus = "off", cameraSoft = "gentle", cameraCast = "lock" }) sim.run(1) assert(num(YAW) == 0.35) act("attack")
+	local low = 1 sim.run(1.5, function() low = math.min(low, num(YAW)) end) assert(low >= 0.35 and num(YAW) == 0.6, "up from there" .. at)
+	sim.run(5) assert(num(YAW) == 0.35, "and back to it")
+	fights({ cameraFocus = "off", cameraSoft = "gentle" }) sim.run(1) world.fight(true) writes = 0 act(3) sim.run(2) assert(num(YAW) == 0.35 and writes == 0, "its row off") world.fight(false)
+	-- Everything else as for a target: near, a nudge, a drag, auto-run.
+	begins({ cameraFocus = "off", cameraCast = "lock", cameraDrag = "nudge" }) writes = 0 sim.drag(60) sim.run(1) assert(writes == 0 and ns.Camera.Nudging(), "a nudge") sim.drag()
+	reach = true sim.run(2) assert(num(YAW) == 0.3, "near") reach = nil world.fight(false)
+	begins({ cameraFocus = "off", cameraCast = "gentle" }) sim.drag(60) sim.run(1) assert(not on(), "a drag") sim.drag() sim.run(3) assert(num(YAW) == 0.35)
+	cut = true ns.Camera.AutoRun(true) assert(not on(), "auto-run") ns.Camera.AutoRun(false) cut, before = false, nil world.fight(false)
+	-- The client's own way to make a soft enemy the target.
+	start(fps, guess, { cameraFocus = "off", cameraCast = "lock" }) OWN.SoftTargetForce, loose = "1", true pick(near(0, 200)) sim.run(1) assert(not on()) world.fight(true) act(3) sim.run(2) assert(num(YAW) == 0.6, "a loose one") sim.enemy.dead = true ns.Fire("PLAYER_TARGET_DIED") sim.run(4) assert(not on()) world.fight(false)
+	OWN.SoftTargetForce, loose = nil, false
+
 	-- 8. Auto-run: nobody steers, so nothing may. The app's two keys, and a character that stops.
 	for _, ending in ipairs({ "key", "stop" }) do
 		start(fps, guess)
@@ -311,6 +369,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	local THINGS = {
 		pick = function() pick(near(0, 30)) end, switch = function() pick(near(9, 30)) end, drop = function() pick(nil) end,
 		kill = function() if world.units.target then world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target") end end,
+		offer = function() world.units.softenemy = near(3, 30) ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end, act = function() ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) end, free = function() world.units.softenemy = nil ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end,
 		drag = function() sim.drag(60) end, release = function() sim.drag() end, swap = function() ns.Camera.Swap() end,
 		mount = function() mounted = not mounted ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") end, talk = function() speak(true) end, silence = function() speak(false) end,
 		door = function() indoors = not indoors ns.Fire("ZONE_CHANGED_INDOORS") end, auto = function() ns.Camera.AutoRun(not ns.Camera.autorun) end,
@@ -321,7 +380,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	local names = {}
 	for name in pairs(THINGS) do names[#names + 1] = name end
 	table.sort(names)
-	start(fps, guess, { cameraSide = "left", cameraTilt = "strong" })
+	start(fps, guess, { cameraSide = "left", cameraTilt = "strong", cameraCast = "gentle" })
 	local seed = fps * 10 + guess
 	steps = {}
 	local function random(n) seed = (seed * 1103515245 + 12345) % 2147483648 return math.floor(seed / 65536) % n + 1 end
@@ -372,59 +431,20 @@ unload() assert(next(temp) == nil and #clock.movers() == 0) before = nil quiet("
 -- 13. A client that calls the switch secure: it stays on in a fight, and nothing is blocked.
 start(20, 1) pick(near(0, 20)) secure = true world.fight(true) ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") world.down = true sim.run(1.5) assert(on() and num(YAW) == 0, "on, without any strength") ns.Fire("GLOBAL_MOUSE_UP", "LeftButton") world.down = false sim.run(2.5) assert(num(YAW) == 0.6) world.fight(false)
 
--- 14. /fgo cam: a number at once and kept, nothing outside its range, and back.
-start(20, 1) pick(near(0, 20))
-local function cam(text) world.prints = {} SlashCmdList.FTUI("cam" .. (text and " " .. text or "")) return tostring(world.prints[#world.prints]) end
-assert(cam():find("lock 0.6, lockNear 0.3, gentle 0.35, gentleNear 0.2, pitch 0, in 1, range 0.6, death 1.2, linger 1.5, talk 0.3, drag 0.2, again 0.8, dip 0, side 0.5, tilt 0.8, hold 0.1, back 0.8, backGentle 1.5, soft 0.5, follow off", 1, true), cam())
-sim.run(2) cam("lock 0.5") sim.run(1.5) assert(num(YAW) == 0.5 and ForeverGoDB.cameraTune.lock == 0.5, "at once, and kept")
-for _, wrong in ipairs({ "lock 2", "lock 0.7", "lockNear 1", "lock -1", "lock", "lock x", "lock nan", "lock inf", "back 6", "hold 0.01", "hold 1", "soft 4", "follow maybe", "swing 1", "auto 1", "holdDrag 0.3", "in 0", "side 9", "drag 0" }) do cam(wrong) end
-local kept = 0 for _ in pairs(ForeverGoDB.cameraTune) do kept = kept + 1 end assert(ForeverGoDB.cameraTune.lock == 0.5 and ForeverGoDB.cameraTune.v == 290 and kept == 2, "refused")
-cam("pitch 0.3") assert(GetCVar(PITCH) == "0.3")
-cam("backGentle 2") assert(ForeverGoDB.cameraTune.backGentle == 2, "capitals")
-ns.Set("cameraFocus", "gentle") cam("gentle 0.1") sim.run(2) assert(num(YAW) == 0.1) ns.Set("cameraFocus", "lock")
-cam("follow keep") assert(temp[STICK] == nil and temp[PAD_STICK] == nil, "left alone") cam("follow off") assert(GetCVar(STICK) == "0" and GetCVar(PAD_STICK) == "0" and on(), "follow off") sim.run(1)
-cam("follow on") sim.run(2) assert(GetCVar(STICK) == "1" and GetCVar(PAD_STICK) == "1" and not on(), "follow on: in place of the lock")
-ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") world.down = true sim.run(0.5) assert(GetCVar(STICK) == "0" and not on(), "and rests like it") ns.Fire("GLOBAL_MOUSE_UP", "LeftButton") world.down = false sim.run(1) assert(GetCVar(STICK) == "1")
-pick(nil) sim.run(4) assert(temp[STICK] == nil and temp[PAD_STICK] == nil, "only with an enemy") pick(near(0, 20))
-cam("reset") sim.run(2) assert(ForeverGoDB.cameraTune == nil and num(YAW) == 0.6 and on() and temp[STICK] == "0", "reset")
--- Numbers from before this build go at the next load, its own stay.
-for v, lock in pairs({ [false] = 0.6, [290] = 0.4 }) do
-	local db = ForeverGoDB db.cameraTune = { lock = 0.4, v = v or nil }
-	unload() clock.reset() clock.loading = true
+-- 14. The chat commands of Dev 288 to 290 are gone, and a number that was kept changes nothing.
+start(20, 1) pick(near(0, 20)) sim.run(2)
+world.prints = {} SlashCmdList.FTUI("cam lock 0.2") SlashCmdList.FTUI("cam try strength") sim.run(2)
+assert(num(YAW) == 0.6 and ForeverGoDB.cameraTune == nil and not table.concat(world.prints, " "):find("|cam", 1, true), "no command")
+do
+	local db = ForeverGoDB db.cameraTune = { lock = 0.2, v = 290 }
+	unload() clock.reset() clock.loading, before = true, nil
 	ns = world.boot({ db = db, core = { "Line", "Debug", "Control", "Camera", "CameraZoom", "CameraLog", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
-	clock.loading = false
-	assert(ns.Camera.Tune("lock") == lock, "kept since " .. tostring(v))
+	clock.loading, bad = false, nil
+	assert(ForeverGoDB.cameraTune == nil, "cleared")
+	pick(near(0, 20)) sim.run(3) assert(num(YAW) == 0.6)
 end
 
--- 14b. /fgo cam try: a minute of something else, a line at each step, and all of it back.
-local function state() local out = {} for _, name in ipairs({ SIDE, TILT, PAD, CUTOFF, STICK, PAD_STICK, PITCH, YAW, FOCUS, TALK }) do out[#out + 1] = name .. " " .. num(name) end return table.concat(out, ", ") end
-for name, spec in pairs({ strength = { { 20, YAW, 1 }, { 20, YAW, 0.6 }, { 20, YAW, 0.3 } }, follow = { { 60, STICK, 1 } }, pivot = { { 30, CUTOFF, 0 }, { 30, CUTOFF, 30 } } }) do
-	for _, ending in ipairs({ "time", "stop", "logout", "pad", "addon", "off" }) do
-		start(20, 3) pick(near(0, 20)) sim.run(3)
-		local was = state()
-		world.prints = {} SlashCmdList.FTUI("cam try " .. name) assert(#world.prints == 1, "a line")
-		local began, over = sim.now, 0
-		for n, one in ipairs(spec) do
-			sim.run(3) over = over + one[1] assert(num(one[2]) == one[3], name .. ", step " .. n .. ": " .. num(one[2]))
-			if name == "follow" then assert(not on() and num(PAD_STICK) == 1) end
-			if ending ~= "time" then break end
-			sim.run(began + over - 0.15 - sim.now) assert(#world.prints == n, "one step at a time") sim.run(0.3) assert(#world.prints == n + 1, "the next")
-		end
-		if ending == "stop" then SlashCmdList.FTUI("cam try stop") end
-		if ending == "time" or ending == "stop" then
-			sim.run(3) assert(state() == was and ns.Camera.trial == nil, name .. ", " .. ending .. ": " .. state())
-		else
-			cut = true
-			if ending == "logout" then unload() elseif ending == "pad" then ns.SetSession(false, "pad") elseif ending == "off" then ns.Set("cameraSide", "off")
-			else world.addons = { DynamicCam = true } ns.Fire("ADDON_LOADED", "DynamicCam") end
-			before = nil sim.step() cut = false sim.run(3) assert(temp[CUTOFF] == nil and temp[STICK] == nil and temp[YAW] == nil and ns.Camera.trial == nil, name .. ", " .. ending)
-			world.prints = {} SlashCmdList.FTUI("cam try " .. name) assert(ns.Camera.trial == nil and #world.prints == 1, "refused") sim.run(60) assert(#world.prints == 1 and temp[CUTOFF] == nil)
-		end
-	end
-end
-start(20, 3, { cameraFocus = "off" }) assert(cam("try strength"):find("is off") and cam("try what"):find("strength, follow") and ns.Camera.trial == nil)
-
--- 15. The Debug Log: each change with its reason, a line a second, the sum at the end, never a name. Without it nothing runs.
+-- 15. The Debug Log: each change with its reason, five samples a second, the sum at the end, never a name. Without it nothing runs.
 local said = {}
 start(35, 3) pick(near(0, 20)) sim.run(2) assert(clock.left() == 2, "no log, no timer but the looks at the zoom and the range")
 local debug = ns.Debug
@@ -432,15 +452,15 @@ ns.Debug = function(part, text, ...) if part == "cam" then said[#said + 1] = tex
 UnitName = function() return "Hogger" end
 ns.SetDebug(true)
 local function count(what) local n = 0 for _, line in ipairs(said) do if line:find(what, 1, true) then n = n + 1 end end return n end
-assert(count("target lock, soft target off, drag letgo") == 1 and count("secure=false") == 1 and count("turn on: on, real lock") == 1, table.concat(said, "\n"))
-said = {} sim.run(5) assert(#said >= 4 and #said <= 6 and count("real lock, turn on") == #said, "one a second: " .. table.concat(said, "\n"))
+assert(count("target lock, cast target off, soft target off, drag letgo") == 1 and count("secure=false") == 1 and count("turn on: on, real lock") == 1, table.concat(said, "\n"))
+said = {} sim.run(5) assert(#said >= 24 and #said <= 26 and count("r") == #said and count("real 0.60 0.60 f") == #said, "five a second: " .. table.concat(said, "\n"))
 drag() sim.run(1) assert(count("turn off: drag") == 1 and count("turn off: back") == 1 and count("turn on: on") == 1, table.concat(said, "\n"))
 cut = true ns.Camera.AutoRun(true) ns.Camera.AutoRun(false) cut, before = false, nil assert(count("turn off: autorun") == 1)
 world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target") assert(count("turn off: dead") == 1 and count("enemy over") == 2 and count("drags 1") == 1, table.concat(said, "\n"))
 pick(near(0, 20)) sim.run(3) said = {} pick(near(5, 20)) assert(count("enemy over") == 2, "the next one is counted alone")
 ns.Set("cameraFocus", "off") assert(count("turn off: setting") == 1, table.concat(said, "\n"))
 ns.Set("cameraFocus", "lock") ns.SetDebug(false) said = {} sim.run(3) assert(#said == 0 and clock.left() == 2, "the log off: nothing runs")
--- An ease is one line at its end, and none for its frames; a drag is one. At Mark problem the last ten seconds.
+-- An ease is one line at its end, and none for its frames; a drag is one. Mark problem is a marker.
 start(35, 3, { cameraTilt = "light" }) pick(near(0, 20)) sim.run(2)
 local log = ns.Debug
 ns.Debug = function(part, text, ...) if part == "cam" then said[#said + 1] = text end return log(part, text, ...) end
@@ -450,13 +470,26 @@ local loud, silent, tell = {}, 0, ns.DebugCVar
 ns.DebugCVar = function(name, quietly) if quietly then silent = silent + 1 else loud[name] = (loud[name] or 0) + 1 end return tell(name, quietly) end
 GetPlayerFacing = function() return math.rad(90 * GetTime() % 360) end
 said = {} drag() sim.run(3)
-assert(count("turn 0.60 to 0.00, drag: reached at 0.00") == 1 and count("turn 0.00 to 0.60, again: reached at 0.60") == 1 and count("largest step 0.08") == 1 and count("drag over: 0.9 s, turn at 0.00") == 1, table.concat(said, "\n"))
+assert(count("turn (real) 0.60 to 0.00, drag: reached at 0.00") == 1 and count("turn (real) 0.00 to 0.60, again: reached at 0.60") == 1 and count("largest step 0.08") == 1 and count("drag over (real): 0.9 s, turn at 0.00") == 1, table.concat(said, "\n"))
 ns.Set("cameraFocus", "gentle") sim.run(0.3) ns.Set("cameraFocus", "lock") sim.run(3) assert(count("interrupted") == 0 and count("range: reached") == 1, "the same reason is one ease")
 assert(silent > 20 and not loud[YAW] and loud[FOCUS] == 2, "no line for a frame, one for the switch")
-sim.run(10) said = {} ns.Fire("FWT_MARK") assert(count("s before: turn 0.60 to 0.60 on, far, moving") == 50 and count("zoom 15.0, offset -1.20, tilt 0.40, frame 29 ms") == 50, table.concat(said, "\n"))
-said = {} ns.Fire("FWT_MARK") assert(#said == 0, "once")
+said = {} sim.run(10) assert(count("real 0.60 0.60 f") == 50 and count(" 15.0 -1.20 0.40 29 on") == 50, table.concat(said, "\n"))
+said = {} ns.Fire("FWT_MARK") assert(#said == 1 and said[1] == "problem marked", "only a marker")
 -- The character turns 90 degrees a second.
+pick(nil) sim.run(10) assert(count("- 0.") == 15, "3 s after it, and no more: " .. count("- 0.")) local wasAt = GetTime()
+local stamps = {} local kept = ns.Debug ns.Debug = function(part, text, level, private, at) if at then stamps[#stamps + 1] = at assert(private and level == "D") end return kept(part, text, level, private, at) end
+pick(near(0, 20)) sim.run(0.5) assert(#stamps >= 17 and stamps[1] < GetTime() - 3 and stamps[1] > wasAt - 3.3, "and 3 s before the next, with their own time")
 pick(nil) assert(count("most in a second 90") == 1 and count("near 0%") == 1, table.concat(said, "\n"))
+-- The kind of enemy in each line, and why it is another.
+start(35, 3, { cameraFocus = "off", cameraCast = "lock", cameraSoft = "gentle" })
+ns.Debug = function(part, text) if part == "cam" then said[#said + 1] = text end end
+ns.SetDebug(true) said = {}
+world.units.softenemy, sim.enemy = near(0, 20), near(0, 20) ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") sim.run(3)
+ns.Fire("PLAYER_ENTER_COMBAT") sim.run(2)
+assert(count("cast target: attack") == 1 and count("enemy over (soft)") == 2 and count("turn on: on, cast lock") == 1 and count("turn (cast) 0.35 to 0.60") == 1, table.concat(said, "\n"))
+sim.run(3) assert(count("cast target over: out of the fight") == 1 and count("enemy over (cast)") == 2, table.concat(said, "\n"))
+ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) assert(count("cast target: spell") == 1)
+world.units.softenemy.dead = true ns.Fire("UNIT_FLAGS", "softenemy") assert(count("cast target over: dead") == 1, table.concat(said, "\n"))
 for _, line in ipairs(ForeverGoDB.debug and ForeverGoDB.debug.log or {}) do assert(not tostring(line):find("Hogger"), "a name") end
 
 io.write("camerafocus_spec ok\n")
