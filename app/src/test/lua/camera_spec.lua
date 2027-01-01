@@ -66,7 +66,7 @@ local function boot(spec)
 	clock.loading = false
 	db = ForeverGoDB
 	world.units.target = picked
-	ns.Fire("GLOBAL_MOUSE_DOWN", "MiddleButton")
+	ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") ns.Fire("GLOBAL_MOUSE_UP", "LeftButton")
 	ns.Fire("PLAYER_TARGET_CHANGED")
 end
 local function fresh(mine)
@@ -98,7 +98,7 @@ function IsTargetLoose() return loose end
 local function target(unit)
 	picked = unit
 	world.units.target = unit
-	ns.Fire("GLOBAL_MOUSE_DOWN", "MiddleButton")
+	ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") ns.Fire("GLOBAL_MOUSE_UP", "LeftButton")
 	ns.Fire("PLAYER_TARGET_CHANGED")
 end
 local MOB, FRIEND = { enemy = true }, { enemy = false }
