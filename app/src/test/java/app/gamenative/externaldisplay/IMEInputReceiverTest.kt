@@ -118,6 +118,16 @@ class IMEInputReceiverTest {
         waitForKeys(6)
     }
 
+    @Test fun theClipboardIsNotPastedIntoABoxThatWasLeft() {
+        copy(ClipData.newPlainText("", "guide"))
+        var asked = 0
+        assertTrue(receiver.pasteFromClipboard { asked++; false })
+        receiver.typeText("a")
+        waitForKeys(2)
+        assertEquals(1, asked)
+        assertEquals(listOf("+KEY_A", "-KEY_A"), keys.toList())
+    }
+
     @Test fun digitsAreAskedForWithEachConnection() {
         val text = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         fun type() = EditorInfo().also { receiver.onCreateInputConnection(it) }.inputType

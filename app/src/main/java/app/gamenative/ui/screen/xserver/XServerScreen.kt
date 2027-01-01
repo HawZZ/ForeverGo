@@ -1125,6 +1125,7 @@ fun XServerScreen(
         shouldForceResumeOnMenuClose = keyboardRequestedFromOverlay && manualResumeMode
         keyboardRequestedFromOverlay = false
         showQuickMenu = false
+        TouchSession.menuOpen = false
         syncDesktopPointer()
     }
 
@@ -1162,6 +1163,19 @@ fun XServerScreen(
         }
     }
 
+    // Pastes the Android clipboard into the game's focused text box, such as an addon's import box (#84).
+    val pasteIntoGame: () -> Unit = {
+        // Without a text box Ctrl+V would be a key binding. No beacon (login, character screens) means unknown.
+        fun hasBox() = TouchSession.beacon?.typing != false
+        fun tell(message: Int) = app.gamenative.ui.util.SnackbarManager.show(context.getString(message))
+        when {
+            !hasBox() -> tell(R.string.fw_paste_no_box)
+            // Asked again right before the keys: a box left in between gets nothing, and the player hears of it.
+            imeInputReceiver?.pasteFromClipboard { hasBox().also { if (!it) tell(R.string.fw_paste_no_box) } } == true -> tell(R.string.fw_paste_pasting)
+            else -> tell(R.string.fw_paste_nothing)
+        }
+    }
+
     val onQuickMenuItemSelected: (Int) -> Boolean = { itemId ->
         when (itemId) {
             QuickMenuAction.KEYBOARD -> {
@@ -1170,15 +1184,8 @@ fun XServerScreen(
                 true
             }
 
-            // Pastes the Android clipboard into the game's focused text box, such as an addon's import box (#84).
             QuickMenuAction.PASTE -> {
-                val message = when {
-                    // Without a text box Ctrl+V would be a key binding. No beacon (login, character screens) means unknown.
-                    TouchSession.beacon?.typing == false -> R.string.fw_paste_no_box
-                    imeInputReceiver?.pasteFromClipboard() == true -> R.string.fw_paste_pasting
-                    else -> R.string.fw_paste_nothing
-                }
-                app.gamenative.ui.util.SnackbarManager.show(context.getString(message))
+                pasteIntoGame()
                 true
             }
 
@@ -1214,6 +1221,7 @@ fun XServerScreen(
         controllerManager.scanForDevices()
         hasPhysicalController = controllerManager.getDetectedDevices().isNotEmpty()
         showQuickMenu = true
+        TouchSession.menuOpen = true
         // Posted: a controller binding can open the menu from inside the motion event that would press the rest again.
         view.post { releaseHeldInput() }
         releaseDesktopPointer()
@@ -2304,6 +2312,7 @@ fun XServerScreen(
                     gameHost = gameHost,
                     restartKeyboard = { PluviaApp.imeInputReceiver?.restartInput() },
                     pasteIf = { text, wanted -> PluviaApp.imeInputReceiver?.pasteText(text, wanted) },
+                    paste = pasteIntoGame,
                 )
                 syncDesktopPointer()
             }

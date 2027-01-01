@@ -374,6 +374,14 @@ object TouchSession {
     /** Opens the Quick Menu (4-finger tap, or Quick Options in the hub). */
     var onQuickMenu: (() -> Unit)? = null
 
+    /** The Quick Menu is up. The keyboard waits until it closes, then comes back for an edit box that still has the focus. */
+    var menuOpen = false
+        set(value) {
+            if (field == value) return
+            field = value
+            refresh()
+        }
+
     private val listeners = mutableListOf<() -> Unit>()
     private val handler = Handler(Looper.getMainLooper())
     private var sink: TouchSink? = null
@@ -435,6 +443,7 @@ object TouchSession {
     fun detach() {
         handler.removeCallbacks(ticker)
         listeners.clear()
+        menuOpen = false
         beacon = null
         ui = null
         asks = Asks.NONE
