@@ -396,7 +396,7 @@
     <string name="fw_debug_report_contents">보고서에는 로그와 휴대폰 및 게임 정보가 들어갑니다. 로그인 정보, 채팅, 이름은 제거됩니다.</string>
     <string name="fw_debug_pictures">사진은 휴대폰에만 남고 보고서에는 들어가지 않습니다.</string>
     <string name="fw_debug_picture">문제 %1$d</string>
-    <string name="fw_debug_delete_title">기록을 삭제할까요?</string>
+    <string name="fw_debug_delete_title">디버그 로그를 삭제할까요?</string>
     <string name="fw_debug_delete_text">아직 필요하면 먼저 보고서를 공유하세요.</string>
     <string name="fw_debug_keep">유지</string>
     <string name="fw_qm_mark_problem">문제 표시</string>

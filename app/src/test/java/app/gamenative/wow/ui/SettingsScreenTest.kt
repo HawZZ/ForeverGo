@@ -180,7 +180,7 @@ open class SettingsScreenTest {
             "Controls" to listOf("Auto", "Touch", "Desktop", "Touch controls", "Gestures", "Keyboard", "Voice chat", "Vibration"),
             "Game" to listOf("Americas", "Europe", "Korea", "Taiwan", "Game language", "Start WoW when ForeverGo opens", "Layout backups"),
             "Storage" to listOf("Copy the game", "Other copies"),
-            "Fix a problem" to listOf("Test controller", "Restore layout", "Reset graphics", "Record a problem", "Share the report", "Device report"),
+            "Fix a problem" to listOf("Test controller", "Restore layout", "Reset graphics", "Debug a problem", "Share the report", "Device report"),
             "App" to listOf("Check for updates", "App language", "Show the touch tour", "Made by HouseLegend", "Credits and licenses"),
         )
         rows.forEach { (name, titles) ->

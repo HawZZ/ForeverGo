@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">Grafik zurücksetzen?</string>
     <string name="fw_set_reset_graphics_done">Fertig. Jetzt auf Automatisch</string>
     <string name="fw_set_reset">Zurücksetzen</string>
-    <string name="fw_set_record">Problem aufzeichnen</string>
+    <string name="fw_set_record">Problem untersuchen</string>
     <string name="fw_set_record_hint">Spiele, bis es passiert</string>
     <string name="fw_set_record_on">Fehlersuche aktiv. Zum Stoppen tippen</string>
     <string name="fw_set_share">Bericht teilen</string>

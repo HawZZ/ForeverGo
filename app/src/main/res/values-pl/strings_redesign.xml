@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">Zresetować grafikę?</string>
     <string name="fw_set_reset_graphics_done">Gotowe. Teraz automatycznie</string>
     <string name="fw_set_reset">Resetuj</string>
-    <string name="fw_set_record">Nagraj problem</string>
+    <string name="fw_set_record">Debuguj problem</string>
     <string name="fw_set_record_hint">Graj, aż się pojawi</string>
     <string name="fw_set_record_on">Debugowanie włączone. Dotknij, aby zatrzymać</string>
     <string name="fw_set_share">Udostępnij raport</string>

@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">Сбросить графику?</string>
     <string name="fw_set_reset_graphics_done">Готово. Включён автоматический режим</string>
     <string name="fw_set_reset">Сбросить</string>
-    <string name="fw_set_record">Записать проблему</string>
+    <string name="fw_set_record">Отладить проблему</string>
     <string name="fw_set_record_hint">Играйте, пока не случится</string>
     <string name="fw_set_record_on">Отладка включена. Коснитесь, чтобы остановить</string>
     <string name="fw_set_share">Отправить отчёт</string>

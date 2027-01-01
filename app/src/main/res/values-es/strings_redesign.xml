@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">¿Restablecer gráficos?</string>
     <string name="fw_set_reset_graphics_done">Listo. Ahora en automático</string>
     <string name="fw_set_reset">Restablecer</string>
-    <string name="fw_set_record">Grabar un problema</string>
+    <string name="fw_set_record">Depurar un problema</string>
     <string name="fw_set_record_hint">Juega hasta que ocurra</string>
     <string name="fw_set_record_on">Depuración activada. Toca para parar</string>
     <string name="fw_set_share">Compartir el informe</string>

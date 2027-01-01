@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">Redefinir gráficos?</string>
     <string name="fw_set_reset_graphics_done">Pronto. Agora no automático</string>
     <string name="fw_set_reset">Redefinir</string>
-    <string name="fw_set_record">Gravar um problema</string>
+    <string name="fw_set_record">Depurar um problema</string>
     <string name="fw_set_record_hint">Jogue até acontecer</string>
     <string name="fw_set_record_on">Depuração ativada. Toque para parar</string>
     <string name="fw_set_share">Compartilhar o relatório</string>

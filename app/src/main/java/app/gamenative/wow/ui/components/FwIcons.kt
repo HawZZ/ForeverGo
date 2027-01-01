@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
@@ -90,6 +90,7 @@ object FwIcons {
     val Close get() = Icons.Rounded.Close
     val Controller get() = Icons.Rounded.SportsEsports
     val CoolDown get() = Icons.Rounded.AcUnit
+    val Debug get() = Icons.Rounded.BugReport
     val Delete get() = Icons.Rounded.Delete
     val Desktop get() = Icons.Rounded.DesktopWindows
     val Detailed get() = Icons.Rounded.Landscape
@@ -120,7 +121,6 @@ object FwIcons {
     val Phone get() = Icons.Rounded.Smartphone
     val Picture get() = Icons.Rounded.Image
     val Play get() = Icons.Rounded.PlayArrow
-    val Record get() = Icons.Rounded.RadioButtonChecked
     val Region get() = Icons.Rounded.Place
     val RenderScale get() = Icons.Rounded.Fullscreen
     val Reload get() = Icons.Rounded.Refresh

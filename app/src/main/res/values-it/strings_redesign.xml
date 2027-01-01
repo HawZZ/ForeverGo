@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">Reimpostare la grafica?</string>
     <string name="fw_set_reset_graphics_done">Fatto. Ora in automatico</string>
     <string name="fw_set_reset">Reimposta</string>
-    <string name="fw_set_record">Registra un problema</string>
+    <string name="fw_set_record">Esegui il debug di un problema</string>
     <string name="fw_set_record_hint">Gioca finché succede</string>
     <string name="fw_set_record_on">Debug attivo. Tocca per fermare</string>
     <string name="fw_set_share">Condividi il report</string>

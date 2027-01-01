@@ -396,7 +396,7 @@
     <string name="fw_debug_report_contents">У звіті журнали й дані про телефон і гру. Дані для входу, чат та імена вилучаються.</string>
     <string name="fw_debug_pictures">Знімки залишаються на телефоні. До звіту вони не входять.</string>
     <string name="fw_debug_picture">Проблема %1$d</string>
-    <string name="fw_debug_delete_title">Видалити запис?</string>
+    <string name="fw_debug_delete_title">Видалити журнал налагодження?</string>
     <string name="fw_debug_delete_text">Якщо звіт ще потрібен, спершу надішліть його.</string>
     <string name="fw_debug_keep">Залишити</string>
     <string name="fw_qm_mark_problem">Позначити проблему</string>

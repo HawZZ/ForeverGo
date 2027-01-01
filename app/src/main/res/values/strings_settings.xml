@@ -56,7 +56,7 @@
     <string name="fw_set_reset_graphics_title">Reset graphics?</string>
     <string name="fw_set_reset_graphics_done">Done. Now on automatic</string>
     <string name="fw_set_reset">Reset</string>
-    <string name="fw_set_record">Record a problem</string>
+    <string name="fw_set_record">Debug a problem</string>
     <string name="fw_set_record_hint">Play until it happens</string>
     <string name="fw_set_record_on">Debugging on. Tap to stop</string>
     <string name="fw_set_share">Share the report</string>

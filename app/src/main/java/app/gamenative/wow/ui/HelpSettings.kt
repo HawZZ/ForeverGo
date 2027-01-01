@@ -125,7 +125,7 @@ internal fun HelpPane(launcher: LauncherController, onOpenControllerTest: () -> 
                         deleting = !it
                     },
                     subtitle = stringResource(if (logging) R.string.fw_set_record_on else R.string.fw_set_record_hint),
-                    icon = FwIcons.Record,
+                    icon = FwIcons.Debug,
                 )
 
                 ReportRow(

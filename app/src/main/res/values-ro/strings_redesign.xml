@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">Resetezi grafica?</string>
     <string name="fw_set_reset_graphics_done">Gata. Acum pe automat</string>
     <string name="fw_set_reset">Resetează</string>
-    <string name="fw_set_record">Înregistrează o problemă</string>
+    <string name="fw_set_record">Depanează o problemă</string>
     <string name="fw_set_record_hint">Joacă până apare</string>
     <string name="fw_set_record_on">Depanare activă. Atinge ca să oprești</string>
     <string name="fw_set_share">Trimite raportul</string>

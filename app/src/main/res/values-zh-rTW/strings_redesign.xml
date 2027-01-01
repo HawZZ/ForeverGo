@@ -206,7 +206,7 @@
     <string name="fw_set_reset_graphics_title">要重設畫面嗎？</string>
     <string name="fw_set_reset_graphics_done">完成。目前為自動</string>
     <string name="fw_set_reset">重設</string>
-    <string name="fw_set_record">記錄問題</string>
+    <string name="fw_set_record">偵錯問題</string>
     <string name="fw_set_record_hint">一直玩到問題出現</string>
     <string name="fw_set_record_on">偵錯已開啟，點一下停止</string>
     <string name="fw_set_share">分享報告</string>

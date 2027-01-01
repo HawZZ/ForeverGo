@@ -345,7 +345,7 @@
     <string name="fw_debug_report_contents">O relatório traz registros e dados do celular e do jogo. Logins, conversas e nomes são removidos.</string>
     <string name="fw_debug_pictures">As imagens ficam no celular. Elas não vão no relatório.</string>
     <string name="fw_debug_picture">Problema %1$d</string>
-    <string name="fw_debug_delete_title">Excluir a gravação?</string>
+    <string name="fw_debug_delete_title">Excluir o log de depuração?</string>
     <string name="fw_debug_delete_text">Compartilhe o relatório antes, se ainda precisar dele.</string>
     <string name="fw_debug_keep">Manter</string>
     <string name="fw_qm_mark_problem">Marcar problema</string>
