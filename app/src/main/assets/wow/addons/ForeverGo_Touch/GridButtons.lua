@@ -5,10 +5,10 @@ if not (ns and ns.app and ns.Wheel) then return end
 -- The spells are the grid's own (ns.char.grid.sets, 12 to a set). Buttons 1-12 of page 1 follow the stance or form, so theirs is one of
 -- sets 1-10, as on the wheel; SETS names all the others. A Bar "set" (what the wheel's Ap is to the spellbook) is page * 100 + the first
 -- of the page's sets, because main bar page 5 is also a set of page 2.
--- A sticky button has one stored set (its home, where it was when it became sticky) for every page and stance. What its other sets hold stays
+-- A locked button ("sticky" in the saved grid) has one stored set (its home, where it was when it was locked) for every page and stance. What its other sets hold stays
 -- there for when it pages again. A vehicle or possessed creature still takes buttons 1-12 of page 1: its abilities have no other place.
 local Wheel, Grid = ns.Wheel, ns.Grid
-local BUTTONS, DOZEN, OWN_SETS, KEYS = Grid.BUTTONS, 12, 10, { "type", "spell", "item", "macro" }
+local BUTTONS, DOZEN, OWN_SETS, KEYS = Grid.BUTTONS, 12, 10, ns.Slotless.STORED
 local SETS = { { nil, 6, 21 }, { 5, 3, 22 }, { 23, 24, 25 }, { 26, 27, 28 } }
 local STORED = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 21, 22, 23, 24, 25, 26, 27, 28 }
 
@@ -39,10 +39,12 @@ for dozen = 1, 3 do
 			b:SetAttribute("spell", self:GetAttribute(key .. "spell"))
 			b:SetAttribute("item", self:GetAttribute(key .. "item"))
 			b:SetAttribute("macro", self:GetAttribute(key .. "macro"))
+			b:SetAttribute("fgheal", self:GetAttribute(key .. "fgheal"))
 		else
 			b:SetAttribute("spell", nil)
 			b:SetAttribute("item", nil)
 			b:SetAttribute("macro", nil)
+			b:SetAttribute("fgheal", nil)
 			b:SetAttribute("type", "action")
 			b:SetAttribute("action", (ap - 1) * %d + i)
 		end
@@ -176,7 +178,7 @@ local function paged(set, i)
 	return s, (i - 1) % DOZEN + 1
 end
 
--- A sticky button's stored set; nil while it pages.
+-- A locked button's stored set; nil while it pages.
 function Bar.Home(i) return ((Grid.Data() or {}).sticky or {})["s" .. i] end
 -- The one it would keep now; nil while a vehicle has the button.
 function Bar.Here(i) return (paged(Bar.Ap(), i)) end
@@ -206,7 +208,7 @@ local function stored(s, n)
 	return list and list[n]
 end
 function Bar.Entry(set, i) return stored(real(set, i)) end
--- What the button has there when it pages, also while it is sticky.
+-- What the button has there when it pages, also while it is locked.
 function Bar.Kept(set, i) return stored(paged(set, i)) end
 
 -- A button for a new place: one with no spell on any page or in any stance, else one that is empty on this page. nil: none left.
@@ -301,7 +303,7 @@ ns.Listen("FWT_WORN", function() rewrite("worn") end)
 
 -- Page turns --------------------------------------------------------------------------------------------------------------------
 
--- The new page slides in with the finger, sticky buttons stand still; only textures move, so in combat too.
+-- The new page slides in with the finger, locked buttons stand still; only textures move, so in combat too.
 local SLIDE = 12
 local function turn(dir)
 	for i, button in ipairs(Bar.buttons) do

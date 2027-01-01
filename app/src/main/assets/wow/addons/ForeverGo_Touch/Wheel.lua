@@ -746,14 +746,16 @@ local page = tonumber(self:GetAttribute("state-page")) or 1
 
 if ap > %d then own = false end
 for i = 1, %d do
-	local b, key = self:GetFrameRef("b" .. i), "s" .. ap .. "-" .. i .. "-"
+	local b, key = self:GetFrameRef("b" .. i), "s" .. (self:GetAttribute("home" .. i) or ap) .. "-" .. i .. "-"
 	if own then
 		b:SetAttribute("action", nil)
 		b:SetAttribute("type", self:GetAttribute(key .. "type"))
 		b:SetAttribute("spell", self:GetAttribute(key .. "spell"))
 		b:SetAttribute("item", self:GetAttribute(key .. "item"))
 		b:SetAttribute("macro", self:GetAttribute(key .. "macro"))
+		b:SetAttribute("fgheal", self:GetAttribute(key .. "fgheal"))
 	else
+		b:SetAttribute("fgheal", nil)
 		b:SetAttribute("spell", nil)
 		b:SetAttribute("item", nil)
 		b:SetAttribute("macro", nil)
@@ -1304,7 +1306,7 @@ end
 function Wheel.Turn(dir)
 	for _, button in ipairs(buttons) do
 		local slot, t = rawget(button, "fwtArc"), button.fwtTurn
-		if slot then
+		if slot and not Wheel.Home(button.fwtIndex) then
 			local a, b = math.rad(slot.deg), math.rad(slot.deg + dir * GEO.turnDeg)
 			local x, y = slot.r * (math.cos(b) - math.cos(a)), -slot.r * (math.sin(b) - math.sin(a))
 			for _, part in ipairs(t) do
@@ -1321,7 +1323,8 @@ end
 -- ns.char.wheelSets = { v = changes, migrated = 1, [set] = { [i] = entry } }: one serialisable set per action bar page the
 -- wheel can show, numbered as the old slots' pages so the migration is a copy and each stance or form keeps its own. Changes
 -- out of combat only: the data, the header's set attributes, then the page snippet again.
-local KEYS = { "type", "spell", "item", "macro" }
+-- ns.char.wheelLock = { [i] = set }: a locked button shows that one set on every page and in every stance, as on the grid.
+local KEYS = ns.Slotless.STORED
 
 local function sets()
 	local char = ns.char
@@ -1331,10 +1334,15 @@ local function sets()
 	return char.wheelSets
 end
 
-function Wheel.Entry(set, i)
+-- A locked button's stored set; nil while it pages.
+function Wheel.Home(i) return ((ns.char or {}).wheelLock or {})[i] end
+
+-- What the button has there when it pages, also while it is locked.
+function Wheel.Kept(set, i)
 	local list = set and sets()[set]
 	return list and list[i]
 end
+function Wheel.Entry(set, i) return Wheel.Kept(set and Wheel.Home(i) or set, i) end
 
 -- The set on show, and whether it is ours (false on a vehicle, override or possess bar).
 function Wheel.Ap() return tonumber(header:GetAttribute("ap")) end
@@ -1389,14 +1397,27 @@ end
 function Wheel.SetEntry(set, i, entry, partner)
 	if InCombatLockdown() or not ns.char or not validSlot(set, i) then return false end
 	if partner and not partner.quick and not validSlot(partner.set, partner.i) then return false end
-	undo = replace(set, i, entry)
+	undo = replace(Wheel.Home(i) or set, i, entry)
 	if partner and partner.quick then
 		undo.quick, undo.version = partner, ns.char.quick.v
 	elseif partner then
-		undo.other = replace(partner.set, partner.i, partner.entry)
+		undo.other = replace(Wheel.Home(partner.i) or partner.set, partner.i, partner.entry)
 	end
 	reapply()
 	ns.Fire("FWT_WHEEL", set, i)
+	return true
+end
+
+-- The spell it shows now for every page and stance, or back to one for each. False in a fight or on a vehicle's bar.
+function Wheel.Lock(i)
+	if InCombatLockdown() or not ns.char or not Wheel.Own() then return false end
+
+	ns.char.wheelLock = ns.char.wheelLock or {}
+	ns.char.wheelLock[i] = not Wheel.Home(i) and Wheel.Ap() or nil
+	ns.Dirty(true)
+	header:SetAttribute("home" .. i, Wheel.Home(i))
+	reapply()
+	ns.Fire("FWT_WHEEL")
 	return true
 end
 
@@ -1447,7 +1468,7 @@ local function copyBars(checkMax)
 	undo = nil
 	ns.Dirty(true)
 	for set = 1, OWN_SETS do
-		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Entry(set, i)) end
+		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Kept(set, i)) end
 	end
 	reapply()
 	ns.Fire("FWT_WHEEL")
@@ -1475,8 +1496,9 @@ end
 -- Every stored set onto the header (load), then the page snippet.
 local function loadSets()
 	for set = 1, OWN_SETS do
-		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Entry(set, i)) end
+		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Kept(set, i)) end
 	end
+	for i = 1, SLOTS do header:SetAttribute("home" .. i, Wheel.Home(i)) end
 	reapply()
 end
 
@@ -1484,7 +1506,7 @@ end
 local function rewrite(kind)
 	for set = 1, OWN_SETS do
 		for i = 1, SLOTS do
-			local entry = Wheel.Entry(set, i)
+			local entry = Wheel.Kept(set, i)
 			if entry and entry.kind == kind then writeAttrs(set, i, entry) end
 		end
 	end

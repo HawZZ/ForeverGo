@@ -7,7 +7,7 @@ if not (ns and ns.app) then return end
 -- exact rank by ID; an item "item:ID"; a macro by name (Go actions are character macros by name), or by its live index while
 -- others share its name (S.Macro). "worn" uses whatever is in that inventory slot (a trinket). { kind = "action", id = slot }
 -- only shows what the game itself puts on a vehicle, override or possess bar (the wheel's page 1 while one is up); nothing of
--- ours is ever written to a slot.
+-- ours is ever written to a slot. heal = { place, stay, again } on an entry: a tap opens the friends to cast it on (Heal.lua).
 -- Visuals are ours: icon, cooldown, usable / no mana, out of range (polled every 0.2 s), item count, the current spell ring.
 -- Wheel buttons (S.Make with action = true) wear ActionButtonTemplate, the visual-only template under Blizzard's action
 -- buttons (as LibActionButton): its range dot, attack flash, proc glow (SPELL_ACTIVATION_OVERLAY_GLOW_*, the native alert
@@ -21,7 +21,9 @@ local S = { buttons = {} }
 ns.Slotless = S
 
 local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.2, 1, 3, 1.4
-local KEYS = { "type", "spell", "item", "macro", "action" }
+local KEYS = { "type", "spell", "item", "macro", "action", "fgheal" }
+-- What the wheel and the grid store for each button and page.
+S.STORED = { "type", "spell", "item", "macro", "fgheal" }
 local NO_MANA, UNUSABLE, OUT = { 0.5, 0.5, 1 }, { 0.4, 0.4, 0.4 }, { 0.8, 0.1, 0.1 }
 -- The retail-style alert (ActionButtonSpellAlertManager's) first, then the classic overlay glow (ActionButton_ShowOverlayGlow's).
 local ALERT_TEMPLATES = { "ActionButtonSpellAlertTemplate", "ActionBarButtonSpellActivationAlert" }
@@ -62,6 +64,7 @@ local function spellNamed(name)
 	local info = name and call(C_Spell and C_Spell.GetSpellInfo, name)
 	return info and info.spellID or nil
 end
+S.SpellNamed = spellNamed
 
 -- Macros --------------------------------------------------------------------------------------------------------------------------
 -- Names needn't be unique and indexes move whenever a macro is added, deleted or renamed. So an entry also keeps the macro's
@@ -326,10 +329,7 @@ function S.Bare(entry)
 	return not secret(icon) and not icon
 end
 
--- Attribute values for an entry (nil clears them all).
-function S.Attributes(entry)
-	if not entry then return {} end
-
+local function attributes(entry)
 	local kind, id = entry.kind, entry.id
 	if kind == "spell" then return { type = "spell", spell = entry.max and entry.name or S.Castable(entry) } end
 	if kind == "item" then return { type = "item", item = "item:" .. id } end
@@ -339,6 +339,15 @@ function S.Attributes(entry)
 	if kind == "action" then return { type = "action", action = id } end
 
 	return {}
+end
+
+-- Attribute values for an entry (nil clears them all).
+function S.Attributes(entry)
+	if not entry then return {} end
+
+	local attrs = attributes(entry)
+	attrs.fgheal = ns.Heal and ns.Heal.Code(entry) or nil
+	return attrs
 end
 
 -- The placed marker's key (Actions.EntryKey / SlotKey): "max:<name>", "id:<spell>", "item:<id>", "macro:<name>", with
@@ -915,6 +924,7 @@ local function syncMacros()
 		if entry and entry.kind == "macro" then
 			-- Only this one: Edit Mode and a dropping click clear "type" for a while.
 			button:SetAttribute("macro", S.Macro(entry))
+			button:SetAttribute("fgheal", S.Attributes(entry).fgheal)
 			S.Show(button, entry)
 		end
 	end

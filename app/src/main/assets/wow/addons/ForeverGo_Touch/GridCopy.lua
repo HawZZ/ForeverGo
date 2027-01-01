@@ -57,8 +57,12 @@ function Grid.FromWheel()
 	grid.from = "wheel"
 	for set = 1, SETS do
 		local list = {}
-		for i = 1, 12 do list[i] = Wheel.Entry(set, i) end
+		for i = 1, 12 do list[i] = Wheel.Kept(set, i) end
 		grid.sets[set] = next(list) and list or nil
+	end
+	for i, set in pairs(ns.char.wheelLock or {}) do
+		grid.sticky = grid.sticky or {}
+		grid.sticky["s" .. i] = set
 	end
 	-- Wheel pages 1 and 2 are page 1, 3 and 4 page 2.
 	grid.pages = (grid.sets[5] or grid.sets[3]) and 2 or 1

@@ -18,7 +18,7 @@ local NEWS = {
 	} },
 	{ version = "0.6.0", date = "2026-12-26", items = {
 		"Grid layout: put every button where your thumbs reach. Choose Grid on the Layout page or in Edit Mode. Your wheel stays as it is.",
-		"The grid has up to 4 pages of spells. Make a button Sticky to keep its spell on every page.",
+		"The grid has up to 4 pages of spells. Lock a button to keep its spell on every page.",
 		"Play with the game's own action bars: turn off Action bars on the Spellwheel page or in the quick menu.",
 		"Open the app's quick menu with one tap: Quick Options is in the gear's column.",
 		"Open the keyboard and the quick menu your way: a tap with 2, 3 or 4 fingers, or a button. Choose it in the app under Settings, Controls, Gestures.",

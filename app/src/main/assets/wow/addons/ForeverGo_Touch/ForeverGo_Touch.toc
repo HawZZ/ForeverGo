@@ -15,6 +15,7 @@ Buttons.lua
 Totems.lua
 GridButtons.lua
 GridCopy.lua
+Heal.lua
 Portrait.lua
 MainOffer.lua
 InteractKey.lua
