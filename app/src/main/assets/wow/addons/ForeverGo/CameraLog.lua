@@ -5,9 +5,10 @@ if not ns.app then return end
 --   /fgo cam back 0.8        one number, at once and kept
 --   /fgo cam reset           all as they come
 local Camera = ns.Camera
-local KEYS = { "lock", "gentle", "pitch", "back", "backGentle", "hold", "soft", "follow" }
+local KEYS = { "lock", "gentle", "pitch", "holdDrag", "in", "out", "drag", "dip", "side", "back", "backGentle", "hold", "soft", "follow" }
 -- Least and most. hold: longer than a tap of the app.
-local RANGE = { lock = { 0, 1 }, gentle = { 0, 1 }, pitch = { 0, 1 }, back = { 0, 5 }, backGentle = { 0, 5 }, hold = { 0.05, 0.5 }, soft = { 0, 3 } }
+local RANGE = { lock = { 0, 1 }, gentle = { 0, 1 }, pitch = { 0, 1 }, holdDrag = { 0, 1 }, ["in"] = { 0.1, 3 }, out = { 0.1, 3 }, drag = { 0.05, 1 }, dip = { 0.05, 2 }, side = { 0.1, 3 },
+	back = { 0, 5 }, backGentle = { 0, 5 }, hold = { 0.05, 0.5 }, soft = { 0, 3 } }
 local FOLLOW = { keep = true, off = true, on = true }
 
 local function numbers()
@@ -105,7 +106,7 @@ function Camera.Note(turn)
 		started = true
 		local list = {}
 		for _, name in ipairs(SHOWN) do list[#list + 1] = name .. "=" .. tostring(GetCVar(name)) end
-		say(("target %s, soft target %s, side %s %s%%, tuning: %s"):format(ns.Get("cameraFocus"), ns.Get("cameraSoft"), ns.Get("cameraSide"), ns.Get("cameraDistance"), numbers()))
+		say(("target %s, soft target %s, drag %s, side %s %s%%, tuning: %s"):format(ns.Get("cameraFocus"), ns.Get("cameraSoft"), ns.Get("cameraDrag"), ns.Get("cameraSide"), ns.Get("cameraDistance"), numbers()))
 		say(table.concat(list, " ") .. " secure=" .. tostring(select(6, C_CVar.GetCVarInfo(FOCUS))))
 	end
 	local on = turn and turn.on
@@ -118,7 +119,7 @@ function Camera.Note(turn)
 	if not on then return finish() end
 
 	span = span or { at = GetTime(), since = GetTime(), held = 0, looks = 0, behind = 0, drags = 0 }
-	if turn.why == "drag" and not (was and was.why == "drag") then span.drags = span.drags + 1 end
+	if turn.drag and not (was and was.drag) then span.drags = span.drags + 1 end
 	count()
 	ticker = ticker or C_Timer.NewTicker(1, second)
 end

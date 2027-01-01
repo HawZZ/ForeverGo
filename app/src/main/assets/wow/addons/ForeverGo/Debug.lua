@@ -146,7 +146,8 @@ local LOGIN_CVARS = {
 }
 local wrote = {}
 
-function ns.DebugCVar(name) wrote[name:lower()] = true end
+-- silent: one of many, which the caller sums up.
+function ns.DebugCVar(name, silent) wrote[name:lower()] = silent and "silent" or true end
 
 local function call(fn, ...)
 	if type(fn) ~= "function" then return nil end
@@ -165,6 +166,8 @@ local function onCVar(name, value)
 
 	local mine = wrote[name:lower()]
 	wrote[name:lower()] = nil
+	if mine == "silent" then return end
+
 	log("cvar", ("%s = %s, %s"):format(name, plain(value or call(GetCVar, name)), mine and "by ForeverGo" or "by the game, the player or another addon"))
 end
 

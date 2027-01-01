@@ -163,4 +163,64 @@ function Sim.new(spec)
 	return sim
 end
 
+-- Real time for a grid_world: C_Timer in the order of its times, and the OnUpdate of Camera.lua's frame.
+--   local clock = Sim.clock(world)   clock.loading = true while the addon loads: then every timer runs at once, as in the other specs.
+--   clock.tick(dt)  clock.run(seconds, fps, each)  clock.reset()   clock.due: the timers left. clock.movers(): that frame while it is shown.
+function Sim.clock(world)
+	local clock = { due = {}, loading = false }
+	C_Timer.After = function(seconds, fn)
+		if clock.loading then return fn() end
+
+		clock.due[#clock.due + 1] = { world.now + seconds, fn }
+	end
+	C_Timer.NewTicker = function(seconds, fn)
+		local on = true
+		local function again()
+			if not on then return end
+
+			fn()
+			clock.due[#clock.due + 1] = { world.now + seconds, again, function() return on end }
+		end
+		clock.due[#clock.due + 1] = { world.now + seconds, again, function() return on end }
+		return { Cancel = function() on = false end }
+	end
+	local own, of
+	function clock.reset() clock.due, own = {}, nil end
+	-- A ticker that was cancelled is none.
+	function clock.left()
+		local n = 0
+		for _, entry in ipairs(clock.due) do if not entry[3] or entry[3]() then n = n + 1 end end
+		return n
+	end
+	function clock.movers()
+		if of ~= #world.frames or not own then
+			of, own = #world.frames, {}
+			for _, f in ipairs(world.frames) do local script = f.scripts and f.scripts.OnUpdate if script and debug.getinfo(script, "S").source:find("ForeverGo/Camera.lua", 1, true) then own[#own + 1] = f end end
+		end
+		local out = {}
+		for _, f in ipairs(own) do if f.scripts.OnUpdate and f:IsShown() then out[#out + 1] = f end end
+		return out
+	end
+	function clock.tick(dt)
+		world.now = world.now + dt
+		while true do
+			local first
+			for i, entry in ipairs(clock.due) do if entry[1] <= world.now and (not first or entry[1] < clock.due[first][1]) then first = i end end
+			if not first then break end
+
+			table.remove(clock.due, first)[2]()
+		end
+		for _, f in ipairs(clock.movers()) do f.scripts.OnUpdate(f, dt) end
+	end
+	function clock.run(seconds, fps, each)
+		fps = fps or 20
+		for _ = 1, math.floor(seconds * fps + 0.5) do
+			clock.tick(1 / fps)
+			if each then each() end
+		end
+	end
+
+	return clock
+end
+
 return Sim
