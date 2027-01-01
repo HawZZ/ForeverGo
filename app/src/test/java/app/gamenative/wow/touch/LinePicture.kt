@@ -18,6 +18,7 @@ internal class LinePicture(
     short: Int = 0,
     private val asks: IntArray? = null,
     private val key: IntArray? = null,
+    private val places: IntArray? = null,
 ) {
     val data: ByteBuffer = ByteBuffer.allocateDirect(stride * height * 4).order(order)
 
@@ -33,6 +34,7 @@ internal class LinePicture(
         in 58..377 -> log?.get(x - 58) ?: 0
         in 378..417 -> asks?.get(x - 378) ?: 0
         in 418..465 -> key?.get(x - 418) ?: 0
+        in 466..689 -> places?.get(x - 466) ?: 0
         else -> 0
     }
 

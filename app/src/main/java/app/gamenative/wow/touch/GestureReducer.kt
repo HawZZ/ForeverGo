@@ -12,6 +12,9 @@ sealed interface Out {
     data object QuickMenu : Out
     data object Haptic : Out
     data object AfterClick : Out
+    /** A finger landed on a button of the addon's: the tick for its press. And the click that follows was sent: [PressEcho]. */
+    data object Press : Out
+    data object Pressed : Out
 }
 
 /**
@@ -35,12 +38,17 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
     private class Finger(val downX: Float, val downY: Float, val downT: Long) {
         var x = downX
         var y = downY
+        /** It landed on a button: [onButton]. */
+        var pressed = false
     }
 
     var beacon: Beacon? = null
 
     /** False: one-finger drags never move the camera, they are always UI drags. */
     var camera = true
+
+    /** Whether a tap there is a press on one of the addon's buttons. Only for the tick: what the game is sent never depends on it. */
+    var onButton: (Float, Float) -> Boolean = { _, _ -> false }
 
     private val out = ArrayList<Out>()
     private val fingers = LinkedHashMap<Int, Finger>()
@@ -110,9 +118,9 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         if (t - tapStart > TouchSpec.TAP_MAX_MS) tapOk = false
         if (fingers.size == 2 && (liftAt != 0L || t - tapStart > TouchSpec.TWO_TAP_GAP_MS || apart() > TouchSpec.TWO_TAP_APART_DP * density)) twoOk = false
         when (phase) {
-            Phase.IDLE -> begin(id, x, y, t)
+            Phase.IDLE -> { begin(id, x, y, t); press(id) }
             Phase.PENDING, Phase.WAIT -> startTwo(id)
-            Phase.WORLD -> if (cand == null && fingers.size == 2) cand = id
+            Phase.WORLD -> if (cand == null && fingers.size == 2) { cand = id; press(id) }
             Phase.TWO -> if (fingers.size == 3) startThree()
             else -> Unit
         }
@@ -152,7 +160,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
                 holdAt = 0
                 phase = Phase.IGNORE
                 // due() promotes a hold first. Every still single-finger release before that is a tap.
-                if (travel(f) <= TouchSpec.TAP_MAX_TRAVEL_DP * density) click(MouseButton.LEFT, t)
+                if (travel(f) <= TouchSpec.TAP_MAX_TRAVEL_DP * density) { click(MouseButton.LEFT, t); pressed(f) }
             }
             Phase.WAIT -> if (id == pid) {
                 decide(t, force = true)
@@ -223,6 +231,14 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         holdAt = t + TouchSpec.HOLD_RIGHT_CLICK_MS
         out.add(Out.MoveTo(x, y))
     }
+
+    private fun press(id: Int) {
+        val f = fingers[id] ?: return
+        f.pressed = onButton(f.downX, f.downY)
+        if (f.pressed) out.add(Out.Press)
+    }
+
+    private fun pressed(f: Finger) { if (f.pressed) out.add(Out.Pressed) }
 
     private fun reset() {
         fingers.clear()
@@ -379,6 +395,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         resumeAt = 0
         if (tapping) button(MouseButton.LEFT, false) else if (phase == Phase.WORLD) liftLook() else button(dragButton, false)
         if (tapping || phase == Phase.UI) out.add(Out.AfterClick)
+        // A tap that slipped: most buttons take it for a click. A longer way is a swipe, and the page it turns has a tick of its own.
+        if (phase == Phase.UI) fingers[pid]?.takeIf { travel(it) <= TouchSpec.TAP_MAX_TRAVEL_DP * density }?.let(::pressed)
         phase = Phase.IGNORE
     }
 
@@ -388,6 +406,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         rest = null
         out.add(Out.MoveTo(tap.x, tap.y))
         button(MouseButton.LEFT, true)
+        pressed(tap)
         resumeAt = t + TouchSpec.CLICK_MS
     }
 

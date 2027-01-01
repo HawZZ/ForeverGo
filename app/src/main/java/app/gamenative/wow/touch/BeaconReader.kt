@@ -52,6 +52,9 @@ object BeaconReader {
     private var keyGood = true
     private var keyRead: AddonKeyLine.Reading? = null
     internal val keyGuard = AddonKeyGuard()
+    // Where our buttons are ([PressPlaceLine]). Between two changes only the first cells are read.
+    private val placeBlock = Block(PressPlaceLine.FIRST, PressPlaceLine.CELLS, PressPlaceLine.START, PressPlaceLine.HEAD) { cells, of -> PressPlaceLine.decode(cells, of.swapped) != null }
+    internal val places = PressPlaces()
     private var uiAt = 0L
     private var uiEmitted: BeaconUi? = null
     @Volatile internal var pendingUi: BeaconUi? = null
@@ -130,6 +133,7 @@ object BeaconReader {
             val changed = read(data, row, width.toInt())
             val asked = readAsks(data, row, width.toInt())
             val due = step(AddonKey.ON && readKey(data, row, width.toInt()) || asked || changed, SystemClock.uptimeMillis())
+            readPlaces(data, row, width.toInt())
             if (DebugTimeline.on) runCatching { DebugStrip.onFrame(data, row, width.toInt()) }
             missingRows = row.short
             if (row.short != short) Log.i(TAG, "line in ${width}x$height, drawn for ${height - row.short} rows")
@@ -193,14 +197,24 @@ object BeaconReader {
     /** The same for [AddonKeyLine]. */
     internal fun readKey(data: ByteBuffer, row: LineRow, width: Int) = keyBlock.read(data, row, width)
 
+    /** The places of our buttons, after [step]. */
+    @Synchronized
+    internal fun readPlaces(data: ByteBuffer, row: LineRow, width: Int) {
+        val swapped = message?.swapped ?: return
+        if (!placeBlock.read(data, row, width)) return
+        // A page that can't be read keeps what is known: the same pixels are read again in the next frame.
+        if (placeBlock.on) PressPlaceLine.decode(placeBlock.cells, swapped)?.let(places::see) else places.clear()
+    }
+
     /**
      * A part of the line beside the message, from the pixel [first] on, which is there only now and then. Costs its first pixel, and the few that can be moved to,
-     * while it is dark. [good]: whether the cells can be read beside the message.
+     * while it is dark. [head]: the number of cells at its start that change with any other, 0 for none. [good]: whether the cells can be read beside the message.
      */
-    private class Block(private val first: Int, count: Int, private val start: Int, private val good: (IntArray, BeaconLine.Message) -> Boolean) {
+    private class Block(private val first: Int, count: Int, private val start: Int, private val head: Int = 0, private val good: (IntArray, BeaconLine.Message) -> Boolean) {
         val cells = IntArray(count) { NONE }
         var on = false
             private set
+        private var settled = false
 
         /** True when one of its cells changed. */
         fun read(data: ByteBuffer, row: LineRow, width: Int): Boolean {
@@ -211,16 +225,23 @@ object BeaconReader {
                 return true
             }
             on = true
-            if (found) return true
-            if (!take(data, row)) return false
+            if (found) return true.also { settled = true }
+            if (settled && head > 0 && sameHead(data, row) || !take(data, row)) return false
 
-            if (!readable() && !find(data, row, width)) take(data, row)
+            settled = readable() || find(data, row, width)
+            if (!settled) take(data, row)
             return true
         }
 
         fun clear() {
             on = false
+            settled = false
             cells.fill(NONE)
+        }
+
+        private fun sameHead(data: ByteBuffer, row: LineRow): Boolean {
+            for (i in 0 until head) if (row.cell(data, first + i) != cells[i]) return false
+            return true
         }
 
         private fun readable() = decoded()?.let { good(cells, it) } == true
@@ -332,6 +353,8 @@ object BeaconReader {
 
         emitted = NONE
         pending = NONE
+        placeBlock.clear()
+        places.clear()
 
         return true
     }
@@ -351,6 +374,8 @@ object BeaconReader {
         keyGood = true
         keyRead = null
         keyGuard.reset()
+        placeBlock.clear()
+        places.clear()
         asks = Asks.NONE
         asksAt = 0L
         uiAt = 0L

@@ -598,6 +598,12 @@ function ns.WindowStrata()
 	return STRATA[best]
 end
 
+-- Every window that is open now, and those the scan below found by their close button, for fn. Read by PressPlaces.lua.
+function ns.EachWindow(fn)
+	for _, window in pairs(info) do if window.state then fn(window.frame) end end
+	for button in pairs(closes) do if button:IsVisible() then fn(button:GetParent()) end end
+end
+
 -- Our frame only. Mouse stays off so a tap passes through the dim to the world.
 local function updateDim(panelRight)
 	local open = panelRight or (ns.On("bags") and bagsShown())

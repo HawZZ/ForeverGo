@@ -366,7 +366,7 @@ function ns.BeaconBits()
 	return table.concat(out)
 end
 
-ns.BeaconCells, ns.BeaconPayload = lineCells, payload
+ns.BeaconCells, ns.BeaconPayload, ns.LinePixels = lineCells, payload, toCells
 -- ForeverGo_Touch hooks chat, Blizzard's Edit Mode and the hub with this and sets ns.beaconHooked. The core hooks nothing.
 ns.BeaconRefresh = refresh
 

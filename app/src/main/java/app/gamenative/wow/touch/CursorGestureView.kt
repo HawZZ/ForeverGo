@@ -18,7 +18,12 @@ import kotlin.math.hypot
 /** One finger is the mouse (D9). Sits at the bottom of the touch layer and takes every finger no control claimed. */
 @SuppressLint("ViewConstructor")
 class CursorGestureView(context: Context, private val sink: TouchSink) : View(context) {
-    private val reducer = GestureReducer(context.resources.displayMetrics.density).apply { steer = { TouchSession.autoRunning } }
+    /** Whether a point of this view is on one of the addon's buttons ([PressPlaces]). */
+    var onButton: (Float, Float) -> Boolean = { _, _ -> false }
+    private val reducer = GestureReducer(context.resources.displayMetrics.density).apply {
+        steer = { TouchSession.autoRunning }
+        onButton = { x, y -> TouchSession.beacon?.let { it.session && !it.edit } == true && this@CursorGestureView.onButton(x, y) }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private val wake = Runnable { apply(reducer.tick(SystemClock.uptimeMillis())) }
     private val movieTap = MovieTap()
@@ -105,6 +110,11 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
                 Out.QuickMenu -> TouchSession.onQuickMenu?.invoke()
                 Out.Haptic -> tick(HapticFeedbackConstants.LONG_PRESS)
                 Out.AfterClick -> sink.afterClick()
+                Out.Press -> {
+                    pressTick()
+                    DebugParts.input.log { "tick, the finger landed on a button" }
+                }
+                Out.Pressed -> pressEcho.clicked(SystemClock.uptimeMillis())
             }
         }
         reducer.taken?.let { taken -> DebugParts.input.log { "drag taken as $taken" } }

@@ -187,6 +187,11 @@ function M:SetParent(p)
 end
 function M:SetAlpha(a) self.alpha = a end
 function M:GetAlpha() return self.alpha end
+function M:GetEffectiveAlpha()
+	local f, a = self, 1
+	while f do a, f = a * (f.alpha or 1), rawget(f, "parent") end
+	return a
+end
 function M:SetScale(s) self.scale = s end
 function M:GetScale() return self.scale end
 function M:GetEffectiveScale()
@@ -257,6 +262,7 @@ function M:GetTop() local _, b, _, h = self:GetRect() return b and b + h end
 function M:GetBottom() local _, b = self:GetRect() return b end
 function M:GetCenter() local l, b, w, h = self:GetRect() if l then return l + w / 2, b + h / 2 end end
 function M:SetHitRectInsets(...) self.hit = { ... } end
+function M:GetHitRectInsets() return unpack(rawget(self, "hit") or { 0, 0, 0, 0 }) end
 function M:EnableMouse(v) self.mouse = not not v end
 function M:IsMouseEnabled() return self.mouse end
 function M:IsMouseOver()
@@ -819,7 +825,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "HealView", "EditMode", "Elements", "GridEdit", "GridChoose", "HealEdit", "Hud" }
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "HealView", "EditMode", "Elements", "GridEdit", "GridChoose", "HealEdit", "PressPlaces", "Hud" }
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).

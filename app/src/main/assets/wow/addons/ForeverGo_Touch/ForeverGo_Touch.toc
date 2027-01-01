@@ -30,6 +30,7 @@ GridEdit.lua
 GridChoose.lua
 HealEdit.lua
 Windows.lua
+PressPlaces.lua
 Bags.lua
 BagSlots.lua
 Hud.lua

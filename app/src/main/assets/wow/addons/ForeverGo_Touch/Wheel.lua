@@ -66,7 +66,8 @@ local FLASH_ATLAS, FLASH_OUT, FLASH_TIME = "UI-HUD-ActionBar-IconFrame-Flash", -
 local DOT_W, DOT_H, DOT_XY, DOT_SCALE = 48, 15, 10, 1.5
 local skinned, fxOk, squareOk = {}, {}, {}
 
-local Slot = {}
+-- tapped: the buttons whose click is a tick, for PressPlaces.lua.
+local Slot = { tapped = {} }
 ns.Slot = Slot
 
 local function atlasOk(name)
@@ -190,7 +191,10 @@ function Slot.Skin(owner, icon, tap)
 	-- The tap is the click, not the touch-down: a swipe that pages the wheel or scrolls a list also lands on a slot, but it
 	-- never goes down and up on the same button. A face with no mouse of its own (Jump's mirror) never clicks.
 	-- Owners add their own PostClick with HookScript: a later SetScript would drop this one.
-	if owner.HasScript and owner:HasScript("PostClick") then owner:HookScript("PostClick", tap or function() if ns.HapticTap then ns.HapticTap() end end) end
+	if owner.HasScript and owner:HasScript("PostClick") then
+		owner:HookScript("PostClick", tap or function() if ns.HapticTap then ns.HapticTap() end end)
+		if not tap then Slot.tapped[#Slot.tapped + 1] = owner end
+	end
 
 	return s
 end
