@@ -27,6 +27,7 @@ import app.gamenative.wow.ProtonMouseFix
 import app.gamenative.wow.STANDARD_WRAPPER
 import app.gamenative.wow.isGameNativeWrapper
 import app.gamenative.wow.GraphicsWrapper
+import app.gamenative.wow.MainThreadCores
 import app.gamenative.wow.GraphicsOption
 import app.gamenative.wow.GraphicsPlan
 import app.gamenative.wow.DriverKind
@@ -591,6 +592,7 @@ internal fun graphicsEnvironment(
         if (GraphicsOption.ASYNC_READBACK in options) append(" DXVK_ASYNC_READBACK=1")
         if (GraphicsOption.SHARE_COPIES in options) append(" DXVK_SHARE_COPIES=1")
         if (GraphicsOption.ADAPTIVE_SCHED in options) append(" TU_SCHED_ADAPTIVE=1")
+        if (GraphicsOption.MAIN_THREAD in options) append(" ${MainThreadCores.ENV}=1")
         // Only DXVK's "compiling shaders" note, and its memory use in Dev builds. The app has its own FPS display.
         val hud = listOfNotNull("compiler".takeIf { GraphicsOption.SHADER_HUD in options }, "memory".takeIf { GraphicsOption.MEMORY_HUD in options })
         if (hud.isNotEmpty()) append(" DXVK_HUD=${hud.joinToString(",")}")

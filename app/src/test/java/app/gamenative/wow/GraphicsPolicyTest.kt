@@ -526,6 +526,14 @@ class GraphicsPolicyTest {
         }
     }
 
+    @Test fun mainThreadSwitchIsOneVariableAndOnlyInDevBuilds() {
+        val on = mapOf(GraphicsOption.MAIN_THREAD to "on")
+        for (gpu in all) {
+            assertEquals(gpu.label, plan(gpu).env, plan(gpu, saved = on).env)
+            assertEquals(gpu.label, listOf("${MainThreadCores.ENV}=1"), plan(gpu, saved = on, dev = true).env.split(" ") - plan(gpu).env.split(" ").toSet())
+        }
+    }
+
     @Test fun memoryPatchesAreSwitchesOfTheLabDxvk() {
         fun config(saved: Map<GraphicsOption, String>) = dxwrapperConfig(plan(GpuProfile.ADRENO_840, saved = lab + saved, dev = true))
         assertEquals("version=$DXVK_LAB-1", config(emptyMap()))
