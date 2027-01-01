@@ -7,7 +7,7 @@ unpack = unpack or table.unpack
 local CORE, TOUCH = "app/src/main/assets/wow/addons/ForeverGo/", "app/src/main/assets/wow/addons/ForeverGo_Touch/"
 local W, H = 1664, 768
 
-local world = { combat = false, target = false, pet = false, vehicle = false, bonus = 0, cursor = nil, modifier = false, mouse = { 0, 0 }, down = false, prints = {}, blocked = {}, now = 100 }
+local world = { combat = false, target = false, pet = false, units = {}, vehicle = false, bonus = 0, cursor = nil, modifier = false, mouse = { 0, 0 }, down = false, prints = {}, blocked = {}, now = 100 }
 
 -- Protected frames in combat refuse these from normal code, as the client does ("blocked" message).
 local LOCKED = { Show = true, Hide = true, SetShown = true, SetPoint = true, ClearAllPoints = true, SetAllPoints = true, SetSize = true, SetWidth = true, SetHeight = true,
@@ -26,7 +26,7 @@ local function strict(k, ...)
 	assert(n >= #kinds, "Usage: " .. k)
 	for i = 1, #kinds do
 		local want, v = kinds:sub(i, i), (select(i, ...))
-		assert(want == "*" or want == "n" and type(v) == "number" and v == v or want == "s" and type(v) == "string", ("bad argument #%d to '%s'"):format(i, k))
+		assert(want == "*" or want == "n" and (type(v) == "number" and v == v or issecretvalue and issecretvalue(v)) or want == "s" and type(v) == "string", ("bad argument #%d to '%s'"):format(i, k))
 	end
 	for i = 1, LISTS[k] and n or 0 do
 		local v = select(i, ...)
@@ -130,10 +130,20 @@ function M:Show()
 	seen(function() self.shown = true end)
 	if self.scripts and self.scripts.OnShow then self.scripts.OnShow(self) end
 end
+local hidden
 function M:Hide()
 	if not self.shown then return end
+	local was = {}
+	for _, f in ipairs(frames) do if f ~= self and (f.wraps.OnHide or f.scripts.OnHide) and f:IsVisible() then was[#was + 1] = f end end
 	seen(function() self.shown = false end)
 	if self.scripts and self.scripts.OnHide then self.scripts.OnHide(self) end
+	if rawget(self, "wraps") then hidden(self) end
+	for _, f in ipairs(was) do
+		if not f:IsVisible() then
+			if f.scripts.OnHide then f.scripts.OnHide(f) end
+			hidden(f)
+		end
+	end
 end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
@@ -166,6 +176,7 @@ function M:ClearAllPoints() self.points = {} end
 function M:SetAllPoints(to) self.points, self.all = {}, to or rawget(self, "parent") end
 function M:SetPoint(point, rel, relPoint, x, y)
 	if rel == nil and type(relPoint) == "string" then rel = UIParent end
+	if rel == "$parent" then rel = rawget(self, "parent") end
 	if type(rel) == "number" or rel == nil then rel, relPoint, x, y = rawget(self, "parent"), point, rel, relPoint end
 	if type(relPoint) == "number" then relPoint, x, y = point, relPoint, x end
 	self.all = nil
@@ -298,7 +309,8 @@ local function env(owner)
 	return envs[owner]
 end
 local function snippet(owner, body, signature, ...)
-	local fn = assert(load("local " .. signature .. " = ...\n" .. body, "snippet", "t", env(owner)))
+	assert(not body:find("function", 1, true) and not body:find("{", 1, true), "a snippet with a function or a table")
+	local fn = assert(load(signature == "self" and "return (function(self, ...)\n" .. body .. "\nend)(...)" or "local " .. signature .. " = ...\n" .. body, "snippet", "t", env(owner)))
 	local was = restricted
 	restricted = true
 	local out = table.pack(pcall(fn, ...))
@@ -329,7 +341,16 @@ function M:SetBinding(_, key, action) assert(restricted) world.bindings[key] = a
 function M:SetBindingSpell(_, key, spell) assert(restricted) world.bindings[key] = "SPELL " .. spell end
 function M:ClearBinding(key) assert(restricted) world.bindings[key] = nil end
 function M:Execute(body) snippet(self, body, "self", self) end
-function M:RunAttribute(name) snippet(self, self.attrs[name], "self, button", self, "LeftButton") end
+-- Only plain values go in: a frame arrives as nil.
+function M:RunAttribute(name, ...)
+	local given = table.pack(...)
+	for i = 1, given.n do if type(given[i]) == "table" then given[i] = nil end end
+	return snippet(self, self.attrs[name], "self", self, unpack(given, 1, given.n))
+end
+hidden = function(f)
+	local wrap = f.wraps.OnHide
+	if wrap then snippet(wrap.owner, wrap.body, "self", f) end
+end
 function M:WrapScript(frame, script, pre, post) frame.wraps[script] = { owner = self, body = pre, post = post, under = frame.wraps[script] } end
 
 local function condition(text)
@@ -339,6 +360,9 @@ local function condition(text)
 		if one == "exists" then value = world.target elseif one == "noexists" then value = not world.target
 		elseif one == "harm" then value = world.target elseif one == "combat" then value = world.combat elseif one == "nocombat" then value = not world.combat
 		elseif one == "group" then value = not not world.group
+		elseif one:match("^group:") then value = world.group == one:match(":(.+)$") or one == "group:party" and not not world.group
+		elseif one == "dead" then value = not not (world.units.player or {}).dead
+		elseif one == "petbattle" or one == "overridebar" or one == "possessbar" then value = not not world[one]
 		elseif one == "pet" then value = world.pet elseif one == "vehicleui" then value = world.vehicle
 		elseif one == "channeling" then value = not not world.channeling
 		elseif one:match("^channeling:") then value = world.channeling == one:match(":(.+)$")
@@ -460,6 +484,9 @@ function world.click(f, mouse)
 		wrap = wrap.under
 	end
 	if go and f.attrs._onclick then snippet(f, f.attrs._onclick, "self, button, down", f, mouse, false) end
+	-- As the client: what a button does, and on whom. A macro takes no unit.
+	local kind = f.attrs.type
+	if go and kind and kind ~= "macro" and world.cast then world.cast(kind, f.attrs.spell or f.attrs.item, f.attrs.unit) end
 	if world.item and f.attrs.type == "item" and go then world.item(f.attrs.item, f.attrs["target-slot"]) end
 	if world.macro and f.attrs.type == "macro" and go then
 		for line in (f.attrs.macrotext or ""):gmatch("[^\n]+") do if world.macro(line) == "stop" then break end end
@@ -563,9 +590,22 @@ function GetCVar() return "1" end
 function time() return 1000 end
 function GetCVarBool() return true end
 function GetCVar() return "1" end
-function UnitExists(unit) return unit == "target" and world.target or unit == "pet" and world.pet or false end
-function UnitClass() return "Warrior", world.class or "WARRIOR" end
-function UnitName() return world.player or "Me" end
+function UnitExists(unit) return world.units[unit] ~= nil or unit == "target" and world.target or unit == "pet" and world.pet or false end
+function UnitIsUnit(a, b) return a == b or world.units[a] ~= nil and world.units[a] == world.units[b] end
+function UnitCanAssist(_, unit) return world.units[unit] ~= nil and not world.units[unit].enemy end
+function UnitCanAttack(_, unit) return world.units[unit] ~= nil and not not world.units[unit].enemy end
+function IsInRaid() return world.group == "raid" end
+function IsInGroup() return not not world.group end
+function GetNumGroupMembers() return world.roster and #world.roster or 0 end
+function GetRaidRosterInfo(i) local m = (world.roster or {})[i] if m then return m.name, 0, m.group end end
+function UnitClass(unit) local u = world.units[unit] if u and u.class then return u.class, u.class end return "Warrior", world.class or "WARRIOR" end
+function UnitName(unit) local u = world.units[unit] return unit ~= "player" and u and u.name or world.player or "Me" end
+function UnitIsDeadOrGhost(unit) return (world.units[unit] or {}).dead == true end
+function UnitGroupRolesAssigned(unit) return (world.units[unit] or {}).role or "NONE" end
+function UnitHealth(unit) return (world.units[unit] or {}).health or 100 end
+function UnitHealthMax() return 100 end
+function UnitGetTotalAbsorbs(unit) return (world.units[unit] or {}).shield or 0 end
+function UnitGetTotalHealAbsorbs() return 0 end
 function UnitLevel() return 60 end
 function GetRealmName() return "Realm" end
 function HasPetUI() return world.pet end
@@ -594,11 +634,16 @@ SlashCmdList = {}
 C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.timers + 1] = fn else fn() end end, NewTimer = function() return { Cancel = noop } end }
 C_Texture = { GetAtlasInfo = function() return { file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_Spell = { GetSpellTexture = function(id) return "spell" .. tostring(id) end, GetSpellName = function(id) return "Spell " .. tostring(id) end, IsSpellUsable = function() return true, false end,
+	GetSpellInfo = function(name) local id = tonumber(tostring(name):match("^Spell (%d+)")) return id and { spellID = id, name = name } or nil end,
 	IsCurrentSpell = function() return false end, IsSpellInRange = noop, IsAutoRepeatSpell = function() return false end }
 C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function(id) return world.counts and (world.counts[id] or 0) or 1 end, GetItemSpell = function(id) return id < 1000 and "use" or nil end, IsEquippableItem = function(id) return id >= 2000 end }
 
 API = {
-	tonumber = tonumber, abs = math.abs, newtable = function() return {} end, tremove = table.remove, pairs = pairs, ipairs = ipairs,
+	tonumber = tonumber, abs = math.abs, math = math, strsub = string.sub, UnitExists = function(unit) return UnitExists(unit) end,
+	PlayerCanAssist = function(unit) return UnitCanAssist("player", unit) end, PlayerCanAttack = function(unit) return UnitCanAttack("player", unit) end,
+	PlayerInGroup = function() return world.group or false end,
+	IsSpellHarmful = function(spell) return (world.harmful or {})[spell] == true end, IsHarmfulItem = function(item) return (world.harmful or {})[item] == true end,
+ newtable = function() return {} end, tremove = table.remove, pairs = pairs, ipairs = ipairs,
 	HasVehicleActionBar = function() return world.vehicle end, GetVehicleBarIndex = function() return 12 end,
 	HasOverrideActionBar = function() return false end, GetOverrideBarIndex = function() return 14 end,
 	HasTempShapeshiftActionBar = function() return false end, GetTempShapeshiftBarIndex = function() return 13 end,
@@ -635,7 +680,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "Elements", "GridEdit", "GridChoose", "Hud" }
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "HealView", "EditMode", "Elements", "GridEdit", "GridChoose", "HealEdit", "Hud" }
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).
@@ -646,6 +691,7 @@ function world.boot(spec)
 	for k in pairs(drivers) do drivers[k] = nil end
 	envs, world.prints, world.blocked, world.tainted, world.combat, blizzard = {}, {}, {}, {}, false, {}
 	world.forms, world.bindings, world.channeling = spec.forms or 0, {}, false
+	world.units, world.group, world.roster, world.harmful = { player = { name = "Me" } }, nil, nil, nil
 	local screen = spec.screen or { w = 3120, h = 1440, density = 3.75, cutout = 0 }
 	-- pixels: the game's picture, when it draws fewer than the screen has.
 	world.pixels = spec.pixels or { screen.w, screen.h }

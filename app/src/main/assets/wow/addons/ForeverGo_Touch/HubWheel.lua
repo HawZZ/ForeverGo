@@ -107,3 +107,20 @@ Hub.AddPage("shape", { title = "Shape", parent = "buttons", stamp = function() r
 	stepper(ui, "arcSpan", "Arc span", { unit = "°" })
 	ui.Button("Reset wheel", function() ns.Confirm("Reset the wheel's sizes, rows and shape?", reset, "Reset", CANCEL) end)
 end })
+
+-- Heal mode (Heal.lua): where friends show for every button on Default, and what a new heal button starts with.
+if not ns.Heal then return end
+
+local T = ns.Heal.T
+Hub.AddPage("heal", { title = T.heal, order = 3, build = function(_, ui)
+	local function pair(key, label, off, on)
+		ui.Choice(key, label, { "off", "on" }, { off, on }, { get = function() return ns.Get(key) and "on" or "off" end, set = function(v) ns.Set(key, v == "on") end })
+	end
+	ui.Section(T.heal)
+	ui.Choice("healPlace", T.where, { "spell", "right", "left" }, { T.around, T.rightThumb, T.leftThumb }, { desc = T.every })
+
+	ui.Section(T.new)
+	pair("healStay", T.after, T.close, T.stay)
+	pair("healAgain", T.again, T.cancel, T.me)
+	if ns.HealPreview then ns.HealPreview.Settings(ui) end
+end })

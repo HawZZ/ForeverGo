@@ -31,9 +31,11 @@ local function bagShown()
 	return #ns.BagsShown() > 0
 end
 
+-- Frames of ours the camera turns through (Heal.lua): a drag there is one on the world.
+ns.seeThrough = {}
 local function hoverNow()
 	local focus = (GetMouseFoci() or {})[1] or (GetMouseFocus and GetMouseFocus())
-	return focus ~= nil and focus ~= WorldFrame
+	return focus ~= nil and focus ~= WorldFrame and not ns.seeThrough[focus]
 end
 
 local function editOpen()

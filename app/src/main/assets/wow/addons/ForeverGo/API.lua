@@ -220,6 +220,8 @@ local hides = { stick = false, buttons = false }
 -- 'A', flags, renewals, the count of focus changes, two areas of three bytes, and one to spare (AskLine in the app).
 local asks = { 0x41, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 local renewals = 0
+-- Our own buttons where the app's controls lie too, one or two frames. They come before the areas of other addons, and in a fight as well.
+local overlay
 
 -- For Beacon.lua, at each repaint. box has the focus.
 local function askBytes(box)
@@ -229,7 +231,7 @@ local function askBytes(box)
 		local ok, hidden = pcall(box.IsPassword, box)
 		voice = ok and not hidden
 	end
-	asks[2] = (hides.stick and 1 or 0) + (hides.buttons and 2 or 0) + (wish and wish.numbers and 4 or 0) + (voice and 8 or 0)
+	asks[2] = (hides.stick and 1 or 0) + (hides.buttons and 2 or 0) + (wish and wish.numbers and 4 or 0) + (voice and 8 or 0) + (overlay and 16 or 0)
 	asks[3], asks[4] = renewals, ns.focusCount % 256
 	if asks[2] == 0 and asks[7] == 0 and asks[10] == 0 then return nil end
 
@@ -343,6 +345,14 @@ local function areaRect(frame, entry)
 end
 
 local function lookAtAreas()
+	if overlay then
+		local first, second = overlay[1], overlay[2]
+		local one = putArea(5, visibleRect(first))
+		if not second then return putArea(8) or one end
+
+		return putArea(8, visibleRect(second)) or one
+	end
+
 	local first, second
 	local usable = ns.Session() and not inFight() and appHas("AddScrollArea")
 	local function offer(frame, entry, open)
@@ -382,7 +392,7 @@ local function look()
 		if hides.stick or hides.buttons or asks[7] > 0 or asks[10] > 0 then renewals, changed = (renewals + 1) % 256, true end
 	end
 	if changed then ns.BeaconRefresh() end
-	keeper:SetShown(hides.stick or hides.buttons or next(areas) ~= nil or next(windows) ~= nil)
+	keeper:SetShown(hides.stick or hides.buttons or next(areas) ~= nil or next(windows) ~= nil or overlay ~= nil)
 end
 
 -- An addon whose code fails can't be trusted to give the controls back. Best effort: the text names the file, and an error tool may not
@@ -403,7 +413,7 @@ end
 -- Entries of the menu that wait for the end of a fight: a spec, or false to take one away.
 local pending = {}
 
-local function start()
+local function keep()
 	ns.Asks = askBytes
 	if keeper then return keeper:Show() end
 
@@ -415,6 +425,24 @@ local function start()
 		looked = 0
 		look()
 	end)
+end
+
+-- name: whose it is. No frames: it is gone, unless another one has taken its place.
+function ns.SetOverlay(name, first, second)
+	if not (ns.CanAsk and ns.CanAsk() and ns.app.signal.over) or not first and (overlay or {}).name ~= name then return end
+
+	overlay = first and { first, second, name = name } or nil
+	keep()
+	look()
+	ns.BeaconRefresh()
+end
+
+local started
+local function start()
+	keep()
+	if started then return end
+
+	started = true
 	watchErrors()
 	ns.Listen("PLAYER_REGEN_DISABLED", function()
 		fighting = true

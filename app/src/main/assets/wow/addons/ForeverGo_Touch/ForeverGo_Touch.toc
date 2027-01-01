@@ -15,6 +15,7 @@ Buttons.lua
 Totems.lua
 GridButtons.lua
 GridCopy.lua
+Heal.lua
 Portrait.lua
 MainOffer.lua
 InteractKey.lua
@@ -22,10 +23,12 @@ GoActions.lua
 Actions.lua
 Spellbook.lua
 EditBar.lua
+HealView.lua
 EditMode.lua
 Elements.lua
 GridEdit.lua
 GridChoose.lua
+HealEdit.lua
 Windows.lua
 Bags.lua
 BagSlots.lua

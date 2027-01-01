@@ -5,7 +5,8 @@ package app.gamenative.wow.touch
  * a microphone that waits for a finger, and say where a finger is on UI. No key follows from any of it.
  *
  * [renewals] counts on while what must not outlive its addon ([held]) is still true: TouchSession drops that when it stops. [focus] counts every change of
- * the focused edit box. [numbers] and [voice] are about that box ([BeaconUi.edit]).
+ * the focused edit box. [numbers] and [voice] are about that box ([BeaconUi.edit]). [over] is our own addon's: buttons of the game that lie under the
+ * app's (the friends of Heal mode), where a finger is the game's.
  */
 data class Asks(
     val hideStick: Boolean = false,
@@ -15,8 +16,9 @@ data class Asks(
     val renewals: Int = 0,
     val focus: Int = 0,
     val areas: List<BeaconUi.Box> = emptyList(),
+    val over: List<BeaconUi.Box> = emptyList(),
 ) {
-    val held get() = hideStick || hideButtons || areas.isNotEmpty()
+    val held get() = hideStick || hideButtons || areas.isNotEmpty() || over.isNotEmpty()
 
     companion object {
         val NONE = Asks()
@@ -37,7 +39,7 @@ object AskLine {
     const val START = 2
 
     /** What this app can do for them, for the addon. [interact]: [AddonKeyLine] too. */
-    fun setting(interact: Boolean) = "signal = { asks = 1, controls = true, digits = true, voice = true, areas = true${if (interact) ", interact = true" else ""} }"
+    fun setting(interact: Boolean) = "signal = { asks = 1, controls = true, digits = true, voice = true, areas = true, over = true${if (interact) ", interact = true" else ""} }"
     private const val BYTES = CELLS * 3 / 8
     private const val SUMMED = BYTES - 4
     private const val MAGIC = 0x41
@@ -47,7 +49,8 @@ object AskLine {
         if (bytes[0] != MAGIC || !signed(bytes, SUMMED, beaconSums)) return null
 
         fun flag(bit: Int) = bytes[1] shr bit and 1 == 1
-        return Asks(flag(0), flag(1), flag(2), flag(3), bytes[2], bytes[3], listOfNotNull(area(bytes, 4), area(bytes, 7)))
+        val (areas, over) = listOfNotNull(area(bytes, 4), area(bytes, 7)).partition { !flag(4) }
+        return Asks(flag(0), flag(1), flag(2), flag(3), bytes[2], bytes[3], areas, over)
     }
 
     private fun area(bytes: IntArray, at: Int): BeaconUi.Box? {

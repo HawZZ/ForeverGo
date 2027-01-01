@@ -43,12 +43,12 @@ local function check(size)
 		if rawget(f, "active") and f:IsVisible() then entries[#entries + 1] = f end
 		if f.kind == "link" and f:IsVisible() then links[#links + 1] = f end
 	end
-	assert(#entries == (size.wide and 6 or 0), size.name .. ": the list beside the page: " .. #entries)
-	assert(size.wide or #links == 6 and not hub.back:IsShown(), size.name .. ": else the list first: " .. #links)
+	assert(#entries == (size.wide and 7 or 0), size.name .. ": the list beside the page: " .. #entries)
+	assert(size.wide or #links == 7 and not hub.back:IsShown(), size.name .. ": else the list first: " .. #links)
 	for _, f in ipairs(entries) do inside(f, f.label:GetText(), hub) end
 	-- Every row of every group is inside the window's width; the page scrolls.
 	local hubLeft, _, hubRight = world.rect(hub)
-	for _, id in ipairs({ "controls", "buttons", "shape", "each", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
+	for _, id in ipairs({ "controls", "buttons", "shape", "each", "heal", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
 		ns.Hub.Open(id)
 		local rows = 0
 		for _, f in ipairs(world.frames) do

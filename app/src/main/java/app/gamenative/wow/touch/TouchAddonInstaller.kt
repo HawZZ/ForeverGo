@@ -26,6 +26,7 @@ import timber.log.Timber
 /** Keeps the companion addon and its generated Settings.lua in the game's AddOns folder. Never blocks a launch. */
 object TouchAddonInstaller {
     private const val SETTINGS = "Settings.lua"
+    private const val PREVIEW = "HealPreview.lua"
     private const val OLD_FISHING = "ForeverGo_Fishing"
     // Beta 6; Dev 269 and 270.
     private val OLD_FISHING_SUMS = setOf(
@@ -123,6 +124,8 @@ object TouchAddonInstaller {
             val dir = File(addOns, folder)
             dir.mkdirs()
             names.forEach { name -> copyAsset(context, "$asset/$name", File(dir, name)) }
+            // Only a Dev build has this one (src/dev/assets), so the .toc does not name it.
+            if (PREVIEW in names) File(dir, "$folder.toc").appendText("\n$PREVIEW\n")
             dir.listFiles()?.filter { it.name !in names }?.forEach { FileUtils.delete(it) }
         }
     }

@@ -251,6 +251,12 @@ live.foci = { {} }
 sampler.scripts.OnUpdate(nil, 0.03)
 assert(decode() == expect({ 0, 2 }), "UIHOVER on the sampler tick")
 
+-- A frame the camera turns through counts as the world.
+local through = {}
+ns.seeThrough[through] = true
+reset({ foci = { through } })
+check("heal mode's layer around the friends", { 0 })
+
 -- Session off stops the sampler and clears UIHOVER.
 reset({ session = false })
 fire("FWT_ENABLED", false)

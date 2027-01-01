@@ -325,7 +325,7 @@ private const val HOLD_RENEW_MS = 2000L
 
 /** An addon's hold of the controls and its areas end when they are no longer renewed, whatever the line goes on saying. */
 internal fun liveAsks(asks: Asks, renewedAt: Long, now: Long) =
-    if (asks.held && now - renewedAt > HOLD_RENEW_MS) asks.copy(hideStick = false, hideButtons = false, areas = emptyList()) else asks
+    if (asks.held && now - renewedAt > HOLD_RENEW_MS) asks.copy(hideStick = false, hideButtons = false, areas = emptyList(), over = emptyList()) else asks
 
 /** Wanted session mode, last beacon and the Back rule. Main thread only. */
 object TouchSession {

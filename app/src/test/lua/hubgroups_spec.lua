@@ -17,7 +17,7 @@ local function boot(upright, char)
 		setup = function(n) n.WindowStrata = function() end CreateFrame("Frame", "EditModeManagerFrame", UIParent) end,
 	})
 end
-local GROUPS = { "controls", "buttons", "shape", "each", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }
+local GROUPS = { "controls", "buttons", "shape", "each", "heal", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }
 local function row(text)
 	for i = #world.frames, 1, -1 do
 		local f = world.frames[i]
@@ -32,7 +32,8 @@ local function tap(text)
 	world.click(f.button or f)
 end
 
--- 1. A control for every key of the addon, which writes that key. Without one: what the app owns, the signal line, and what Edit Mode sets.
+-- 1. A control for every key of the addon, which writes that key. Without one: what the app owns, the signal line, and what Edit Mode sets. Heal mode's three are
+-- choices: hubwheel_spec.lua taps them.
 local ELSEWHERE = { touch = true, addonUi = true, beacon = true, questBg = true, questBgFade = true }
 local AT = {
 	controls = { wheel = "Show action bars", wheelHoldMove = "Hold to move", lockButtons = "Lock buttons", questSteps = "Quest steps", blizzInteract = "Blizzard interact", stickLock = "Lock the stick" },
@@ -71,7 +72,7 @@ for _, upright in ipairs({ false, true }) do
 			end
 		end
 	end
-	for key in pairs(ns.DEFAULTS) do assert(seen[key] or ELSEWHERE[key], "no control for " .. key) end
+	for key in pairs(ns.DEFAULTS) do assert(seen[key] or ELSEWHERE[key] or key:find("^heal"), "no control for " .. key) end
 	-- The two that say "Dock on the left" and "Size", for windows and for bags.
 	ns.Hub.Open("windows")
 	tap("Dock on the left") assert(ns.Get("bags") == false and ns.Get("dockLeft"), "the lower one is the bags'") tap("Dock on the left")
@@ -80,6 +81,7 @@ for _, upright in ipairs({ false, true }) do
 	for page, labels in pairs({
 		controls = { "Layout", "Edit Mode", "Assign spells", "Undo", "Copy from bars", "Reset menu order", "Reset layout" },
 		buttons = { "Size", "Main button", "Same size in both rows", "Spell buttons", "Inner row buttons", "Outer row buttons", "Pages", "Shape", "How many", "Button size", "Gap", "Each button" },
+		heal = { "Where friends show", "After a cast", "Tap the spell again" },
 		shape = { "Main to inner row", "Between rows", "Arc start", "Arc span", "Reset wheel" }, screen = { "Group frames size", "Show details", "Blizzard Edit Mode" },
 		windows = { "Which windows" }, game = { "Combat, low health and alerts" }, about = { "What's new", "From the app", "Changes", "Save & reload", "Re-sync" },
 		app = { "Mode", "App settings", "Screen", "Beacon", "Touch mode", "Touch-friendly windows and HUD", "UI mode", "Movement stick", "Stick auto-run", "Voice button", "Jump and Use buttons", "Shift, Ctrl and Alt buttons",
@@ -179,7 +181,7 @@ end
 for _, upright in ipairs({ false, true }) do
 	boot(upright)
 	local hub
-	for _, page in ipairs({ "list", "controls", "buttons", "shape", "each", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
+	for _, page in ipairs({ "list", "controls", "buttons", "shape", "each", "heal", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
 		ns.Hub.Open(page)
 		hub = world.named.ForeverGoHub
 		local title = hub.title:GetText()

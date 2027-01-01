@@ -157,8 +157,8 @@ end
 local function spellIndex(id) return tonumber(id:match("^s(%d+)$")) end
 
 -- The spell it shows now for every page and stance, or back to one for each.
-function GE.Sticky()
-	local id = P.sel
+function GE.Sticky(id)
+	id = id or P.sel
 	local i = spellIndex(id)
 	local home = not Bar.Home(i) and Bar.Here(i) or nil
 	if home or Bar.Home(i) then
@@ -169,7 +169,7 @@ function GE.Sticky()
 	end
 end
 
--- A spell button with a spell on another page can not go: that spell would be gone from the screen. A sticky one holds back this page's too.
+-- A spell button with a spell on another page can not go: that spell would be gone from the screen. A locked one holds back this page's too.
 local function usedElsewhere(i)
 	for page = 1, Grid.Pages() do if (page ~= Bar.page or Bar.Home(i)) and Bar.Kept(Bar.PageSet(page), i) then return true end end
 	return false
@@ -274,7 +274,7 @@ local function badge(list, n, parent, id, corner, inset)
 	return b
 end
 
--- A pin on every spell that stays on a page turn: sticky and quick buttons. While editing over the boxes, else under open windows.
+-- A pin on every spell that stays on a page turn: locked and quick buttons. While editing over the boxes, else under open windows.
 local function paintPins(on)
 	local n = 0
 	ui.pinned:SetFrameStrata(P.open and "HIGH" or "MEDIUM")
@@ -631,7 +631,7 @@ end
 -- The grid's own parts of the row.
 local function buildTool()
 	local row = B.row
-	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, "Target only", GE.Target), sticky = newButton(row, "Sticky", GE.Sticky), change = newButton(row, "Change", function() GE.OpenChange(P.sel) end) }
+	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, "Target only", GE.Target), sticky = newButton(row, "Lock", function() GE.Sticky() end), change = newButton(row, "Change", function() GE.OpenChange(P.sel) end) }
 	for _, it in pairs(tool) do it:Hide() end
 	return tool
 end

@@ -109,6 +109,8 @@ local grid, count = { slot = 32, gap = 6 }, 2
 ns.Buttons = { MAX_QUICK = 12, QuickGrid = function() return grid end, SetQuickGrid = function(k, v) grid[k] = v end }
 ns.AddQuick = function() ns.char.quick.n = ns.char.quick.n + 1 return ns.char.quick.n end
 ns.RemoveQuick = function() ns.char.quick.n = ns.char.quick.n - 1 return true end
+-- Heal mode's words are Heal.lua's; its group is in this file.
+ns.Heal = { T = setmetatable({}, { __index = function(_, key) return key end }) }
 load("HubSettings.lua")
 load("HubWheel.lua")
 ForeverGoDB, ForeverGoCharDB = nil, nil
@@ -241,6 +243,16 @@ Hub.Refresh()
 assert(not many.plus.enabled and not row("Gap").plus.enabled, "greyed with the quick buttons off")
 ns.Set("quickButtons", true)
 assert(row("Pet ring") and row("Each button").kind == "link")
+
+-- Heal mode's group: where friends show, and the two choices a new heal button starts with.
+at("heal")
+local where, after, again = row("where"), row("after"), row("again")
+assert(ns.Get("healPlace") == "right" and ns.Get("healStay") == false and ns.Get("healAgain") == false, "as the brief's defaults")
+assert(where.buttons[2].lit and after.buttons[1].lit and again.buttons[1].lit and where.desc.text == "every" and row("heal") and row("new") == nil)
+where.buttons[1]:Click() after.buttons[2]:Click() again.buttons[2]:Click()
+assert(ns.Get("healPlace") == "spell" and ns.Get("healStay") == true and ns.Get("healAgain") == true and where.buttons[1].lit and not where.buttons[2].lit)
+after.buttons[1]:Click()
+assert(ns.Get("healStay") == false)
 
 -- Reset, after a question now.
 at("shape")
