@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_fishing">Pêche</string>
-    <string name="fw_fishing_warning">Ceci peut enfreindre les conditions de Blizzard. Nous n’en sommes pas sûrs. Vous l’utilisez à vos propres risques.</string>
-    <string name="fw_fishing_ask">Activer la pêche ?</string>
-    <string name="fw_fishing_understand">Je comprends le risque et j’en assume la responsabilité</string>
-    <string name="fw_fishing_turn_on">Activer</string>
     <string name="fw_fishing_bite">Vibrer à la touche</string>
 </resources>

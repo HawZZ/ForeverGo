@@ -1,7 +1,7 @@
 -- The game for the addon's specs: ForeverGo's own test client (app/src/test/lua/grid_world.lua) with the real ForeverGoAPI, and what fishing needs
 -- on top. Not a spec itself. The addon's files are loaded as the game does it: after ForeverGo, from the .toc, with their events.
 --   local world = dofile("addons/ForeverGoFishing/spec/world.lua")
---   local go = world.start({ main = SWORD, bag = { POLE }, accepted = true })
+--   local go = world.start({ main = SWORD, bag = { POLE } })
 local DIR = "addons/ForeverGoFishing/"
 dofile("app/src/test/lua/guard.lua")
 -- Its macro conditions know a "no" before exists and combat only.
@@ -47,6 +47,7 @@ function M:GetEffectiveAlpha()
 end
 function M:IsObjectType(kind) return self.kind == kind or kind == "Frame" and self.isFrame == true end
 function M:GetSourceLocation() return rawget(self, "src") end
+function M:IsForbidden() return false end
 function M:IsToplevel() return rawget(self, "top") or false end
 function M:SetToplevel(v) self.top = v end
 function M:Raise() end
@@ -148,7 +149,7 @@ local function files()
 	for line in io.lines(DIR .. "ForeverGoFishing.toc") do out[#out + 1] = line:match("^(%w+%.lua)%s*$") end
 	return out
 end
--- main, off, armor, bag, size, counts: what the character has. accepted: the warning was. allow: true or false, what the player said about
+-- main, off, armor, bag, size, counts: what the character has. reload: a UI load, not a login. allow: true or false, what the player said about
 -- Interact. fishingDb, fishingChar: the addon's saved data. go: ForeverGo's boot values. old: what ForeverGo is without the API. addons: loaded ones. frames: makes some of
 -- the game's own before ForeverGo loads.
 -- Returns the addon's own table and ForeverGo's.
@@ -167,7 +168,7 @@ function world.start(o)
 	function geterrorhandler() return handler end
 	function seterrorhandler(fn) handler = fn end
 	ForeverGoUprightSwap, ForeverGoInteractQuestion = nil, nil
-	ForeverGoFishingDB, ForeverGoFishingCharDB = o.fishingDb or o.accepted and { accepted = true } or nil, o.fishingChar
+	ForeverGoFishingDB, ForeverGoFishingCharDB = o.fishingDb, o.fishingChar
 	local go, mine = o.go or {}, {}
 	if o.allow ~= nil then
 		go.db = go.db or {}
@@ -177,8 +178,12 @@ function world.start(o)
 		n.Hub = { AddPage = function() end, Refresh = function() end, Open = function() end, Close = function() end, IsOpen = function() return false end }
 		n.ChatOpen = function() return world.chat == true end
 		n.app.signal = { asks = 1, controls = true, digits = true, voice = true, areas = true, interact = o.key ~= false or nil }
-		local fire = n.Fire
+		local fire, first = n.Fire, true
 		n.Fire = function(event, ...)
+			if first and event == "PLAYER_ENTERING_WORLD" then
+				first = false
+				return n.Fire(event, not o.reload, not not o.reload)
+			end
 			fire(event, ...)
 			if event == "PLAYER_LOGIN" then
 				if o.old then ForeverGoAPI = nil end

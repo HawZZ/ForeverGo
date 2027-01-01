@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_fishing">Pescuit</string>
-    <string name="fw_fishing_warning">Acest lucru poate încălca termenii Blizzard. Nu suntem siguri. Îl folosești pe propriul risc.</string>
-    <string name="fw_fishing_ask">Activezi pescuitul?</string>
-    <string name="fw_fishing_understand">Înțeleg riscul și îmi asum responsabilitatea</string>
-    <string name="fw_fishing_turn_on">Activează</string>
     <string name="fw_fishing_bite">Vibrează când mușcă</string>
 </resources>

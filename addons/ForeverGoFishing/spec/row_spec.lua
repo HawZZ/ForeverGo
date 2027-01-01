@@ -64,7 +64,6 @@ function world.item(what, target) did[#did + 1] = ("use %s on %s"):format(what, 
 
 local function boot(spec)
 	did, red, refuseOff = {}, nil, false
-	if spec.accepted == nil then spec.accepted = true end
 	spec.allow = true
 	spec.fishingChar = spec.fishingChar or {}
 	mine, ns = world.start(spec)
@@ -353,7 +352,7 @@ world.chat = false
 ns.Fire("FWT_CHAT")
 assert(f(INFO):GetEffectiveAlpha() == 1)
 -- The other fishing addon has a display and soft targets of its own; our buttons work beside it.
-boot({ main = SWORD, bag = { GOOD }, addons = { "SchmendrickFishingForever" }, fishingDb = { accepted = true, quiet = true } })
+boot({ main = SWORD, bag = { GOOD }, addons = { "SchmendrickFishingForever" }, fishingDb = { quiet = true } })
 menu()
 assert(not f(INFO) and not world.ours() and shown(SWITCH) and fish() == FISHING)
 mine.Open()
@@ -424,12 +423,6 @@ mine.Open()
 assert(asked())
 older({ char = { gear = { main = AXE, on = true } } })
 assert(not asked() and saved().main == AXE)
--- With the warning still to come it waits for that, and comes with the yes.
-older({ db = { warned = true } })
-assert(not asked())
-mine.Open()
-assert(f("ForeverGoFishingWindow").page == "warning")
-ForeverGoFishingWindow:Hide()
 for _, broken in ipairs({ "text", { main = 5 }, {} }) do
 	boot({ main = GOOD, go = { char = { fishGear = broken } } })
 	assert(not asked())
@@ -689,7 +682,7 @@ for _, up in ipairs({ false, true }) do
 end
 
 -- The two switches keep what the player chose, and ForeverGo's menu shows that the pole is on.
-boot({ main = GOOD, fishingDb = { accepted = true, bite = true, quiet = true } })
+boot({ main = GOOD, fishingDb = { bite = true, quiet = true } })
 mine.Open()
 assert(box(mine.T.bite):GetChecked() and box(mine.T.quiet):GetChecked())
 for _, words in ipairs({ mine.T.bite, mine.T.quiet }) do
@@ -697,7 +690,7 @@ for _, words in ipairs({ mine.T.bite, mine.T.quiet }) do
 	one:SetChecked(false)
 	world.click(one)
 end
-assert(not ForeverGoFishingDB.bite and not ForeverGoFishingDB.quiet and ForeverGoFishingDB.accepted and volumes() == "")
+assert(not ForeverGoFishingDB.bite and not ForeverGoFishingDB.quiet and volumes() == "")
 local ring
 ns.Slot.Selected = function(button, on) if button == ns.Buttons.railEntries["addon:forevergofishing"] then ring = not not on end end
 world.wield(SWORD)

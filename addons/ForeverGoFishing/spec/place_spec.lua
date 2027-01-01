@@ -28,7 +28,7 @@ local function blizzard()
 	UIPanelWindows = { CharacterFrame = { area = "left" }, LootFrame = { area = "left" } }
 end
 local function start(o)
-	o.accepted, o.allow, o.frames = true, true, blizzard
+	o.allow, o.frames = true, blizzard
 	o.go = { char = o.char or wheel(), forms = o.forms or 3 }
 	mine, ns = world.start(o)
 end

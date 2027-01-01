@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_fishing">Рыбная ловля</string>
-    <string name="fw_fishing_warning">Это может нарушать условия Blizzard. Мы не уверены. Вы используете это на свой страх и риск.</string>
-    <string name="fw_fishing_ask">Включить рыбную ловлю?</string>
-    <string name="fw_fishing_understand">Я понимаю риск и беру ответственность на себя</string>
-    <string name="fw_fishing_turn_on">Включить</string>
     <string name="fw_fishing_bite">Вибрация при поклёвке</string>
 </resources>

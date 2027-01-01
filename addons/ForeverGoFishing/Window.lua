@@ -1,6 +1,6 @@
 local addon, ns = ...
 -- Our window, from the entry in ForeverGo's menu and from the info line: the way to the pole, the two switches and what this time brought.
--- Before that the same window has the warning, and once the question about the gear ForeverGo had saved. It holds a secure button, which the
+-- Once the same window asks about the gear ForeverGo had saved. It holds a secure button, which the
 -- game would not let us close in a fight, so it closes as one begins.
 local T, Row = ns.T, ns.Row
 local WIDTH, HEIGHT, PAD, TALL, LINE, ICON = 340, 440, 16, 44, 30, 24
@@ -40,19 +40,6 @@ local function check(parent, y, words, onClick)
 	box.words:SetText(words)
 	box:SetScript("OnClick", function() onClick(not not box:GetChecked()) end)
 	return box
-end
-
-function builders.warning(page)
-	text(page, "GameFontNormalLarge", PAD, T.ask)
-	text(page, "GameFontHighlight", 56, T.warning)
-	local go = button(page, T.turnOn, "BOTTOMRIGHT", function()
-		ns.db.accepted = true
-		window:Hide()
-		ns.Start()
-		if ns.OldGear() then open("gear") end
-	end)
-	go:SetEnabled(false)
-	check(page, 160, T.understand, function(on) go:SetEnabled(on) end)
 end
 
 function builders.gear(page)
@@ -186,7 +173,7 @@ end
 function ns.Open()
 	if window and window:IsShown() then return not InCombatLockdown() and window:Hide() end
 
-	open(not ns.db.accepted and "warning" or ns.OldGear() and "gear" or "main")
+	open(ns.OldGear() and "gear" or "main")
 end
 
 -- ForeverGo's menu. Its ring tells that the pole is on.
@@ -199,15 +186,6 @@ ns.Listen("FIGHT", function()
 	if window then window:Hide() end
 	fighting = false
 end)
-ns.Listen("LOGIN", function()
-	ns.AfterCombat("login", function()
-		-- By itself only the first time; after that the entry in the menu brings it.
-		if not ns.db then return end
-		if not ns.db.accepted and not ns.db.warned then
-			ns.db.warned = true
-			open("warning")
-		elseif ns.db.accepted and ns.OldGear() then
-			open("gear")
-		end
-	end)
-end)
+ns.Listen("LOGIN", function() ns.AfterCombat("login", function() if ns.OldGear() then open("gear") end end) end)
+-- For Ask.lua: one window of ours at a time.
+function ns.WindowOpen() return window ~= nil and window:IsShown() end

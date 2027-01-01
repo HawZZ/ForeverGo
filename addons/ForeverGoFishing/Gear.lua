@@ -195,14 +195,16 @@ local function dropGone()
 	prune()
 end
 
--- switch: the row's, which also keeps what a tap does. entry: the window's, once that was opened. buttons: these and the menu's.
+-- switch: the row's, which also keeps what a tap does. entry: the window's, once that was opened. buttons: these, the menu's and the question's.
+-- only: what a button may put on, for those that stand for one way.
 local switch, entry
-local buttons = {}
+local buttons, only = {}, {}
 
 -- now: what a tap puts on, "pole" or "weapons"; nil and why when it can't. The other macro waits for a tap in a fight.
--- used: see equip, for the tap that comes right now. Only that one has the armour, and with only armour to bring back, that is what it does.
+-- used: see equip, for the tap that comes right now. Only that one has the armour, and with only armour to bring back, that is what it does,
+-- unless the button is for the pole.
 local why, found
-local function arm(used)
+local function arm(used, want)
 	local main, off = worn(MAIN), worn(OFF)
 	local saved, on = ns.char.gear, isPole(main)
 	local now, pole, back, more
@@ -213,7 +215,7 @@ local function arm(used)
 	elseif saved and saved.on then
 		-- The game took one hand and refused the other: the next tap is for that one.
 		now, pole, back = "weapons", findPole(), weapons(not main and saved.main, not off and saved.off, used)
-	elseif used and pending() then
+	elseif used and pending() and want ~= "pole" then
 		now = "weapons"
 	else
 		pole, back = findPole(), weapons(main, off)
@@ -230,12 +232,13 @@ local function arm(used)
 	switch:SetAttribute("pole", macros.pole)
 	switch:SetAttribute("weapons", macros.weapons)
 	for _, button in ipairs(buttons) do
-		button:SetAttribute("type", text and "macro" or nil)
-		button:SetAttribute("macrotext", text or nil)
+		local does = text and (not only[button] or only[button] == now) and text or nil
+		button:SetAttribute("type", does and "macro")
+		button:SetAttribute("macrotext", does)
 	end
 end
 
--- The entry in ForeverGo's menu, from the start on (START below), so not before the warning was accepted. Its look is told only when it changes.
+-- The entry in ForeverGo's menu, from the start on (START below). Its look is told only when it changes.
 local menuButton, told
 local function tellMenu(icon, on)
 	local dimmed = switch:GetAttribute("now") == nil
@@ -274,7 +277,7 @@ local function refresh()
 end
 
 local function before(self)
-	if not InCombatLockdown() then arm({}) end
+	if not InCombatLockdown() then arm({}, only[self]) end
 	local now = switch:GetAttribute("now")
 	if not now then return Row.Refuse(T[why]) end
 
@@ -324,6 +327,23 @@ function menuButton(button)
 	button:HookScript("PreClick", before)
 	button:HookScript("PostClick", after)
 	refresh()
+end
+-- For the question (Ask.lua), which is never there in a fight. want: "pole" or "weapons".
+function ns.AnswerButton(button, want)
+	buttons[#buttons + 1], only[button] = button, want
+	button:HookScript("PreClick", before)
+	button:HookScript("PostClick", after)
+	refresh()
+end
+-- Whether want is worth asking for. With full bags it is: the tap says why it does nothing.
+function ns.CanWear(want)
+	if not (switch and ns.Spell()) then return false end
+
+	arm()
+	local now, on = switch:GetAttribute("now"), isPole(worn(MAIN))
+	if want == "pole" then return not on and (now == "pole" or why == "full") end
+
+	return on and now == "weapons"
 end
 -- For the window. done: after a tap that did something.
 function ns.PoleButton(parent, done)

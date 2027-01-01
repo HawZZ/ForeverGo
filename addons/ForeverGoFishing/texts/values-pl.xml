@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_fishing">Wędkarstwo</string>
-    <string name="fw_fishing_warning">To może naruszać warunki Blizzarda. Nie mamy pewności. Używasz tego na własne ryzyko.</string>
-    <string name="fw_fishing_ask">Włączyć wędkarstwo?</string>
-    <string name="fw_fishing_understand">Rozumiem ryzyko i biorę odpowiedzialność</string>
-    <string name="fw_fishing_turn_on">Włącz</string>
     <string name="fw_fishing_bite">Wibruj przy braniu</string>
 </resources>

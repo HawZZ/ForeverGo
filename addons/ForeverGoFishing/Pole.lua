@@ -25,7 +25,10 @@ end
 local function later() ns.AfterCombat("pole", look) end
 -- The last START of all (the .toc has this file at the end), so everything is there by then.
 ns.Listen("START", function()
-	ns.Go.RegisterCallback(addon, "MODE", later)
+	ns.Go.RegisterCallback(addon, "MODE", function()
+		ns.Fire("MODE")
+		later()
+	end)
 	later()
 end)
 -- A login, a UI load and another map; the hand; and, for a client that has the item later than its event, the bags.

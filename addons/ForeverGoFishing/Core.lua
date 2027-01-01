@@ -1,8 +1,9 @@
 local addon, ns = ...
 -- ForeverGo Fishing uses ForeverGo only through ForeverGoAPI, here ns.Go. This file has the start, the events and what waits for the end of a
--- fight. Until the player has accepted the warning (Window.lua) there is only the entry in ForeverGo's menu, and no other event is heard.
--- Own signals: LOGIN the world is there, START everything may begin, FIGHT one begins (before the lockdown), POLE ns.Fishing() changed (Pole.lua),
--- LINE fish, reel or none (Main.lua), PUTTING a lure is being put on (Lure.lua), CATCH the counts changed (Catches.lua).
+-- fight.
+-- Own signals: LOGIN the world is there (isInitialLogin, isReloadingUi), START everything may begin, FIGHT one begins (before the lockdown), POLE ns.Fishing() changed (Pole.lua),
+-- LINE fish, reel or none (Main.lua), PUTTING a lure is being put on (Lure.lua), CATCH the counts changed (Catches.lua),
+-- MODE ForeverGo's mode changed and the UI load is still to come (Pole.lua).
 local T, OLD = ns.T, "ForeverGo_Fishing"
 local heard, waiting = {}, {}
 local started, entered = false, false
@@ -29,16 +30,10 @@ function ns.Spell() return GetProfessions and select(4, GetProfessions()) and C_
 -- It sets the same volumes, targets and display, and writes back what it found: ours would stay for good.
 function ns.Other() return C_AddOns.IsAddOnLoaded("SchmendrickFishingForever") end
 
-function ns.Start()
-	if started or not ns.db.accepted then return end
-
-	ns.AfterCombat("start", function()
-		if started then return end
-
-		started = true
-		for event in pairs(heard) do if event:find("_") then frame:RegisterEvent(event) end end
-		ns.Fire("START")
-	end)
+local function start()
+	started = true
+	for event in pairs(heard) do if event:find("_") then frame:RegisterEvent(event) end end
+	ns.Fire("START")
 end
 
 local function login()
@@ -52,8 +47,10 @@ local function login()
 
 	ForeverGoFishingDB, ForeverGoFishingCharDB = ForeverGoFishingDB or {}, ForeverGoFishingCharDB or {}
 	ns.Go, ns.db, ns.char = Go, ForeverGoFishingDB, ForeverGoFishingCharDB
+	-- From 0.8.0, which had a warning to accept.
+	ns.db.accepted, ns.db.warned = nil, nil
 	ns.Menu()
-	ns.Start()
+	ns.AfterCombat("start", start)
 end
 
 local function flush()
@@ -69,7 +66,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	if event == "PLAYER_REGEN_ENABLED" then flush() end
 	if event == "PLAYER_ENTERING_WORLD" and not entered then
 		entered = true
-		ns.Fire("LOGIN")
+		ns.Fire("LOGIN", ...)
 	end
 	if started then ns.Fire(event, ...) end
 end)

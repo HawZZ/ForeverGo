@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fw_fishing">Angeln</string>
-    <string name="fw_fishing_warning">Das verstößt möglicherweise gegen die Bedingungen von Blizzard. Wir sind nicht sicher. Du nutzt es auf eigene Gefahr.</string>
-    <string name="fw_fishing_ask">Angeln einschalten?</string>
-    <string name="fw_fishing_understand">Ich verstehe das Risiko und übernehme die Verantwortung</string>
-    <string name="fw_fishing_turn_on">Einschalten</string>
     <string name="fw_fishing_bite">Bei Biss vibrieren</string>
 </resources>
