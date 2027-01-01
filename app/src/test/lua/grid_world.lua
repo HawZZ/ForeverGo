@@ -82,10 +82,17 @@ end
 
 local function region(kind, parent) return setmetatable({ kind = kind, parent = parent, scripts = {}, shown = true, alpha = 1, scale = 1, points = {} }, meta) end
 
+-- As in the client, "R" and "r" are one attribute.
+local function attributes()
+	local values = {}
+	return setmetatable(values, { __index = function(_, k) local low = type(k) == "string" and k:lower() or k if low ~= k then return rawget(values, low) end end,
+		__newindex = function(_, k, v) rawset(values, type(k) == "string" and k:lower() or k, v) end })
+end
+
 local newFrame
 function newFrame(kind, name, parent, template)
 	local f = region(kind, parent)
-	f.name, f.template, f.attrs, f.refs, f.scripts, f.wraps, f.isFrame = name, template or "", {}, {}, {}, {}, true
+	f.name, f.template, f.attrs, f.refs, f.scripts, f.wraps, f.isFrame = name, template or "", attributes(), {}, {}, {}, true
 	f.mouse = kind == "Button" or kind == "CheckButton"
 	frames[#frames + 1] = f
 	if name then named[name], _G[name] = f, f end
@@ -335,6 +342,7 @@ end
 
 function M:GetAttribute(name) return self.attrs[name] end
 function M:SetAttribute(name, value)
+	name = name:lower()
 	self.attrs[name] = value
 	local state = name:match("^state%-(.+)")
 	local body = state and self.attrs["_onstate-" .. state]

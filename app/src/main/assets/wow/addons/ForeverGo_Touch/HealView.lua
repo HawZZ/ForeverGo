@@ -453,7 +453,7 @@ local function lay()
 	if not from then return end
 
 	local function at(name) return arch:GetAttribute(name) end
-	stage.Lay({ way = at("way"), raid = at("raid"), x = at("x"), y = at("y"), k = at("k"), R = at("R"), from = at("first"), to = at("end"), r = at("r"), bx = at("bx"), by = at("by"), d = at("d"), u = at("u") })
+	stage.Lay({ way = at("way"), raid = at("raid"), x = at("x"), y = at("y"), k = at("k"), R = at("radius"), from = at("first"), to = at("end"), r = at("r"), bx = at("bx"), by = at("by"), d = at("d"), u = at("u") })
 	stage.Spell(from.fgEntry, (rawget(from, "fwtSlot") or {}).square)
 	pager.label:SetText(at("page") .. "/2")
 	draw()
