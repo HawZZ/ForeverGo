@@ -6,19 +6,30 @@
 #   tools/build_editions.sh NAME OUTDIR [Gradle arguments]
 #
 # Release (release.yml):  tools/build_editions.sh "$TAG" dist -PCURSEFORGE_PROXY=...
-# Dev build:              tools/build_editions.sh Dev-295 OUTDIR -Pdev
-# Test release:           the same, attached by hand to a GitHub pre-release. The updater never offers pre-releases.
+# Dev build:              tools/build_editions.sh Dev-298 OUTDIR -Pdev
+# Test release of World:  the same, attached by hand to a GitHub pre-release. The updater never offers pre-releases.
+# China test for testers: see below.
 # One edition alone:      ./gradlew -Pdev :app:assembleModernRelease                    World
 #                         ./gradlew -Pdev -Pedition=china :app:assembleModernRelease    China
 #
 # -Pdev makes World the Dev app, which installs beside the released one. China has no Dev app: -Pdev only gives it the test build's number.
 # Signed with another key than the releases, it can't be updated to one. It has to be uninstalled first, which deletes a game in App storage.
+# So testers in China never get that one, but a China test: built and signed by release.yml, and the updater takes it to the next release.
+#   1. Pick the commit, pushed to GitHub. It needs the release workflow in it.
+#   2. Name the tag after the last release, v0.0.1-beta.6+600 with version code 134:
+#        v0.0.1-beta.6.0.1-cn-test+135
+#      .0.1 is the first test after it, then .0.2. +135 is the version code, one more than the last release or the last China test.
+#   3. git tag TAG COMMIT && git push origin TAG
+#      The run starts by itself and waits for the same approval as a release.
+#      After a failed run: gh workflow run release.yml --ref TAG -f tag=TAG
+#   4. It is published as a pre-release with China's file alone, never marked latest. Send testers its link; nobody is offered it in the app.
+#   5. The next release needs a higher versionCode than the last China test. release_checks.sh refuses it otherwise.
 #
 # AppUpdater.apkName knows these names. Apps from before the two editions install the first .apk of the release marked latest, and
 # GitHub lists files by name, so China's name must sort after World's. A release with China's file alone must never be marked latest.
 set -euo pipefail
 
-[ $# -ge 2 ] || { sed -n '2,15p' "$0"; exit 1; }
+[ $# -ge 2 ] || { sed -n '2,28p' "$0"; exit 1; }
 NAME=$1
 OUT=$2
 shift 2
@@ -52,6 +63,15 @@ build() {
 
 world=ForeverGo-$NAME.apk
 china=Mainland-China-ForeverGo-$NAME.apk
+case " $* " in *" -PchinaTest="*)
+  # Signed with any other key it would look like a test for testers and could never be updated.
+  [ -f app/keystores/keystore.properties ] || fail "a China test needs the release key, so only release.yml builds it"
+  build china app.forevergo.cn "$china" "$@"
+  echo "Signed with $(signer "$OUT/$china")"
+  cat "$OUT/$china.sha256"
+  exit ;;
+esac
+
 build world "$world_id" "$world" "$@"
 build china app.forevergo.cn "$china" "$@"
 

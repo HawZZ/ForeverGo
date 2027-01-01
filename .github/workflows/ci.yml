@@ -42,6 +42,10 @@ jobs:
         if: matrix.edition == 'world'
         run: bash app/src/test/lua/run_all.sh
 
+      - name: Release checks
+        if: matrix.edition == 'world'
+        run: tools/test_release_checks.sh
+
       # The secrets plugin needs a local.properties; CI has no keys, so it only names the SDK. The browser-login helper
       # is built only by the release workflow; the tests just copy it, so an empty stand-in is enough here.
       - name: Unit tests

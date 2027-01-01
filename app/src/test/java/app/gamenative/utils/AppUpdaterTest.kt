@@ -316,6 +316,27 @@ class AppUpdaterTest {
         }
     }
 
+    /** The names release_checks.sh allows: a test after a release is newer than it and older than whatever comes next. */
+    @Test
+    fun aChinaTestIsBetweenItsReleaseAndEveryLaterOne() {
+        val releases = listOf("0.0.1-beta.5.5", "0.0.1-beta.6", "0.0.1-beta.6.1", "0.0.1-beta.7", "0.0.1-beta.10", "0.0.1", "0.0.1.1", "0.0.2-beta.1", "0.0.2", "0.1.0")
+        releases.forEachIndexed { at, last ->
+            val tests = listOf(1, 2, 10).map { "$last.0.$it" }
+            (listOf(last) + tests).zipWithNext().forEach { (older, newer) -> assertTrue("$newer > $older", AppUpdater.isNewer("v$newer", older)) }
+            tests.forEach { test ->
+                releases.forEachIndexed { i, release -> assertEquals("$release offered to $test", i > at, AppUpdater.isNewer("v$release+9", test)) }
+            }
+        }
+    }
+
+    @Test
+    fun aChinaTestIsOfferedToNobodyAndGoesOnToTheNextRelease() {
+        val test = release("v0.0.1-beta.6.0.2-cn-test+136", listOf(china), flag = "prerelease")
+        listOf(false, true).forEach { assertNull(offered("[$test,${release("v0.0.1-beta.6+600")}]", "0.0.1-beta.6.0.1", it)) }
+        val next = "[${release("v0.0.1-beta.7+700")},$test]"
+        assertEquals("Mainland-China-ForeverGo-v0.0.1-beta.7+700.apk", offered(next, "0.0.1-beta.6.0.2", china = true))
+    }
+
     @Test
     fun devBuildsAreOfferedNothingInEitherEdition() {
         listOf(false, true).forEach { assertNull(offered(release("v0.0.9"), "0.0.1-beta.6-test.24-dev", it)) }

@@ -2,6 +2,8 @@ name: Release
 
 # Builds the signed APKs of both editions (World and China, see tools/build_editions.sh) and the addon zip for a version tag
 # (v0.0.1-beta.1) and publishes them as a GitHub release, which is also where the app's built-in updater looks.
+# A tag like v0.0.1-beta.6.0.1-cn-test+135 is a China test instead: China's APK alone, as a pre-release that is never marked latest. The
+# checks for both kinds are in tools/release_checks.sh.
 # Betas publish as normal (latest) releases: releases/latest, which the updater and the site's Download button use, skips
 # pre-releases.
 # A published release is final (immutable releases lock its files and tag), so this only ever fills a draft and publishes
@@ -33,6 +35,8 @@ jobs:
     timeout-minutes: 90
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      # By the same rule as in tools/release_checks.sh.
+      CHINA_TEST: ${{ contains(github.event.inputs.tag || github.ref_name, '-cn-test+') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,26 +50,10 @@ jobs:
             exit 1
           fi
 
-      # This endpoint finds published releases only, so a draft left by a failed run passes.
-      - name: Check the tag is not published yet
+      - name: Check the tag, the version and that nothing is published yet
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --silent 2> "$RUNNER_TEMP/release-check"; then
-            echo "::error::$TAG is already published and its files must not change. Publish a new version instead."
-            exit 1
-          fi
-          grep -q "HTTP 404" "$RUNNER_TEMP/release-check" || { cat "$RUNNER_TEMP/release-check"; exit 1; }
-
-      - name: Check the version matches the tag
-        run: |
-          # The first one is the release's; the dev build has its own below it.
-          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
-          # A subversion tag carries +digits (v0.0.1-beta.4.1+401) so beta 1-3 see it as newer; versionName leaves it out.
-          if [ "v$VERSION" != "${TAG%%+*}" ]; then
-            echo "::error::versionName is $VERSION but the tag is $TAG"
-            exit 1
-          fi
+        run: tools/release_checks.sh before "$TAG"
 
       - uses: actions/setup-java@v4
         with:
@@ -133,14 +121,18 @@ jobs:
           } > local.properties
 
       # The CurseForge proxy URL is not secret (every APK carries it); without it the addon browser is GitHub only.
-      - name: Build both editions
+      - name: Build
         env:
           CURSEFORGE_PROXY: ${{ vars.CURSEFORGE_PROXY }}
         run: |
           [ -n "$CURSEFORGE_PROXY" ] || { echo "::error::Repository variable CURSEFORGE_PROXY is not set"; exit 1; }
-          tools/build_editions.sh "$TAG" dist -PCURSEFORGE_PROXY="$CURSEFORGE_PROXY"
+          test=()
+          # The version and its code are in the tag: 0.0.1-beta.6.0.1+135.
+          if [ "$CHINA_TEST" = true ]; then version=${TAG#v}; test=("-PchinaTest=${version/-cn-test/}"); fi
+          tools/build_editions.sh "$TAG" dist -PCURSEFORGE_PROXY="$CURSEFORGE_PROXY" "${test[@]}"
 
       - name: Prepare the other downloads
+        if: env.CHINA_TEST != 'true'
         run: |
           # Beta 1's updater falls back to this fixed name when the GitHub API is rate limited.
           cp "dist/ForeverGo-$TAG.apk" dist/WoW-Foreverywhere.apk
@@ -150,13 +142,11 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: |
-            dist/ForeverGo-${{ env.TAG }}.apk
-            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk
-            dist/WoW-Foreverywhere.apk
-            dist/ForeverGo-addon-${{ env.TAG }}.zip
+            dist/*.apk
+            dist/*.zip
 
       - name: Include the Discord testing link in beta notes
-        if: contains(env.TAG, '-beta')
+        if: env.CHINA_TEST != 'true' && contains(env.TAG, '-beta')
         run: |
           notes=.github/release-notes.md
           if ! grep -Fq 'https://discord.gg/CZVhmYg8qa' "$notes"; then
@@ -164,6 +154,7 @@ jobs:
           fi
 
       - name: Fill the draft
+        if: env.CHINA_TEST != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
@@ -179,18 +170,28 @@ jobs:
             dist/ForeverGo-addon-${{ env.TAG }}.zip
             dist/WoW-Foreverywhere.apk
 
-      # Apps from before the two editions install the first .apk listed here, so it has to be World's. Nothing can be changed after this.
+      - name: Fill the draft of a China test
+        if: env.CHINA_TEST == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ForeverGo (CN) test ${{ env.TAG }}
+          body: |
+            A test version of ForeverGo (CN), only for testers in mainland China. Your account can be banned.
+
+            Everyone else: take the [latest release](https://github.com/${{ github.repository }}/releases/latest).
+          draft: true
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk
+            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk.sha256
+
+      # Nothing can be changed after this.
       - name: Check the draft and publish it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id")
-          [[ "$ID" =~ ^[0-9]+$ ]] || { echo "::error::Expected one draft for $TAG, found: $ID"; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq '.assets[] | select(.state == "uploaded") | .name' > "$RUNNER_TEMP/files"
-          diff <(ls dist | sort) <(sort "$RUNNER_TEMP/files") || { echo "::error::The draft does not hold exactly the files built here"; exit 1; }
-          FIRST=$(grep -m1 '\.apk$' "$RUNNER_TEMP/files")
-          [ "$FIRST" = "ForeverGo-$TAG.apk" ] || { echo "::error::Older apps would install $FIRST"; exit 1; }
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -f make_latest=true --jq .html_url
+        run: tools/release_checks.sh publish "$TAG" dist
 
       - name: Remove signing material
         if: always()

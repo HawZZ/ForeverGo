@@ -46,6 +46,9 @@ val china = edition == "china"
 // China has no dev app: its test build is the normal app, without any of that.
 val testBuild = providers.gradleProperty("dev").isPresent
 val dev = testBuild && !china
+// -PchinaTest=0.0.1-beta.6.0.1+135: a China test for testers, with its version and version code. Only the release workflow builds it.
+val chinaTest = providers.gradleProperty("chinaTest").orNull?.split('+')
+require(chinaTest == null || china && !testBuild && chinaTest.size == 2) { "-PchinaTest=VERSION+CODE goes with -Pedition=china and without -Pdev" }
 
 android {
     namespace = "app.gamenative"
@@ -79,6 +82,10 @@ android {
 
         versionCode = 134
         versionName = "0.0.1-beta.6"
+        if (chinaTest != null) {
+            versionName = chinaTest[0]
+            versionCode = chinaTest[1].toInt()
+        }
 
         // Key wins (direct), else proxy, else GitHub only.
         val curseForgeKey = apiKey("CURSEFORGE_API_KEY")
@@ -92,7 +99,7 @@ android {
         manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)" else if (dev) "ForeverGo Dev" else "@string/app_name"
         if (dev) applicationIdSuffix = ".dev"
         if (testBuild) {
-            versionCode = 295
+            versionCode = 298
             versionName = "0.0.1-beta.6"
             versionNameSuffix = "-test.26-dev"
         }
