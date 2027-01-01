@@ -1170,6 +1170,7 @@ do
 	local old = C_Spell
 	C_Spell = setmetatable({ GetSpellInfo = function(name) return { spellID = tonumber(name:match("%d+")) } end }, { __index = old })
 	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, "spell5487") eq(api.stance[4].attrs.spell, nil)
+	ns.Fire("UPDATE_SHAPESHIFT_FORMS") eq(api.stance[1].attrs.spell, "spell5487", "the forms came in again")
 	C_Spell = old
 	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, 5487)
 end

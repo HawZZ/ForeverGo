@@ -34,6 +34,7 @@ PressPlaces.lua
 Bags.lua
 BagSlots.lua
 Hud.lua
+BuffRemove.lua
 Quests.lua
 Chat.lua
 Upright.lua
