@@ -13,15 +13,103 @@ DXVK). What is different from the original:
 - Only whole copies of up to 256 bytes into buffers that are only for reading. Any other write to the staging buffer, also one
   from a deferred context, turns it off for that copy.
 - The log says if the option is on, what the sources are, and every 2048 frames how many reads were late and by how much.
+  It also counts the copies to readable staging buffers that were turned down and why, and every Map for reading with how long
+  it waited, so that "sources 0" in a log says whether the game has no such read-backs or this patch misses them.
 
 diff --git a/src/d3d11/d3d11_buffer.h b/src/d3d11/d3d11_buffer.h
-index ac17055..9b92311 100644
+index ac17055..e587ebe 100644
 --- a/src/d3d11/d3d11_buffer.h
 +++ b/src/d3d11/d3d11_buffer.h
-@@ -218,6 +218,18 @@ namespace dxvk {
+@@ -218,6 +218,104 @@ namespace dxvk {
    };
  
  
++  /**
++   * \brief What the app reads back and doesn't get an older result for
++   *
++   * Only counts while the option is on. Tells from a log if an app has
++   * no small read-backs, or has some that BeginAsyncReadback turns down.
++   * Deferred contexts count as well, hence the atomics.
++   */
++  class D3D11ReadbackStats {
++
++  public:
++
++    static constexpr VkDeviceSize MaxSmallSize = 256u;
++
++    enum Copy : uint32_t { CopyPart, CopyDeferred, CopyNoSource, CopyCounter, CopyLarge, CopyCount };
++    enum Map  : uint32_t { MapSmallBuffer, MapLargeBuffer, MapTexture, MapCount };
++
++    void AddCopy(Copy Reason, VkDeviceSize Bytes, VkDeviceSize DstOffset, VkDeviceSize DstSize) {
++      if (m_copies[Reason].fetch_add(1u, std::memory_order_relaxed) < MaxDetails) {
++        Logger::info(str::format("D3D11: Read-back turned down, ", CopyName(Reason), ": ",
++          Bytes, " bytes to ", DstOffset, " of a staging buffer with ", DstSize, " bytes"));
++      }
++    }
++
++    /// Only called by the immediate context. \c Size is 0 for textures.
++    void AddMap(VkDeviceSize Size, D3D11_MAP MapType, bool InUse, bool DoNotWait, std::chrono::microseconds Time) {
++      auto& map = m_maps[!Size ? MapTexture : Size <= MaxSmallSize ? MapSmallBuffer : MapLargeBuffer];
++      map.count += 1u;
++
++      if (!InUse)
++        return;
++
++      (DoNotWait ? map.refused : map.waited) += 1u;
++      map.time += Time;
++
++      if (map.waited + map.refused <= MaxDetails) {
++        Logger::info(str::format("D3D11: Map for reading before the GPU was done: ",
++          Size ? str::format("buffer with ", Size, " bytes") : std::string("texture"),
++          ", map type ", uint32_t(MapType), DoNotWait ? ", told to come back" : ", waited"));
++      }
++    }
++
++    std::string GetCopyText() const {
++      std::string text;
++
++      for (uint32_t i = 0; i < CopyCount; i++)
++        text += str::format(i ? ", " : "", CopyName(Copy(i)), " ", m_copies[i].load(std::memory_order_relaxed));
++
++      return text;
++    }
++
++    std::string GetMapText() const {
++      static const std::array<const char*, MapCount> names = { "small buffers ", "larger buffers ", "textures " };
++      std::string text;
++
++      for (uint32_t i = 0; i < MapCount; i++) {
++        const auto& map = m_maps[i];
++        text += str::format(i ? ", " : "", names[i], map.count, " (waited ", map.waited, " for ",
++          std::chrono::duration_cast<std::chrono::milliseconds>(map.time).count(), " ms, told to come back ", map.refused, ")");
++      }
++
++      return text;
++    }
++
++  private:
++
++    static constexpr uint32_t MaxDetails = 4u;
++
++    struct MapStats {
++      uint64_t                  count   = 0u;
++      uint64_t                  waited  = 0u;
++      uint64_t                  refused = 0u;
++      std::chrono::microseconds time    = { };
++    };
++
++    std::array<std::atomic<uint32_t>, CopyCount> m_copies = { };
++    std::array<MapStats, MapCount>               m_maps   = { };
++
++    static const char* CopyName(Copy Reason) {
++      static const std::array<const char*, CopyCount> names = {
++        "only a part of the buffer", "deferred context", "too many sources", "UAV counter", "over 256 bytes" };
++      return names[Reason];
++    }
++
++  };
++
++
 +  /**
 +   * \brief The read-back that a staging buffer was last used for
 +   *
@@ -37,7 +125,7 @@ index ac17055..9b92311 100644
    /**
     * \brief Buffer map mode
     */
-@@ -472,6 +484,50 @@ namespace dxvk {
+@@ -472,6 +570,57 @@ namespace dxvk {
        return &m_d3d10;
      }
  
@@ -56,6 +144,13 @@ index ac17055..9b92311 100644
 +     */
 +    D3D11BufferReadback& GetReadback() {
 +      return m_readback;
++    }
++
++    /**
++     * \brief Whether the app can copy to the buffer to read the data
++     */
++    bool IsForReadback() const {
++      return m_desc.Usage == D3D11_USAGE_STAGING && (m_desc.CPUAccessFlags & D3D11_CPU_ACCESS_READ);
 +    }
 +
 +    /**
@@ -88,7 +183,7 @@ index ac17055..9b92311 100644
      bool HasSequenceNumber() const {
        return m_mapMode != D3D11_COMMON_BUFFER_MAP_MODE_NONE
            && !(m_desc.MiscFlags & D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS)
-@@ -546,6 +602,13 @@ namespace dxvk {
+@@ -546,6 +695,13 @@ namespace dxvk {
      std::atomic<const D3D11Buffer*> m_shareSource = { nullptr };
      std::atomic<uint32_t>         m_shareVersion = { 0u };
  
@@ -103,18 +198,23 @@ index ac17055..9b92311 100644
        if (!m_evictable)
          return;
 diff --git a/src/d3d11/d3d11_context.cpp b/src/d3d11/d3d11_context.cpp
-index 0b499e2..4fc84f4 100644
+index 0b499e2..dca77ab 100644
 --- a/src/d3d11/d3d11_context.cpp
 +++ b/src/d3d11/d3d11_context.cpp
-@@ -338,6 +338,7 @@ namespace dxvk {
+@@ -338,6 +338,12 @@ namespace dxvk {
        return;
  
      RestoreEvictedBuffer(buf);
 +    ResetReadback(buf);
++
++    if (unlikely(m_parent->GetOptions()->asyncReadback) && buf->IsForReadback()) {
++      m_parent->GetReadbackStats()->AddCopy(D3D11ReadbackStats::CopyCounter,
++        sizeof(uint32_t), DstAlignedByteOffset, buf->Desc()->ByteWidth);
++    }
  
      EmitCs([
        cDstSlice = buf->GetBufferSlice(DstAlignedByteOffset),
-@@ -3885,6 +3886,16 @@ namespace dxvk {
+@@ -3885,6 +3891,16 @@ namespace dxvk {
    }
  
  
@@ -131,21 +231,29 @@ index 0b499e2..4fc84f4 100644
    template<typename ContextType>
    bool D3D11CommonContext<ContextType>::CanShareBuffer(
            D3D11Buffer*                      pDstBuffer,
-@@ -3955,6 +3966,13 @@ namespace dxvk {
+@@ -3955,6 +3971,21 @@ namespace dxvk {
      if (pDstBuffer->IsEvictable())
        m_parent->GetBufferEvictor()->NotifyCopy(false);
  
 +    ResetReadback(pDstBuffer);
 +
-+    if constexpr (!IsDeferred) {
-+      if (unlikely(m_parent->GetOptions()->asyncReadback) && !DstOffset && ByteCount == dstLength)
++    if (unlikely(m_parent->GetOptions()->asyncReadback) && pDstBuffer->IsForReadback()) {
++      auto stats = m_parent->GetReadbackStats();
++
++      if (ByteCount > D3D11ReadbackStats::MaxSmallSize)
++        stats->AddCopy(D3D11ReadbackStats::CopyLarge, ByteCount, DstOffset, dstLength);
++      else if (IsDeferred || !pDstBuffer->CanReadAsync())
++        stats->AddCopy(D3D11ReadbackStats::CopyDeferred, ByteCount, DstOffset, dstLength);
++      else if (ByteCount != dstLength)
++        stats->AddCopy(D3D11ReadbackStats::CopyPart, ByteCount, DstOffset, dstLength);
++      else if constexpr (!IsDeferred)
 +        GetTypedContext()->BeginAsyncReadback(pDstBuffer, pSrcBuffer, SrcOffset);
 +    }
 +
      EmitCs([
        cDstBuffer = pDstBuffer->GetBufferSlice(DstOffset, ByteCount),
        cSrcBuffer = pSrcBuffer->GetBufferSlice(SrcOffset, ByteCount)
-@@ -5214,6 +5232,7 @@ namespace dxvk {
+@@ -5214,6 +5245,7 @@ namespace dxvk {
      const void*                             pSrcData) {
      RestoreEvictedBuffer(pDstBuffer);
      pDstBuffer->MarkGpuWritten();
@@ -168,7 +276,7 @@ index 59d3f7d..c792974 100644
              D3D11Buffer*                      pDstBuffer,
              VkDeviceSize                      DstOffset,
 diff --git a/src/d3d11/d3d11_context_imm.cpp b/src/d3d11/d3d11_context_imm.cpp
-index 1791a90..75817c2 100644
+index 1791a90..8f3e6c7 100644
 --- a/src/d3d11/d3d11_context_imm.cpp
 +++ b/src/d3d11/d3d11_context_imm.cpp
 @@ -388,6 +388,9 @@ namespace dxvk {
@@ -181,15 +289,35 @@ index 1791a90..75817c2 100644
        if (doInvalidatePreserve) {
          auto prevSlice = pResource->GetMappedSlice();
          auto physSlice = pResource->DiscardSlice();
-@@ -405,6 +408,9 @@ namespace dxvk {
+@@ -405,7 +408,10 @@ namespace dxvk {
          pMappedResource->DepthPitch = bufferSize;
          return S_OK;
        } else {
+-        if (!WaitForResource(buffer, sequenceNumber, MapType, MapFlags))
 +        if (MapType == D3D11_MAP_READ && !MapFlags && MapReadbackAsync(pResource, pMappedResource))
 +          return S_OK;
 +
-         if (!WaitForResource(buffer, sequenceNumber, MapType, MapFlags))
++        if (!WaitForResource(buffer, sequenceNumber, MapType, MapFlags, bufferSize))
            return DXGI_ERROR_WAS_STILL_DRAWING;
+ 
+         DxvkBufferSliceHandle physSlice = pResource->GetMappedSlice();
+@@ -462,7 +468,7 @@ namespace dxvk {
+         MapFlags &= ~D3D11_MAP_FLAG_DO_NOT_WAIT;
+ 
+       if (MapType != D3D11_MAP_WRITE_NO_OVERWRITE) {
+-        if (!WaitForResource(mappedImage, sequenceNumber, MapType, MapFlags))
++        if (!WaitForResource(mappedImage, sequenceNumber, MapType, MapFlags, 0u))
+           return DXGI_ERROR_WAS_STILL_DRAWING;
+       }
+       
+@@ -556,7 +562,7 @@ namespace dxvk {
+             MapFlags &= ~D3D11_MAP_FLAG_DO_NOT_WAIT;
+ 
+           // Wait for mapped buffer to become available
+-          if (!WaitForResource(mappedBuffer, sequenceNumber, MapType, MapFlags))
++          if (!WaitForResource(mappedBuffer, sequenceNumber, MapType, MapFlags, 0u))
+             return DXGI_ERROR_WAS_STILL_DRAWING;
+         }
  
 @@ -858,6 +864,202 @@ namespace dxvk {
  
@@ -208,10 +336,6 @@ index 1791a90..75817c2 100644
 +          D3D11Buffer*                  pSrcBuffer,
 +          VkDeviceSize                  SrcOffset) {
 +    auto desc = pDstBuffer->Desc();
-+
-+    if (desc->Usage != D3D11_USAGE_STAGING || !(desc->CPUAccessFlags & D3D11_CPU_ACCESS_READ)
-+     || desc->ByteWidth > MaxReadbackSize || !pDstBuffer->CanReadAsync())
-+      return;
 +
 +    // Results are only ever replaced by older ones from the same place. If the
 +    // app reads the same place more than once per frame, then the first copy
@@ -236,7 +360,7 @@ index 1791a90..75817c2 100644
 +      else if (oldest->frame + MaxReadbackAge < m_frameId)
 +        source = oldest;
 +      else
-+        return;
++        return m_parent->GetReadbackStats()->AddCopy(D3D11ReadbackStats::CopyNoSource, desc->ByteWidth, 0u, desc->ByteWidth);
 +
 +      // Buffers of an older source may still be in use and may have another size
 +      source->pending.clear();
@@ -376,6 +500,10 @@ index 1791a90..75817c2 100644
 +      ", finished in time ", m_readbacksReady, ", waited ", m_readbacksWaited,
 +      ", oldest result ", m_readbackMaxAge, " frame(s)"));
 +
++    auto stats = m_parent->GetReadbackStats();
++    Logger::info(str::format("D3D11: Read-backs: copies turned down: ", stats->GetCopyText(),
++      "; maps for reading: ", stats->GetMapText()));
++
 +    // The values tell what the app reads back, e.g. colors or counters
 +    for (const auto& source : m_readbackSources) {
 +      if (!source.hasData || source.dataFrame + LogFrames < m_frameId)
@@ -394,8 +522,54 @@ index 1791a90..75817c2 100644
    }
  
  
+@@ -939,7 +1141,8 @@ namespace dxvk {
+     const Rc<DxvkResource>&                 Resource,
+           uint64_t                          SequenceNumber,
+           D3D11_MAP                         MapType,
+-          UINT                              MapFlags) {
++          UINT                              MapFlags,
++          VkDeviceSize                      BufferSize) {
+     // Determine access type to wait for based on map mode
+     DxvkAccess access = MapType == D3D11_MAP_READ
+       ? DxvkAccess::Write
+@@ -955,7 +1158,14 @@ namespace dxvk {
+       isInUse = Resource->isInUse(access);
+     }
+ 
+-    if (MapFlags & D3D11_MAP_FLAG_DO_NOT_WAIT) {
++    bool countRead = unlikely(m_parent->GetOptions()->asyncReadback)
++      && (MapType == D3D11_MAP_READ || MapType == D3D11_MAP_READ_WRITE);
++    bool doNotWait = MapFlags & D3D11_MAP_FLAG_DO_NOT_WAIT;
++
++    if (countRead && (!isInUse || doNotWait))
++      m_parent->GetReadbackStats()->AddMap(BufferSize, MapType, isInUse, doNotWait, { });
++
++    if (doNotWait) {
+       if (isInUse) {
+         // We don't have to wait, but misbehaving games may
+         // still try to spin on `Map` until the resource is
+@@ -965,12 +1175,19 @@ namespace dxvk {
+       }
+     } else {
+       if (isInUse) {
++        auto start = countRead ? dxvk::high_resolution_clock::now() : dxvk::high_resolution_clock::time_point();
++
+         // Make sure pending commands using the resource get
+         // executed on the the GPU if we have to wait for it
+         ExecuteFlush(GpuFlushType::ImplicitSynchronization, nullptr, false);
+         SynchronizeCsThread(SequenceNumber);
+ 
+         m_device->waitForResource(Resource, access);
++
++        if (countRead) {
++          m_parent->GetReadbackStats()->AddMap(BufferSize, MapType, true, false,
++            std::chrono::duration_cast<std::chrono::microseconds>(dxvk::high_resolution_clock::now() - start));
++        }
+       }
+     }
+ 
 diff --git a/src/d3d11/d3d11_context_imm.h b/src/d3d11/d3d11_context_imm.h
-index a6c9a1a..8317845 100644
+index a6c9a1a..4303254 100644
 --- a/src/d3d11/d3d11_context_imm.h
 +++ b/src/d3d11/d3d11_context_imm.h
 @@ -1,5 +1,8 @@
@@ -417,7 +591,7 @@ index a6c9a1a..8317845 100644
 +    // previous result of the same source is returned instead. Each result
 +    // is also copied to a buffer of our own, since the app may reuse its
 +    // buffer for the next copy before anyone looked at the current one.
-+    static constexpr VkDeviceSize MaxReadbackSize     = 256u;
++    static constexpr VkDeviceSize MaxReadbackSize     = D3D11ReadbackStats::MaxSmallSize;
 +    static constexpr uint64_t     MaxReadbackAge      = 3u;
 +    static constexpr size_t       MaxReadbackSources  = 16u;
 +    static constexpr size_t       MaxPendingReadbacks = 8u;
@@ -474,6 +648,39 @@ index a6c9a1a..8317845 100644
      void UpdateMappedBuffer(
              D3D11Buffer*                pDstBuffer,
              UINT                        Offset,
+@@ -164,7 +220,8 @@ namespace dxvk {
+       const Rc<DxvkResource>&           Resource,
+             uint64_t                    SequenceNumber,
+             D3D11_MAP                   MapType,
+-            UINT                        MapFlags);
++            UINT                        MapFlags,
++            VkDeviceSize                BufferSize);
+     
+     void EmitCsChunk(DxvkCsChunkRef&& chunk);
+ 
+diff --git a/src/d3d11/d3d11_device.h b/src/d3d11/d3d11_device.h
+index 1a1f09e..18ce1ce 100644
+--- a/src/d3d11/d3d11_device.h
++++ b/src/d3d11/d3d11_device.h
+@@ -414,6 +414,10 @@ namespace dxvk {
+       return DxvkCsChunkRef(chunk, &m_csChunkPool);
+     }
+     
++    D3D11ReadbackStats* GetReadbackStats() {
++      return &m_readbackStats;
++    }
++
+     D3D11BufferEvictor* GetBufferEvictor() {
+       return &m_bufferEvictor;
+     }
+@@ -469,6 +473,7 @@ namespace dxvk {
+     
+     // Must outlive all buffers that the contexts may reference
+     D3D11BufferEvictor              m_bufferEvictor;
++    D3D11ReadbackStats              m_readbackStats;
+ 
+     D3D11Initializer*               m_initializer = nullptr;
+     D3D10Device*                    m_d3d10Device = nullptr;
 diff --git a/src/d3d11/d3d11_options.cpp b/src/d3d11/d3d11_options.cpp
 index fe2ddfe..5cd27a1 100644
 --- a/src/d3d11/d3d11_options.cpp
@@ -512,3 +719,16 @@ index 2d82cde..50d40da 100644
      /// Limit size of buffer-mapped images
      VkDeviceSize maxDynamicImageBufferSize;
  
+diff --git a/src/d3d11/d3d11_resource.cpp b/src/d3d11/d3d11_resource.cpp
+index adc5b44..0b76da3 100644
+--- a/src/d3d11/d3d11_resource.cpp
++++ b/src/d3d11/d3d11_resource.cpp
+@@ -120,7 +120,7 @@ namespace dxvk {
+         Logger::warn("D3D11DXGIKeyedMutex::ReleaseSync: Called without context locking enabled.");
+ 
+       D3D10DeviceLock lock = context->LockContext();
+-      context->WaitForResource(texture->GetImage(), DxvkCsThread::SynchronizeAll, D3D11_MAP_READ_WRITE, 0);
++      context->WaitForResource(texture->GetImage(), DxvkCsThread::SynchronizeAll, D3D11_MAP_READ_WRITE, 0, 0u);
+     }
+ 
+     return dxvkDevice->vkd()->wine_vkReleaseKeyedMutex(dxvkDevice->handle(), texture->GetImage()->memory().memory(), Key) == VK_SUCCESS

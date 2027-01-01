@@ -45,10 +45,10 @@ index 9ab5ef2..0427b3b 100644
      // buffer contents even if the buffer is not marked for reading.
      if (pDesc->CPUAccessFlags && pDesc->Usage != D3D11_USAGE_DYNAMIC) {
 diff --git a/src/d3d11/d3d11_buffer.h b/src/d3d11/d3d11_buffer.h
-index 9b92311..313481a 100644
+index e587ebe..2b3f423 100644
 --- a/src/d3d11/d3d11_buffer.h
 +++ b/src/d3d11/d3d11_buffer.h
-@@ -343,11 +343,61 @@ namespace dxvk {
+@@ -429,11 +429,61 @@ namespace dxvk {
        m_evicted = false;
        m_shared = false;
        m_mappedEvicted = false;
@@ -110,7 +110,7 @@ index 9b92311..313481a 100644
      /**
       * \brief Checks whether idle memory of this buffer can be released
       */
-@@ -602,6 +652,11 @@ namespace dxvk {
+@@ -695,6 +745,11 @@ namespace dxvk {
      std::atomic<const D3D11Buffer*> m_shareSource = { nullptr };
      std::atomic<uint32_t>         m_shareVersion = { 0u };
  
@@ -180,7 +180,7 @@ index 45253ec..b0c47ae 100644
      std::atomic<bool> m_submitted = { false };
      std::atomic<bool> m_warned    = { false };
 diff --git a/src/d3d11/d3d11_context.cpp b/src/d3d11/d3d11_context.cpp
-index 4fc84f4..d0ee251 100644
+index dca77ab..fd07f5d 100644
 --- a/src/d3d11/d3d11_context.cpp
 +++ b/src/d3d11/d3d11_context.cpp
 @@ -339,6 +339,7 @@ namespace dxvk {
@@ -189,9 +189,9 @@ index 4fc84f4..d0ee251 100644
      ResetReadback(buf);
 +    PrepareGpuWrite(buf, true);
  
-     EmitCs([
-       cDstSlice = buf->GetBufferSlice(DstAlignedByteOffset),
-@@ -3896,6 +3897,26 @@ namespace dxvk {
+     if (unlikely(m_parent->GetOptions()->asyncReadback) && buf->IsForReadback()) {
+       m_parent->GetReadbackStats()->AddCopy(D3D11ReadbackStats::CopyCounter,
+@@ -3901,6 +3902,26 @@ namespace dxvk {
    }
  
  
@@ -218,7 +218,7 @@ index 4fc84f4..d0ee251 100644
    template<typename ContextType>
    bool D3D11CommonContext<ContextType>::CanShareBuffer(
            D3D11Buffer*                      pDstBuffer,
-@@ -3959,7 +3980,31 @@ namespace dxvk {
+@@ -3964,7 +3985,31 @@ namespace dxvk {
        return;
      }
  
@@ -250,7 +250,7 @@ index 4fc84f4..d0ee251 100644
      pDstBuffer->MarkGpuWritten();
      pSrcBuffer->MarkUsed();
  
-@@ -5233,6 +5278,7 @@ namespace dxvk {
+@@ -5246,6 +5291,7 @@ namespace dxvk {
      RestoreEvictedBuffer(pDstBuffer);
      pDstBuffer->MarkGpuWritten();
      ResetReadback(pDstBuffer);
@@ -315,7 +315,7 @@ index 7f1c4ee..8cb2ff0 100644
      // Info about currently mapped (sub)resources. Using a vector
      // here is reasonable since there will usually only be a small
 diff --git a/src/d3d11/d3d11_context_imm.cpp b/src/d3d11/d3d11_context_imm.cpp
-index 75817c2..6a2c409 100644
+index 8f3e6c7..960db7a 100644
 --- a/src/d3d11/d3d11_context_imm.cpp
 +++ b/src/d3d11/d3d11_context_imm.cpp
 @@ -221,6 +221,11 @@ namespace dxvk {
@@ -409,7 +409,7 @@ index 75817c2..6a2c409 100644
  
  
 diff --git a/src/d3d11/d3d11_context_imm.h b/src/d3d11/d3d11_context_imm.h
-index 8317845..b9cb86c 100644
+index 4303254..2e44ee4 100644
 --- a/src/d3d11/d3d11_context_imm.h
 +++ b/src/d3d11/d3d11_context_imm.h
 @@ -200,6 +200,22 @@ namespace dxvk {
