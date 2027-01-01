@@ -52,8 +52,8 @@ end
 
 -- Frames -----------------------------------------------------------------------------------------------------------------------------------
 
-local function box(parent, w, h, rim, back, thick)
-	local f = CreateFrame("Button", nil, parent)
+local function box(parent, w, h, rim, back, thick, name, template)
+	local f = CreateFrame("Button", name, parent, template)
 	f:SetSize(w, h)
 	f.rim, f.back = look.fill(f, "BACKGROUND", rim), look.fill(f, "BORDER", back, 1, thick)
 	return f
@@ -84,6 +84,11 @@ local function newKey(parent, w, h, size, value, onClick)
 	key.label = words(key, size, INK, value)
 	key.label:SetWidth(w - 8)
 	key.label:SetPoint("CENTER")
+	if not onClick then
+		key:EnableMouse(false)
+		return key
+	end
+
 	key:SetScript("OnClick", function()
 		if ns.HapticTap then ns.HapticTap() end
 		onClick()
@@ -105,6 +110,22 @@ local function icon(key, atlas, file, size)
 	if Slot.Atlas(atlas) then t:SetAtlas(atlas) else t:SetTexture(file) end
 	t:SetDesaturated(true)
 	return holder, t
+end
+
+local function bin(key)
+	local _, t = icon(key, "common-icon-delete", [[Interface\Buttons\UI-GroupLoot-Pass-Up]], 26)
+	t:SetVertexColor(RED[1], RED[2], RED[3])
+	key.ink = RED
+end
+
+-- One key of the toolbar on its own, as a secure button: the box takes the tap, the key is only its picture (BuffRemove.lua).
+function Edit.Lone(name, value)
+	local f = box(UIParent, KEY_W + 20, ROW_H, RIM, BACK, 3, name, "SecureActionButtonTemplate")
+	local key = newKey(f, KEY_W, KEY_H, 17, value)
+	key:SetPoint("CENTER")
+	bin(key)
+	paintKey(key, false)
+	return f
 end
 
 -- Changes the heal choices of the button, as a new entry.
@@ -149,9 +170,7 @@ local function build()
 	local holder = icon(keys[1], nil, nil, 26)
 	Heal.View.Badge(holder):SetAllPoints(holder)
 	icon(keys[2], "QuestSharing-Padlock", [[Interface\PetBattles\PetBattle-LockIcon]], 26)
-	local _, bin = icon(keys[3], "common-icon-delete", [[Interface\Buttons\UI-GroupLoot-Pass-Up]], 26)
-	bin:SetVertexColor(RED[1], RED[2], RED[3])
-	keys[3].ink = RED
+	bin(keys[3])
 	ui.row, ui.heal, ui.lock, ui.delete = row, keys[1], keys[2], keys[3]
 
 	local panel = box(root, PANEL_W, PANEL_H, RIM, BACK, 3)

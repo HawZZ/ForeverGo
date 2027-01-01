@@ -64,7 +64,8 @@ local function focused()
 	if hasFocus(box) then return box end
 end
 
-local function typing() return focused() ~= nil end
+-- Not while the gear's column is up: a box keeps the focus through it (Buttons.lua), but the phone's keyboard would cover it.
+local function typing() return focused() ~= nil and not ns.railOpen end
 
 local function gamepadUI() return not not (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()) end
 
@@ -402,6 +403,7 @@ ns.Listen("FWT_ENABLED", refresh)
 ns.Listen("FWT_RELOAD", refresh)
 ns.Listen("FWT_DOCK_CHANGED", refresh)
 ns.Listen("FWT_SETTING", refresh)
+ns.Listen("FWT_MENU", refresh)
 ns.Listen("FWT_SCREEN", refresh)
 ns.Listen("FWT_EDIT", function(on) addonEdit = not not on; refresh() end)
 ns.Listen("CURSOR_CHANGED", refresh)

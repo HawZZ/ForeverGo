@@ -275,12 +275,38 @@ for event in ([[UNIT_SPELLCAST_SENT UNIT_SPELLCAST_START UNIT_SPELLCAST_CHANNEL_
 	TRADE_SKILL_SHOW ITEM_TEXT_BEGIN QUEST_DETAIL]]):gmatch("%S+") do ANSWERS[event] = true end
 
 -- The spell or item a press ran, by its number: a name is never logged.
-local function expectAnswer(button, kind, action)
-	if (kind ~= "spell" and kind ~= "item") or action == nil or button.fgIdleAt == GetTime() then return end
+local function numberOf(button, kind, action)
+	if type(action) == "number" then return action end
 
-	local entry = button.fgEntry
-	local id = type(action) == "number" and action or entry and entry.kind == kind and entry.id
-	local press, at = ("%s: %s %s"):format(lastPress, kind, type(id) == "number" and id or "without a number"), GetTime()
+	local info, entry = kind == "spell" and action and call(C_Spell and C_Spell.GetSpellInfo, action), button.fgEntry
+	local id = info and info.spellID or entry and entry.kind == kind and entry.id
+	return type(id) == "number" and not secret(id) and id or nil
+end
+
+-- Whether the player has this spell's effect now (a form, stealth, an aspect), also as a talent's version; nil when it is secret.
+local function isOn(id)
+	for _, spell in ipairs({ id, call(C_Spell and C_Spell.GetOverrideSpell, id) }) do
+		local ok, aura = pcall(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, spell)
+		if not ok or secret(aura) then return nil end
+		if aura then return true end
+	end
+
+	return false
+end
+
+-- A tap on something that is on should end it (Ghost Wolf, #54): what became of it.
+local function expectEnd(id)
+	if not isOn(id) then return end
+
+	local press = ("%s: spell %d was on"):format(lastPress, id)
+	C_Timer.After(ANSWER_WAIT, quiet(function()
+		local on = isOn(id)
+		if ns.debugOn then log("button", press .. (on == nil and ", now unknown" or on and " and still is" or ", now off"), "I", true) end
+	end))
+end
+
+local function expectAnswer(button, kind, id)
+	local press, at = ("%s: %s %s"):format(lastPress, kind, id or "without a number"), GetTime()
 	C_Timer.After(ANSWER_WAIT, quiet(function()
 		-- An event of the click itself comes before this press is noted, at the same time.
 		if ns.debugOn and answeredAt < at then log("button", press .. " ran, the game did nothing", "W", true) end
@@ -298,8 +324,14 @@ local function onClick(button, mouse, down)
 
 	local kind = call(button.GetAttribute, button, "type")
 	local action = kind and call(button.GetAttribute, button, kind)
-	if kind then log("button", ("%s runs %s %s, combat %s"):format(lastPress, plain(kind), type(action) == "number" and action or "", plain(InCombatLockdown())), "I", true) end
-	expectAnswer(button, kind, action)
+	if not kind then return end
+
+	local id = numberOf(button, kind, action)
+	log("button", ("%s runs %s %s%s, combat %s"):format(lastPress, plain(kind), id or "", kind == "spell" and type(action) == "string" and " by name" or "", plain(InCombatLockdown())), "I", true)
+	if (kind ~= "spell" and kind ~= "item") or action == nil or button.fgIdleAt == GetTime() then return end
+
+	expectAnswer(button, kind, id)
+	if kind == "spell" and id then expectEnd(id) end
 end
 
 local function where()

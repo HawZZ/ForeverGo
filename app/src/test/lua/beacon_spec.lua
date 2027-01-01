@@ -494,6 +494,18 @@ reset({})
 fire("FWT_SETTING", "line")
 assert(message().payload[1] == 0, "rect gone when focus goes")
 
+-- The gear's column over a box that keeps the focus: not typing for the app, so its keyboard makes room. Typing again when it closes.
+reset({ keyFocus = box })
+fire("FWT_SETTING", "line")
+ns.railOpen = true
+fire("FWT_MENU", true)
+assert(decode():sub(4, 4) == "0" and message().payload[1] == 0, "no typing under the gear's column")
+ns.railOpen = false
+fire("FWT_MENU", false)
+assert(decode():sub(4, 4) == "1" and message().payload[1] == 2, "typing again")
+reset({})
+fire("FWT_SETTING", "line")
+
 -- Quick Options: 0 until the first tap, one more per tap whatever else the line says, 255 goes round to 1 and never to "none".
 -- An app that doesn't know byte 10 reads the same flags and rect.
 assert(idle.payload[10] == 0, "a UI load starts at no taps")

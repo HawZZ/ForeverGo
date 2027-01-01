@@ -1,6 +1,8 @@
 package app.gamenative.wow.touch
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Looper
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants.KEYBOARD_TAP
@@ -8,8 +10,10 @@ import android.view.HapticFeedbackConstants.LONG_PRESS
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import app.gamenative.wow.touch.LinePicture.Companion.message
 import com.winlator.xserver.ScreenInfo
 import com.winlator.xserver.WindowManager
@@ -21,6 +25,7 @@ import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +35,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
+
+private const val TYPING = 1 or (1 shl 3)
 
 /**
  * From the picture to the phone's tick, with the pixels the addon paints (press_places_spec.lua): a spell ticks as the finger lands and not
@@ -137,5 +144,49 @@ class PressTickTest {
         finger(MotionEvent.ACTION_UP)
         clicked()
         assertNotEquals("vibration is off", KEYBOARD_TAP, felt)
+    }
+
+    /** A box whose Paste lies right over the button. */
+    private fun typingBesideIt() {
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "guide"))
+        frame(bits = TYPING)
+        val (x, y) = button
+        TouchSession.onBeaconUi(BeaconUi(false, BeaconUi.Box(x - 0.2f, y - 0.05f, x - 0.03f, y + 0.05f)))
+        TouchSession.onBeacon(TYPING)
+        pass(0)
+    }
+
+    @Test fun pasteOverAButtonTicksOnceAndTheButtonNever() {
+        typingBesideIt()
+        val paste = (WowTouchLayer.root as ViewGroup).children.single { it is TextView }
+        val (x, y) = button.first * cursor.width to button.second * cursor.height
+        assertTrue("Paste covers the button", paste.isVisible && x > paste.left && x < paste.right && y > paste.top && y < paste.bottom)
+        forget()
+        finger(MotionEvent.ACTION_DOWN)
+        assertEquals("the button under it", LONG_PRESS, felt)
+        assertEquals("a tap, not a landing", -1, shadowOf(paste).lastHapticFeedbackPerformed())
+        finger(MotionEvent.ACTION_UP)
+        pass(0)
+        assertEquals(KEYBOARD_TAP, shadowOf(paste).lastHapticFeedbackPerformed())
+        paste.performHapticFeedback(LONG_PRESS)
+        pass(1000)
+        assertEquals("once", LONG_PRESS, shadowOf(paste).lastHapticFeedbackPerformed())
+        assertEquals(LONG_PRESS, felt)
+    }
+
+    /** The gear is such a button, and the box keeps its focus through a press on it (buttons_spec.lua). */
+    @Test fun aButtonPressedWhileTypingTicksOnce() {
+        frame(bits = TYPING)
+        forget()
+        finger(MotionEvent.ACTION_DOWN)
+        assertEquals(KEYBOARD_TAP, felt)
+        forget()
+        pass(90)
+        finger(MotionEvent.ACTION_UP)
+        pass(200)
+        press = 1 shl 22
+        frame(bits = TYPING or press)
+        pass(20)
+        assertEquals(LONG_PRESS, felt)
     }
 }

@@ -1202,13 +1202,23 @@ end
 
 -- offers: { type, spell, item, macro, key } for the numbers `rule` gives, or nil for none. key "1": a tap on it is Interact.
 local OFFER = { "type", "spell", "item", "macro", "key" }
-function Wheel.SetOffer(offers, rule)
-	for i, offer in ipairs(offers or {}) do
+local offered
+local function writeOffers()
+	for i, offer in ipairs(offered or {}) do
 		for _, name in ipairs(OFFER) do header:SetAttribute("offer" .. i .. name, offer[name]) end
+		if type(offer.spell) == "number" then header:SetAttribute("offer" .. i .. "spell", ns.Slotless.ByName(offer.spell)) end
 	end
+end
+function Wheel.SetOffer(offers, rule)
+	offered = offers
+	writeOffers()
 	RegisterStateDriver(header, "offer", rule or "own")
 	select()
 end
+ns.Listen("FWT_SPELLS", function()
+	writeOffers()
+	select()
+end)
 select()
 
 -- "own", "quest" or an offer's number. In a fight too.

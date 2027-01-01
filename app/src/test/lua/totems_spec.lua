@@ -54,7 +54,7 @@ eq(#shown(), 0) eq(ns.char.layout.totems, nil, "no place before there is a bar")
 -- What each button does: the game's own slot, or one spell. One tap, one action.
 boot({})
 local list = shown()
-eq(#list, 6) eq(list[1].attrs.type, "spell") eq(list[1].attrs.spell, 66842) eq(list[6].attrs.spell, 36936)
+eq(#list, 6) eq(list[1].attrs.type, "spell") eq(list[1].attrs.spell, "Spell 66842") eq(list[6].attrs.spell, "Spell 36936")
 for i, slot in ipairs({ 134, 133, 135, 136 }) do
 	local b = list[i + 1]
 	eq(b.attrs.type, "action") eq(b.attrs.action, slot, "earth, fire, water, air") eq(b.attrs.macrotext, nil) eq(b.clicks[1], "LeftButtonUp") eq(#b.clicks, 1)

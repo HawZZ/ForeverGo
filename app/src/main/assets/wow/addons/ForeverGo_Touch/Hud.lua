@@ -1062,7 +1062,8 @@ end
 
 -- The app turns a still finger held 450 ms into a right click (GestureReducer, TouchSpec.HOLD_RIGHT_CLICK_MS), and a right click
 -- on a buff is Blizzard's CancelUnitBuff. A mouse-enabled shield of our own over each aura box takes every click, so no touch
--- reaches the aura buttons; while the cursor rests on an icon the shield shows that aura's tooltip, right-aligned under it.
+-- reaches the aura buttons; while the cursor rests on an icon the shield shows that aura's tooltip, right-aligned under it. A hold on a
+-- buff adds a Remove button, and the tooltip stays as long as that does (BuffRemove.lua).
 local function auraUnder(frame)
 	for _, button in ipairs(frame.auraFrames or {}) do
 		if button.hasValidInfo and button:IsVisible() and button:IsMouseOver() then return button end
@@ -1070,6 +1071,8 @@ local function auraUnder(frame)
 end
 
 local function shieldTip(shield)
+	if ns.BuffRemove and ns.BuffRemove.Keeps(shield) then return end
+
 	local tip = _G.GameTooltip
 	local button = shield:IsMouseOver() and auraUnder(shield.aura) or nil
 	if button == shield.tipFor then return end
@@ -1094,6 +1097,16 @@ local function shieldTip(shield)
 	tip:Show()
 end
 
+-- The tooltip is filled anew: the buffs may have moved on since the finger landed, and the button is for the one it shows.
+local function shieldHold(shield, mouse)
+	if mouse ~= "RightButton" or not ns.BuffRemove then return end
+
+	ns.BuffRemove.Close()
+	shield.tipFor = nil
+	shieldTip(shield)
+	if shield.tipFor then ns.BuffRemove.Open(shield, shield.tipFor) end
+end
+
 local function shieldAura(frame, rect)
 	if not CreateFrame then return end
 
@@ -1104,6 +1117,7 @@ local function shieldAura(frame, rect)
 		shield.fgAuraShield = true
 		shield:EnableMouse(true)
 		shield:SetScript("OnUpdate", shieldTip)
+		shield:SetScript("OnMouseDown", shieldHold)
 		shield:SetScript("OnHide", function(self) self.tipFor = nil if _G.GameTooltip:GetOwner() == self then _G.GameTooltip:Hide() end end)
 		auraShields[frame] = shield
 	end

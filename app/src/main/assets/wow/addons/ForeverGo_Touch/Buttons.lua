@@ -1167,6 +1167,16 @@ cover:SetAttribute("useOnKeyDown", false)
 cover:SetAttribute("type", "click")
 cover:SetAttribute("clickbutton", menu)
 
+-- The client takes the keyboard from an edit box at every left press beside it, but for a press on a frame it is given here. The gear and
+-- Quick Options are the way to the app's Paste, so the box keeps it. Only for a press on one of them: a frame of ours taints the rest of that
+-- handler, which then has nothing left to do. Any other press must clear the focus untainted.
+if EventRegistry then
+	EventRegistry:RegisterCallback("UI.QueryStickyFocusFrames", function(_, request)
+		local pressed = (GetMouseFoci() or {})[1]
+		if pressed and (pressed == menu or pressed == cover or pressed == railEntries.quickoptions) then request:AddFrame(pressed) end
+	end, "ForeverGo")
+end
+
 ns.Listen("FWT_MENU", function(open)
 	if open ~= true and open ~= false then return end
 
@@ -1461,14 +1471,14 @@ end)
 -- Stance row ---------------------------------------------------------------------------------------------------------------
 -- Stances, forms, auras, presences and stealth: a row of 30 dp slots just above the chat, ending where the chat ends (left of
 -- the wheel), or a column up from that corner (place.vertical, first form on top), hidden with fewer than two. Each button
--- casts its form's spell (SecureActionButton type "spell" with the spell ID, as /cast <form>), on release (Slotless.Release).
+-- casts its form's spell (SecureActionButton type "spell", as /cast <form>: Slotless.ByName), on release (Slotless.Release).
 -- The spells, the count and the bar's place change only out of combat (Core applies FWT_LAYOUT after combat); active form,
 -- cooldown and usable tint are display only.
 -- Blizzard's StanceBar is parked with the other bars by Hud.lua.
 local STANCE = { slot = 30, max = 10, chatH = 48, cluster = 16 }
 local stanceRoot = CreateFrame("Frame", "ForeverywhereTouchStance", ns.Secure, "SecureHandlerStateTemplate")
 stanceRoot:SetSize(1, 1)
-local stance = {}
+local stance, formSpells = {}, {}
 api.stance, api.stanceRoot = stance, stanceRoot
 
 for i = 1, STANCE.max do
@@ -1480,7 +1490,7 @@ for i = 1, STANCE.max do
 	Slot.Cooldown(button, button.cooldown, 3, true)
 	Slot.Empty(button, false)
 	ns.Slotless.HoldTip(button, function(self)
-		local spell = self:GetAttribute("spell")
+		local spell = formSpells[self]
 		if not spell then return false end
 
 		GameTooltip:SetSpellByID(spell)
@@ -1538,8 +1548,8 @@ local function applyStance(place)
 	stanceRoot:SetSize(vertical and d or long, vertical and long or d)
 	for i, button in ipairs(stance) do
 		local form = forms[i]
-		button.formIndex = form and form.index
-		button:SetAttribute("spell", form and form.spell)
+		button.formIndex, formSpells[button] = form and form.index, form and form.spell
+		button:SetAttribute("spell", ns.Slotless.ByName(formSpells[button]))
 		Slot.Shape(button, place.square)
 		sizeSlot(button, d)
 		button:ClearAllPoints()
@@ -1643,6 +1653,7 @@ ns.Listen("FWT_MACROS", function()
 end)
 
 ns.Listen("FWT_SPELLS", function()
+	for _, button in ipairs(stance) do button:SetAttribute("spell", ns.Slotless.ByName(formSpells[button])) end
 	for id, button in pairs(CUSTOM) do
 		local cfg = buttonConfig()[id]
 		if cfg and cfg.kind == "spell" then button:SetAttribute("spell", ns.Slotless.Castable(cfg)) end

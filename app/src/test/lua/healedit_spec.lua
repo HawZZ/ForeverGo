@@ -122,13 +122,13 @@ E.Close() ns.Book.Close() tap(quick) eq(casts, 1) eq(E.Button(), nil)
 boot({ mode = "grid" })
 local grid = ns.Grid.Bar.buttons
 hold(grid[1]) ui = E.Frames() press(ui.heal) eq(grid[1].attrs.fgheal, "D00") press(ui.lock) eq(ns.Grid.Data().sticky.s1, 1) eq(ui.lock.on, true)
-ns.Grid.Bar.header:SetAttribute("state-page", 2) world.update() eq(grid[1].attrs.fgheal, "D00", "locked: a heal button on every page") eq(grid[1].attrs.spell, 101)
+ns.Grid.Bar.header:SetAttribute("state-page", 2) world.update() eq(grid[1].attrs.fgheal, "D00", "locked: a heal button on every page") eq(grid[1].attrs.spell, "Spell 101")
 hold(grid[1]) press(ui.delete) eq(grid[1].attrs.type, nil) eq(ns.Grid.Data().hidden.s1, true, "the button goes too") eq(grid[1]:IsVisible(), false)
 eq(ns.Grid.Bar.Undo(), true) eq(grid[1].attrs.fgheal, "D00") eq(ns.Grid.Data().hidden.s1, nil, "one Undo for both") eq(ns.Grid.Data().sticky.s1, 1)
 -- With a spell on another page the button stays and only this page is empty, as in Edit Mode.
 hold(grid[1]) press(ui.lock) E.Close() eq(ns.Grid.Data().sticky.s1, nil)
 ns.Grid.Bar.SetEntry(ns.Grid.Bar.PageSet(2), 1, spell(201)) ns.Grid.Bar.header:SetAttribute("state-page", 1) world.update()
-hold(grid[1]) press(ui.delete) eq(ns.Grid.Data().hidden.s1, nil, "needed on page 2") eq(grid[1].attrs.type, nil) ns.Grid.Bar.header:SetAttribute("state-page", 2) world.update() eq(grid[1].attrs.spell, 201)
+hold(grid[1]) press(ui.delete) eq(ns.Grid.Data().hidden.s1, nil, "needed on page 2") eq(grid[1].attrs.type, nil) ns.Grid.Bar.header:SetAttribute("state-page", 2) world.update() eq(grid[1].attrs.spell, "Spell 201")
 -- A quick button on the grid, and its Undo.
 local q = world.addQuick(spell(50)) local extra = ns.Buttons.quick[q]
 hold(extra) eq(E.Button(), extra) press(ui.delete) eq(ns.Grid.Data().quick[q], nil) eq(ns.Grid.Data().items["q" .. q], nil) eq(ns.Grid.Bar.Undo(), true) eq(ns.Buttons.QuickEntry(q).id, 50)

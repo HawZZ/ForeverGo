@@ -5,6 +5,8 @@ local ADDON = "app/src/main/assets/wow/addons/ForeverGo/"
 local TOUCH = "app/src/main/assets/wow/addons/ForeverGo_Touch/"
 
 local combat = false
+local stickyFocus
+EventRegistry = { RegisterCallback = function(_, event, fn) if event == "UI.QueryStickyFocusFrames" then stickyFocus = fn end end }
 local function fail(msg) error(msg, 3) end
 local function eq(a, b, msg) if a ~= b then fail((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a)) end end
 
@@ -320,7 +322,7 @@ do
 	ForeverGoUI = real
 	assert(loadfile(TOUCH .. "Slotless.lua"))("ForeverGo", real)
 	ns.Slotless.FromSlot, ns.Slotless.BarsLoaded, ns.Slotless.Release, ns.Slotless.HoldTip = real.Slotless.FromSlot, real.Slotless.BarsLoaded, real.Slotless.Release, real.Slotless.HoldTip
-	ns.Slotless.TellGone = real.Slotless.TellGone
+	ns.Slotless.TellGone, ns.Slotless.ByName = real.Slotless.TellGone, real.Slotless.ByName
 	ns.Slotless.Macro, ns.Slotless.MacroEntry, ns.Slotless.Castable = real.Slotless.Macro, real.Slotless.MacroEntry, real.Slotless.Castable
 end
 local chunk = assert(loadfile(TOUCH .. "Buttons.lua"))
@@ -722,6 +724,37 @@ combat = true ns.Fire("PLAYER_REGEN_DISABLED")
 eq(ns.railOpen, false, "marked closed") eq(ns.menuOpen, false) eq(alphaWrites, 0)
 endCombat()
 eq(rail.shown, false, "stays closed after combat") eq(ns.railOpen, false)
+
+-- Paste for a box of another addon: the gear and Quick Options leave it the focus. press is the client's own rule for a left press
+-- (Blizzard_Game/Mainline/EventImplementation.lua, ClearCurrentKeyboardFocus): true when the box loses the focus.
+do
+	local function press(frame)
+		local asked = {}
+		local request = { AddFrame = function(_, f) asked[#asked + 1] = f end }
+		GetMouseFoci = function() return { frame } end
+		stickyFocus(nil, request)
+		for _, f in ipairs(asked) do
+			local at = frame
+			while at do
+				if at == f and f.shown then return false end
+				at = rawget(at, "parent")
+			end
+		end
+		eq(#asked, 0, "a press that clears the focus got no frame of ours")
+		return true
+	end
+	eq(press(menuBtn), false, "the gear")
+	tapMenu()
+	local cover
+	for _, f in ipairs(frames) do if f.parent == rail and f.attrs.clickbutton == menuBtn then cover = f end end
+	eq(press(cover), false, "the gear under the open column")
+	eq(press(api.railEntries.quickoptions), false, "Quick Options")
+	eq(press(api.railEntries.character), true, "another entry")
+	eq(press(api.railOutside), true, "beside the column")
+	eq(press(_G.ForeverywhereTouchBags), true, "another button")
+	tapMenu()
+	GetMouseFoci = nil
+end
 
 -- No secure action of their own.
 local PLAIN = { forevergo = true, quickoptions = true, spellbook = true }
@@ -1132,6 +1165,15 @@ eq(api.stance[1].points[1][4], -2 * (ns.Dp(30) + ns.Dp(8)))
 local rootPt = stanceRoot.points[#stanceRoot.points]
 eq(rootPt[1], "BOTTOMRIGHT") eq(rootPt[2], UIParent) eq(rootPt[3], "TOPLEFT")
 near(rootPt[4], 1664 - ns.Dp(246)) near(rootPt[5], -(768 - ns.Dp(66)), "row's corner where it was, linked to the wheel")
+-- By name, so that a second tap leaves the form (#54); the hold tooltip still finds it by number.
+do
+	local old = C_Spell
+	C_Spell = setmetatable({ GetSpellInfo = function(name) return { spellID = tonumber(name:match("%d+")) } end }, { __index = old })
+	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, "spell5487") eq(api.stance[4].attrs.spell, nil)
+	ns.Fire("UPDATE_SHAPESHIFT_FORMS") eq(api.stance[1].attrs.spell, "spell5487", "the forms came in again")
+	C_Spell = old
+	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, 5487)
+end
 -- Vertical: a column up from the same corner, first form on top; a change in combat waits for its end.
 do
 	eq(stanceDef.option.place, "vertical") eq(stancePlace.vertical, nil, "a row by default")
