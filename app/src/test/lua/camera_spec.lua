@@ -1,0 +1,466 @@
+-- Run from the repo root: lua app/src/test/lua/camera_spec.lua
+-- The action camera (ForeverGo/Camera.lua) on a client that has the player's own settings, a temporary value over each, its gamepad code and
+-- its window about experimental settings. And its rows on the hub's Camera page.
+dofile("app/src/test/lua/guard.lua")
+local world = dofile("app/src/test/lua/grid_world.lua")
+for _, name in ipairs({ "Quests", "Upright", "Hub", "HubSettings" }) do table.insert(world.FILES, name) end
+
+local SIDE, TILT, FOCUS = "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusEnemyEnable"
+local YAW, PITCH = "test_cameraTargetFocusEnemyStrengthYaw", "test_cameraTargetFocusEnemyStrengthPitch"
+local CENTRED, CALM = "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement"
+local CAMERA = { SIDE, TILT, FOCUS, CENTRED, CALM, YAW, PITCH }
+-- The rest, by name: what they are while nothing of ours is there.
+local PAD, TALK, FAR = "test_cameraDynamicPitchBaseFovPad", "test_cameraTargetFocusInteractEnable", "cameraDistanceMaxZoomFactor"
+local HEAD, STANDING, MOVING, RANGE = "test_cameraHeadMovementStrength", "test_cameraHeadMovementStandingStrength", "test_cameraHeadMovementMovingStrength", "test_cameraHeadMovementRangeScale"
+local REST = { [PAD] = "0.4", [TALK] = "0", [FAR] = "1.9", [HEAD] = "0", [STANDING] = "0.3", [MOVING] = "0.5", [RANGE] = "5" }
+local EVENT = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED"
+
+-- The client ------------------------------------------------------------------------------------------------------------
+local own, temp, touched, secure, windows = {}, {}, {}, {}, 0
+local game = { heard = true }
+function game:UnregisterEvent(event) assert(event == EVENT) self.heard = false end
+function game:RegisterEvent(event) assert(event == EVENT) self.heard = true end
+function GetFramesRegisteredForEvent(event) if event == EVENT and game.heard then return game end end
+local function isCamera(name)
+	if REST[name] then return true end
+	for _, key in ipairs(CAMERA) do if key == name then return true end end
+end
+local function changed(name)
+	if not isCamera(name) then return end
+	touched[#touched + 1] = name
+	assert(not (world.combat and secure[name]), "blocked in a fight: " .. name)
+	if name:find("^test_") and game.heard then windows = windows + 1 end
+end
+GetCurrentKeyBoardFocus = function() end
+Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
+function GetCVar(name)
+	local value = temp[name]
+	if value == nil then value = own[name] end
+	if isCamera(name) or name == "SoftTargetForce" then return value end
+	return value or "1"
+end
+-- Blizzard_Gamepad/Core.lua, SetupCVarsForInputMode, at a change of the style; after our own listener.
+local function restyle(pad)
+	local timers = world.timers
+	world.timers = {}
+	world.ns.Fire("INPUT_DEVICE_INTERFACE_TRANSITION", pad and 1 or 0)
+	temp[CENTRED], temp[CALM] = pad and "1" or nil, pad and "0" or nil
+	world.later()
+	world.timers = timers
+end
+function SetCVar(name, value)
+	assert(not isCamera(name), "the player's own value written: " .. name)
+	local was = own[name]
+	own[name] = tostring(value)
+	if name == "InputDeviceInterfaceStyle" and was ~= own[name] then restyle(own[name] == "1") end
+end
+C_CVar = {
+	GetCVar = GetCVar, SetTempCVar = function(name, value) temp[name] = tostring(value) changed(name) end, RemoveTempCVar = function(name) temp[name] = nil changed(name) end,
+	GetCVarInfo = function(name) return GetCVar(name), "0", false, false, false, secure[name] == true, false end,
+}
+local db, ns, picked
+-- loads: a /reload keeps the temporary values, a new start of the game has none.
+local function boot(spec)
+	spec = spec or {}
+	if not spec.reload then temp = {} end
+	ns = world.boot({ db = db, portrait = true, pixels = spec.pixels, core = { "Line", "Control", "Camera", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
+	db = ForeverGoDB
+	world.units.target = picked
+	ns.Fire("PLAYER_TARGET_CHANGED")
+end
+local function fresh(mine)
+	own = { [SIDE] = "0", [TILT] = "0", [FOCUS] = "0", [CENTRED] = "1", [CALM] = "0", [YAW] = "0.5", [PITCH] = "0.4", InputDeviceInterfaceStyle = "0" }
+	for name, value in pairs(REST) do own[name] = value end
+	for name, value in pairs(mine or {}) do own[name] = value end
+	db, touched, windows, secure, world.addons, game.heard = nil, {}, 0, {}, nil, true
+	boot()
+end
+-- The strengths are the player's own unless the list says so.
+local function is(want, what)
+	want[6], want[7] = want[6] or 0.5, want[7] or 0.4
+	for i, name in ipairs(CAMERA) do
+		assert(GetCVar(name) == nil and want[i] == nil or tonumber(GetCVar(name)) == want[i], ("%s: %s is %s, not %s"):format(what, name, tostring(GetCVar(name)), tostring(want[i])))
+	end
+	world.check()
+end
+local function noneHeld(what) for _, name in ipairs(CAMERA) do assert(temp[name] == nil, what .. ": " .. name .. " still has a value of ours") end for name in pairs(REST) do assert(temp[name] == nil, what .. ": " .. name) end end
+local function rest(want, what) for name, value in pairs(REST) do assert(tonumber(GetCVar(name)) == tonumber(want[name] or value), what .. ": " .. name .. " is " .. GetCVar(name)) end end
+
+-- The target: a player's tap, or none. A soft enemy is a unit of its own.
+local loose = false
+function IsTargetLoose() return loose end
+local function target(unit)
+	picked = unit
+	world.units.target = unit
+	ns.Fire("PLAYER_TARGET_CHANGED")
+end
+local MOB, FRIEND = { enemy = true }, { enemy = false }
+
+-- 1. Off, as it comes: nothing is set, whatever happens.
+fresh()
+assert(ns.Get("cameraSide") == "off" and ns.Get("cameraDistance") == 100 and ns.Get("cameraTilt") == "light" and ns.Get("cameraIndoors") == true and ns.Get("cameraFar") == false and ns.Get("cameraHead") == "off" and ns.Get("cameraFocus") == "off" and ns.Get("cameraRealOnly") == true, "the defaults")
+ns.Set("cameraDistance", 200) ns.Set("cameraFocus", "lock")
+target({ enemy = true }) target(nil)
+ns.Fire("PLAYER_STARTED_LOOKING") ns.Fire("PLAYER_STOPPED_LOOKING")
+ns.Fire("PLAYER_ENTERING_WORLD") ns.Fire("FWT_SCREEN")
+world.fight(true) world.fight(false)
+ns.Fire("ADDONS_UNLOADING", false)
+assert(#touched == 0, "off touched " .. table.concat(touched, ", "))
+
+-- 2. On and off: at once, and the player's own values are back, also unusual ones.
+target(MOB)
+local mine = { [SIDE] = "0.5", [TILT] = "0", [FOCUS] = "0", [CENTRED] = "0", [CALM] = "1" }
+fresh(mine)
+ns.Set("cameraSide", "right")
+is({ -1.2, 1, 0, 0, 0 }, "right: the camera goes left")
+ns.Set("cameraSide", "left")
+is({ 1.2, 1, 0, 0, 0 }, "left")
+ns.Set("cameraDistance", 150)
+is({ 1.8, 1, 0, 0, 0 }, "150%")
+ns.Set("cameraTilt", "off")
+is({ 1.8, 0, 0, 0, 0 }, "no tilt")
+ns.Set("cameraFocus", "gentle")
+is({ 1.8, 0, 1, 0, 0 }, "the target")
+ns.Set("cameraSide", "off")
+is({ 0.5, 0, 0, 0, 1 }, "off again")
+noneHeld("off")
+
+-- 3. The game closed, crashed or reloaded while it is on. Without the addon at the next load nothing of ours is there.
+ns.Set("cameraSide", "right")
+for name, value in pairs(mine) do assert(own[name] == value, "saved as it was: " .. name) end
+ns.Fire("ADDONS_UNLOADING", false)
+noneHeld("a reload")
+boot({ reload = true })
+is({ -1.8, 0, 1, 0, 0 }, "on again after it")
+temp = {}
+is({ 0.5, 0, 0, 0, 1 }, "a crash")
+boot()
+is({ -1.8, 0, 1, 0, 0 }, "on again after it")
+-- A loading screen, and the app's masters.
+ns.Fire("PLAYER_ENTERING_WORLD")
+is({ -1.8, 0, 1, 0, 0 }, "a loading screen")
+ns.SetSessionOff(true)
+is({ 0.5, 0, 0, 1, 0 }, "/ftui off: the gamepad style's own two")
+ns.SetSessionOff(false)
+is({ -1.8, 0, 1, 0, 0 }, "/ftui on")
+
+-- 4. DynamicCam: never beside it, also when it loads later.
+fresh()
+ns.Set("cameraSide", "right")
+world.addons = { DynamicCam = true }
+ns.Fire("ADDON_LOADED", "DynamicCam")
+noneHeld("DynamicCam loads")
+touched = {}
+boot()
+ns.Set("cameraSide", "left") ns.Set("cameraDistance", 200)
+ns.Fire("PLAYER_STARTED_TURNING") ns.Fire("PLAYER_STOPPED_TURNING")
+assert(#touched == 0, "nothing is set beside it")
+
+-- 5. Portrait mode: in the middle while the screen is upright, in a fight too.
+fresh({ [SIDE] = "0.5" })
+ns.Set("cameraSide", "right")
+world.fight(true)
+world.resize(1440, 3120)
+assert(ns.Upright())
+is({ 0, 1, 0, 0, 0 }, "upright")
+world.resize(3120, 1440)
+is({ -1.2, 1, 0, 0, 0 }, "flat again")
+world.fight(false)
+fresh()
+ns.Set("cameraSide", "right")
+boot({ pixels = { 1440, 3120 } })
+is({ 0, 1, 0, 0, 0 }, "loaded upright")
+
+-- 6. A fight: what the client allows is set in it, what it calls secure after it, and nothing is blocked.
+fresh()
+ns.Set("cameraFocus", "gentle")
+world.fight(true)
+secure = { [CENTRED] = true }
+ns.Set("cameraSide", "right")
+is({ -1.2, 1, 1, 1, 0 }, "in the fight")
+world.fight(false)
+is({ -1.2, 1, 1, 0, 0 }, "after it")
+world.fight(true)
+ns.Set("cameraSide", "off")
+is({ 0, 0, 0, 0, 0 }, "off in the fight")
+world.fight(false)
+is({ 0, 0, 0, 1, 0 }, "after it")
+noneHeld("after it")
+
+-- 7. Touch and controller: the client's gamepad code takes the layer at each change.
+fresh({ [CALM] = "1" })
+ns.Set("cameraSide", "right") ns.Set("cameraFocus", "gentle")
+is({ -1.2, 1, 1, 0, 0 }, "touch")
+ns.SetSession(false, "pad")
+is({ -1.2, 1, 0, 0, 0 }, "controller: still to the side, no turn towards the target")
+ns.Set("cameraSide", "off")
+assert(temp[CENTRED] == "1" and temp[CALM] == "0" and temp[SIDE] == nil and temp[FOCUS] == nil, "the gamepad's own values are back")
+ns.Set("cameraSide", "right")
+ns.SetSession(true, "touch")
+is({ -1.2, 1, 1, 0, 0 }, "touch again")
+ns.Set("cameraSide", "off")
+is({ 0, 0, 0, 1, 1 }, "off")
+noneHeld("off")
+-- The style changed by the game or the player, without our mode changing.
+fresh()
+ns.Set("cameraSide", "right")
+SetCVar("InputDeviceInterfaceStyle", "1")
+is({ -1.2, 1, 0, 0, 0 }, "gamepad style alone")
+SetCVar("InputDeviceInterfaceStyle", "0")
+is({ -1.2, 1, 0, 0, 0 }, "and back")
+ns.Set("cameraSide", "off")
+noneHeld("off")
+-- Off with a controller: the gamepad's values are its own business.
+touched = {}
+ns.SetSession(false, "pad")
+assert(#touched == 0 and temp[CENTRED] == "1", "off: left alone")
+
+-- 8. The turn towards the target lets go for a drag with either button, and a loading screen in between leaves nothing stuck.
+fresh()
+ns.Set("cameraSide", "right")
+ns.Set("cameraFocus", "gentle")
+world.fight(true)
+for _, drag in ipairs({ "LOOKING", "TURNING" }) do
+	ns.Fire("PLAYER_STARTED_" .. drag)
+	is({ -1.2, 1, 0, 0, 0 }, drag)
+	ns.Fire("PLAYER_STOPPED_" .. drag)
+	is({ -1.2, 1, 1, 0, 0 }, drag .. " ends")
+end
+ns.Fire("PLAYER_STARTED_LOOKING") ns.Fire("PLAYER_STARTED_TURNING") ns.Fire("PLAYER_STOPPED_LOOKING")
+is({ -1.2, 1, 0, 0, 0 }, "one of the two is still down")
+ns.Fire("PLAYER_ENTERING_WORLD")
+is({ -1.2, 1, 1, 0, 0 }, "a loading screen")
+world.fight(false)
+ns.Set("cameraFocus", "off")
+touched = {}
+ns.Fire("PLAYER_STARTED_LOOKING") ns.Fire("PLAYER_STOPPED_LOOKING")
+assert(#touched == 0, "no turn towards the target: a drag sets nothing")
+
+-- 9. The game's window: not for our changes, still for another addon's.
+fresh()
+world.timers = {}
+ns.Set("cameraSide", "right")
+assert(windows == 0 and not game.heard, "held back around our change")
+ns.Set("cameraSide", "left")
+table.remove(world.timers, 1)()
+assert(not game.heard, "until the last one is over")
+world.later(3)
+world.timers = nil
+assert(game.heard, "the game listens again")
+C_CVar.SetTempCVar(SIDE, "3")
+assert(windows == 1, "another addon's change shows it")
+-- A client without this function: the camera works, the window shows.
+local frames = GetFramesRegisteredForEvent
+GetFramesRegisteredForEvent = nil
+ns.Set("cameraSide", "right")
+is({ -1.2, 1, 0, 0, 0 }, "without it")
+GetFramesRegisteredForEvent = frames
+
+-- 10. Soft targets. Left out: only the player's own enemy, alive, turns the camera, and a soft one changes nothing.
+local OFF, GENTLE, LOCK = { -1.2, 1, 0, 0, 0 }, { -1.2, 1, 1, 0, 0 }, { -1.2, 1, 1, 0, 0, 1, 1 }
+fresh()
+target(nil)
+ns.Set("cameraSide", "right") ns.Set("cameraFocus", "gentle")
+is(OFF, "no target")
+local function soft(unit, want, what)
+	world.units.softenemy = unit
+	touched = {}
+	ns.Fire("PLAYER_SOFT_ENEMY_CHANGED")
+	is(want, what)
+	assert(#touched == 0, what .. ": nothing is set")
+end
+soft(MOB, OFF, "a soft enemy alone")
+target(MOB) is(GENTLE, "a real one")
+soft({ enemy = true }, GENTLE, "another soft one beside it") soft(nil, GENTLE, "which goes")
+target(FRIEND) is(OFF, "a friend, with a soft enemy about")
+FRIEND.enemy = true ns.Fire("UNIT_FACTION", "target") is(GENTLE, "who turns on the player") FRIEND.enemy = false
+target(nil) is(OFF, "dropped")
+-- The client's SoftTargetForce makes the soft one the target, a loose one.
+own.SoftTargetForce, loose = "1", true
+target(MOB) is(OFF, "forced")
+loose = false target(MOB) is(GENTLE, "forced, but the player's own pick")
+own.SoftTargetForce, loose = nil, true
+target(MOB) is(GENTLE, "without the force every target counts")
+loose = false
+target(nil) ns.Set("cameraRealOnly", false) is(GENTLE, "not left out: the client's own choice, as in Dev 285")
+
+-- 11. Lock on: at full strength for a real enemy, in a fight, until it is gone, dead or dropped. The player's strengths are back after it.
+for _, only in ipairs({ true, false }) do
+	local none = only and OFF or GENTLE
+	fresh()
+	target(nil)
+	ns.Set("cameraSide", "right") ns.Set("cameraFocus", "lock") ns.Set("cameraRealOnly", only)
+	is(none, "nothing to lock on")
+	world.fight(true)
+	soft(MOB, none, "never a soft one")
+	target(MOB) is(LOCK, "locked on")
+	ns.Fire("PLAYER_STARTED_LOOKING") is({ -1.2, 1, 0, 0, 0, 1, 1 }, "a drag") ns.Fire("PLAYER_STOPPED_LOOKING") is(LOCK, "after it")
+	world.units.target = { enemy = true, dead = true }
+	ns.Fire("UNIT_FLAGS", "nameplate1") is(LOCK, "another unit's news")
+	ns.Fire("UNIT_FLAGS", "target") is(none, "dead")
+	target(MOB) world.units.target = { enemy = true, dead = true } ns.Fire("PLAYER_TARGET_DIED") is(none, "dead, by the other event")
+	target(MOB) is(LOCK, "the next one")
+	world.resize(1440, 3120) is({ 0, 1, 1, 0, 0, 1, 1 }, "upright too") world.resize(3120, 1440)
+	target(nil) is(none, "dropped")
+	target(MOB) ns.Set("cameraFocus", "gentle") is(GENTLE, "gently")
+	ns.Set("cameraFocus", "lock") world.fight(false)
+	ns.SetSession(false, "pad") is({ -1.2, 1, 0, 0, 0 }, "not with a controller")
+	ns.SetSession(true, "touch") is(LOCK, "touch again")
+	ns.Fire("ADDONS_UNLOADING", false) noneHeld("a reload")
+	ns.Fire("PLAYER_ENTERING_WORLD") is(LOCK, "on again")
+	ns.Set("cameraSide", "off") is({ 0, 0, 0, 1, 0 }, "off") noneHeld("off")
+end
+
+-- 12. Dev 285's switch keeps what the player chose.
+for was, now in pairs({ [true] = "gentle", [false] = "off" }) do
+	fresh()
+	ForeverGoDB.settings.values.cameraSide, ForeverGoDB.settings.values.cameraFocus = "left", was
+	db = ForeverGoDB
+	boot()
+	assert(ns.Get("cameraFocus") == now and ns.Get("cameraSide") == "left", "the switch was " .. tostring(was))
+end
+
+-- 13. The rows: dimmed while it is off, all of them beside DynamicCam, which says why.
+local function row(text)
+	for i = #world.frames, 1, -1 do
+		local f = world.frames[i]
+		if rawget(f, "refresh") and f:IsVisible() and f.label and f.label:GetText() == text then return f end
+	end
+end
+local T
+target(MOB)
+local function rows() return row(T.action), row(T.distance), row(T.tilt), row(T.focus), row(T.ignore) end
+fresh()
+T = ns.Camera.T
+ns.Hub.Open("game")
+assert(not row(T.action) and row("Auto loot"), "no longer on the Game page")
+ns.Hub.Open("camera")
+local action, distance, tilt, focus, ignore = rows()
+assert(action.y < distance.y and distance.y < tilt.y and tilt.y < focus.y and focus.y < ignore.y, "in order")
+assert(action.buttons[1].lit and not distance.plus:IsEnabled() and not tilt.buttons[2]:IsEnabled() and not focus.buttons[3]:IsEnabled() and not ignore:IsEnabled() and not row(T.indoors):IsEnabled(), "off: dimmed")
+assert(tilt.buttons[2].lit and focus.buttons[1].lit and ignore.check:IsShown() and distance.value:GetText() == "100%")
+world.click(action.buttons[3])
+is({ -1.2, 1, 0, 0, 0 }, "a tap on Right")
+assert(action.buttons[3].lit and distance.plus:IsEnabled() and tilt.buttons[2]:IsEnabled() and row(T.indoors):IsEnabled() and focus.buttons[3]:IsEnabled() and not ignore:IsEnabled(), "on: all but the one for the turn")
+world.click(distance.plus)
+is({ -1.5, 1, 0, 0, 0 }, "one step")
+assert(distance.value:GetText() == "125%")
+world.click(tilt.buttons[1]) world.click(focus.buttons[2])
+is({ -1.5, 0, 1, 0, 0 }, "no tilt, a gentle turn")
+assert(ignore:IsEnabled(), "a turn: soft targets can be left out")
+world.click(focus.buttons[3])
+is({ -1.5, 0, 1, 0, 0, 1, 1 }, "Lock on")
+world.click(ignore)
+assert(ns.Get("cameraRealOnly") == false)
+world.addons = { DynamicCam = true }
+boot()
+ns.Hub.Open("camera")
+action, distance, tilt, focus, ignore = rows()
+assert(not action.buttons[1]:IsEnabled() and not action.buttons[3]:IsEnabled() and action.desc:GetText() == "", "DynamicCam: off")
+local title
+for _, f in ipairs(world.frames) do if f.kind == "section" and f:IsVisible() and not title then title = f end end
+assert(title.note:GetText() == "DynamicCam controls the camera", "said once, beside the title")
+assert(not distance.plus:IsEnabled() and not tilt.buttons[2]:IsEnabled() and not focus.buttons[3]:IsEnabled() and not ignore:IsEnabled() and distance.desc:GetText() == "", "and dimmed")
+
+for _, text in ipairs({ T.setup, T.further, T.talk, T.strength }) do
+	local r = row(text)
+	assert(not (r.buttons and r.buttons[1] or r):IsEnabled(), "DynamicCam: " .. text)
+end
+ns.Hub.Open("camerazoom")
+assert(not row(T.fight).buttons[2]:IsEnabled(), "DynamicCam: the page below too")
+world.addons = { ControllerForever = true }
+boot()
+assert(ns.Camera.Other() == "ControllerForever controls the camera" and temp[SIDE] == nil, "the other one that writes these")
+world.addons = nil
+
+-- 14. Indoors the offset eases to the middle and back out again; the rest stays. Nothing is asked while the camera is off.
+local indoors = false
+fresh()
+target(nil)
+IsIndoors = function() assert(ns.Get("cameraSide") ~= "off", "asked while off") return indoors end
+ns.Fire("ZONE_CHANGED_INDOORS")
+ns.Set("cameraSide", "right")
+world.timers, indoors = {}, true
+ns.Fire("ZONE_CHANGED_INDOORS")
+is({ -1.08, 1, 0, 0, 0 }, "the first step")
+for _ = 1, 4 do world.later() end
+is({ -0.6, 1, 0, 0, 0 }, "half way")
+ns.Fire("SPELL_UPDATE_USABLE")
+is({ -0.6, 1, 0, 0, 0 }, "one at a time")
+indoors = false
+world.later()
+is({ -0.72, 1, 0, 0, 0 }, "turned round at the door")
+indoors = true
+world.later(12)
+is({ 0, 1, 0, 0, 0 }, "inside")
+touched = {}
+ns.Fire("SPELL_UPDATE_USABLE") world.later(3)
+assert(#touched == 0, "nothing while nothing changes")
+boot({ reload = true })
+is({ 0, 1, 0, 0, 0 }, "loaded inside")
+ns.Set("cameraIndoors", false)
+is({ -1.2, 1, 0, 0, 0 }, "the option off: at once")
+ns.Set("cameraIndoors", true)
+is({ 0, 1, 0, 0, 0 }, "and on")
+indoors = false
+ns.Fire("NEW_WMO_CHUNK") world.later(12)
+is({ -1.2, 1, 0, 0, 0 }, "outside")
+world.timers = nil
+IsIndoors = function() return false end
+
+-- 15. Tilt, head movement and the farther zoom; the last two without the action camera too.
+ns.Set("cameraTilt", "strong") rest({ [PAD] = 0.7 }, "a strong tilt")
+ns.Set("cameraTilt", "light") rest({}, "a light one is the player's own")
+fresh()
+ns.Set("cameraHead", "light")
+is({ 0, 0, 0, 0, 0 }, "no offset with it") rest({ [HEAD] = 1, [STANDING] = 0.3, [MOVING] = 0.3, [RANGE] = 60 }, "light")
+ns.Set("cameraHead", "strong") rest({ [HEAD] = 1, [STANDING] = 0.8, [MOVING] = 0.8, [RANGE] = 60 }, "strong")
+ns.Set("cameraHead", "off") is({ 0, 0, 0, 1, 0 }, "off") noneHeld("the head")
+ns.Set("cameraFar", true) rest({ [FAR] = 2.6 }, "farther")
+ns.Set("cameraHead", "light") rest({ [FAR] = 2.6, [HEAD] = 1, [STANDING] = 0.3, [MOVING] = 0.3, [RANGE] = 60 }, "both")
+ns.Set("cameraHead", "off") ns.Set("cameraFar", false) noneHeld("farther")
+fresh({ [FAR] = "4" })
+ns.Set("cameraFar", true)
+assert(temp[FAR] == nil and GetCVar(FAR) == "4", "a higher one of the player's stays")
+
+-- 16. Quick setup: fills in the rows, keeps the side, and shows which one the rows are at.
+fresh()
+assert(ns.Camera.Preset() == nil, "none at first")
+ns.Hub.Open("camera")
+local setup = row(T.setup)
+assert(setup.y < row(T.action).y and not setup.buttons[2].lit)
+world.click(setup.buttons[2])
+assert(ns.Get("cameraSide") == "right" and ns.Get("cameraTilt") == "light" and ns.Get("cameraFocus") == "gentle" and setup.buttons[2].lit, "Action")
+ns.Set("cameraSide", "left") ns.Set("cameraFar", true) ns.Set("cameraFight", "far")
+assert(ns.Camera.Preset() == nil, "changed by hand")
+world.click(setup.buttons[3])
+assert(ns.Get("cameraSide") == "left" and ns.Get("cameraHead") == "light" and ns.Get("cameraTalk") and ns.Camera.Preset() == "cinema", "Cinematic, still to the left")
+for _, id in ipairs({ "calm", "act", "cinema" }) do
+	ns.Camera.Use(id)
+	assert(ns.Camera.Preset() == id and not ns.Get("cameraFar") and ns.Get("cameraFight") == "off" and ns.Get("cameraMount") == "off" and ns.Get("cameraDungeon") == "off", id .. ": nothing that costs frames")
+end
+
+-- 17. The button that swaps the side, and nothing where there is none.
+ns.Camera.Swap() assert(ns.Get("cameraSide") == "right")
+ns.Camera.Swap() assert(ns.Get("cameraSide") == "left")
+ns.Set("cameraSide", "off") world.prints = {}
+ns.Camera.Swap() assert(ns.Get("cameraSide") == "off" and #world.prints == 1, "off: says so")
+
+-- 18. The tilt was a switch up to Dev 286.
+for was, now in pairs({ [true] = "light", [false] = "off" }) do
+	fresh()
+	ForeverGoDB.settings.values.cameraTilt = was
+	db = ForeverGoDB
+	boot()
+	assert(ns.Get("cameraTilt") == now, "the switch was " .. tostring(was))
+end
+
+-- 19. Ten languages, each with every text.
+local n = 0
+for code, words in pairs(ns.Camera.STRINGS) do
+	n = n + 1
+	for key in pairs(ns.Camera.STRINGS.enUS) do assert(words[key] and words[key] ~= "", code .. " has no " .. key) end
+end
+assert(n == 10)
+
+io.write("camera_spec ok\n")

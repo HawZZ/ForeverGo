@@ -106,6 +106,38 @@ end })
 
 Hub.AddPage("dockwindows", { title = "Which windows", parent = "windows", build = function(_, ui) rows(ui, WINDOWS) end })
 
+-- The client's own action camera (ForeverGo/Camera.lua).
+-- The title is the camera's own word in the game's language, as the rows are.
+Hub.AddPage("camera", { title = ns.Camera.T.camera, order = 3.5, build = function(_, ui)
+	local T, other = ns.Camera.T, ns.Camera.Other
+	local function taken() return other() and "" or nil end
+	local function idle() return ns.Get("cameraSide") == "off" and "" or taken() end
+	ui.Section(T.camera, other())
+	ui.Choice("cameraSetup", T.setup, { "calm", "act", "cinema" }, { T.calm, T.act, T.cinema }, { disabled = taken, get = ns.Camera.Preset, set = ns.Camera.Use })
+	ui.Choice("cameraSide", T.action, { "off", "left", "right" }, { T.off, T.left, T.right }, { disabled = taken })
+	ui.Stepper("cameraDistance", T.distance, { min = 50, max = 250, step = 25, unit = "%", slide = false, sub = true, disabled = idle })
+	ui.Choice("cameraTilt", T.tilt, { "off", "light", "strong" }, { T.off, T.light, T.strong }, { sub = true, disabled = idle })
+	ui.Choice("cameraFocus", T.focus, { "off", "gentle", "lock" }, { T.off, T.gentle, T.lock }, { sub = true, disabled = idle })
+	ui.Toggle("cameraRealOnly", T.ignore, { sub = true, disabled = function() return ns.Get("cameraFocus") == "off" and "" or idle() end })
+	ui.Toggle("cameraIndoors", T.indoors, { sub = true, disabled = idle })
+
+	ui.Section(T.zoom)
+	ui.Toggle("cameraFar", T.further, { desc = T.furtherNote, disabled = taken })
+	ui.Link(T.situation, "camerazoom")
+	ui.Toggle("cameraTalk", T.talk, { disabled = taken })
+
+	ui.Section(T.head, T.headNote)
+	ui.Choice("cameraHead", T.strength, { "off", "light", "strong" }, { T.off, T.light, T.strong }, { disabled = taken })
+end })
+
+Hub.AddPage("camerazoom", { title = ns.Camera.T.situation, parent = "camera", build = function(_, ui)
+	local T, other = ns.Camera.T, ns.Camera.Other
+	ui.Section(T.situation, other())
+	for _, row in ipairs({ { "cameraFight", T.fight }, { "cameraMount", T.mount }, { "cameraDungeon", T.dungeon } }) do
+		ui.Choice(row[1], row[2], { "off", "near", "middle", "far" }, { T.off, T.near, T.middle, T.far }, { disabled = function() return other() and "" or nil end })
+	end
+end })
+
 Hub.AddPage("game", { title = "Game", order = 6, build = function(_, ui)
 	ui.Section("Play", LAUNCH_NOTE)
 	rows(ui, { "feelTargeting", "feelCamera", "autoLoot", "castOnDown", "bigNameplates", "hideTutorials" })

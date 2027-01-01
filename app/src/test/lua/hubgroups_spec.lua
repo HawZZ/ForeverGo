@@ -12,12 +12,12 @@ local up = { w = 1440, h = 3120, density = 3.75, heightIn = 5.9, cutout = 0, top
 local ns
 local function boot(upright, char)
 	ns = world.boot({
-		char = char, forms = 3, portrait = true, core = { "Line", "Control", "Options", "Beacon" }, screen = upright and up or flat,
+		char = char, forms = 3, portrait = true, core = { "Line", "Control", "Camera", "Options", "Beacon" }, screen = upright and up or flat,
 		pixels = upright and { 816, 1766 } or { 1766, 816 }, height = upright and 1200 or 725,
 		setup = function(n) n.WindowStrata = function() end CreateFrame("Frame", "EditModeManagerFrame", UIParent) end,
 	})
 end
-local GROUPS = { "controls", "buttons", "shape", "each", "heal", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }
+local GROUPS = { "controls", "buttons", "shape", "each", "heal", "camera", "camerazoom", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }
 local function row(text)
 	for i = #world.frames, 1, -1 do
 		local f = world.frames[i]
@@ -33,7 +33,7 @@ local function tap(text)
 end
 
 -- 1. A control for every key of the addon, which writes that key. Without one: what the app owns, the signal line, and what Edit Mode sets. Heal mode's four are
--- choices: hubwheel_spec.lua taps them.
+-- choices: hubwheel_spec.lua taps them. The camera's four: camera_spec.lua.
 local ELSEWHERE = { touch = true, addonUi = true, beacon = true, questBg = true, questBgFade = true }
 local AT = {
 	controls = { wheel = "Show action bars", wheelHoldMove = "Hold to move", lockButtons = "Lock buttons", questSteps = "Quest steps", blizzInteract = "Blizzard interact", stickLock = "Lock the stick" },
@@ -72,7 +72,7 @@ for _, upright in ipairs({ false, true }) do
 			end
 		end
 	end
-	for key in pairs(ns.DEFAULTS) do assert(seen[key] or ELSEWHERE[key] or key:find("^heal"), "no control for " .. key) end
+	for key in pairs(ns.DEFAULTS) do assert(seen[key] or ELSEWHERE[key] or key:find("^heal") or key:find("^camera"), "no control for " .. key) end
 	-- The two that say "Dock on the left" and "Size", for windows and for bags.
 	ns.Hub.Open("windows")
 	tap("Dock on the left") assert(ns.Get("bags") == false and ns.Get("dockLeft"), "the lower one is the bags'") tap("Dock on the left")
@@ -83,7 +83,8 @@ for _, upright in ipairs({ false, true }) do
 		buttons = { "Size", "Main button", "Same size in both rows", "Spell buttons", "Inner row buttons", "Outer row buttons", "Pages", "Shape", "How many", "Button size", "Gap", "Each button" },
 		heal = { "Where friends show", "Size", "After a cast", "Tap the spell again" },
 		shape = { "Main to inner row", "Between rows", "Arc start", "Arc span", "Reset wheel" }, screen = { "Group frames size", "Show details", "Blizzard Edit Mode" },
-		windows = { "Which windows" }, game = { "Combat, low health and alerts" }, about = { "What's new", "From the app", "Changes", "Save & reload", "Re-sync" },
+		windows = { "Which windows" }, camera = { "Quick setup", "Action camera", "Distance to the side", "Tilt", "Turn to target", "Ignore soft targets", "Calmer indoors", "Zoom out farther", "Zoom by situation", "Close-up when talking", "Strength" },
+		camerazoom = { "In fights", "Mounted", "In dungeons" }, game = { "Combat, low health and alerts" }, about = { "What's new", "From the app", "Changes", "Save & reload", "Re-sync" },
 		app = { "Mode", "App settings", "Screen", "Beacon", "Touch mode", "Touch-friendly windows and HUD", "UI mode", "Movement stick", "Stick auto-run", "Voice button", "Jump and Use buttons", "Shift, Ctrl and Alt buttons",
 			"Two-finger turn", "Hide controls with a controller", "Vibration", "Controller keyboard", "Controller voice" },
 		each = { "Target enemy", "Target friend", "Clear target", "Menu", "Bags", "Jump", "Pet" },
@@ -181,7 +182,7 @@ end
 for _, upright in ipairs({ false, true }) do
 	boot(upright)
 	local hub
-	for _, page in ipairs({ "list", "controls", "buttons", "shape", "each", "heal", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
+	for _, page in ipairs({ "list", "controls", "buttons", "shape", "each", "heal", "camera", "camerazoom", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
 		ns.Hub.Open(page)
 		hub = world.named.ForeverGoHub
 		local title = hub.title:GetText()
