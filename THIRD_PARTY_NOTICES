@@ -713,3 +713,6 @@ From gi4c0's wow-forever-android, https://github.com/gi4c0/wow-forever-android: 
 
 From jaredgei's wow-forever-android, https://github.com/jaredgei/wow-forever-android: pull request 114 by Bryan Furia (bryfur)
 (`GameBooster.kt`, `SelfInstaller.kt`).
+
+From YoruDev-Ryland's WoWForeverywhere, https://github.com/YoruDev-Ryland/WoWForeverywhere: pull request 120 by grutamu (fdsan no longer closes the
+game, `gamenative_dns_v4mapped.c`).
