@@ -136,13 +136,13 @@ local painter = CreateFrame("Frame")
 -- Graphics and interface only: other CVars can hold an account, a realm or a chat choice.
 local CVARS = {
 	"^gx", "^graphics", "^raidgraphics", "^render", "^resample", "^shadow", "^ffx", "^msaa", "^vsync", "^maxfps", "^targetfps", "^texture", "^terrain", "^particle",
-	"^ssao", "^weather", "^water", "^view", "^farclip", "^lod", "^dynamic", "^ground", "^spell.*density", "^projected", "^physics", "^uiscale", "^useuiscale", "^gamepad", "^camera", "^soft",
+	"^ssao", "^weather", "^water", "^view", "^farclip", "^lod", "^dynamic", "^ground", "^spell.*density", "^projected", "^physics", "^uiscale", "^useuiscale", "^gamepad", "^camera", "^test_camera", "^soft",
 	"^inputdevice", "^autoloot", "^nameplate", "^actionbutton", "^combinedbags", "^minimap", "^scripterrors", "^taintlog", "^lowlatency", "^brightness", "^contrast", "^gamma",
 }
 local LOGIN_CVARS = {
 	"gxApi", "gxMaximize", "GxFullscreenResolution", "RenderScale", "ResampleQuality", "VSync", "maxFPS", "maxFPSBk", "targetFPS", "useTargetFPS", "graphicsQuality", "graphicsShadowQuality",
 	"graphicsTextureResolution", "graphicsViewDistance", "graphicsEnvironmentDetail", "graphicsGroundClutter", "graphicsLiquidDetail", "graphicsParticleDensity", "graphicsSSAO", "uiScale", "useUiScale",
-	"GamePadEnable", "InputDeviceInterfaceStyle", "cameraSmoothStyle", "SoftTargetInteract", "SoftTargetEnemy", "ActionButtonUseKeyDown", "autoLootDefault", "combinedBags", "taintLog",
+	"GamePadEnable", "InputDeviceInterfaceStyle", "cameraSmoothStyle", "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement", "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusEnemyEnable", "SoftTargetInteract", "SoftTargetEnemy", "ActionButtonUseKeyDown", "autoLootDefault", "combinedBags", "taintLog",
 }
 local wrote = {}
 

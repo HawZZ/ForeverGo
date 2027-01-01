@@ -19,7 +19,7 @@ local SIZES = {
 
 local function check(size)
 	local mine = { wheel = { point = "BOTTOMRIGHT", x = 100, y = 130, scale = 1.1, visible = true } }
-	local ns = world.boot({ char = { layout = mine }, portrait = true, screen = size.screen, pixels = { size.w, size.h }, height = size.height, core = { "Line", "Control", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
+	local ns = world.boot({ char = { layout = mine }, portrait = true, screen = size.screen, pixels = { size.w, size.h }, height = size.height, core = { "Line", "Control", "Camera", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
 	assert(ns.Upright() == (size.h > size.w), size.name)
 	local function skip(name) return name:find("^ForeverGoHub") end
 	local before = world.snapshot(skip)

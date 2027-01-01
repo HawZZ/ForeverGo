@@ -77,7 +77,7 @@ unpack = unpack or table.unpack
 local ns = { WindowStrata = function() end }
 -- Core files from ForeverGo/, touch files from ForeverGo_Touch/.
 local function load(name) assert(loadfile((name == "Settings.lua" and "app/src/test/lua/" or io.open(TOUCH .. name) and TOUCH or DIR) .. name))("ForeverGo", ns) end
-for _, name in ipairs({ "Settings.lua", "Core.lua", "TouchCore.lua", "Control.lua", "Options.lua", "Hub.lua" }) do load(name) end
+for _, name in ipairs({ "Settings.lua", "Core.lua", "TouchCore.lua", "Control.lua", "Camera.lua", "Options.lua", "Hub.lua" }) do load(name) end
 ForeverGoDB, ForeverGoCharDB = nil, nil
 ns.Fire("ADDON_LOADED", "ForeverGo")
 local Hub = ns.Hub

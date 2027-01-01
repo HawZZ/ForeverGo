@@ -106,7 +106,20 @@ end })
 
 Hub.AddPage("dockwindows", { title = "Which windows", parent = "windows", build = function(_, ui) rows(ui, WINDOWS) end })
 
+-- The client's own action camera (ForeverGo/Camera.lua).
+local function cameraRows(ui)
+	local T, other = ns.Camera.T, ns.Camera.Other
+	local function idle() return (ns.Get("cameraSide") == "off" or other()) and "" or nil end
+	ui.Section(T.camera)
+	ui.Choice("cameraSide", T.action, { "off", "left", "right" }, { T.off, T.left, T.right }, { disabled = other })
+	ui.Stepper("cameraDistance", T.distance, { min = 50, max = 250, step = 25, unit = "%", sub = true, disabled = idle })
+	ui.Toggle("cameraTilt", T.tilt, { sub = true, disabled = idle })
+	ui.Toggle("cameraFocus", T.focus, { sub = true, disabled = idle })
+end
+
 Hub.AddPage("game", { title = "Game", order = 6, build = function(_, ui)
+	cameraRows(ui)
+
 	ui.Section("Play", LAUNCH_NOTE)
 	rows(ui, { "feelTargeting", "feelCamera", "autoLoot", "castOnDown", "bigNameplates", "hideTutorials" })
 
