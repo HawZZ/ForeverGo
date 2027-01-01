@@ -185,6 +185,7 @@ function Sim.clock(world)
 		return { Cancel = function() on = false end }
 	end
 	local own, of
+	local logs = {}
 	function clock.reset() clock.due, own = {}, nil end
 	-- A ticker that was cancelled is none.
 	function clock.left()
@@ -194,8 +195,12 @@ function Sim.clock(world)
 	end
 	function clock.movers()
 		if of ~= #world.frames or not own then
-			of, own = #world.frames, {}
-			for _, f in ipairs(world.frames) do local script = f.scripts and f.scripts.OnUpdate if script and debug.getinfo(script, "S").source:find("ForeverGo/Camera.lua", 1, true) then own[#own + 1] = f end end
+			of, own, logs = #world.frames, {}, {}
+			for _, f in ipairs(world.frames) do
+				local script = f.scripts and f.scripts.OnUpdate
+				local source = script and debug.getinfo(script, "S").source or ""
+				if source:find("ForeverGo/Camera.lua", 1, true) then own[#own + 1] = f elseif source:find("ForeverGo/CameraLog.lua", 1, true) then logs[#logs + 1] = f end
+			end
 		end
 		local out = {}
 		for _, f in ipairs(own) do if f.scripts.OnUpdate and f:IsShown() then out[#out + 1] = f end end
@@ -211,6 +216,7 @@ function Sim.clock(world)
 			table.remove(clock.due, first)[2]()
 		end
 		for _, f in ipairs(clock.movers()) do f.scripts.OnUpdate(f, dt) end
+		for _, f in ipairs(logs) do if f:IsShown() then f.scripts.OnUpdate(f, dt) end end
 	end
 	function clock.run(seconds, fps, each)
 		fps = fps or 20

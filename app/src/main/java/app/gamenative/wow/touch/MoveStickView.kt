@@ -74,13 +74,29 @@ class MoveStickView(
         set(value) {
             field = value
             TouchSession.autoRunning = value
-            sink.tap(TouchSpec.AUTORUN_CHORD)
-            removeCallbacks(tellAutorun)
-            postDelayed(tellAutorun, TouchSpec.AUTORUN_TELL_MS)
+            if (value) {
+                removeCallbacks(tellEnd)
+                sink.control(Control.AUTORUN_ON)
+                waiting = true
+                postDelayed(run, TouchSpec.AUTORUN_LEAD_MS)
+                return
+            }
+            // Over before the key went down: it would start the run.
+            removeCallbacks(run)
+            if (!waiting) sink.tap(TouchSpec.AUTORUN_CHORD)
+            waiting = false
+            postDelayed(tellEnd, TouchSpec.AUTORUN_TELL_MS)
         }
 
-    /** The addon's camera rests its turn towards an enemy meanwhile: nothing may bend the run. */
-    private val tellAutorun = Runnable { sink.control(if (autoRunning) Control.AUTORUN_ON else Control.AUTORUN_OFF) }
+    /** The key for the run has not gone down yet. */
+    private var waiting = false
+    private val run = Runnable {
+        waiting = false
+        sink.tap(TouchSpec.AUTORUN_CHORD)
+    }
+
+    /** The addon's camera lets go of an enemy for the whole of a run, its first step too: nothing may bend it. */
+    private val tellEnd = Runnable { sink.control(Control.AUTORUN_OFF) }
     private var showLock = false
     private var armed = false
     private var tilted = false

@@ -13,7 +13,7 @@ local CAMERA = { SIDE, TILT, FOCUS, CENTRED, CALM, YAW, PITCH }
 -- The rest, by name: what they are while nothing of ours is there.
 local PAD, TALK, FAR = "test_cameraDynamicPitchBaseFovPad", "test_cameraTargetFocusInteractEnable", "cameraDistanceMaxZoomFactor"
 local HEAD, STANDING, MOVING, RANGE = "test_cameraHeadMovementStrength", "test_cameraHeadMovementStandingStrength", "test_cameraHeadMovementMovingStrength", "test_cameraHeadMovementRangeScale"
-local REST = { [PAD] = "0.4", [TALK] = "0", [FAR] = "1.9", [HEAD] = "0", [STANDING] = "0.3", [MOVING] = "0.5", [RANGE] = "5", CameraFollowOnStick = "0", GamepadCameraFollowOnStick = "1" }
+local REST = { [PAD] = "0.4", test_cameraDynamicPitchSmartPivotCutoffDist = "10", [TALK] = "0", [FAR] = "1.9", [HEAD] = "0", [STANDING] = "0.3", [MOVING] = "0.5", [RANGE] = "5", CameraFollowOnStick = "0", GamepadCameraFollowOnStick = "1" }
 local EVENT = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED"
 
 -- The client ------------------------------------------------------------------------------------------------------------
@@ -76,13 +76,13 @@ local function fresh(mine)
 	boot()
 end
 -- Until everything has arrived, the longest wait after a drag included.
-local function settle() clock.run(4) assert(#clock.movers() == 0, "still moving") end
+local function settle() clock.run(4.5) assert(#clock.movers() == 0, "still moving") end
 -- While a row for the turn is in use its strength is ours: 0 at rest, the row's when it is on, and up and down is never the turn's. Else
 -- it is the player's own.
 local function is(want, what)
 	settle()
 	local ours = ns.Camera.Allowed() and ns.SessionKind() == "touch" and ns.Get("cameraSide") ~= "off" and (ns.Get("cameraFocus") ~= "off" or ns.Get("cameraSoft") ~= "off")
-	want = { want[1], want[2], want[3], want[4], want[5], want[6] or ours and (want[3] == 1 and 0.35 or 0) or 0.5, want[7] or ours and 0 or 0.4 }
+	want = { want[1], want[2], want[3], want[4], want[5], want[6] or ours and (want[3] == 1 and 0.2 or 0) or 0.5, want[7] or ours and 0 or 0.4 }
 	for i, name in ipairs(CAMERA) do
 		assert(GetCVar(name) == nil and want[i] == nil or tonumber(GetCVar(name)) == want[i], ("%s: %s is %s, not %s"):format(what, name, tostring(GetCVar(name)), tostring(want[i])))
 	end
@@ -281,7 +281,7 @@ is({ -1.2, 1, 0, 0, 0 }, "without it")
 GetFramesRegisteredForEvent = frames
 
 -- 10. Two rows: the player's own enemy goes by the first, a soft one by the second, and the first comes before.
-local OFF, GENTLE, LOCK = { -1.2, 1, 0, 0, 0 }, { -1.2, 1, 1, 0, 0 }, { -1.2, 1, 1, 0, 0, 0.7, 0 }
+local OFF, GENTLE, LOCK = { -1.2, 1, 0, 0, 0 }, { -1.2, 1, 1, 0, 0 }, { -1.2, 1, 1, 0, 0, 0.3, 0 }
 local function soft(unit, want, what)
 	world.units.softenemy = unit
 	ns.Fire("PLAYER_SOFT_ENEMY_CHANGED")
@@ -329,7 +329,7 @@ ns.Fire("UNIT_FLAGS", "nameplate1") is(LOCK, "another unit's news")
 ns.Fire("UNIT_FLAGS", "target") is(OFF, "dead")
 target(MOB) world.units.target = { enemy = true, dead = true } ns.Fire("PLAYER_TARGET_DIED") is(OFF, "dead, by the other event")
 target(MOB) is(LOCK, "the next one")
-world.resize(1440, 3120) is({ 0, 1, 1, 0, 0, 0.7 }, "upright too") world.resize(3120, 1440)
+world.resize(1440, 3120) is({ 0, 1, 1, 0, 0, 0.3 }, "upright too") world.resize(3120, 1440)
 target(nil) is(OFF, "dropped")
 target(MOB) ns.Set("cameraFocus", "gentle") is(GENTLE, "gently")
 ns.Set("cameraFocus", "lock") world.fight(false)
@@ -390,9 +390,9 @@ assert(distance.value:GetText() == "125%")
 world.click(tilt.buttons[1]) world.click(focus.buttons[2])
 is({ -1.5, 0, 1, 0, 0 }, "no tilt, a gentle turn")
 world.click(focus.buttons[3])
-is({ -1.5, 0, 1, 0, 0, 0.7 }, "Lock on")
+is({ -1.5, 0, 1, 0, 0, 0.3 }, "Strong")
 world.click(soft.buttons[2])
-world.click(drags().buttons[2]) assert(ns.Get("cameraDrag") == "hold" and drags().buttons[2].lit)
+world.click(drags().buttons[2]) assert(ns.Get("cameraDrag") == "nudge" and drags().buttons[2].lit) assert(not drags().buttons[3], "two choices")
 world.click(focus.buttons[1]) assert(drags().buttons[2]:IsEnabled(), "the other turn is enough") world.click(focus.buttons[3])
 world.click(drags().buttons[1])
 assert(ns.Get("cameraSoft") == "gentle")
@@ -417,18 +417,18 @@ boot()
 assert(ns.Camera.Other() == "ControllerForever controls the camera" and temp[SIDE] == nil, "the other one that writes these")
 world.addons = nil
 
--- 14. Indoors, after a second there: to the middle, no turn, no tilt. Out again at once. Nothing is asked while the camera is off.
-local indoors = false
+-- 14. Indoors, after a second there: to the middle, and no strong tilt. The turn stays. Out again at once. Nothing is asked while the camera is off.
+local indoors, INSIDE = false, { 0, 1, 1, 0, 0, 0.3, 0 }
 local function walk(into) indoors = into ns.Fire("ZONE_CHANGED_INDOORS") end
 fresh()
 target(MOB)
 IsIndoors = function() assert(ns.Get("cameraSide") ~= "off", "asked while off") return indoors end
 ns.Fire("ZONE_CHANGED_INDOORS")
 ns.Set("cameraSide", "right") ns.Set("cameraFocus", "lock")
-is(LOCK, "outside")
-walk(true) clock.run(0.9) assert(temp[SIDE] == "-1.200" and #clock.movers() == 0, "not yet")
-ns.Fire("SPELL_UPDATE_USABLE") clock.run(0.3) assert(#clock.movers() == 1 and temp[TILT] == "1", "on its way, and the tilt waits for it")
-is({ 0, 0, 0, 0, 0 }, "inside")
+is(LOCK, "outside") ns.Set("cameraTilt", "strong") rest({ [PAD] = 0.7, GamepadCameraFollowOnStick = 0 }, "a strong tilt, and no second follower")
+walk(true) clock.run(0.9) assert(temp[SIDE] == "-1.20" and #clock.movers() == 0, "not yet")
+ns.Fire("SPELL_UPDATE_USABLE") clock.run(0.3) assert(#clock.movers() == 1 and temp[TILT] == "1", "on its way")
+is(INSIDE, "inside") rest({ GamepadCameraFollowOnStick = 0 }, "a light tilt")
 settle() touched = {}
 ns.Fire("SPELL_UPDATE_USABLE") clock.run(3)
 assert(#touched == 0, "nothing while nothing changes")
@@ -440,24 +440,24 @@ assert(#touched == 0, "a doorway")
 walk(true) indoors = false clock.run(3) assert(#touched == 0, "asked again after the second")
 indoors = true
 boot({ reload = true })
-assert(tonumber(GetCVar(SIDE)) == 0 and #clock.movers() == 0, "loaded inside: at once")
-is({ 0, 0, 0, 0, 0 }, "loaded inside")
+assert(tonumber(GetCVar(SIDE)) == 0 and tonumber(GetCVar(PAD)) == 0.4, "loaded inside: at once") target(MOB)
+is(INSIDE, "loaded inside")
 ns.Set("cameraIndoors", false)
 is(LOCK, "the option off")
 ns.Set("cameraIndoors", true)
-is({ 0, 0, 0, 0, 0 }, "and on")
+is(INSIDE, "and on")
 indoors = false
 ns.Fire("NEW_WMO_CHUNK")
 is(LOCK, "outside")
 IsIndoors = function() return false end
-target(nil) ns.Set("cameraFocus", "off")
+target(nil) ns.Set("cameraFocus", "off") ns.Set("cameraTilt", "light")
 
 -- In the saddle there is no offset, and close up none either; both ease, as the zoom by hand is only looked at now and then.
 local mounted, yards = false, 15
 IsMounted, GetCameraZoom = function() return mounted end, function() return yards end
 mounted = true ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") is({ 0, 1, 0, 0, 0 }, "mounted")
 mounted = false ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") is({ -1.2, 1, 0, 0, 0 }, "and off")
-yards = 3.5 is({ -0.6, 1, 0, 0, 0 }, "half way in") yards = 1 is({ 0, 1, 0, 0, 0 }, "close up") yards = 5 is({ -1.2, 1, 0, 0, 0 }, "and out")
+yards = 3.5 is({ -0.6, 1, 0, 0, 0 }, "half way in") yards = 1 is({ 0, 1, 0, 0, 0 }, "close up") yards = 5 is({ -1.2, 1, 0, 0, 0 }, "and out") rest({ [PAD] = 0.25 }, "no tilt there") yards = 7.5 settle() assert(math.abs(GetCVar(PAD) - 0.325) < 0.006, "half of it") ns.Set("cameraTilt", "off") is({ -1.2, 0, 0, 0, 0 }, "no tilt") ns.Set("cameraTilt", "light")
 GetCameraZoom = nil
 
 -- 15. Tilt, head movement and the farther zoom; the last two without the action camera too.
@@ -482,7 +482,7 @@ ns.Hub.Open("camera")
 local setup = row(T.setup)
 assert(setup.y < row(T.action).y and not setup.buttons[2].lit)
 world.click(setup.buttons[2])
-assert(ns.Get("cameraSide") == "right" and ns.Get("cameraTilt") == "light" and ns.Get("cameraFocus") == "lock" and ns.Get("cameraDistance") == 125 and setup.buttons[2].lit, "Action")
+assert(ns.Get("cameraSide") == "right" and ns.Get("cameraTilt") == "light" and ns.Get("cameraFocus") == "lock" and ns.Get("cameraDistance") == 100 and setup.buttons[2].lit, "Action")
 ns.Set("cameraSide", "left") ns.Set("cameraFar", true) ns.Set("cameraFight", "far")
 assert(ns.Camera.Preset() == nil, "changed by hand")
 world.click(setup.buttons[3])
@@ -506,6 +506,15 @@ for was, now in pairs({ [true] = "light", [false] = "off" }) do
 	db = ForeverGoDB
 	boot()
 	assert(ns.Get("cameraTilt") == now, "the switch was " .. tostring(was))
+end
+
+-- A third choice for a drag that is no more counts as the first.
+for was, now in pairs({ keep = "letgo", nudge = "nudge", letgo = "letgo" }) do
+	fresh()
+	ForeverGoDB.settings.values.cameraDrag = was
+	db = ForeverGoDB
+	boot()
+	assert(ns.Get("cameraDrag") == now, was)
 end
 
 -- 19. Ten languages, each with every text.

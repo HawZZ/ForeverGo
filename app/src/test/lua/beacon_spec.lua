@@ -267,6 +267,14 @@ do
 		sampler.scripts.OnUpdate(nil, 0.03)
 		assert(message().last == case[4], "bits 26 and 27: " .. message().last .. " want " .. case[4])
 	end
+	-- Bit 28: a drag only nudges the view.
+	local camera, nudge = ns.Camera, true
+	ns.Camera = { Nudging = function() return nudge end }
+	sampler.scripts.OnUpdate(nil, 0.03)
+	assert(message().last == 18, "bit 28: " .. message().last)
+	nudge = false sampler.scripts.OnUpdate(nil, 0.03)
+	assert(message().last == 2, "and gone")
+	ns.Camera = camera
 	over, seen, live.session = true, true, false
 	fire("FWT_ENABLED", false)
 	assert(message().last == 2, "nothing in a controller session")

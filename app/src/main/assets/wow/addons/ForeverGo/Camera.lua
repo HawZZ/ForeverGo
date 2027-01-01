@@ -1,6 +1,6 @@
 local _, ns = ...
 if not ns.app then return end
--- The client's own action camera: the character to one side, a tilt, a turn towards the target or a lock on it. Off at first, and while it is off no camera
+-- The client's own action camera: the character to one side, a tilt, a turn towards the target. Off at first, and while it is off no camera
 -- setting is read or written. In the core, as it stays on with a controller too; its switches are on the hub's Camera page (HubSettings.lua).
 --
 -- All of it is temporary values (C_CVar.SetTempCVar), which the client never saves: the player's own are back as soon as ours are taken away,
@@ -13,8 +13,10 @@ if not ns.app then return end
 local SIDE, TILT, FOCUS = "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusEnemyEnable"
 -- How hard the client turns towards it, 0 to 1.
 local YAW, PITCH = "test_cameraTargetFocusEnemyStrengthYaw", "test_cameraTargetFocusEnemyStrengthPitch"
--- How low the tilt puts the character, 0 to 1; the game's own is about 0.4.
-local PAD, PAD_STRONG = "test_cameraDynamicPitchBaseFovPad", "0.7"
+-- How low the tilt puts the character, 0 to 1; the game's own is about 0.4. MILD: where the switch for it is thrown.
+local PAD, MILD, TILTS = "test_cameraDynamicPitchBaseFovPad", 0.25, { light = 0.4, strong = 0.7 }
+-- Nearer than this many yards the tilt moves the camera instead of turning it. Only for /fgo cam try.
+local CUTOFF = "test_cameraDynamicPitchSmartPivotCutoffDist"
 -- The turn towards whoever the player talks to.
 local TALK, TALK_YAW, TALK_PITCH = "test_cameraTargetFocusInteractEnable", "test_cameraTargetFocusInteractStrengthYaw", "test_cameraTargetFocusInteractStrengthPitch"
 -- The farthest zoom, in steps of 15 yards. The game's own slider ends at 2; 39 yards is where its camera stops on other clients.
@@ -26,41 +28,42 @@ local NOD = { light = { [HEAD] = "1", [STANDING] = "0.3", [MOVING] = "0.3", [RAN
 local STICK, PAD_STICK = "CameraFollowOnStick", "GamepadCameraFollowOnStick"
 -- Either of them at 1 cancels the offset and the head's movement.
 local CENTRED, CALM = "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement"
-local ORDER, GAMEPAD = { CENTRED, CALM, SIDE, TILT, PAD, YAW, PITCH, FOCUS, STICK, PAD_STICK, TALK_YAW, TALK_PITCH, TALK, FAR, HEAD, STANDING, MOVING, RANGE }, { [CENTRED] = "1", [CALM] = "0" }
+-- Written in this order, and given back in the other one: a switch after its strength, and off before it.
+local ORDER, GAMEPAD = { CENTRED, CALM, SIDE, PAD, TILT, CUTOFF, STICK, PAD_STICK, PITCH, YAW, FOCUS, TALK_YAW, TALK_PITCH, TALK, FAR, HEAD, STANDING, MOVING, RANGE }, { [CENTRED] = "1", [CALM] = "0" }
 -- To the side at 100%, in the setting's own unit. Above 0 the camera goes right, which puts the character left.
 local OFFSET = 1.2
 -- Addons that write the same settings whenever they are loaded.
 local OTHERS = { DynamicCam = true, ControllerForever = true }
 
 local STRINGS = {
-	enUS = { camera = "Camera", action = "Action camera", off = "Off", left = "Left", right = "Right", distance = "Distance to the side", focus = "Turn to target", gentle = "Gently", lock = "Lock on", soft = "Turn to soft target", drag = "When I drag", letgo = "Let go", keep = "Hold on",
+	enUS = { camera = "Camera", action = "Action camera", off = "Off", left = "Left", right = "Right", distance = "Distance to the side", focus = "Turn to target", gentle = "Gently", lock = "Strong", soft = "Turn to soft target", drag = "When I drag", letgo = "Let go", nudge = "Nudge",
 		setup = "Quick setup", calm = "Calm", act = "Action", cinema = "Cinematic", tilt = "Tilt", light = "Light", strong = "Strong", indoors = "Calmer indoors", zoom = "Zoom", further = "Zoom out farther", furtherNote = "Can cost frames", situation = "Zoom by situation",
 		fight = "In fights", mount = "Mounted", dungeon = "In dungeons", near = "Near", middle = "Middle", far = "Far", talk = "Close-up when talking", head = "Head movement", headNote = "Can cause motion sickness", strength = "Strength", swap = "Swap camera side", other = "%s controls the camera" },
-	deDE = { camera = "Kamera", action = "Action-Kamera", off = "Aus", left = "Links", right = "Rechts", distance = "Abstand zur Seite", focus = "Zum Ziel drehen", gentle = "Sanft", lock = "Fixieren", soft = "Zum weichen Ziel", drag = "Beim Ziehen", letgo = "Loslassen", keep = "Festhalten",
+	deDE = { camera = "Kamera", action = "Action-Kamera", off = "Aus", left = "Links", right = "Rechts", distance = "Abstand zur Seite", focus = "Zum Ziel drehen", gentle = "Sanft", lock = "Stark", soft = "Zum weichen Ziel", drag = "Beim Ziehen", letgo = "Loslassen", nudge = "Leicht",
 		setup = "Schnellwahl", calm = "Ruhig", act = "Action", cinema = "Filmisch", tilt = "Neigung", light = "Leicht", strong = "Stark", indoors = "Ruhiger in Gebäuden", zoom = "Zoom", further = "Weiter herauszoomen", furtherNote = "Kann Bilder pro Sekunde kosten", situation = "Zoom je nach Lage",
 		fight = "Im Kampf", mount = "Auf dem Reittier", dungeon = "In Dungeons", near = "Nah", middle = "Mittel", far = "Weit", talk = "Nahaufnahme beim Reden", head = "Kopfbewegung", headNote = "Kann Übelkeit auslösen", strength = "Stärke", swap = "Kameraseite wechseln", other = "%s steuert die Kamera" },
-	frFR = { camera = "Caméra", action = "Caméra d'action", off = "Non", left = "Gauche", right = "Droite", distance = "Décalage latéral", focus = "Vers la cible", gentle = "Doucement", lock = "Verrouiller", soft = "Vers cible souple", drag = "Si je glisse", letgo = "Relâcher", keep = "Tenir",
+	frFR = { camera = "Caméra", action = "Caméra d'action", off = "Non", left = "Gauche", right = "Droite", distance = "Décalage latéral", focus = "Vers la cible", gentle = "Doucement", lock = "Fortement", soft = "Vers cible souple", drag = "Si je glisse", letgo = "Relâcher", nudge = "Un peu",
 		setup = "Réglage rapide", calm = "Calme", act = "Action", cinema = "Cinéma", tilt = "Inclinaison", light = "Légère", strong = "Forte", indoors = "Plus calme en intérieur", zoom = "Zoom", further = "Dézoomer plus loin", furtherNote = "Peut coûter des images par seconde", situation = "Zoom selon la situation",
 		fight = "En combat", mount = "Sur une monture", dungeon = "En donjon", near = "Près", middle = "Moyen", far = "Loin", talk = "Gros plan en parlant", head = "Mouvement de tête", headNote = "Peut donner la nausée", strength = "Force", swap = "Changer la caméra de côté", other = "%s contrôle la caméra" },
-	itIT = { camera = "Telecamera", action = "Telecamera d'azione", off = "No", left = "Sinistra", right = "Destra", distance = "Distanza laterale", focus = "Verso il bersaglio", gentle = "Piano", lock = "Aggancia", soft = "Bersaglio autom.", drag = "Quando trascino", letgo = "Lascia", keep = "Tieni",
+	itIT = { camera = "Telecamera", action = "Telecamera d'azione", off = "No", left = "Sinistra", right = "Destra", distance = "Distanza laterale", focus = "Verso il bersaglio", gentle = "Piano", lock = "Forte", soft = "Bersaglio autom.", drag = "Quando trascino", letgo = "Lascia", nudge = "Un po'",
 		setup = "Scelta rapida", calm = "Calma", act = "Azione", cinema = "Cinema", tilt = "Inclinazione", light = "Leggera", strong = "Forte", indoors = "Più calma al chiuso", zoom = "Zoom", further = "Allontana di più", furtherNote = "Può ridurre i fotogrammi", situation = "Zoom secondo la situazione",
 		fight = "In combattimento", mount = "Su una cavalcatura", dungeon = "Nelle spedizioni", near = "Vicino", middle = "Medio", far = "Lontano", talk = "Primo piano nei dialoghi", head = "Movimento della testa", headNote = "Può dare nausea", strength = "Intensità", swap = "Cambia lato della telecamera", other = "%s controlla la telecamera" },
-	esES = { camera = "Cámara", action = "Cámara de acción", off = "No", left = "Izquierda", right = "Derecha", distance = "Distancia lateral", focus = "Hacia el objetivo", gentle = "Suave", lock = "Fijar", soft = "Objetivo autom.", drag = "Al arrastrar", letgo = "Soltar", keep = "Mantener",
+	esES = { camera = "Cámara", action = "Cámara de acción", off = "No", left = "Izquierda", right = "Derecha", distance = "Distancia lateral", focus = "Hacia el objetivo", gentle = "Suave", lock = "Fuerte", soft = "Objetivo autom.", drag = "Al arrastrar", letgo = "Soltar", nudge = "Un poco",
 		setup = "Ajuste rápido", calm = "Calma", act = "Acción", cinema = "Cine", tilt = "Inclinación", light = "Leve", strong = "Fuerte", indoors = "Más calma en interiores", zoom = "Zoom", further = "Alejar más", furtherNote = "Puede costar fotogramas", situation = "Zoom según la situación",
 		fight = "En combate", mount = "En montura", dungeon = "En mazmorras", near = "Cerca", middle = "Medio", far = "Lejos", talk = "Primer plano al hablar", head = "Movimiento de cabeza", headNote = "Puede marear", strength = "Intensidad", swap = "Cambiar cámara de lado", other = "%s controla la cámara" },
-	ptBR = { camera = "Câmera", action = "Câmera de ação", off = "Não", left = "Esquerda", right = "Direita", distance = "Distância lateral", focus = "Virar para o alvo", gentle = "Suave", lock = "Travar", soft = "Alvo automático", drag = "Ao arrastar", letgo = "Soltar", keep = "Manter",
+	ptBR = { camera = "Câmera", action = "Câmera de ação", off = "Não", left = "Esquerda", right = "Direita", distance = "Distância lateral", focus = "Virar para o alvo", gentle = "Suave", lock = "Forte", soft = "Alvo automático", drag = "Ao arrastar", letgo = "Soltar", nudge = "Um pouco",
 		setup = "Ajuste rápido", calm = "Calma", act = "Ação", cinema = "Cinema", tilt = "Inclinação", light = "Leve", strong = "Forte", indoors = "Mais calma em interiores", zoom = "Zoom", further = "Afastar mais", furtherNote = "Pode custar quadros", situation = "Zoom por situação",
 		fight = "Em combate", mount = "Na montaria", dungeon = "Em masmorras", near = "Perto", middle = "Médio", far = "Longe", talk = "Close ao conversar", head = "Movimento da cabeça", headNote = "Pode causar enjoo", strength = "Intensidade", swap = "Trocar o lado da câmera", other = "%s controla a câmera" },
-	ruRU = { camera = "Камера", action = "Экшен-камера", off = "Выкл.", left = "Слева", right = "Справа", distance = "Смещение вбок", focus = "Поворот к цели", gentle = "Плавно", lock = "Захват", soft = "К автоцели", drag = "При сдвиге", letgo = "Отпускать", keep = "Держать",
+	ruRU = { camera = "Камера", action = "Экшен-камера", off = "Выкл.", left = "Слева", right = "Справа", distance = "Смещение вбок", focus = "Поворот к цели", gentle = "Плавно", lock = "Сильно", soft = "К автоцели", drag = "При сдвиге", letgo = "Отпускать", nudge = "Немного",
 		setup = "Быстрый выбор", calm = "Спокойно", act = "Экшен", cinema = "Кино", tilt = "Наклон", light = "Слабо", strong = "Сильно", indoors = "Спокойнее в помещении", zoom = "Масштаб", further = "Отдалять дальше", furtherNote = "Может снизить частоту кадров", situation = "Масштаб по ситуации",
 		fight = "В бою", mount = "Верхом", dungeon = "В подземельях", near = "Близко", middle = "Средне", far = "Далеко", talk = "Крупный план в разговоре", head = "Движение головы", headNote = "Может укачивать", strength = "Сила", swap = "Сменить сторону камеры", other = "Камерой управляет %s" },
-	koKR = { camera = "카메라", action = "액션 카메라", off = "끄기", left = "왼쪽", right = "오른쪽", distance = "옆으로 거리", focus = "대상 쪽으로 회전", gentle = "부드럽게", lock = "고정", soft = "자동 대상으로 회전", drag = "드래그할 때", letgo = "놓기", keep = "유지",
+	koKR = { camera = "카메라", action = "액션 카메라", off = "끄기", left = "왼쪽", right = "오른쪽", distance = "옆으로 거리", focus = "대상 쪽으로 회전", gentle = "부드럽게", lock = "강하게", soft = "자동 대상으로 회전", drag = "드래그할 때", letgo = "놓기", nudge = "조금",
 		setup = "빠른 설정", calm = "차분하게", act = "액션", cinema = "영화", tilt = "기울기", light = "약하게", strong = "강하게", indoors = "실내에서 차분하게", zoom = "확대/축소", further = "더 멀리 보기", furtherNote = "프레임이 떨어질 수 있음", situation = "상황별 거리",
 		fight = "전투 중", mount = "탈것 탑승 중", dungeon = "던전 안", near = "가까이", middle = "중간", far = "멀리", talk = "대화할 때 가까이", head = "머리 움직임", headNote = "멀미가 날 수 있음", strength = "세기", swap = "카메라 방향 바꾸기", other = "카메라 제어: %s" },
-	zhCN = { camera = "镜头", action = "动作镜头", off = "关闭", left = "左侧", right = "右侧", distance = "侧向距离", focus = "转向目标", gentle = "轻柔", lock = "锁定", soft = "转向软目标", drag = "拖动时", letgo = "松开", keep = "保持",
+	zhCN = { camera = "镜头", action = "动作镜头", off = "关闭", left = "左侧", right = "右侧", distance = "侧向距离", focus = "转向目标", gentle = "轻柔", lock = "强烈", soft = "转向软目标", drag = "拖动时", letgo = "松开", nudge = "微调",
 		setup = "快速设置", calm = "平稳", act = "动作", cinema = "电影", tilt = "倾斜", light = "轻微", strong = "强烈", indoors = "室内更平稳", zoom = "缩放", further = "拉得更远", furtherNote = "可能降低帧数", situation = "按情况缩放",
 		fight = "战斗中", mount = "骑乘时", dungeon = "地下城中", near = "近", middle = "中", far = "远", talk = "对话时拉近", head = "头部晃动", headNote = "可能引起眩晕", strength = "强度", swap = "切换镜头左右", other = "镜头由 %s 控制" },
-	zhTW = { camera = "鏡頭", action = "動作鏡頭", off = "關閉", left = "左側", right = "右側", distance = "側向距離", focus = "轉向目標", gentle = "輕柔", lock = "鎖定", soft = "轉向軟目標", drag = "拖曳時", letgo = "放開", keep = "保持",
+	zhTW = { camera = "鏡頭", action = "動作鏡頭", off = "關閉", left = "左側", right = "右側", distance = "側向距離", focus = "轉向目標", gentle = "輕柔", lock = "強烈", soft = "轉向軟目標", drag = "拖曳時", letgo = "放開", nudge = "微調",
 		setup = "快速設定", calm = "平穩", act = "動作", cinema = "電影", tilt = "傾斜", light = "輕微", strong = "強烈", indoors = "室內更平穩", zoom = "縮放", further = "拉得更遠", furtherNote = "可能降低幀數", situation = "依情況縮放",
 		fight = "戰鬥中", mount = "騎乘時", dungeon = "地城中", near = "近", middle = "中", far = "遠", talk = "對話時拉近", head = "頭部晃動", headNote = "可能引起暈眩", strength = "強度", swap = "切換鏡頭左右", other = "鏡頭由 %s 控制" },
 }
@@ -81,12 +84,16 @@ local held, own, ready = {}, {}, false
 -- the soft enemy.
 local dragging, releasedAt, softAt = false, -math.huge, -math.huge
 
--- The numbers, for trying out on the phone: /fgo cam (CameraLog.lua). lock, gentle, pitch: how hard, 0 to 1. The rest in seconds. How long
--- it takes: in, out: the turn comes and goes; drag: it goes as a finger takes over; dip: it goes before it turns to another enemy; side: the
--- offset. holdDrag: how hard it still is under a finger with "Hold on". How long it waits: hold, before a button that is down is a drag (the app's tap is 0.04); back and backGentle, from the end of a
--- drag until the turn comes; soft, for which a soft enemy has to stay the same. follow: the client's own camera on a stick, left alone, off
--- or in place of the lock.
-local TUNE = { lock = 0.7, gentle = 0.35, pitch = 0, holdDrag = 0.35, ["in"] = 0.75, out = 0.35, drag = 0.15, dip = 0.25, side = 0.35, back = 0.8, backGentle = 1.5, hold = 0.1, soft = 0.5, follow = "keep" }
+-- The numbers, for trying out on the phone: /fgo cam (CameraLog.lua). lock, gentle: how hard, 0 to 1, and with Near within reach of a melee
+-- hit, where the client's pull follows each step of the enemy. pitch: up and down. Then seconds. How long it takes to get there: in, for an
+-- enemy picked; range, as it comes closer or the setting changes; death; talk; drag, as a finger takes over, and again, after it; dip, between
+-- two enemies, 0 for none; side, the offset; tilt. How long it waits: hold, before a button that is down is a drag (the app's tap is 0.04);
+-- back and backGentle, after a drag; soft, for which a soft enemy has to stay the same; linger, before the switch goes off after a death.
+-- follow: the client's own camera on a stick, left alone (keep), off while there is an enemy, or on in place of the turn.
+local TUNE = { lock = 0.6, lockNear = 0.3, gentle = 0.35, gentleNear = 0.2, pitch = 0, ["in"] = 1, range = 0.6, death = 1.2, linger = 1.5, talk = 0.3, drag = 0.2, again = 0.8, dip = 0, side = 0.5, tilt = 0.8,
+	hold = 0.1, back = 0.8, backGentle = 1.5, soft = 0.5, follow = "off" }
+-- What /fgo cam try has for the moment (CameraLog.lua): strength, follow, cutoff.
+Camera.trial = nil
 local function tune(key)
 	local mine = ns.db and ns.db.cameraTune
 	if mine and mine[key] ~= nil then return mine[key] end
@@ -102,6 +109,10 @@ local EVENT, QUIET = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED", 0.5
 local mover = CreateFrame("Frame")
 mover:Hide()
 local deaf, writes = nil, 0
+local function hear()
+	for _, frame in ipairs(deaf or {}) do pcall(frame.RegisterEvent, frame, EVENT) end
+	deaf = nil
+end
 -- Once for a whole ease: none hears it while the mover is shown, and the end of the ease comes here again.
 local function quiet()
 	if not GetFramesRegisteredForEvent then return end
@@ -109,16 +120,13 @@ local function quiet()
 	deaf, writes = deaf or { GetFramesRegisteredForEvent(EVENT) }, writes + 1
 	for _, frame in ipairs(deaf) do pcall(frame.UnregisterEvent, frame, EVENT) end
 	local mine = writes
-	C_Timer.After(QUIET, function()
-		if mine ~= writes or mover:IsShown() then return end
-
-		for _, frame in ipairs(deaf) do pcall(frame.RegisterEvent, frame, EVENT) end
-		deaf = nil
-	end)
+	C_Timer.After(QUIET, function() if mine == writes and not mover:IsShown() then hear() end end)
 end
 
--- Written at each frame of an ease: the Debug Log has its start and end instead.
-local EASED = { [SIDE] = true, [YAW] = true, [TALK_YAW] = true, [TALK_PITCH] = true }
+-- Written at each step of an ease: the Debug Log has one line for all of it instead.
+local EASED = { [SIDE] = true, [PAD] = true, [YAW] = true, [TALK_YAW] = true, [TALK_PITCH] = true }
+-- How often anything was written, for the log.
+Camera.writes = 0
 
 local function has(name, value)
 	local now = GetCVar(name)
@@ -129,6 +137,7 @@ local function write(fn, name, value)
 	local easing = mover:IsShown()
 	if name:find("^test_") and not easing then quiet() end
 	if ns.debugOn then ns.DebugCVar(name, easing and EASED[name]) end
+	Camera.writes = Camera.writes + 1
 	pcall(fn, name, value)
 end
 
@@ -152,56 +161,67 @@ function Camera.Allowed()
 end
 
 -- Easing -----------------------------------------------------------------------------------------------------------------
--- at: the value on the screen. most: the farthest it goes in one frame. turn: how hard the view turns to the enemy; talk: to whoever the
--- player talks to, as a share of the client's own strength; offset: to the side, in the setting's unit.
-local turn, talk, offset = { name = "turn", at = 0, goal = 0, speed = 0, most = 0.15 }, { name = "talk", at = 0, goal = 0, speed = 0, most = 0.15 }, { name = "offset", at = 0, goal = 0, speed = 0, most = 0.25 }
-local EASES = { turn, talk, offset }
+-- Critically damped springs: at is the value on the screen, v its speed, which a new goal keeps. w: how fast. most: the farthest in one frame,
+-- also where the time asked for is too short for it. turn: how hard the view turns to the enemy; talk: to whoever the player talks to, as a
+-- share of the client's own strength; offset: to the side, in the setting's unit; pad: how low the tilt puts the character.
+local function spring(name, most) return { name = name, most = most, at = 0, v = 0, goal = 0, w = 6, moving = false } end
+local turn, talk, offset, pad = spring("turn", 0.08), spring("talk", 0.08), spring("offset", 0.25), spring("tilt", 0.08)
+local EASES = { turn, talk, offset, pad }
 -- A long frame counts as this much: the view waits for it instead of catching up.
 local LONGEST = 0.05
--- Whether the offset has a value of ours, and the turn goes to 0 before it goes to another enemy.
-local sided, switching = false, false
--- A finger has just let go of a turn that held on.
-local lifted = false
+-- Whether the offset and the tilt have a value of ours, and the turn goes to 0 before it goes to another enemy.
+local sided, tilted, switching = false, false, false
 
-local function still() return not (turn.time or talk.time or offset.time) end
+local function text(value) return ("%.2f"):format(value) end
 
-local function say(text) if ns.debugOn then ns.Debug("cam", text, "I", InCombatLockdown()) end end
+-- One line for an ease, as it ends.
+local function told(ease, how)
+	if not (ns.debugOn and ease.since) then return end
 
-local function put(ease, value) ease.at, ease.goal, ease.speed, ease.time = value, value, 0, nil end
-
--- A new goal in the middle starts from where the value is, at the speed it has. In the time asked for, or longer where the way is too far for
--- the slowest picture; hurry: no longer, for a finger that is already turning the view.
-local function send(ease, goal, seconds, hurry)
-	if ease.goal == goal and not (hurry and ease.time and ease.time - ease.gone > seconds) then return end
-
-	local way = goal - ease.at
-	if math.abs(way) < 0.001 then return put(ease, goal) end
-
-	seconds = math.max(seconds, hurry and LONGEST or math.abs(way) * 1.5 * LONGEST / ease.most)
-	local onward = ease.speed * way > 0
-	ease.from, ease.goal, ease.gone, ease.time = ease.at, goal, 0, seconds
-	-- More than this would carry it past the goal.
-	ease.push = onward and math.max(-3 * math.abs(way), math.min(3 * math.abs(way), ease.speed * seconds)) or 0
-	say(("%s %.2f to %.2f in %.2f s"):format(ease.name, ease.at, goal, seconds))
-	if not mover:IsShown() then
-		quiet()
-		mover:Show()
-	end
+	ns.Debug("cam", ("%s %.2f to %.2f, %s: %s at %.2f, %.1f s, largest step %.2f"):format(ease.name, ease.from, ease.goal, ease.why, how, ease.at, GetTime() - ease.since, ease.step), "I", InCombatLockdown())
 end
 
--- A cubic from the value and its speed to the goal at rest.
+local function put(ease, value)
+	if ease.moving then told(ease, "cut") end
+	ease.at, ease.goal, ease.v, ease.moving, ease.since = value, value, 0, false, nil
+end
+
+-- why: for the log. The zoom changes its mind with every look: that stays one ease.
+local function send(ease, goal, seconds, why)
+	local w = 6 / math.max(seconds, LONGEST)
+	if ease.goal == goal then
+		ease.w = math.max(ease.w, w)
+		return
+	end
+	if not ease.moving or ease.why ~= why then
+		if ease.moving then told(ease, "interrupted") end
+		ease.from, ease.since, ease.step, ease.why = ease.at, GetTime(), 0, why
+	end
+	ease.goal, ease.w, ease.moving = goal, w, true
+	if mover:IsShown() then return end
+
+	quiet()
+	mover:Show()
+end
+
+-- True as it arrives.
 local function move(ease, dt)
-	if not ease.time then return end
+	if not ease.moving then return end
 
-	ease.gone = ease.gone + dt
-	local t, was = math.min(1, ease.gone / ease.time), ease.at
-	local value = ease.from + (ease.goal - ease.from) * t * t * (3 - 2 * t) + ease.push * t * (1 - t) * (1 - t)
-	value = was + math.max(-ease.most, math.min(ease.most, value - was))
-	ease.at, ease.speed = value, (value - was) / dt
-	if t < 1 or math.abs(ease.goal - value) > 0.0001 then return end
+	local x, e, was = ease.at - ease.goal, math.exp(-ease.w * dt), ease.at
+	local t = (ease.v + ease.w * x) * dt
+	local at, v = ease.goal + (x + t) * e, (ease.v - ease.w * t) * e
+	if math.abs(at - was) > ease.most then
+		at = was + (at > was and ease.most or -ease.most)
+		v = (at - was) / dt
+	end
+	-- A slower spring would carry the speed of a faster one past the goal.
+	if x * (at - ease.goal) < 0 then at, v = ease.goal, 0 end
+	ease.at, ease.v, ease.step = at, v, math.max(ease.step, math.abs(at - was))
+	if math.abs(at - ease.goal) >= 0.005 or math.abs(v) >= 0.01 then return end
 
-	put(ease, ease.goal)
-	say(("%s at %.2f"):format(ease.name, ease.at))
+	ease.at, ease.v, ease.moving = ease.goal, 0, false
+	told(ease, "reached")
 	return true
 end
 
@@ -225,15 +245,18 @@ local EARLY = 0.01
 local INSIDE, since = 1, nil
 function Camera.indoors() return since ~= nil and GetTime() + EARLY >= since + INSIDE end
 
--- Why the turn rests now, if it does. A run is no reason: the stick goes by the camera, so a turn during it makes the run a circle. In an
--- auto-run nobody steers, and it has to stay straight.
+-- Nothing may bend a run nobody steers, and in the saddle it is no fight: these end the turn at once, not in an ease.
+local function riding() return IsMounted() or UnitOnTaxi("player") end
+
+-- Why the turn rests now, if it does. A run is no reason: the stick goes by the camera, so a turn during it makes the run a circle.
 local function resting(who, how)
 	local now = GetTime() + EARLY
 	if Camera.talking then return "talk" end
-	local letsGo = ns.Get("cameraDrag") ~= "hold"
-	if dragging and letsGo then return "drag" end
 	if Camera.autorun then return "autorun" end
-	if Camera.indoors() then return "indoors" end
+	if riding() then return "mounted" end
+	-- With Nudge a drag changes nothing here: the app limits it (GestureReducer.kt).
+	local letsGo = ns.Get("cameraDrag") ~= "nudge"
+	if dragging and letsGo then return "drag" end
 	if letsGo and now < releasedAt + tune(how == "lock" and "back" or "backGentle") then return "back" end
 	if who == "soft" and now < softAt + tune("soft") then return "soft" end
 	if switching then return "switch" end
@@ -252,93 +275,166 @@ function Camera.Distance()
 	return ok and yards or nil
 end
 
--- The share of the offset at this distance: none close up, where the character would leave the picture, all of it from FULL yards on.
-local NONE, FULL = 2, 5
-local function near()
-	local t = math.max(0, math.min(1, ((Camera.Distance() or FULL) - NONE) / (FULL - NONE)))
-	return t * t * (3 - 2 * t)
-end
+-- How much of something there is at this zoom: none up to from, all of it over yards farther out.
+local function share(from, over) return math.max(0, math.min(1, ((Camera.Distance() or math.huge) - from) / over)) end
 
--- The offset where there is room for one. Not on an upright screen, where the character would stand at its edge; not in the saddle, as it
--- grows with the model; on the left not under the window of whoever talks.
+-- The offset where there is room for one. Close up the character would leave the picture. Not on an upright screen, where it would stand at the
+-- edge; not in the saddle, as it grows with the model; on the left not under the window of whoever talks.
 local function aside()
 	local side = ns.Get("cameraSide")
 	local w, h = GetPhysicalScreenSize()
-	if h > w or Camera.indoors() or Camera.talking and side == "left" or IsMounted() or UnitOnTaxi("player") then return 0 end
+	if h > w or Camera.indoors() or Camera.talking and side == "left" or riding() then return 0 end
 
-	return OFFSET * ns.Get("cameraDistance") / 100 * (side == "left" and 1 or -1)
+	return OFFSET * ns.Get("cameraDistance") / 100 * (side == "left" and 1 or -1) * share(2, 3)
+end
+
+-- The tilt: close up it would look at the floor, and indoors a strong one at the ceiling.
+local function low()
+	local most = TILTS[ns.Get("cameraTilt")] or MILD
+	if Camera.indoors() then most = math.min(most, TILTS.light) end
+	return MILD + (most - MILD) * share(5, 5)
 end
 
 -- The player's own offset, as far as the client shows it.
+local function mine(name) return tonumber(held[name] and own[name] or GetCVar(name)) or 0 end
 local function home()
-	local function mine(name) return tonumber(held[name] and own[name] or GetCVar(name)) or 0 end
 	if gamepad() or mine(CENTRED) == 1 or mine(CALM) == 1 then return 0 end
 
 	return mine(SIDE)
 end
 
--- No event tells of a zoom by hand, and the core hooks nothing: a slow look, only while there is an offset to fade.
-local LOOK = 0.25
-local looker, seen
-local function watch(on)
-	if on and not looker then looker = C_Timer.NewTicker(LOOK, function() if near() ~= seen then Camera.Sync() end end) end
-	if not on and looker then looker:Cancel() looker = nil end
+-- A switch is thrown there: with a tilt of the player's own, at that one.
+local function level() return mine(TILT) == 1 and mine(PAD) or MILD end
+
+local function every(ticker, on, seconds, fn)
+	if on then return ticker or C_Timer.NewTicker(seconds, fn) end
+	if ticker then ticker:Cancel() end
 end
+
+-- No event tells of a zoom by hand, and the core hooks nothing: a slow look.
+local LOOK = 0.2
+local looker, seen
+local function zoomed()
+	local yards = Camera.Distance()
+	if yards == seen then return end
+
+	seen = yards
+	Camera.Sync()
+end
+
+-- Within reach of a melee hit: the range of an ability of the player's own, the only distance an addon may ask for in a fight. (For
+-- CheckInteractDistance the client blocks addons there.) Without an answer it counts as near.
+local RANGE_LOOK, REACH = 0.5, 8
+local hit, ranger, close, other
+local function melee()
+	local book, spells = C_SpellBook, C_Spell
+	for line = 1, book.GetNumSpellBookSkillLines() do
+		local skill = book.GetSpellBookSkillLineInfo(line)
+		for i = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+			local item = book.GetSpellBookItemInfo(i, Enum.SpellBookSpellBank.Player)
+			if item and item.spellID and not item.isPassive and not item.isOffSpec and item.itemType == Enum.SpellBookItemType.Spell and spells.IsSpellHarmful(item.spellID) then
+				local info = spells.GetSpellInfo(item.spellID)
+				if info and info.maxRange > 0 and info.maxRange <= REACH then return item.spellID end
+			end
+		end
+	end
+	return false
+end
+ns.Listen("SPELLS_CHANGED", function() hit = nil end)
+
+local function isNear()
+	local ok, answer = pcall(function()
+		if hit == nil then hit = melee() end
+		if not hit then return nil end
+
+		return C_Spell.IsSpellInRange(hit, aim() == "real" and "target" or UnitExists("softenemy") and "softenemy" or "target")
+	end)
+	if not ok or issecretvalue and issecretvalue(answer) then return true end
+	return answer ~= false and answer ~= 0
+end
+
+-- One other answer can be a step back and forth: two of them count.
+local function ranged()
+	local near = isNear()
+	if near == close then other = nil return end
+	if other ~= near then other = near return end
+
+	close, other = near, nil
+	Camera.Sync()
+end
+
+-- Whether there is an enemy the turn goes to now. linger: how long the switch for it stays on without one.
+local engaged, linger = false, -math.huge
+local function away() linger = -math.huge put(turn, 0) end
+
+local function strength(how)
+	if Camera.trial and Camera.trial.strength then return Camera.trial.strength end
+	return tune(close and how .. "Near" or how)
+end
+
+-- How long the turn takes to go, by why it goes.
+local DOWN = { drag = "drag", switch = "dip" }
 
 -- What each setting has to be; one that is missing is the player's. Sends the eases on their way first: what moves the view is written as it
 -- is at this moment, and goes on from the mover.
 local function plan()
-	local allowed, want = Camera.Allowed(), {}
-	local side, head, tilt = allowed and ns.Get("cameraSide") or "off", allowed and NOD[ns.Get("cameraHead")], ns.Get("cameraTilt")
+	local allowed, want, trial = Camera.Allowed(), {}, Camera.trial or {}
+	local side, head = allowed and ns.Get("cameraSide") or "off", allowed and NOD[ns.Get("cameraHead")]
 	for name, value in pairs(head or {}) do want[name] = value end
 	-- Only ever farther: a player whose own value is higher keeps it.
 	if allowed and ns.Get("cameraFar") and (held[FAR] or (tonumber(GetCVar(FAR)) or FARTHEST) < FARTHEST) then want[FAR] = tostring(FARTHEST) end
 
-	-- The offset. It begins and ends at the player's own.
-	local base = side ~= "off" and aside() or 0
-	watch(base ~= 0)
-	if side ~= "off" then
-		if not sided then put(offset, home()) end
-		sided, seen = true, base ~= 0 and near() or 1
-		send(offset, base * seen, tune("side"))
-	elseif sided then
-		send(offset, home(), tune("side"))
-		sided = offset.time ~= nil
+	looker = every(looker, side ~= "off", LOOK, zoomed)
+	-- The offset and the tilt begin and end at the player's own.
+	if side ~= "off" and not sided then sided = true put(offset, home()) end
+	if sided then
+		send(offset, side ~= "off" and aside() or home(), tune("side"), "offset")
+		sided = side ~= "off" or offset.moving
 	end
-	if sided then want[SIDE] = ("%.3f"):format(offset.at) end
+	local tilt = side ~= "off" and ns.Get("cameraTilt") ~= "off"
+	if tilt and not tilted then tilted = true put(pad, level()) end
+	if tilted then
+		send(pad, tilt and low() or level(), tune("tilt"), "tilt")
+		tilted = tilt or pad.moving
+	end
+	if sided then want[SIDE] = text(offset.at) end
 	if head or sided then want[CENTRED], want[CALM] = "0", "0" end
+	if tilted then want[PAD], want[TILT] = text(pad.at), "1" end
+	if trial.cutoff then want[CUTOFF] = trial.cutoff end
 
 	-- The turn to the enemy and the one to whoever talks: one has gone before the other comes.
 	if turn.at == 0 then switching = false end
 	local now = allowed and turns() and look() or nil
-	local go, how, why = now and now.on and not now.why, now and now.how, now and now.why
-	local follow = tune("follow")
-	local instead = follow == "on" and now and now.on and now.who == "real" and how == "lock"
-	if go and not instead and talk.at == 0 then
-		local strength = tune(how == "lock" and "lock" or "gentle")
-		if dragging then strength = math.min(strength, tune("holdDrag")) end
-		local quick = lifted or dragging and turn.at > strength
-		send(turn, strength, tune(quick and "drag" or "in"), quick)
-	else send(turn, 0, tune(why == "drag" and "drag" or why == "switch" and "dip" or "out"), why == "drag") end
-	local speaks = allowed and Camera.talking and turn.at == 0 and not turn.time
-	send(talk, speaks and 1 or 0, tune(speaks and "in" or "out"))
-
-	-- There is no soft way to tilt: it waits until nothing else moves.
-	if not still() then want[TILT], want[PAD] = held[TILT] and GetCVar(TILT) or nil, held[PAD] and GetCVar(PAD) or nil
-	elseif side ~= "off" and tilt ~= "off" then
-		want[TILT] = Camera.indoors() and "0" or "1"
-		if tilt == "strong" then want[PAD] = PAD_STRONG end
+	local follow = trial.follow or tune("follow")
+	local instead = trial.follow and not Camera.autorun or follow == "on" and now and now.on and now.who == "real" and now.how == "lock"
+	local why = now and now.why
+	local was = engaged
+	engaged = not not (now and now.on and not why and not instead)
+	if engaged and not was then close, other = isNear(), nil end
+	ranger = every(ranger, engaged, RANGE_LOOK, ranged)
+	if Camera.autorun or riding() or not now and ns.SessionKind() ~= "touch" then away()
+	elseif engaged and talk.at == 0 then
+		local how = turn.goal > 0 and "range" or turn.rested and "again" or "in"
+		send(turn, strength(now.how), tune(how), how)
+		turn.rested, linger = false, -math.huge
+	else
+		turn.rested = why == "drag" or why == "back"
+		local how = Camera.talking and "talk" or DOWN[why] or now and not now.on and "death" or "range"
+		if how ~= "death" then linger = -math.huge end
+		send(turn, 0, tune(how), how)
 	end
+	local over = not turn.moving and turn.at == 0 and GetTime() + EARLY >= linger
+	local speaks = allowed and Camera.talking and not Camera.autorun and over
+	if Camera.autorun then put(talk, 0) else send(talk, speaks and 1 or 0, tune(speaks and "in" or "talk"), "talk") end
 
-	if talk.at > 0 or talk.time then
+	if talk.at > 0 or talk.moving then
 		want[TALK] = "1"
-		for name, usual in pairs({ [TALK_YAW] = 1, [TALK_PITCH] = 0.75 }) do want[name] = ("%.3f"):format((tonumber(held[name] and own[name] or GetCVar(name)) or usual) * talk.at) end
+		for name, usual in pairs({ [TALK_YAW] = 1, [TALK_PITCH] = 0.75 }) do want[name] = text((tonumber(held[name] and own[name] or GetCVar(name)) or usual) * talk.at) end
 	end
-	local turning = turn.at > 0 or turn.time ~= nil
-	if now or turning then want[YAW], want[FOCUS] = ("%.3f"):format(turn.at), turning and "1" or "0" end
 	-- Up and down is the tilt's.
-	if now or turning then want[PITCH] = tostring(tune("pitch")) end
-	if now and now.on and follow == "off" then want[STICK], want[PAD_STICK] = "0", "0" end
+	if now or not over then want[PITCH], want[YAW], want[FOCUS] = tostring(tune("pitch")), text(turn.at), over and "0" or "1" end
+	-- The client's own follower would pull against it.
+	if follow == "off" and (now and now.on or not over) then want[STICK], want[PAD_STICK] = "0", "0" end
 	if instead then want[STICK], want[PAD_STICK] = why and "0" or "1", why and "0" or "1" end
 	return want, now
 end
@@ -349,42 +445,59 @@ local function waits(name) return InCombatLockdown() and select(6, C_CVar.GetCVa
 -- All at once: another addon has the camera now, or nobody is there to ease it any more.
 local function drop()
 	for _, ease in ipairs(EASES) do put(ease, 0) end
-	sided, switching = false, false
-	watch(false)
+	sided, tilted, switching, engaged, linger, Camera.trial = false, false, false, false, -math.huge, nil
+	looker, ranger = every(looker, false), every(ranger, false)
 	if mover:IsShown() then
 		mover:Hide()
 		quiet()
 	end
-	for _, name in ipairs(ORDER) do if held[name] then release(name) end end
+	for i = #ORDER, 1, -1 do if held[ORDER[i]] then release(ORDER[i]) end end
 end
 
 local function sync()
 	if not ready or Camera.Other() then return drop() end
+	if Camera.trial and not Camera.CanTry() then Camera.trial = nil end
 
 	local want, now = plan()
-	for _, name in ipairs(ORDER) do
-		if want[name] or held[name] then
-			if waits(name) then ns.AfterCombat("camera", sync) elseif want[name] then hold(name, want[name]) else release(name) end
-		end
+	local function set(name)
+		if waits(name) then ns.AfterCombat("camera", sync) elseif want[name] then hold(name, want[name]) else release(name) end
 	end
+	for i = #ORDER, 1, -1 do if held[ORDER[i]] and not want[ORDER[i]] then set(ORDER[i]) end end
+	for _, name in ipairs(ORDER) do if want[name] then set(name) end end
 	if ns.debugOn and Camera.Note then Camera.Note(now) end
 end
+
+-- Whether /fgo cam try can run: nothing of ours with a controller, beside another camera addon or with the action camera off.
+function Camera.CanTry() return Camera.Allowed() and ns.SessionKind() == "touch" and ns.Get("cameraSide") ~= "off" end
+
+-- For the app (Beacon.lua): it holds a drag back to a nudge. Only that, never why.
+function Camera.Nudging() return engaged and ns.Get("cameraDrag") == "nudge" end
+
+-- For the log.
+function Camera.State() return { at = turn.at, goal = turn.goal, near = close, offset = offset.at, tilt = tilted and pad.at or nil } end
 
 Camera.Sync = sync
 
 local function frame(dt)
 	if dt <= 0 then return end
 
-	local arrived = false
+	local arrived, moving = false, false
 	for _, ease in ipairs(EASES) do arrived = move(ease, math.min(dt, LONGEST)) or arrived end
+	-- Without an enemy the switch outlives the strength: the client may be at an ease of its own.
+	if turn.why == "death" and arrived and turn.at == 0 and not turn.moving and GetCVar(FOCUS) == "1" and linger < 0 then
+		linger = GetTime() + tune("linger")
+		C_Timer.After(tune("linger"), sync)
+	end
 	-- The next step of whatever waited for it; else only the values that move.
 	if arrived then sync()
 	else
-		if offset.time and not waits(SIDE) then hold(SIDE, ("%.3f"):format(offset.at)) end
-		if turn.time and not waits(YAW) then hold(YAW, ("%.3f"):format(turn.at)) end
-		if talk.time then for name, usual in pairs({ [TALK_YAW] = 1, [TALK_PITCH] = 0.75 }) do hold(name, ("%.3f"):format((tonumber(own[name]) or usual) * talk.at)) end end
+		if offset.moving and not waits(SIDE) then hold(SIDE, text(offset.at)) end
+		if pad.moving and not waits(PAD) then hold(PAD, text(pad.at)) end
+		if turn.moving and not waits(YAW) then hold(YAW, text(turn.at)) end
+		if talk.moving then for name, usual in pairs({ [TALK_YAW] = 1, [TALK_PITCH] = 0.75 }) do hold(name, text((tonumber(own[name]) or usual) * talk.at)) end end
 	end
-	if not still() then return end
+	for _, ease in ipairs(EASES) do moving = moving or ease.moving end
+	if moving then return end
 
 	mover:Hide()
 	quiet()
@@ -425,8 +538,11 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 	place()
 	-- Behind the loading screen: the offset and the tilt are there when it goes, the turn comes after it.
 	drop()
-	local side = Camera.Allowed() and ns.Get("cameraSide") ~= "off"
-	if side then sided = true put(offset, aside() * near()) end
+	if Camera.Allowed() and ns.Get("cameraSide") ~= "off" then
+		sided, tilted = true, ns.Get("cameraTilt") ~= "off"
+		put(offset, aside())
+		put(pad, low())
+	end
 	sync()
 end)
 for _, event in ipairs({ "VARIABLES_LOADED", "INPUT_DEVICE_INTERFACE_TRANSITION" }) do ns.Listen(event, soon) end
@@ -449,13 +565,15 @@ local function changed()
 	if not turns() or ns.Get("cameraSoft") == "off" then return sync() end
 
 	softAt = GetTime()
+	if engaged and aim() == "soft" then close, other = isNear(), nil end
 	sync()
 	C_Timer.After(tune("soft"), sync)
 end
 ns.Listen("PLAYER_SOFT_ENEMY_CHANGED", changed)
 ns.Listen("PLAYER_TARGET_CHANGED", function()
-	-- From one to the next it would whip across.
-	switching = turn.at > 0
+	-- The client eases from one to the next by itself. Another one can be at another range.
+	switching = tune("dip") > 0 and turn.at > 0
+	if engaged then close, other = isNear(), nil end
 	if loose() then changed() else sync() end
 end)
 ns.Listen("PLAYER_TARGET_DIED", sync)
@@ -482,9 +600,7 @@ local function letGo()
 	if not dragging then return end
 
 	dragging, releasedAt = false, GetTime()
-	lifted = ns.Get("cameraDrag") == "hold" and turn.at > 0
 	sync()
-	lifted = false
 	-- Both, as the next enemy's row can be another one.
 	for _, key in ipairs({ "back", "backGentle" }) do C_Timer.After(tune(key), sync) end
 	ns.Fire("FWT_CAMERA_FREE")
@@ -516,26 +632,35 @@ ns.Listen("GLOBAL_MOUSE_DOWN", function(button)
 end)
 ns.Listen("GLOBAL_MOUSE_UP", function(button) if button == pressed then letGo() end end)
 
--- The app says so after its auto-run key (Control.lua). The client tells nobody, only that the character stands again.
+-- The app says so before its auto-run key goes down and after the one that ends it (MoveStickView.kt). The client tells nobody, only that the
+-- character stands again; which it also does for a moment between the stick and the run.
+local START = 1
+local ranAt = -math.huge
+local function stands() if Camera.autorun and not (IsPlayerMoving and IsPlayerMoving()) then Camera.AutoRun(false) end end
 function Camera.AutoRun(on)
 	if Camera.autorun == on then return end
 
 	Camera.autorun = on
 	sync()
+	if not on then return end
+
+	ranAt = GetTime()
+	C_Timer.After(START, stands)
 end
-ns.Listen("PLAYER_STOPPED_MOVING", function() if Camera.autorun then Camera.AutoRun(false) end end)
+ns.Listen("PLAYER_STOPPED_MOVING", function() if Camera.autorun and GetTime() + EARLY >= ranAt + START then Camera.AutoRun(false) end end)
 
 -- A /reload keeps the temporary values, and the next load may be without this addon.
 ns.Listen("ADDONS_UNLOADING", function()
 	ready = false
 	drop()
+	hear()
 end)
 
 -- Quick setup: a tap fills in every row of the page, and the side stays the player's. Farther and zooming by itself cost frames or surprise:
 -- off in all three.
 local PRESETS = {
 	calm = { cameraDistance = 50, cameraTilt = "off", cameraFocus = "off", cameraHead = "off", cameraTalk = false },
-	act = { cameraDistance = 125, cameraTilt = "light", cameraFocus = "lock", cameraHead = "off", cameraTalk = false },
+	act = { cameraDistance = 100, cameraTilt = "light", cameraFocus = "lock", cameraHead = "off", cameraTalk = false },
 	cinema = { cameraDistance = 150, cameraTilt = "strong", cameraFocus = "gentle", cameraHead = "light", cameraTalk = true },
 }
 for _, rows in pairs(PRESETS) do

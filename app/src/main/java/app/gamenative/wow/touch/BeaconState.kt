@@ -1,6 +1,6 @@
 package app.gamenative.wow.touch
 
-/** The addon's state, bits 0 to 24, 26 and 27 (Beacon.lua, encode). */
+/** The addon's state, bits 0 to 24 and 26 to 28 (Beacon.lua, encode). */
 @JvmInline
 value class BeaconState(val bits: Int) {
     private fun bit(i: Int) = bits shr i and 1 == 1
@@ -30,6 +30,8 @@ value class BeaconState(val bits: Int) {
     /** Heal mode's arch is open, and the pointer is on the pet portrait: see [GestureReducer.Beacon]. */
     val healArch get() = bit(26)
     val petPortrait get() = bit(27)
+    /** UI state: the addon's camera has the view, and the player chose that a drag only nudges it. */
+    val nudge get() = bit(28)
 }
 
 /** The rest of the message. One rect: keyboard focus takes precedence over the live Use button. */

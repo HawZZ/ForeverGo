@@ -29,12 +29,15 @@ local COMMANDS = {
 	-- The app's Debug Log switch, and Mark problem in its Quick Menu.
 	DEBUG_ON = function() ns.SetDebug(true) end,
 	DEBUG_OFF = function() ns.SetDebug(false) end,
-	DEBUG_MARK = function() ns.DebugDump("problem marked") end,
+	DEBUG_MARK = function()
+		ns.DebugDump("problem marked")
+		if ns.debugOn then ns.Fire("FWT_MARK") end
+	end,
 	-- The game's window has the size of the phone's other screen.
 	SCREEN = function() ns.ScreenChanged() end,
 	-- The chat button on portrait mode's upright screen.
 	CHAT = function() if ns.ToggleChat then ns.ToggleChat() end end,
-	-- The stick's auto-run, after the key for it (MoveStickView.kt).
+	-- The stick's auto-run (MoveStickView.kt).
 	AUTORUN_ON = function() ns.Camera.AutoRun(true) end,
 	AUTORUN_OFF = function() ns.Camera.AutoRun(false) end,
 }

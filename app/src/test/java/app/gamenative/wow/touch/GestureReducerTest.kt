@@ -593,6 +593,72 @@ class GestureReducerTest {
         }
     }
 
+    // "When I drag": Nudge. The view goes sideways only so far, whatever the finger does.
+    private fun nudged(at: Long, on: Boolean = true) { r.beacon = Beacon(uiHover = false, window = false, at = at, nudge = on) }
+    private fun sideways() = log.filterIsInstance<MoveBy>().sumOf { it.dx.toDouble() }.toFloat()
+
+    @Test fun aNudgeStopsSidewaysAndIsFreeUpAndDown() {
+        down(0, 100f, 100f, 0)
+        nudged(20)
+        move(0, 120f, 100f, 50)
+        var last = sideways()
+        assertTrue("$last", last > 18f && last < 20f)
+        for (step in 1..60) {
+            move(0, 120f + step * 10, 100f + step * 5, 50L + step * 10)
+            val now = sideways()
+            assertTrue("$now after $last", now >= last && now <= TouchSpec.NUDGE_DP + 0.01f)
+            last = now
+        }
+        assertEquals(TouchSpec.NUDGE_DP, last, 0.1f)
+        assertEquals(300f, log.filterIsInstance<MoveBy>().sumOf { it.dy.toDouble() }.toFloat(), 0.01f)
+        move(0, 100f, 400f, 900)
+        assertEquals("back where it was put down", 0f, sideways(), 0.01f)
+        assertEquals(listOf<Out>(left(false)), up(0, 100f, 400f, 950))
+    }
+
+    @Test fun eachNudgeBeginsAnew() {
+        for (end in listOf("up", "cancel")) {
+            log.clear()
+            down(0, 100f, 100f, 0)
+            nudged(20)
+            move(0, 700f, 100f, 50)
+            assertEquals(TouchSpec.NUDGE_DP, sideways(), 0.1f)
+            if (end == "up") up(0, 700f, 100f, 100) else r.feed(r.cancel())
+            nudged(0)
+        }
+        // After a second finger's tap the button goes down again: the first step must be one, or letting go would be a click on the world.
+        down(0, 100f, 100f, 1000)
+        nudged(1020)
+        move(0, 700f, 100f, 1050)
+        down(1, 400f, 400f, 1100)
+        up(1, 400f, 400f, 1150)
+        tick(1150 + TouchSpec.CLICK_MS)
+        log.clear()
+        move(0, 720f, 100f, 1300)
+        assertTrue(sideways() > 18f)
+    }
+
+    @Test fun noNudgeInAutoRunOnTheUiOrWithoutTheAddonsWord() {
+        var running = true
+        r.steer = { running }
+        down(0, 100f, 100f, 0)
+        nudged(20)
+        move(0, 400f, 100f, 50)
+        assertEquals(300f, sideways(), 0.01f)
+        running = false
+        move(0, 700f, 100f, 60)
+        assertEquals("the run is over", 300f + TouchSpec.NUDGE_DP, sideways(), 0.1f)
+        nudged(70, on = false)
+        move(0, 800f, 100f, 80)
+        assertEquals(400f + TouchSpec.NUDGE_DP, sideways(), 0.1f)
+        r.cancel()
+        log.clear()
+        down(0, 100f, 100f, 1000)
+        r.beacon = Beacon(uiHover = true, window = false, at = 1020, nudge = true)
+        move(0, 400f, 100f, 1050)
+        assertEquals(300f, sideways(), 0.01f)
+    }
+
     // Heal mode's arch lies between every finger and the world, and only the right button goes through it. It goes down in the middle, where
     // nothing else of ours is under it.
     private val centre = MoveTo(500f, 250f)

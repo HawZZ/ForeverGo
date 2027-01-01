@@ -424,6 +424,9 @@ ns.Listen("ADDON_LOADED", function(name)
 	-- Up to Dev 287 a tick left soft targets out.
 	if settings.values.cameraRealOnly == false and (settings.values.cameraFocus or "off") ~= "off" then settings.values.cameraSoft = "gentle" end
 	settings.values.cameraRealOnly = nil
+	if settings.values.cameraDrag ~= "nudge" then settings.values.cameraDrag = nil end
+	-- Numbers from before Dev 290 were for a turn without an ease.
+	if type(db.cameraTune) == "table" and db.cameraTune.v ~= 290 then db.cameraTune = nil end
 	if type(db.hud) ~= "table" then db.hud = {} end
 	ForeverGoDB = db
 	ns.db = db
