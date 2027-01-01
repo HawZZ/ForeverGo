@@ -73,11 +73,11 @@ internal object MainThreadCores {
 
     /**
      * The name of the program in a /proc cmdline, without folders and ".exe". Never any of its arguments: the game's have the login.
-     * Proton leaves its own name in front: "wine", "G:\_forever_\Wow-arm64.exe", "-launcherlogin", ...
+     * Proton leaves its own name in front, in /proc with its folder: "/data/.../wine", "G:\_forever_\Wow-arm64.exe", "-launcherlogin", ...
      */
     internal fun program(cmdline: String): String {
         val arguments = cmdline.split('\u0000')
-        val program = arguments[if (arguments[0] == "wine" && arguments.size > 1) 1 else 0]
+        val program = arguments[if (arguments[0].substringAfterLast('/') == "wine" && arguments.size > 1) 1 else 0]
         val path = program.indexOf(".exe", ignoreCase = true).let { if (it < 0) program.substringBefore(' ') else program.take(it) }
         return path.substringAfterLast('\\').substringAfterLast('/')
     }
