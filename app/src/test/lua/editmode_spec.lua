@@ -551,49 +551,26 @@ EM.Exit()
 assert(dirtyMarks > 0 and ns.char.draft == nil, "dropping the draft on Save marks dirty")
 layout.wheel = nil
 
--- The Layout page (HubLayout.lua, M1): Edit Mode and global rows only; no element rows, no list, no red hints.
+-- The settings' Controls group (HubLayout.lua): Edit Mode closes the hub, Reset layout asks.
 local page
-local grid, added = { slot = 32, gap = 6 }, 0
 ns.Hub.AddPage = function(id, spec) page = { id = id, spec = spec } end
-ns.Buttons = { QuickGrid = function() return { slot = grid.slot, gap = grid.gap } end, SetQuickGrid = function(k, v) grid[k] = v end }
-ns.AddQuick = function() added = added + 1 end
+ns.HubRow = function() end
+ns.Wheel = ns.Wheel or {}
+ns.Buttons = { ResetMenuOrder = function() end, MenuReordered = function() return false end }
 ForeverGoUI = ns
 assert(loadfile(TOUCH .. "HubLayout.lua"))("x", ns)
-assert(page.id == "layout" and page.spec.order == 10 and page.spec.icon == "Interface\\AddOns\\ForeverGo\\Art\\tab_layout")
-page.content = frame()
-page.content.GetParent = function() return frame() end
-local rows, labels = {}, {}
-local function row(kind, label, opts, fn)
-	local r = { kind = kind, label = label, opts = opts or {}, fn = fn }
-	rows[#rows + 1], labels[#labels + 1] = r, label
-	return r
-end
-local ui = {
-	Section = function(t) return row("section", t) end,
-	Info = function(l, _, o) return row("info", l, o) end,
-	Stepper = function(_, l, o) return row("stepper", l, o) end,
-	Toggle = function(_, l, o) return row("toggle", l, o) end,
-	Button = function(l, fn, o) return row("button", l, o, fn) end,
-}
+assert(page.id == "controls" and page.spec.order == 1)
+local press = {}
+local ui = { Section = function() end, Toggle = function() end, Choice = function() end, Button = function(l, fn) press[l] = fn end }
 page.spec.build(page, ui)
-local want = "Edit the HUD,Edit Mode,,Reset menu order,Global,Quick button size,Quick button gap,+ Quick button,Reset whole layout"
-assert(table.concat(labels, ",") == want, table.concat(labels, ","))
-assert(rows[3].opts.desc == "Move, scale or hide any touch button. Tap one on screen to change just that one.", "grey hint under Edit Mode")
-for _, r in ipairs(rows) do assert(not (r.opts.desc or ""):find("Tap an element"), "no red element hint") end
-local size, gap = rows[6].opts, rows[7].opts
-assert(size.step == 1 and gap.step == 1 and size.min == 26 and size.max == 44 and size.unit == " dp", "1 dp steps")
-size.set(33)
-assert(grid.slot == 33 and size.get() == 33, "size reaches Buttons.SetQuickGrid")
-rows[8].fn()
-assert(added == 1, "+ Quick button adds one")
 closedBefore = hub.closed
-rows[2].fn()
+press["Edit Mode"]()
 assert(EM.IsOpen() and hub.closed == closedBefore + 1, "Edit Mode opens the session and closes the hub")
 EM.Exit()
 layout.left = { point = "TOPLEFT", x = 1, y = 1, scale = 1, visible = true }
 local hudResets = 0
 ns.HudReset = function() hudResets = hudResets + 1 end
-rows[9].fn()
-assert(popupText == "Reset every touch button to its default place, size and visibility?" and layout.left == nil, "Reset whole layout asks, then resets")
+press["Reset layout"]()
+assert(popupText == "Reset every touch button to its default place, size and visibility?" and layout.left == nil, "Reset layout asks, then resets")
 assert(hudResets == 1, "and reseeds the active Mobile Touch layout")
 print("editmode_spec ok")

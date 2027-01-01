@@ -2,14 +2,14 @@ local ns = ForeverGoUI
 if not (ns and ns.app) then return end
 
 -- The hub's What's new page: one section per version, newest first, one bullet per line. The newest version counts as
--- seen once the page is opened (ns.db.whatsNewSeen); until then spec.badge() is true for the tab's "new" marker. A version
+-- seen once the page is opened (ns.db.whatsNewSeen); until then About and its link show the "new" dot (HubSettings.lua). A version
 -- with no items is never new.
 local NEWS = {
 	{ version = "0.7.0", date = "2026-12-30", items = {
 		"Portrait mode: play upright with one hand. Turn it on in the app under Settings, Controls, Extra modes, then tap it in the quick menu.",
 		"Virtual pad: the game above, an on-screen controller below. Turn it on in the same place.",
 		"Move the Quest box in Edit Mode, like the other boxes.",
-		"Party, raid and quests can have a box each: turn off Group party, raid and quests in one box on the Windows/HUD page.",
+		"Party, raid and quests can have a box each: turn off Group party, raid and quests in one box under Screen in the settings.",
 		"Ghost Wolf and other spells that a talent changes should work from your buttons again.",
 		"A button follows its spell to a new rank. If you no longer have the spell, item or macro on it, a red message says so.",
 		"The trinkets you wear can go on a button.",
@@ -17,9 +17,9 @@ local NEWS = {
 		"Shamans: your totems have their own bar. Hold a totem to choose another one.",
 	} },
 	{ version = "0.6.0", date = "2026-12-26", items = {
-		"Grid layout: put every button where your thumbs reach. Choose Grid on the Layout page or in Edit Mode. Your wheel stays as it is.",
+		"Grid layout: put every button where your thumbs reach. Choose Grid under Controls in the settings or in Edit Mode. Your wheel stays as it is.",
 		"The grid has up to 4 pages of spells. Make a button Sticky to keep its spell on every page.",
-		"Play with the game's own action bars: turn off Action bars on the Spellwheel page or in the quick menu.",
+		"Play with the game's own action bars: turn off Show action bars under Controls in the settings or in the quick menu.",
 		"Open the app's quick menu with one tap: Quick Options is in the gear's column.",
 		"Open the keyboard and the quick menu your way: a tap with 2, 3 or 4 fingers, or a button. Choose it in the app under Settings, Controls, Gestures.",
 		"Edit Mode has one bar for the wheel and the grid, with Undo, Cancel and Save always in the same place.",
@@ -114,4 +114,4 @@ local function build(page, ui)
 	if NEWS[1] then ns.db.whatsNewSeen = NEWS[1].version end
 end
 
-ns.Hub.AddPage("whatsnew", { title = "What's new", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_whatsnew", order = 80, hint = "Changes in recent ForeverGo versions.", badge = WhatsNew.IsNew, build = build })
+ns.Hub.AddPage("whatsnew", { title = "What's new", parent = "about", build = build })

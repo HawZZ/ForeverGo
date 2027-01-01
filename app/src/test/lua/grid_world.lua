@@ -179,6 +179,13 @@ local function screenRect(f)
 	if f == UIParent then return 0, 0, W, H end
 	if rawget(f, "all") then return screenRect(f.all) end
 	local p, w, h = f.points[1], rawget(f, "w"), rawget(f, "h")
+	-- Hung between two opposite corners of one frame.
+	local q = f.points[2]
+	if p and q and p[1] == "TOPLEFT" and q[1] == "BOTTOMRIGHT" and p[2] == q[2] and p[3] == p[1] and q[3] == q[1] then
+		local l, b, rw, rh = screenRect(p[2])
+		local s = f:GetEffectiveScale()
+		if l then return l + p[4] * s, b + q[5] * s, rw + (q[4] - p[4]) * s, rh + (p[5] - q[5]) * s end
+	end
 	if not (p and w and h and p[2]) then return nil end
 	local l, b, rw, rh = screenRect(p[2])
 	if not l then return nil end

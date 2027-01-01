@@ -1,19 +1,22 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
 
--- Hub pages Windows/HUD, Feel and App link. Labels and ranges come from ns.OPTION_ROWS (Options.lua). A row greys while any
--- master above it is off: the parent chain of the app's Touch controls screen (AccountSettingsScreens.kt TOUCH_GROUPS).
--- Launch CVar keys are only stored here: the app writes them to Config.wtf before the next launch (Feel.lua), never SetCVar.
+-- The hub's groups Screen, Windows, Game and About, and ns.HubRow for the others. Labels and ranges come from ns.OPTION_ROWS
+-- (Options.lua). A row greys while any master above it is off: the parent chain of the app's Touch controls screen
+-- (AccountSettingsScreens.kt TOUCH_GROUPS). Launch CVar keys are only stored here: the app writes them to Config.wtf before the next
+-- launch (Feel.lua), never SetCVar.
+local Hub = ns.Hub
 
-local LAUNCH_NOTE = "Applies next time the game starts"
-local APP_NOTE = "Set in the ForeverGo app: Settings > Touch controls"
+local LAUNCH_NOTE = "From the next game start"
 local WINDOWS = { "winCharacter", "winSpells", "winMap", "winSocial", "winGroup", "winCollections", "winNpc", "winBank", "winMenus", "winOther" }
-local LAUNCH = { feelTargeting = true, feelCamera = true, autoLoot = true, castOnDown = true, bigNameplates = true, hideTutorials = true, combinedBags = true }
 
 local PARENT = { oneWindow = "dockLeft", windowScale = "dockLeft", dim = "dockLeft", dimAlpha = "dim", bigClose = "dockLeft", winSideFit = "dockLeft" }
 for _, key in ipairs(WINDOWS) do PARENT[key] = "dockLeft" end
 for _, key in ipairs({ "hudTracker", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudOneBox" }) do PARENT[key] = "hud" end
 PARENT.questBox, PARENT.combinedBags, PARENT.bagScale, PARENT.chatPreviewLines = "hudTracker", "bags", "bags", "chatPreview"
+-- Set in under the row that greys them.
+local SUB = { dimAlpha = true, questBox = true, chatPreviewLines = true, bagScale = true, combinedBags = true }
+local PERCENT = { windowScale = true, dimAlpha = true, bagScale = true }
 
 local APP_ROWS = {
 	{ "touch", "Touch mode" }, { "addonUi", "Touch-friendly windows and HUD" }, { "uiMode", "UI mode" },
@@ -32,26 +35,87 @@ local function active(key)
 	return not parent or (not not ns.Get(parent) and active(parent))
 end
 
-local function add(ui, key)
+function ns.HubRow(ui, key, desc)
 	local spec = OPTION[key]
-	local opts = { desc = LAUNCH[key] and LAUNCH_NOTE or nil, disabled = PARENT[key] and function() return not active(key) and "" or nil end }
+	local opts = { desc = desc, sub = SUB[key], disabled = PARENT[key] and function() return not active(key) and "" or nil end }
 	if spec.kind ~= "slider" then return ui.Toggle(key, spec.label, opts) end
 
 	opts.min, opts.max, opts.step = spec.min, spec.max, spec.step
-	if key == "windowScale" then
+	if PERCENT[key] then
 		opts.min, opts.max, opts.step, opts.unit = spec.min * 100, spec.max * 100, spec.step * 100, "%"
 		opts.get, opts.set = function() return ns.Get(key) * 100 end, function(v) return ns.Set(key, v / 100) end
 	end
 	return ui.Stepper(key, spec.label, opts)
 end
 
--- groups: { { title, key, key, ... }, ... }
-local function addGroups(ui, groups)
-	for _, group in ipairs(groups) do
-		ui.Section(group[1])
-		for i = 2, #group do add(ui, group[i]) end
-	end
+local function rows(ui, keys) for _, key in ipairs(keys) do ns.HubRow(ui, key) end end
+
+-- Screen: the touch layout of the game's own HUD. The group frames' size is our own storage (ns.HudGroupScale, per character); their
+-- style, width and border stay whatever the active Blizzard Edit Mode layout says.
+local function noFrames() if not (ns.On("hud") and ns.On("hudUnitFrames")) then return "Needs Player, target and cast bar" end end
+
+-- Blizzard's own Edit Mode (unit frames, minimap and the rest) through a secure /editmode macro, so opening it taints nothing.
+-- It acts on release only (Buttons.lua onRelease), and not at the end of a swipe that scrolled the page.
+local function blizzardButton(ui, scroll)
+	if not EditModeManagerFrame then return end
+
+	local row = ui.Button("Blizzard Edit Mode", function() end)
+	row.button:Hide()
+	local b = CreateFrame("Button", nil, row, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+	b:SetAllPoints(row.button)
+	b:SetNormalFontObject("GameFontNormalMed2")
+	b:SetHighlightFontObject("GameFontHighlightMed2")
+	b:SetText("Blizzard Edit Mode")
+	b:RegisterForClicks("LeftButtonUp")
+	b:SetAttribute("useOnKeyDown", false)
+	b:SetAttribute("macrotext", "/editmode")
+	b:SetScript("OnMouseDown", function() b.from = scroll:GetVerticalScroll() end)
+	b:SetScript("PreClick", function() b:SetAttribute("type", b.from == scroll:GetVerticalScroll() and "macro" or nil) end)
+	b:SetScript("PostClick", function() if b:GetAttribute("type") then Hub.Close() end end)
 end
+
+Hub.AddPage("screen", { title = "Screen", order = 4, build = function(page, ui)
+	ui.Section("Touch layout")
+	rows(ui, { "hud", "hudTracker", "questBox", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudUnitFrames", "hudOneBox", "hudHideBars" })
+
+	local range = ns.HUD_GROUP_SCALE
+	ui.Section("Party and raid")
+	ui.Stepper("groupScale", "Group frames size", {
+		min = range.min, max = range.max, step = 5, unit = "%", disabled = noFrames,
+		get = function() return ns.HudGroupScale() end, set = function(v) return ns.HudGroupScale(v) end,
+	})
+	ui.Button("Show details", function() ns.HudPartyDebug() end)
+
+	ui.Section("Chat")
+	rows(ui, { "chatPreview", "chatPreviewLines" })
+
+	ui.Section("The game's own layout")
+	blizzardButton(ui, page.content:GetParent())
+end })
+
+Hub.AddPage("windows", { title = "Windows", order = 5, build = function(_, ui)
+	ui.Section("Windows")
+	rows(ui, { "dockLeft" })
+	ui.Link("Which windows", "dockwindows")
+	rows(ui, { "oneWindow", "windowScale", "dim", "dimAlpha", "bigClose", "winSideFit", "itemMenu" })
+
+	ui.Section("Bags")
+	rows(ui, { "bags", "bagScale" })
+	ns.HubRow(ui, "combinedBags", LAUNCH_NOTE)
+end })
+
+Hub.AddPage("dockwindows", { title = "Which windows", parent = "windows", build = function(_, ui) rows(ui, WINDOWS) end })
+
+Hub.AddPage("game", { title = "Game", order = 6, build = function(_, ui)
+	ui.Section("Play", LAUNCH_NOTE)
+	rows(ui, { "feelTargeting", "feelCamera", "autoLoot", "castOnDown", "bigNameplates", "hideTutorials" })
+
+	ui.Section("Interface")
+	rows(ui, { "touchStyle", "padStyle" })
+
+	ui.Section("Vibration")
+	ui.Toggle("haptics", "Combat, low health and alerts")
+end })
 
 local function show(v)
 	if type(v) == "boolean" then return v and "On" or "Off" end
@@ -66,30 +130,20 @@ local function save()
 	ns.Confirm("Reload the UI to save these settings?", ReloadUI, RELOADUI or "Reload UI", CANCEL)
 end
 
-ns.Hub.AddPage("windows", { title = "Windows/HUD", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_windows", order = 50, hint = "Changes apply now; in combat they wait until it ends.", build = function(_, ui)
-	addGroups(ui, {
-		{ "Windows", "dockLeft", "oneWindow", "windowScale", "dim", "dimAlpha", "bigClose", "winSideFit", "itemMenu" },
-		{ "Which windows dock", unpack(WINDOWS) },
-		{ "Bags", "bags", "bagScale" },
-		{ "HUD", "hud", "hudTracker", "questBox", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudHideBars", "hudUnitFrames", "hudOneBox" },
-		{ "Chat", "chatPreview", "chatPreviewLines" },
-	})
+local function isNew() return ns.WhatsNew ~= nil and ns.WhatsNew.IsNew() end
+
+Hub.AddPage("about", { title = "About", order = 7, badge = isNew, build = function(_, ui)
+	ui.Section("ForeverGo")
+	ui.Link("What's new", "whatsnew", { badge = isNew })
+	ui.Link("From the app", "app")
+
+	ui.Section("Save")
+	ui.Info("Changes", function() return ns.IsDirty() and "Not saved yet" or "All saved" end, { desc = "Saved on a reload or logout" })
+	ui.Button("Save & reload", save, { disabled = function() return not ns.IsDirty() and "" or nil end })
+	ui.Button("Re-sync", function() ns.Fire("FWT_ENABLED", ns.Session()) end, { beside = true })
 end })
 
-ns.Hub.AddPage("feel", { title = "Feel", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_feel", order = 70, build = function(_, ui)
-	addGroups(ui, {
-		{ "Interface style", "touchStyle", "padStyle" },
-		{ "Game feel", "feelTargeting", "feelCamera", "autoLoot", "castOnDown", "bigNameplates", "hideTutorials", "combinedBags" },
-		{ "Movement stick", "stickLock" },
-	})
-	ui.Section("Main button")
-	ui.Toggle("questSteps", "Quest steps", { desc = "With a quest window open, the main button opens, accepts and turns in quests one tap at a time" })
-	ui.Toggle("blizzInteract", "Use Blizzard interact (experimental)", { desc = "The main button presses Blizzard's controller Interact button" })
-	ui.Section("Vibration")
-	ui.Toggle("haptics", "Vibration for combat, low health and alerts")
-end })
-
-ns.Hub.AddPage("app", { title = "App link", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_app", order = 90, hint = "What the ForeverGo app sent. Change these in the app.", build = function(_, ui)
+Hub.AddPage("app", { title = "From the app", parent = "about", build = function(_, ui)
 	local app = ns.app
 	local screen = type(app.screen) == "table" and app.screen or {}
 	ui.Section("Session")
@@ -99,10 +153,6 @@ ns.Hub.AddPage("app", { title = "App link", icon = "Interface\\AddOns\\ForeverGo
 	ui.Info("Beacon", function() return ns.BeaconBits and ns.BeaconBits() or "-" end)
 
 	ui.Section("Touch controls")
-	for _, row in ipairs(APP_ROWS) do ui.Info(row[2], function() return show(ns.Get(row[1])) end, { desc = APP_NOTE }) end
-
-	ui.Section("Save")
-	ui.Info("Changes", function() return ns.IsDirty() and "Not saved yet" or "All saved" end, { desc = "Written to disk on a reload or logout" })
-	ui.Button("Save & reload", save, { disabled = function() return not ns.IsDirty() and "" or nil end })
-	ui.Button("Re-sync with the app", function() ns.Fire("FWT_ENABLED", ns.Session()) end)
+	ui.Info("", nil, { desc = "Change these in the ForeverGo app: Settings > Touch controls" })
+	for _, row in ipairs(APP_ROWS) do ui.Info(row[2], function() return show(ns.Get(row[1])) end) end
 end })

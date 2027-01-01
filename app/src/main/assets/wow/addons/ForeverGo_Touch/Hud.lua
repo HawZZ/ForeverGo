@@ -60,7 +60,7 @@ local MIC_LEFT_DP, MIC_SIZE_DP = 192, 26
 local JUMP_X_DP, JUMP_SIZE_DP = 168.5, 42
 -- Cast bar above the wheel's bottom edge.
 local CAST_Y_DP = 82
--- Hub Party page: the group frames' scale, in percent.
+-- The hub's Screen group: the group frames' scale, in percent.
 local GROUP_SCALE = { min = 50, max = 150, default = 100 }
 
 local function unitTop(g) return math.max(0, g.T - ns.Dp(UNIT_RAISE_DP)) end

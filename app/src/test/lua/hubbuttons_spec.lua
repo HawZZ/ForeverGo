@@ -1,7 +1,7 @@
 -- Run from the repo root: lua app/src/test/lua/hubbuttons_spec.lua
--- Hub Buttons page: the buttons listed by cluster (not the wheel itself or HUD boxes), a card per button (size = element scale,
--- visible, action), quick buttons change action through our touch spellbook as a picker and can be removed, Bags and the targets take a spell
--- or macro, keys point to Layout, the cog cannot be hidden and is not listed on the grid, and the quick-button count, size and spacing rows.
+-- Hub pages Each button and a button's card: the buttons listed by cluster (not the wheel itself or HUD boxes), a card per button (size =
+-- element scale, visible, action), quick buttons change action through our touch spellbook as a picker and can be removed, Bags and the
+-- targets take a spell or macro, keys point to Edit Mode, the cog cannot be hidden.
 dofile("app/src/test/lua/guard.lua")
 local DIR = "app/src/main/assets/wow/addons/ForeverGo/"
 local TOUCH = "app/src/main/assets/wow/addons/ForeverGo_Touch/"
@@ -111,6 +111,7 @@ ns.Actions = {
 	Pick = function(name, fn) picker = { name = name, fn = fn } end,
 	Describe = function(item) return { kind = "spell", spell = item.spell, name = item.name } end,
 }
+ns.EditBar = { PaintIcon = noop }
 load("HubButtons.lua")
 ForeverGoDB, ForeverGoCharDB = nil, nil
 ns.Fire("ADDON_LOADED", "ForeverGo")
@@ -150,11 +151,11 @@ ns.AddQuick = function()
 	return ns.char.quick.n
 end
 
-assert(Hub.Open("buttons"), "opens")
-local function listed(name) local r = row(name) return r and r.kind == "Button" end
+assert(Hub.Open("each"), "opens")
+local function listed(name) local r = row(name) return r and r.kind == "link" end
 for _, name in ipairs({ "Target enemy", "Menu", "Bags", "Jump", "Quick button 1", "Quick button 2", "Pet" }) do assert(listed(name), name .. " listed") end
-assert(not listed("Spellwheel") and not listed("Chat"), "the wheel has its own page; HUD boxes are not buttons")
-assert(row("Spellwheel cluster") and row("Quick buttons") and row("Pet ring"), "cluster sections and toggles")
+assert(not listed("Spellwheel") and not listed("Chat"), "the wheel has its own rows; HUD boxes are not buttons")
+assert(row("Around the wheel") and row("Quick buttons"), "cluster sections")
 
 -- Bags card: size is the element scale, visible its place flag, the action its own until a spell is picked.
 row("Bags"):Click()
@@ -168,7 +169,7 @@ assert(row("Use its own action").enabled == false, "nothing to reset yet")
 row("Choose spell or macro"):Click()
 assert(picker.name == "Bags" and bookOpens == 1, "opens our spellbook as a picker")
 picker.fn({ spell = 133, name = "Fireball" })
-assert(custom.bags.spell == 133 and opens[#opens] == "buttons", "stores the pick and comes back")
+assert(custom.bags.spell == 133 and opens[#opens] == "button", "stores the pick and comes back")
 assert(row("Action").value.text == "Fireball", "shows the pick")
 assert(row("Use its own action").enabled ~= false, "reset now live")
 row("Use its own action"):Click()
@@ -185,22 +186,25 @@ local function since(from, label)
 end
 
 -- The cog: cannot be hidden from here, does not take an action.
+Hub.Open("each")
 local before = #made
 row("Menu"):Click()
 assert(row("Visible").enabled == false and row("Visible").desc.text ~= "", "the cog stays")
 assert(since(before, "Choose spell or macro") == 0 and row("Does").value.text == "Opens the menu", "fixed function")
 
 -- A key: no size or visible here (the app owns its rect).
+Hub.Back()
 before = #made
 row("Jump"):Click()
 assert(since(before, "Size") == 0 and since(before, "Visible") == 0, "no size or visible")
-assert(row("Does").value.text == "Jump" and row("Does").desc.text:find("Layout"), "key card points to Layout")
+assert(row("Does").value.text == "Jump" and row("Does").desc.text:find("Edit Mode"), "key card points to Edit Mode")
 
 -- Quick button: change action through the picker (slot-free: the entry, no pickup, no slot), remove.
 local touched = 0
 function PlaceAction() touched = touched + 1 end
 function PickupAction() touched = touched + 1 end
 ns.Slotless = { FromBook = function(item) return item.macro and { kind = "macro", id = item.macro } end }
+Hub.Back()
 row("Quick button 2"):Click()
 assert(row("Action").value.text == "Empty", "empty button")
 row("Change action"):Click()
@@ -210,40 +214,10 @@ assert(row("Action").value.text == "Mine", "shows the new action")
 before = #made
 row("Remove button"):Click()
 assert(#removed == 1 and removed[1] == 2, "removes that button")
-assert(since(before, "Remove button") == 0 and since(before, "Quick button 1") == 1 and since(before, "Quick button 2") == 0, "card closed, list updated")
-
--- Count (size and spacing are on the Layout page).
-local count = row("How many")
-assert(count.value.text == "1", "count " .. tostring(count.value.text))
+assert(since(before, "Remove button") == 0 and since(before, "Quick button 1") == 1 and since(before, "Quick button 2") == 0, "back on the list without it")
 before = #made
-count.plus:Click()
-assert(added == 1 and ns.char.quick.n == 2 and since(before, "Quick button 2") == 1, "plus adds a quick button, listed")
-row("How many").minus:Click()
-assert(removed[#removed] == 2, "minus removes the last")
-assert(not row("Button size") and not row("Spacing"), "quick grid rows moved to the Layout page")
-row("Quick buttons"):Click()
-assert(ns.Get("quickButtons") == false and row("How many").plus.enabled == false, "quick rows grey with the toggle off")
--- The addons the player was asked about Interact, each with its answer; no section without the app's part or without an answer.
-local HEAD, answers, known = "Addons that may press Interact", {}, true
-before = #made
-ns.InteractKey = {
-	App = function() return known end, List = function() return answers end,
-	Allowed = function(who) return answers[1].who == who and answers[1].allow end, SetAnswer = function(who, on) answers[1].allow = on end,
-}
-ns.Fire("FWT_INTERACT_ASKED")
-Hub.Open("buttons")
-assert(since(before, HEAD) == 0, "nobody was asked about")
-answers[1] = { who = "TestAddon", name = "Test Addon", allow = true }
-ns.Fire("FWT_INTERACT_ASKED")
-Hub.Open("buttons")
-assert(since(before, HEAD) == 1 and since(before, "Test Addon") == 1, "listed after its question")
-row("Test Addon"):Click()
-assert(answers[1].allow == false, "taken back")
-row("Test Addon"):Click()
-assert(answers[1].allow == true, "given again")
-known, before = false, #made
-ns.Fire("FWT_INTERACT_ASKED")
-Hub.Open("buttons")
-assert(since(before, HEAD) == 0, "the app does not send the key")
+ns.AddQuick()
+Hub.Refresh()
+assert(since(before, "Quick button 2") == 1, "one added elsewhere is listed")
 
 io.write("hubbuttons_spec ok\n")

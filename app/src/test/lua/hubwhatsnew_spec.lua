@@ -1,5 +1,5 @@
 -- Run from the repo root: /opt/homebrew/bin/lua app/src/test/lua/hubwhatsnew_spec.lua
--- What's new page: sections per version, wrapped bullets, the tab badge until the newest version's page is opened.
+-- What's new page: sections per version, wrapped bullets, the "new" dot until the newest version's page is opened.
 dofile("app/src/test/lua/guard.lua")
 local DIR = "app/src/main/assets/wow/addons/ForeverGo/"
 local TOUCH = "app/src/main/assets/wow/addons/ForeverGo_Touch/"

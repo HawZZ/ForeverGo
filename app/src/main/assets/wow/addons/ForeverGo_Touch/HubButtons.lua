@@ -1,18 +1,17 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
 
--- The hub's Buttons page (design §2.4): every button by cluster (Spellwheel cluster, quick buttons, pet ring). Tapping one opens
--- its card at the top: size (its element scale), visible, and what it does. Quick buttons change their action and can be removed;
--- Bags and the target buttons can run a spell or macro instead of their own (Buttons.SetButtonAction). The app's keys are moved
--- and sized in Edit Mode, the quick button grid on the Layout page. The hub is closed in combat; every change lands out of combat.
-local Buttons = ns.Buttons
-local HINT = "Tap a button to change it."
+-- Two further pages of the hub's Buttons group: every button by cluster (wheel, quick buttons, pet), and the card of the one that was
+-- tapped: size (its element scale), visible, and what it does. Quick buttons change their action and can be removed; Bags and the target
+-- buttons can run a spell or macro instead of their own (Buttons.SetButtonAction). The app's keys are moved and sized in Edit Mode. The hub
+-- is closed in combat; every change lands out of combat.
+local Buttons, Hub = ns.Buttons, ns.Hub
 local DOES = {
 	menu = "Opens the menu", stance = "Your stances and forms", totems = "Your totems. Hold one to change it.", pet = "Your pet's actions",
 	["key:JUMP"] = "Jump", ["key:MIC"] = "Voice chat",
 }
 
-local selected, register
+local selected
 
 local function cluster(id, def)
 	if ns.Fixed(def) then return nil end
@@ -24,13 +23,6 @@ end
 local function defOf(id)
 	for _, def in ipairs(ns.Elements()) do if def.id == id then return def end end
 end
-
-local function select(id)
-	selected = id
-	register()
-end
-
-local function quickCount() return ns.char and ns.char.quick.n or 0 end
 
 local function actionName(entry)
 	if not entry then return "Empty" end
@@ -46,7 +38,7 @@ end
 local function pick(def, apply)
 	ns.Actions.Pick(def.name, function(item)
 		apply(item)
-		ns.Hub.Open("buttons")
+		Hub.Open("button")
 	end)
 	ns.Book.Open()
 end
@@ -62,12 +54,10 @@ end
 local function onGrid() return ns.GridEdit ~= nil and ns.Grid.On() end
 
 local function card(ui, def)
+	if not def then return end
+
 	local id = def.id
-	ui.Section(def.name)
-	if id:match("^key:") then
-		ui.Info("Does", function() return DOES[id] or "" end, { desc = "The app's key: move and size it on the Layout page" })
-		return ui.Button("Close", function() select(nil) end)
-	end
+	if id:match("^key:") then return ui.Info("Does", function() return DOES[id] or "" end, { desc = "Move and size it in Edit Mode" }) end
 
 	if not (onGrid() and ns.Grid.Has(id)) then
 		ui.Stepper("button:scale", "Size", {
@@ -84,9 +74,7 @@ local function card(ui, def)
 	if i then
 		ui.Info("Action", function() return actionName(Buttons.QuickEntry(i)) end)
 		ui.Button("Change action", function() pick(def, placeQuick(i)) end)
-		ui.Button("Remove button", function()
-			if ns.RemoveQuick(i) then select(nil) end
-		end)
+		ui.Button("Remove button", function() if ns.RemoveQuick(i) then Hub.Back() end end, { beside = true })
 	elseif Buttons.Customizable(id) then
 		ui.Info("Action", function()
 			local cfg = Buttons.ButtonAction(id)
@@ -102,73 +90,45 @@ local function card(ui, def)
 	else
 		ui.Info("Does", function() return DOES[id] or "" end)
 	end
-	ui.Button("Close", function() select(nil) end)
 end
 
-local function list(ui, kind)
+local CARD = { parent = "each", build = function(_, ui) card(ui, defOf(selected)) end, stamp = function() return selected .. tostring(onGrid()) end }
+
+-- The button's page; registered with the first one, so nothing opens it without a button.
+local function open(def)
+	selected, CARD.title = def.id, def.name
+	Hub.AddPage("button", CARD)
+	Hub.Open("button")
+end
+
+local function shown()
+	local out = { wheel = {}, quick = {}, pet = {} }
 	for _, def in ipairs(ns.Elements()) do
-		local id = def.id
-		if cluster(id, def) == kind then ui.Button(def.name, function() select(id) end) end
-	end
-end
-
-local function buildPet(ui)
-	ui.Section("Pet")
-	ui.Toggle("petCluster", "Pet ring")
-	list(ui, "pet")
-end
-
--- The addons the player was asked about (InteractKey.lua), each with the answer to change.
-local function buildInteract(ui)
-	local Key = ns.InteractKey
-	local answers = Key and Key.App() and Key.List() or {}
-	if #answers == 0 then return end
-
-	ui.Section("Addons that may press Interact")
-	for _, answer in ipairs(answers) do
-		local who = answer.who
-		ui.Toggle("interact:" .. who, answer.name, { get = function() return Key.Allowed(who) end, set = function(on) Key.SetAnswer(who, on) end })
-	end
-end
-
-local function build(_, ui)
-	local def = selected and defOf(selected)
-	local kind = def and cluster(selected, def)
-	if kind and not (onGrid() and kind == "quick") then card(ui, def) end
-
-	ui.Section(onGrid() and "Buttons" or "Spellwheel cluster")
-	list(ui, "wheel")
-	if onGrid() then
-		ui.Info("", nil, { desc = "Spells and quick buttons are added, sized and removed in Edit Mode." })
-		buildPet(ui)
-		return buildInteract(ui)
+		local kind = cluster(def.id, def)
+		if kind and not (kind == "quick" and onGrid()) then table.insert(out[kind], def) end
 	end
 
-	ui.Section("Quick buttons")
-	ui.Toggle("quickButtons", "Quick buttons")
-	ui.Stepper("quickCount", "How many", {
-		min = 0, max = Buttons.MAX_QUICK, parent = "quickButtons", get = quickCount,
-		set = function(v)
-			local ok = v > quickCount() and ns.AddQuick() or v < quickCount() and ns.RemoveQuick(quickCount())
-			if not ok then return false, "Not now" end
-
-			register()
-		end,
-	})
-	list(ui, "quick")
-	buildPet(ui)
-	buildInteract(ui)
+	return out
 end
 
-local SPEC = { title = "Buttons", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_buttons", order = 30, hint = HINT, build = build }
-register = function() ns.Hub.AddPage("buttons", SPEC) end
-register()
-ns.Listen("FWT_INTERACT_ASKED", register)
+local function list(ui, title, defs)
+	if #defs == 0 then return end
 
-local was = false
-ns.Listen("FWT_GRID", function()
-	if onGrid() == was then return end
+	ui.Section(title)
+	for _, def in ipairs(defs) do ui.Link(def.name, function() open(def) end, { icon = function(icon) ns.EditBar.PaintIcon(icon, def.icon or def.frame) end }) end
+end
 
-	was = onGrid()
-	register()
-end)
+Hub.AddPage("each", { title = "Each button", parent = "buttons",
+	build = function(_, ui)
+		local defs = shown()
+		list(ui, onGrid() and "Buttons" or "Around the wheel", defs.wheel)
+		list(ui, "Quick buttons", defs.quick)
+		list(ui, "Pet", defs.pet)
+	end,
+	stamp = function()
+		local out, defs = {}, shown()
+		for _, kind in ipairs({ "wheel", "quick", "pet" }) do for _, def in ipairs(defs[kind]) do out[#out + 1] = def.id .. tostring(def.name) end end
+
+		return table.concat(out, "\n")
+	end,
+})

@@ -83,6 +83,46 @@ function ns.Layer(window)
 	return layer
 end
 
+-- ForeverGo's own question: a dark dialog with two buttons, in dp. The caller sets their labels and scripts and what hiding it means;
+-- Ask(text) shows it in the middle of the screen. Escape hides it, out of combat.
+local DIALOG_W, DIALOG_TOP, DIALOG_PAD, DIALOG_BTN, DIALOG_GAP = 340, 28, 16, 44, 8
+function ns.Dialog(name)
+	local dialog = CreateFrame("Frame", name, UIParent)
+	dialog:SetFrameStrata("FULLSCREEN_DIALOG")
+	dialog:SetToplevel(true)
+	dialog:EnableMouse(true)
+	dialog:Hide()
+	CreateFrame("Frame", nil, dialog, "DialogBorderDarkTemplate"):SetAllPoints()
+	dialog.text = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightMed2")
+	dialog.text:SetWidth(DIALOG_W - 2 * DIALOG_TOP)
+	dialog.text:SetPoint("TOP", 0, -DIALOG_TOP)
+	for key, side in pairs({ yes = "RIGHT", no = "LEFT" }) do
+		local b = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+		b:SetSize((DIALOG_W - DIALOG_GAP) / 2 - DIALOG_PAD, DIALOG_BTN)
+		b:SetPoint("BOTTOM" .. side, dialog, "BOTTOM", side == "RIGHT" and -DIALOG_GAP / 2 or DIALOG_GAP / 2, DIALOG_PAD)
+		b:SetNormalFontObject("GameFontNormalMed2")
+		b:SetHighlightFontObject("GameFontHighlightMed2")
+		dialog[key] = b
+	end
+	dialog:EnableKeyboard(true)
+	dialog:SetScript("OnKeyDown", function(self, key)
+		if InCombatLockdown() then return end
+
+		self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+		if key == "ESCAPE" then self:Hide() end
+	end)
+	function dialog.Ask(text)
+		dialog.text:SetText(text)
+		dialog:SetScale(ns.Dp(1))
+		dialog:SetSize(DIALOG_W, math.ceil(dialog.text:GetStringHeight() or 0) + DIALOG_TOP + 2 * DIALOG_PAD + DIALOG_BTN)
+		dialog:ClearAllPoints()
+		dialog:SetPoint("CENTER", UIParent, "CENTER")
+		dialog:Show()
+	end
+
+	return dialog
+end
+
 -- The default spellwheel's square in the bottom right corner. Everything that keeps clear of the buttons keeps clear of this, wherever
 -- the player put them.
 local WHEEL_DP = 246

@@ -6,8 +6,8 @@ if not (ns and ns.app) then return end
 -- "editmode-actionbar-highlight" / "-selected", EditModeSystemSettingsDialog = DialogBorderTranslucentTemplate + UIPanelCloseButton +
 -- EditModeExpanded/MoveAny: unprotected selection frames over the real frame, the real
 -- frame is only ever moved through ns.SetPlace (AfterCombat). The bar and the row of the selected element: EditBar.lua. Movers sit at HIGH strata so Blizzard windows (DIALOG) stay usable.
--- The hub's Layout page starts a session and closes the hub; the top bar's Save and Cancel start a fresh session in place, Exit
--- (or Escape) ends it and reopens the Layout page, or runs the back function Enter was given (the spellbook reopens itself).
+-- The hub's Controls group starts a session and closes the hub; the top bar's Save and Cancel start a fresh session in place, Exit
+-- (or Escape) ends it and reopens the Controls group, or runs the back function Enter was given (the spellbook reopens itself).
 -- Unsaved work at Exit or combat becomes the draft the next Enter resumes.
 
 local EM = {}
@@ -863,7 +863,7 @@ end
 
 local function leave(back) if back then back() elseif ns.Hub then ns.Hub.Open("layout") end end
 
--- Edit Mode replaces the settings hub on screen. back runs on Exit in place of reopening the hub's Layout page.
+-- Edit Mode replaces the settings hub on screen. back runs on Exit in place of reopening the hub's Controls group.
 function EM.Enter(back)
 	if S.open or not ns.char then return end
 	if InCombatLockdown() then return ns.Print(COMBAT_MSG) end
@@ -896,7 +896,7 @@ function EM.Enter(back)
 	syncView()
 end
 
--- Unsaved work becomes the draft the next Enter resumes; the hub comes back on the Layout page, or Enter's back runs. True
+-- Unsaved work becomes the draft the next Enter resumes; the hub comes back on the Controls group, or Enter's back runs. True
 -- when a draft was kept.
 function EM.Exit()
 	if not S.open then return false end

@@ -1,55 +1,74 @@
 -- Run from the repo root: lua app/src/test/lua/hubfit_spec.lua
--- The ForeverGo window with its side tabs stays inside the game's picture, upright, in landscape and at the Virtual pad's size, and a wide
--- picture shows it as large as before.
+-- The ForeverGo window stays inside the game's picture, upright, in landscape, at the Virtual pad's size and on a fold: the list beside the
+-- page where both fit, else the list first. Nothing else on the screen moves, and turning the phone keeps the page.
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
-for _, name in ipairs({ "Quests", "Upright", "Hub" }) do table.insert(world.FILES, name) end
+for _, name in ipairs({ "Quests", "Upright", "Hub", "HubSettings", "HubLayout", "HubWheel", "HubWhatsNew", "HubButtons" }) do table.insert(world.FILES, name) end
 GetCurrentKeyBoardFocus = function() end
 
-local TABS, BODY_W, SCALE, MARGIN = 8, 465, 0.8, 16
+local MARGIN = 16
 -- A Galaxy S26 Ultra. The interface heights are the ones the game reported on that phone.
 local flat = { w = 3120, h = 1440, density = 3.75, heightIn = 2.7, cutout = 37 }
 local up = { w = 1440, h = 3120, density = 3.75, heightIn = 5.9, cutout = 0, top = 37, middle = true, rects = {} }
 local SIZES = {
 	{ name = "upright", w = 816, h = 1766, height = 1200, screen = up },
-	{ name = "landscape", w = 1766, h = 816, height = 725, screen = flat, full = true },
-	{ name = "pad", w = 1342, h = 1074, height = 820, screen = flat, full = true },
+	{ name = "landscape", w = 1766, h = 816, height = 725, screen = flat, wide = true },
+	{ name = "pad", w = 1342, h = 1074, height = 820, screen = flat },
+	{ name = "fold", w = 2184, h = 1968, height = 1000, screen = { w = 2184, h = 1968, density = 2.6, heightIn = 5, cutout = 0 }, wide = true },
 }
 
 local function check(size)
 	local mine = { wheel = { point = "BOTTOMRIGHT", x = 100, y = 130, scale = 1.1, visible = true } }
-	local ns = world.boot({ char = { layout = mine }, portrait = true, screen = size.screen, pixels = { size.w, size.h }, height = size.height, core = { "Line", "Control", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
+	local ns = world.boot({ char = { layout = mine }, portrait = true, screen = size.screen, pixels = { size.w, size.h }, height = size.height, core = { "Line", "Control", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
 	assert(ns.Upright() == (size.h > size.w), size.name)
 	local function skip(name) return name:find("^ForeverGoHub") end
 	local before = world.snapshot(skip)
-	ns.Hub.Open("layout")
+	ns.Hub.Open()
 	assert(ns.Hub.IsOpen(), size.name .. " opens")
 
 	local W, H = ns.Screen()
 	local hub = world.named.ForeverGoHub
-	local function inside(f, what)
+	local function inside(f, what, within)
 		local l, t, r, b = world.rect(f)
-		assert(l >= 0 and t >= 0 and r <= W - MARGIN + 1e-6 and b <= H, ("%s: %s at %.1f %.1f %.1f %.1f of %.1f x %.1f"):format(size.name, what, l, t, r, b, W, H))
-		return l, t, r, b
+		local L, T, R, B = 0, 0, W - MARGIN, H
+		if within then L, T, R, B = world.rect(within) end
+		assert(l >= L - 1e-6 and t >= T - 1e-6 and r <= R + 1e-6 and b <= B + 1e-6, ("%s: %s at %.1f %.1f %.1f %.1f of %.1f %.1f %.1f %.1f"):format(size.name, what, l, t, r, b, L, T, R, B))
 	end
-	local _, _, right, bottom = inside(hub, "the window")
-	local count = 0
+	inside(hub, "the window")
+	assert(hub:GetScale() <= ns.Dp(1) + 1e-9 and (size.name == "pad" or math.abs(hub:GetScale() - ns.Dp(1)) < 1e-9), size.name .. ": full size text")
+	if size.wide then assert(math.abs(world.rect(hub) - ns.Dock().left) < 1e-6 and hub.w == 574, size.name .. ": 574 dp at the left") end
+
+	local entries, links = {}, {}
 	for _, f in ipairs(world.frames) do
-		if rawget(f, "page") and f:GetParent() and f:GetParent():GetParent() == hub and f:IsVisible() then
-			local l, _, _, b = inside(f, "tab " .. f.id)
-			assert(math.abs(l - right) < 1e-6 and b <= bottom, size.name .. ": the tab is beside the window " .. f.id)
-			count = count + 1
-		end
+		if rawget(f, "active") and f:IsVisible() then entries[#entries + 1] = f end
+		if f.kind == "link" and f:IsVisible() then links[#links + 1] = f end
 	end
-	assert(count == TABS, size.name .. ": all tabs: " .. count)
-	if size.full then
-		assert(math.abs(hub:GetScale() - ns.Dp(SCALE)) < 1e-9 and math.abs(world.rect(hub) - ns.Dock().left) < 1e-6, size.name .. ": as large as before, at the left")
-		assert(hub.w == BODY_W, size.name)
+	assert(#entries == (size.wide and 6 or 0), size.name .. ": the list beside the page: " .. #entries)
+	assert(size.wide or #links == 6 and not hub.back:IsShown(), size.name .. ": else the list first: " .. #links)
+	for _, f in ipairs(entries) do inside(f, f.label:GetText(), hub) end
+	-- Every row of every group is inside the window's width; the page scrolls.
+	local hubLeft, _, hubRight = world.rect(hub)
+	for _, id in ipairs({ "controls", "buttons", "shape", "each", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
+		ns.Hub.Open(id)
+		local rows = 0
+		for _, f in ipairs(world.frames) do
+			if type(f.kind) == "string" and f.y and f:IsVisible() then
+				local l, t, r, b = world.rect(f)
+				rows = rows + 1
+				assert(l >= hubLeft and r <= hubRight and b > t, size.name .. ": a row of " .. id)
+			end
+		end
+		assert(rows > 0 and hub.back:IsShown() == (not size.wide or id == "shape" or id == "each" or id == "dockwindows" or id == "whatsnew" or id == "app"), size.name .. ": " .. id .. " and its way back")
+	end
+	if not size.wide then
+		ns.Hub.Open("shape") ns.Hub.Back()
+		assert(hub.title:GetText() == "Buttons") ns.Hub.Back()
+		assert(hub.title:GetText() == "ForeverGo" and not hub.back:IsShown(), size.name .. ": back to the list")
 	end
 
 	local after = world.snapshot(skip)
 	for name, line in pairs(before) do assert(after[name] == line, size.name .. " moved " .. name) end
-	io.write(("%-9s window and tabs %.0f to %.0f of %.0f units, scale %.3f\n"):format(size.name, world.rect(hub), right + 36 * hub:GetScale(), W, hub:GetScale()))
+	io.write(("%-9s %.0f x %.0f dp\n"):format(size.name, hub.w, hub.h))
 end
 for _, size in ipairs(SIZES) do check(size) end
 io.write("hubfit_spec ok\n")

@@ -1395,14 +1395,14 @@ function Book.Open()
 	return true
 end
 
--- cancel: the close button. A pick in progress ends and the Buttons page comes back.
+-- cancel: the close button. A pick in progress ends and the button's page comes back.
 function Book.Close(cancel)
 	if not book then return end
 
 	book:Hide()
 	if cancel and Actions.Picking() then
 		Actions.Pick()
-		if ns.Hub then ns.Hub.Open("buttons") end
+		if ns.Hub then ns.Hub.Open("button") end
 	end
 end
 

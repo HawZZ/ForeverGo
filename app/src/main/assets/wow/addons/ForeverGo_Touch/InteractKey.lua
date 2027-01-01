@@ -254,7 +254,7 @@ local function settled()
 	Interact.Sync()
 end
 
--- From the question and from our Buttons page. A Yes there counts from the addon's next call: a No ended what it had.
+-- From the question and from the Controls group of our settings. A Yes there counts from the addon's next call: a No ended what it had.
 function Interact.SetAnswer(who, allow)
 	local answer = answers()[who]
 	answers()[who] = { allow = allow, name = type(answer) == "table" and answer.name or nameOf(who) }
@@ -267,21 +267,11 @@ function Interact.SetAnswer(who, allow)
 	settled()
 end
 
-local WIDTH, PAD, TALL, GAP = 320, 16, 44, 8
 local function build()
-	dialog = CreateFrame("Frame", "ForeverGoInteractQuestion", UIParent)
-	dialog:SetFrameStrata("FULLSCREEN_DIALOG")
-	dialog:SetToplevel(true)
-	dialog:EnableMouse(true)
-	dialog:Hide()
-	CreateFrame("Frame", nil, dialog, "DialogBorderDarkTemplate"):SetAllPoints()
-	dialog.text = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	dialog.text:SetWidth(WIDTH - 2 * PAD - 40)
-	dialog.text:SetPoint("TOP", 0, -PAD)
-	local function button(text, point, x, allow)
-		local b = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
-		b:SetSize(128, TALL)
-		b:SetPoint(point, dialog, "BOTTOM", x, PAD)
+	dialog = ns.Dialog("ForeverGoInteractQuestion")
+	-- Beside the close button.
+	dialog.text:SetWidth(252)
+	local function answer(b, text, allow)
 		b:SetText(text)
 		b:SetScript("OnClick", function()
 			local who = asking
@@ -289,20 +279,13 @@ local function build()
 			dialog:Hide()
 			if who then Interact.SetAnswer(who, allow) end
 		end)
-		return b
 	end
-	dialog.yes, dialog.no = button("Allow", "BOTTOMRIGHT", -GAP, true), button("No", "BOTTOMLEFT", GAP, false)
+	answer(dialog.yes, "Allow", true)
+	answer(dialog.no, "No", false)
 	dialog.close = CreateFrame("Button", nil, dialog, "UIPanelCloseButton")
 	dialog.close:SetSize(36, 36)
 	dialog.close:SetPoint("TOPRIGHT", -4, -4)
 	dialog.close:SetScript("OnClick", function() dialog:Hide() end)
-	dialog:EnableKeyboard(true)
-	dialog:SetScript("OnKeyDown", function(self, key)
-		if InCombatLockdown() then return end
-
-		self:SetPropagateKeyboardInput(key ~= "ESCAPE")
-		if key == "ESCAPE" then self:Hide() end
-	end)
 	-- Closed: nothing is granted and nothing saved. By a fight: asked again after it.
 	dialog:SetScript("OnHide", function(self)
 		local who, answered = asking, self.answered
@@ -326,12 +309,7 @@ function ask()
 		if Interact.Answer(who) == nil and (claims[who] or ns.MainOffer.Keyed(who)) then
 			if not dialog then build() end
 			asking = who
-			dialog.text:SetText(("%s wants its buttons to press Interact."):format(nameOf(who)))
-			dialog:SetScale(ns.Dp(1))
-			dialog:SetSize(WIDTH, math.ceil(dialog.text:GetStringHeight() or 0) + 3 * PAD + TALL)
-			dialog:ClearAllPoints()
-			dialog:SetPoint("CENTER", UIParent, "CENTER")
-			dialog:Show()
+			dialog.Ask(("%s wants its buttons to press Interact."):format(nameOf(who)))
 			settled()
 		end
 	end

@@ -39,6 +39,5 @@ Hub.lua
 HubSettings.lua
 HubLayout.lua
 HubWheel.lua
-HubParty.lua
 HubWhatsNew.lua
 HubButtons.lua
