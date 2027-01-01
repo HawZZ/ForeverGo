@@ -67,7 +67,7 @@ ns.DEFAULTS = {
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
 	healPlace = "right", healSize = 100, healStay = false, healAgain = false,
-	cameraSide = "off", cameraDistance = 100, cameraTilt = "light", cameraFocus = "off", cameraRealOnly = true, cameraIndoors = true,
+	cameraSide = "off", cameraDistance = 100, cameraTilt = "light", cameraFocus = "off", cameraSoft = "off", cameraIndoors = true,
 	cameraFar = false, cameraFight = "off", cameraMount = "off", cameraDungeon = "off", cameraTalk = false, cameraHead = "off",
 }
 
@@ -421,6 +421,9 @@ ns.Listen("ADDON_LOADED", function(name)
 	-- Switches in Dev 285 and 286.
 	if type(settings.values.cameraTilt) == "boolean" then settings.values.cameraTilt = settings.values.cameraTilt and "light" or "off" end
 	if type(settings.values.cameraFocus) == "boolean" then settings.values.cameraFocus = settings.values.cameraFocus and "gentle" or "off" end
+	-- Up to Dev 287 a tick left soft targets out.
+	if settings.values.cameraRealOnly == false and (settings.values.cameraFocus or "off") ~= "off" then settings.values.cameraSoft = "gentle" end
+	settings.values.cameraRealOnly = nil
 	if type(db.hud) ~= "table" then db.hud = {} end
 	ForeverGoDB = db
 	ns.db = db

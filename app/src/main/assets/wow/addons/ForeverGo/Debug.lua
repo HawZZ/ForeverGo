@@ -565,7 +565,11 @@ end
 
 ns.SetDebug = quiet(function(on)
 	if not not on == not not ns.debugOn then return end
-	if on then start() ns.DebugDump("switched on") else stop() end
+	if not on then return stop() end
+
+	start()
+	ns.DebugDump("switched on")
+	if ns.Camera then ns.Camera.Sync() end
 end)
 
 listener:SetScript("OnEvent", function(_, event, ...)

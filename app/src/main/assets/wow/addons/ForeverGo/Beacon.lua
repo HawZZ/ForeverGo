@@ -38,6 +38,7 @@ local function hoverNow()
 	local focus = (GetMouseFoci() or {})[1] or (GetMouseFocus and GetMouseFocus())
 	return focus ~= nil and focus ~= WorldFrame and not ns.seeThrough[focus]
 end
+ns.OverUI = hoverNow
 
 -- Two places where a camera drag needs another press than usual (GestureReducer.kt): heal mode's arch is open, and the pointer is on the pet
 -- portrait. The portrait has no mouse motion, so GetMouseFoci never names it.

@@ -16,6 +16,7 @@ CameraZoomIn, CameraZoomOut = function(by) glide(-by) end, glide
 IsMounted, UnitOnTaxi = function() return mounted end, function() return taxi end
 IsInInstance = function() return place ~= "none", place end
 GetCurrentKeyBoardFocus = function() end
+IsTargetLoose = function() return false end
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
 GetCVar = function(name) return name == "cameraDistanceMaxZoomFactor" and factor or temp[name] or name:find("amera") and "0" or "1" end
 C_CVar = { GetCVar = GetCVar, SetTempCVar = function(name, value) temp[name] = value end, RemoveTempCVar = function(name) temp[name] = nil end, GetCVarInfo = function() end }
@@ -105,8 +106,13 @@ enter("pvp") wait(3) mount(false) wait(2) is(15, "a battleground is no dungeon")
 -- 5. Never under the finger: it waits for the end of the drag.
 boot()
 ns.Set("cameraFight", "near")
-ns.Fire("PLAYER_STARTED_LOOKING") fight(true) wait(3) is(15, "dragging") ns.Fire("PLAYER_STOPPED_LOOKING") is(8, "after it")
-ns.Fire("PLAYER_STARTED_TURNING") fight(false) wait(6) is(8, "dragging") ns.Fire("PLAYER_STOPPED_TURNING") is(15, "after it")
+local function press(button) world.down = true ns.Fire("GLOBAL_MOUSE_DOWN", button) end
+local function lift(button) world.down = false ns.Fire("GLOBAL_MOUSE_UP", button) end
+press("LeftButton") wait(0.2) fight(true) wait(3) is(15, "dragging") lift("LeftButton") is(8, "after it")
+press("RightButton") wait(0.2) fight(false) wait(6) is(8, "dragging") lift("RightButton") is(15, "after it")
+-- What the client sends for the stick is no drag: it zooms during a run.
+wait(2) ns.Fire("PLAYER_STARTED_LOOKING") fight(true) is(8, "running") ns.Fire("PLAYER_STOPPED_LOOKING") fight(false) wait(6) is(15, "and back")
+press("LeftButton") wait(0.04) lift("LeftButton") press("LeftButton") wait(0.04) lift("LeftButton") wait(0.05) fight(true) is(8, "taps are none") fight(false) wait(6)
 
 -- 6. The client keeps the distance over a logout: the way back is kept as well.
 boot()
@@ -122,8 +128,9 @@ local function window(right)
 	QuestFrame = { IsShown = function() return true end, GetRight = function() return right * UIParent:GetWidth() end, GetEffectiveScale = function() return UIParent:GetEffectiveScale() end }
 end
 boot()
-ns.Set("cameraTalk", true) ns.Set("cameraSide", "left") ns.Set("cameraFocus", "gentle") ns.Set("cameraRealOnly", false)
+ns.Set("cameraTalk", true) ns.Set("cameraSide", "left") ns.Set("cameraFocus", "gentle") ns.Set("cameraSoft", "gentle")
 window(0.4)
+world.units.target = { enemy = true } ns.Fire("PLAYER_TARGET_CHANGED")
 ns.Fire("QUEST_DETAIL") wait(1) is(15, "nobody there: a shared quest")
 world.units.npc = {}
 ns.Fire("GOSSIP_SHOW") is(15, "the window finds its place") wait(1)
