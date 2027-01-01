@@ -26,8 +26,11 @@ local HEAL_EVENTS = {
 	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_AURA", "UNIT_PORTRAIT_UPDATE", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED",
 	"UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_CONNECTION", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",
 }
--- The drawing's px: each picture's box around the arch's centre (left, bottom, side), as tools/heal-arch-art.py draws it. Names' size and room.
-local BANDS = { [215] = { "heal-spell", -293, -293, 586 }, [255] = { "heal-corner", -327, -327, 654 }, [330] = { "heal-thumb", -415, -143, 558 }, [310] = { "heal-raid", -588, -132, 720 } }
+-- The drawing's px: each picture's box around the arch's centre (left, bottom, side), as tools/heal-arch-art.py draws it, and the
+-- band's width, which is the target's own piece's too. That one's picture is PIECE times as wide as the leather, for its shadow.
+local BANDS = { [215] = { "heal-spell", -293, -293, 586, 116 }, [255] = { "heal-corner", -327, -327, 654, 104 }, [330] = { "heal-thumb", -415, -143, 558, 130 }, [310] = { "heal-raid", -588, -132, 720, 96 } }
+local PIECE = 160 / 116
+-- Names' size and room.
 local SCRIM, NAME_ROOM, LIT_ROOM = 0.3, 88, 170
 -- As ForeverController Tweaks' SlotView.HealerBadge, for a slot of 30.
 local BADGE, BADGE_OUT, SLOT_UNITS = 14, 4, 30
@@ -331,7 +334,9 @@ function View.New(root, faces, again)
 	local band, beam = root:CreateTexture(nil, "BORDER"), root:CreateTexture(nil, "BACKGROUND", nil, 1)
 	beam:SetTexture(ART .. "heal-beam.tga")
 	beam:Hide()
-	stage.band, stage.beam, stage.again = band, beam, again
+	local piece = root:CreateTexture(nil, "BORDER")
+	piece:SetTexture(ART .. "heal-target.tga")
+	stage.band, stage.piece, stage.beam, stage.again = band, piece, beam, again
 	local slot = Slot.Skin(again)
 	stage.badge = View.Badge(again)
 	local font = GameFontNormal and GameFontNormal:GetFont() or STANDARD_TEXT_FONT
@@ -356,7 +361,12 @@ function View.New(root, faces, again)
 		band:ClearAllPoints()
 		band:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", g.x * u + left * px, g.y * u + bottom * px)
 		band:SetTexCoord(g.way == "L" and 1 or 0, g.way == "L" and 0 or 1, 0, 1)
-		band:SetRotation(g.way == "S" and math.rad((g.from + g.to) / 2) or 0)
+		-- Around the spell the picture's middle is the third friend.
+		band:SetRotation(g.way == "S" and select(3, Heal.Spot(3, g.raid, g.way, g.x, g.y, k, g.R, g.from, g.to)) or 0)
+		local tx, ty = Heal.Spot(6, g.raid, g.way, g.x, g.y, k, g.R, g.from, g.to)
+		piece:SetSize(picture[5] * PIECE * px, picture[5] * PIECE * px)
+		piece:ClearAllPoints()
+		piece:SetPoint("CENTER", root, "BOTTOMLEFT", tx * u, ty * u)
 		local l, b, r, t = math.huge, math.huge, 0, 0
 		for i = 1, raid and #stage.faces or 6 do
 			local x, y = Heal.Spot(i, g.raid, g.way, g.x, g.y, k, g.R, g.from, g.to)
@@ -398,7 +408,7 @@ function View.New(root, faces, again)
 		if not h then return end
 
 		Slot.Selected(h.slot, true)
-		local x, y = Heal.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
+		local x, y, angle = Heal.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
 		local room = math.min(x, root:GetWidth() / g.u - x) / g.k
 		if room > LIT_ROOM / 2 and g.raid ~= 1 then h.name:SetWidth(LIT_ROOM * g.k * g.u) end
 		if g.way ~= "S" then return end
@@ -408,7 +418,7 @@ function View.New(root, faces, again)
 		beam:SetSize(side, side)
 		beam:ClearAllPoints()
 		beam:SetPoint("CENTER", root, "BOTTOMLEFT", g.x * g.u, g.y * g.u)
-		beam:SetRotation(math.rad(g.from + (g.to - g.from) * (i - 1) / 5))
+		beam:SetRotation(angle)
 	end
 
 	function stage.Unit(i, unit, harm) drawUnit(stage.faces[i], unit, harm) end

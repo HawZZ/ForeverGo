@@ -57,6 +57,34 @@ for _, screen in ipairs(SCREENS) do
 			for j, other in ipairs(at) do assert((other[1] - fx) ^ 2 + (other[2] - fy) ^ 2 > (2 * r * k) ^ 2, what .. ": " .. i .. " touches " .. j) end
 			at[i] = { fx, fy }
 		end
+		-- The own group a little closer, the target where the sixth always was, in a piece of leather of its own: a gap between the rims, every
+		-- part of both on the screen and beside the cutout (only the group's and the target's: the outer arcs of a raid are as before).
+		local x0, y0, R, from, to = got[2], got[3], got[5], got[6], got[7]
+		local half = ({ [215] = 58, [255] = 52, [330] = 65, [310] = 48 })[R] + 2.5 * r / 38
+		local function on(part)
+			local a = math.rad(from + (to - from) * part)
+			return x0 + k * R * math.cos(a), y0 + k * R * math.sin(a)
+		end
+		for i = 1, 5 do
+			local px, py = on(0.92 * (i - 1) / 5)
+			near(at[i][1], px) near(at[i][2], py)
+		end
+		local tx, ty = on(1)
+		near(at[6][1], tx) near(at[6][2], ty)
+		local gap = math.sqrt((at[6][1] - at[5][1]) ^ 2 + (at[6][2] - at[5][2]) ^ 2) / k - 2 * half
+		assert(gap > 20, what .. (": a gap of %.1f beside the target"):format(gap))
+		for i = 0, 41 do
+			local px, py = on(i == 41 and 1 or 0.736 * i / 40)
+			assert(px - half * k >= cut - 1 and px + half * k <= w - cut + 1 and py - half * k >= -1 and py + half * k <= h + 1, what .. (": leather off the screen at %.0f %.0f"):format(px, py))
+		end
+		-- The page button of a raid (Heal.lua, LAY) and the target's piece.
+		if raid == 1 then
+			for _, a in ipairs(got[1] == "R" and { 137, 100 } or { 43, 80 }) do
+				local px, py = x0 + 190 * k * math.cos(math.rad(a)), y0 + 190 * k * math.sin(math.rad(a))
+				local dx, dy = math.max(0, math.abs(px - tx) - 42 * k), math.max(0, math.abs(py - ty) - 29 * k)
+				assert(math.sqrt(dx * dx + dy * dy) > half * k + 10 * k, what .. ": the page button on the target's piece")
+			end
+		end
 		-- From the top, or from the left where the arch opens upwards.
 		if raid == 0 then assert(at[1][2] > at[6][2] or at[1][1] < at[6][1], what .. ": order") end
 	end

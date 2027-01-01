@@ -166,6 +166,11 @@ eq(f[6].name:GetText(), "Wolf") eq(f[6].backdrop:IsShown(), false)
 local wolf = world.units.target
 world.units.target = nil world.fire("PLAYER_TARGET_CHANGED") world.tick(1)
 eq(f[6].name:GetText(), "") eq(f[6].backdrop:IsShown(), true)
+local function middleOf(t) local p = t.points[1] return p[4], p[5] end
+local g = stage.g
+local wantX, wantY = H.Spot(6, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
+local pieceX, pieceY = middleOf(stage.piece)
+eq(math.abs(pieceX - wantX * g.u) < 0.01 and math.abs(pieceY - wantY * g.u) < 0.01, true, "its own piece of leather under it")
 world.units.target = wolf world.fire("PLAYER_TARGET_CHANGED") world.tick(1) eq(f[6].name:GetText(), "Wolf")
 -- The border is the wheel's own, no finger on it, and its shadow is under the health.
 local border, own = rawget(f[2].slot, "fwtSlot"), rawget(wheel[1], "fwtSlot")
@@ -178,6 +183,13 @@ eq(f[2].crit:GetAtlas(), f[2].glow:GetAtlas(), "the red pulse has art this clien
 eq(asks[1], "heal") eq(ns.seeThrough == nil or ns.seeThrough[H.outside] == true, true)
 -- The finger on a friend: the border and the beam; off again, neither.
 H.faces[2].scripts.OnEnter(H.faces[2]) eq(border.selected:IsShown(), true) eq(stage.beam:IsShown(), true) eq(rawget(f[1].slot, "fwtSlot").selected:IsShown(), false)
+for _, i in ipairs({ 2, 6 }) do
+	H.faces[i].scripts.OnEnter(H.faces[i])
+	local x, y = H.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
+	eq(math.abs(stage.beam.turn - math.atan(y - g.y, x - g.x)) % (2 * math.pi) < 0.001, true, "the beam points at friend " .. i)
+	H.faces[i].scripts.OnLeave(H.faces[i])
+end
+H.faces[2].scripts.OnEnter(H.faces[2])
 H.faces[2].scripts.OnLeave(H.faces[2]) eq(border.selected:IsShown(), false) eq(stage.beam:IsShown(), false)
 -- Who joins shows at the next look, twice a second.
 world.units.party3 = { name = "New", class = "MAGE" } world.tick(0.6) eq(f[4].name:GetText(), "New") eq(f[4].mid:IsShown(), true)

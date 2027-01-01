@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the leather bands, the beam and the shield ring of the heal arch (ForeverGo/Art/heal-*.tga) from the agreed drawing's numbers.
+"""Draws the leather bands, the target's own piece, the beam and the shield ring of the heal arch (ForeverGo/Art/heal-*.tga) from the agreed drawing's numbers.
 
 Run from the repo root: python3 tools/heal-arch-art.py
 Sizes are the drawing's px from the arch's centre, y up. Heal.lua has the same radii and angles, HealView.lua the same boxes.
@@ -76,9 +76,13 @@ def shield(col, row):
     return (255, 255, 255), max(0, min(1, (r - 20.4) * 128 / 46 + 0.5)) * max(0, min(1, (22 - r) * 128 / 46 + 0.5))
 
 
-bands("heal-spell.tga", 1024, -293, -293, 586, 38, [(215, -74, 74, 116)])
-bands("heal-corner.tga", 1024, -327, -327, 654, 38, [(255, -61, 61, 104)])
-bands("heal-thumb.tga", 1024, -415, -143, 558, 45, [(330, 85, 190, 130)])
-bands("heal-raid.tga", 1024, -588, -132, 720, 33, [(310, 85, 190, 96), (415, 85, 188, 96), (520, 84, 187, 96)])
+# The friends' band ends at the fifth one, 0.736 of the way to the target (Heal.SPOT), who has a round piece of the same leather. One picture of it
+# serves every arch: scaled to their widths, its rim is less than half a px off theirs.
+FIFTH = 0.736
+bands("heal-spell.tga", 1024, -293, -293, 586, 38, [(215, -74 * FIFTH, 74 * FIFTH, 116)])
+bands("heal-corner.tga", 1024, -327, -327, 654, 38, [(255, -61 * FIFTH, 61 * FIFTH, 104)])
+bands("heal-thumb.tga", 1024, -415, -143, 558, 45, [(330, 85, 85 + 105 * FIFTH, 130)])
+bands("heal-target.tga", 256, -80, -80, 160, 38, [(0, 0, 0, 116)])
+bands("heal-raid.tga", 1024, -588, -132, 720, 33, [(310, 85, 85 + 105 * FIFTH, 96), (415, 85, 188, 96), (520, 84, 187, 96)])
 write("heal-beam.tga", 256, beam)
 write("heal-shield-mask.tga", 128, shield)

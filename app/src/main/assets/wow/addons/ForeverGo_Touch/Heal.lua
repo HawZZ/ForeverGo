@@ -112,7 +112,8 @@ function Heal.New() return { stay = ns.Get("healStay") or nil, again = ns.Get("h
 
 -- way: S around the spell at bx, by, R or L for a thumb. Gives the centre, the scale, the radius, the first and last angle and a
 -- face's radius. Around the spell the arch opens to the middle of the screen and turns from there only until every face and name is on
--- it; near a corner it is wider and shorter. TOP keeps it under the game's top row.
+-- it, and both pieces of leather: half is half their width with the rim, and the nine steps of 0.092 are the friends' piece (SPOT), the
+-- tenth the target's. Near a corner it is wider and shorter. TOP keeps it under the game's top row.
 -- 21 faces do not fit around a spell, so a raid gets the arch of the thumb on that side.
 Heal.SOLVE = [[
 local way, raid, bx, by, W, H, cutL, cutR = ...
@@ -120,26 +121,28 @@ if raid == 1 and way == "S" then way = bx > W / 2 and "R" or "L" end
 if way ~= "S" then
 	local cut = way == "R" and cutR or cutL
 	local k = raid == 1 and math.min(1, (W - cut) / 700, H / 704) or math.min(1, (W - cut) / 520, H / 560)
-	local side = math.max(120 * k, cut + 82 * k)
+	local side = math.max(120 * k, cut + 106 * k)
 	return way, way == "R" and W - side or side, 138 * k, k, raid == 1 and 310 or 330, way == "R" and 85 or 95, way == "R" and 190 or -10, raid == 1 and 33 or 45
 end
 local k = math.min(1, (W - cutL - cutR) / 540, H / 640)
 bx, by, W, H, cutL, cutR = bx / k, by / k, W / k, H / k, cutL / k, cutR / k
-local HALF, EDGE, TOP, BOTTOM = 46, 8, 95, 60
+local TOP = 95
 local dx, dy = W / 2 - bx, H / 2 - by
 local far = math.sqrt(dx * dx + dy * dy)
 local aim = far < 1 and 90 or math.floor(math.deg(math.acos(dx / far)) * (dy < 0 and -1 or 1) + 0.5)
 local near = math.min(bx, W - bx) < 200 and math.min(by, H - by) < 200
-local R, span, mid, sx, sy
+local R, span, half, mid, first, turned
 for try = 1, 2 do
-	if (try == 1) == near then R, span = 255, 122 else R, span = 215, 148 end
+	if (try == 1) == near then R, span, half = 255, 122, 54.5 else R, span, half = 215, 148, 60.5 end
 	for turn = 0, 360 do
-		local a = aim + (turn % 2 == 0 and 1 or -1) * math.ceil(turn / 2)
+		local a = (aim + (turn % 2 == 0 and 1 or -1) * math.ceil(turn / 2)) % 360
+		turned = a > 135 and a < 315 and span or -span
+		first = a - turned / 2
 		local fits = true
-		for i = 0, 5 do
-			local t = math.rad(a - span / 2 + span * i / 5)
+		for i = 0, 9 do
+			local t = math.rad(first + turned * (i < 9 and 0.092 * i or 1))
 			local x, y = bx + R * math.cos(t), by + R * math.sin(t)
-			if x - HALF < EDGE + cutL or x + HALF > W - EDGE - cutR or y > H - TOP or y < BOTTOM then
+			if x < half + cutL or x > W - half - cutR or y > H - TOP or y < half then
 				fits = false
 				break
 			end
@@ -152,31 +155,32 @@ for try = 1, 2 do
 	if mid then break end
 end
 if not mid then
-	mid, R, span = aim, 215, 148
+	mid, R, span, half = aim % 360, 215, 148, 60.5
+	turned = mid > 135 and mid < 315 and span or -span
+	first = mid - turned / 2
 	local l, r, b, t = W, 0, H, 0
-	for i = 0, 5 do
-		local a = math.rad(mid - span / 2 + span * i / 5)
+	for i = 0, 9 do
+		local a = math.rad(first + turned * (i < 9 and 0.092 * i or 1))
 		local x, y = bx + R * math.cos(a), by + R * math.sin(a)
 		l, r, b, t = math.min(l, x), math.max(r, x), math.min(b, y), math.max(t, y)
 	end
-	bx = bx + math.max(0, EDGE + cutL + HALF - l) - math.max(0, r - (W - EDGE - cutR - HALF))
-	by = by + math.max(0, BOTTOM - b) - math.max(0, t - (H - TOP))
+	bx = bx + math.max(0, cutL + half - l) - math.max(0, r - (W - cutR - half))
+	by = by + math.max(0, half - b) - math.max(0, t - (H - TOP))
 end
-mid = mid % 360
-local up = mid > 135 and mid < 315
-return way, bx * k, by * k, k, R, up and mid - span / 2 or mid + span / 2, up and mid + span / 2 or mid - span / 2, 38
+return way, bx * k, by * k, k, R, first, first + turned, 38
 ]]
 
--- The centre of place i on a solved arch.
+-- The centre of place i on a solved arch, and its angle. The target stands apart: it is at the end of the arch, the own group 0.92 as far
+-- from each other as six even places would be (0.736 of the way for the fifth).
 Heal.SPOT = [[
 local i, raid, way, x, y, k, R, from, to = ...
-local n, at = 6, i
+local part = i == 6 and 1 or 0.184 * (i - 1)
 if raid == 1 and i > 6 then
-	if i < 14 then n, at, R, from, to = 7, i - 6, 415, 85, 188 else n, at, R, from, to = 8, i - 13, 520, 84, 187 end
+	if i < 14 then part, R, from, to = (i - 7) / 6, 415, 85, 188 else part, R, from, to = (i - 14) / 7, 520, 84, 187 end
 	if way == "L" then from, to = 180 - from, 180 - to end
 end
-local a = math.rad(from + (to - from) * (at - 1) / (n - 1))
-return x + k * R * math.cos(a), y + k * R * math.sin(a)
+local a = math.rad(from + (to - from) * part)
+return x + k * R * math.cos(a), y + k * R * math.sin(a), a
 ]]
 
 local compile = loadstring or load
