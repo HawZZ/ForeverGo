@@ -137,6 +137,50 @@ inRange = false S.Range(b) eq(seen[1], true) eq(seen[2], false, "out of range re
 inRange = true S.Range(b) eq(seen[1], false, "in range: no dot (no grey one)")
 b.fgAction, b.HotKey, RANGE_INDICATOR, ActionButton_UpdateRangeIndicator, inRange = nil, nil, nil, nil, true
 assert(S.Set(b, POTION)) eq(b.attrs.type, "item") eq(b.attrs.spell, nil, "the old kind's attribute cleared") eq(b.fgCount.text, 5, "item count")
+-- Range goes by the unit a tap would go to: with no living enemy as the target, that is the soft one. Every kind of button, and no other unit.
+do
+	local units, range, asked = {}, {}, nil
+	local saved = { UnitExists = UnitExists, spell = C_Spell.IsSpellInRange, item = C_Item.IsItemInRange, C_ActionBar = C_ActionBar, GetActionInfo = GetActionInfo }
+	local function answer(_, unit) asked = unit or "target" return range[asked] end
+	UnitExists = function(unit) return units[unit] ~= nil end
+	UnitIsDeadOrGhost = function(unit) return units[unit] == "dead" end
+	UnitCanAttack = function(_, unit) return units[unit] == "foe" or units[unit] == "dead" end
+	UnitCanAssist = function(_, unit) return units[unit] == "friend" end
+	local SMITE, HEAL, SHOCK, BOMB = 585, 2050, 20473, 4360
+	C_Spell.IsSpellHarmful = function(id) return id == SMITE or id == SHOCK end
+	C_Spell.IsSpellHelpful = function(id) return id == HEAL or id == SHOCK end
+	C_Spell.IsSpellInRange, C_Item.IsItemInRange = answer, answer
+	C_Item.IsHarmfulItem, C_Item.IsHelpfulItem = function(id) return id == BOMB end, function(id) return id ~= BOMB end
+	C_ActionBar, GetActionInfo = { IsActionInRange = answer }, function() return "spell", SMITE end
+	local button = S.Make("ForeverywhereTouchGridRange", nil, nil)
+	local function red(entry, target, soft, near, far)
+		units, range, asked = { target = target, softenemy = soft }, { [near or ""] = true, [far or ""] = false }, nil
+		button.fgEntry = entry S.Range(button)
+		return button.fgOutOfRange == true
+	end
+	local function spell(id) return { kind = "spell", id = id, name = "x" } end
+	local smite, vehicle, bomb = spell(SMITE), { kind = "action", id = 157 }, { kind = "item", id = BOMB }
+	for name, entry in pairs({ spell = smite, vehicle = vehicle, item = bomb }) do
+		eq(red(entry, nil, "foe", nil, "softenemy"), true, name .. ": a soft enemy too far") eq(asked, "softenemy")
+		eq(red(entry, nil, "foe", "softenemy"), false, name .. ": a soft enemy near")
+		eq(red(entry, "foe", "foe", "softenemy", "target"), true, name .. ": the target comes first") eq(asked, "target")
+		eq(red(entry, "foe", nil, nil, "target"), true, name .. ": a target alone, as before")
+		eq(red(entry, "dead", "foe", "target", "softenemy"), true, name .. ": a dead target takes no cast")
+		eq(red(entry, "friend", "foe", "target", "softenemy"), true, name .. ": nor does a friend")
+		eq(red(entry, nil, nil, nil, "target"), false, name .. ": no enemy, no dot") eq(asked, nil, "nobody to ask about")
+	end
+	eq(red(spell(HEAL), nil, "foe", nil, "softenemy"), false, "a heal never goes to an enemy")
+	eq(red(spell(HEAL), "friend", "foe", "softenemy", "target"), true, "a heal: the friend")
+	eq(red(spell(SHOCK), "friend", "foe", "softenemy", "target"), true, "a spell for both: the friend who is the target")
+	eq(red(spell(SHOCK), nil, "foe", nil, "softenemy"), true, "and else the enemy")
+	-- The poll finds it: an enemy that walks off without any event.
+	red(smite, nil, "foe", "softenemy") range.softenemy = false
+	for _, f in ipairs(made) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.25) end end
+	eq(button.fgOutOfRange, true, "0.2 s later")
+	button.fgEntry = nil
+	UnitExists, C_Spell.IsSpellInRange, C_Item.IsItemInRange, C_ActionBar, GetActionInfo = saved.UnitExists, saved.spell, saved.item, saved.C_ActionBar, saved.GetActionInfo
+	UnitIsDeadOrGhost, UnitCanAttack, UnitCanAssist, C_Spell.IsSpellHarmful, C_Spell.IsSpellHelpful, C_Item.IsHarmfulItem, C_Item.IsHelpfulItem = nil, nil, nil, nil, nil, nil, nil
+end
 -- Combat: refused, nothing changed.
 combat = true eq(S.Set(b, MINE), false) eq(b.attrs.type, "item") combat = false
 assert(S.Clear(b)) eq(b.attrs.type, nil) eq(b.empty, true)
@@ -294,6 +338,7 @@ do
 		GetSpellCooldown = function() return { startTime = SECRET, duration = SECRET, isActive = SECRET } end,
 		IsSpellUsable = all, IsCurrentSpell = all, IsSpellInRange = all,
 	}
+	C_Spell.IsSpellHarmful, C_Spell.IsSpellHelpful = all, all
 	C_Item = { GetItemIconByID = C_Item.GetItemIconByID, GetItemCount = all, IsItemInRange = all }
 	C_Container = { GetItemCooldown = all }
 	C_ActionBar = { GetActionTexture = function() return "act" end, GetActionCooldown = all, IsUsableAction = all, IsCurrentAction = all, GetActionCount = all, IsActionInRange = all }

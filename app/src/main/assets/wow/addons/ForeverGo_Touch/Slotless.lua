@@ -590,19 +590,38 @@ function S.Update(button)
 	if button.fgAfter then button.fgAfter(button) end
 end
 
--- In range of the target or not; nil without a target or a range. Secret values read as nil.
+-- The unit a tap would go to, for the range only. As the client's own rule (Blizzard_GamepadTargeting, TargetLogic.lua): a harmful spell goes to
+-- the soft enemy while there is no living target it can hit. The client makes that one the target only once a cast is on its way, so an enemy too
+-- far for the first one never becomes it. A spell that also helps goes to a friend who is the target.
+local function aimedAt(harmful, helpful)
+	local there, dead, foe, friend = UnitExists("target"), call(UnitIsDeadOrGhost, "target"), call(UnitCanAttack, "player", "target"), call(UnitCanAssist, "player", "target")
+	local soft = UnitExists("softenemy")
+	if secret(harmful, helpful, there, dead, foe, friend, soft) or not harmful or not soft then return "target" end
+
+	return there and not dead and (foe or helpful and friend) and "target" or "softenemy"
+end
+
+-- In range of the unit a tap would go to or not; nil without one or without a range. Secret values read as nil.
 local function inRange(entry)
-	local target = UnitExists("target")
-	if not entry or secret(target) or not target then return nil end
+	if not entry then return nil end
 
 	local kind, id = entry.kind, entry.id
 	local spell, item, out = spellOf(entry), itemOf(entry), nil
-	if kind == "action" then
-		out = call(api(C_ActionBar, "IsActionInRange"), id)
-	elseif spell then
-		out = call(api(C_Spell, "IsSpellInRange"), spell, "target")
+	local unit = "target"
+	if spell then
+		unit = aimedAt(call(api(C_Spell, "IsSpellHarmful"), spell), call(api(C_Spell, "IsSpellHelpful"), spell))
 	elseif item then
-		out = call(api(C_Item, "IsItemInRange"), item, "target")
+		unit = aimedAt(call(api(C_Item, "IsHarmfulItem"), item), call(api(C_Item, "IsHelpfulItem"), item))
+	end
+	local there = UnitExists(unit)
+	if secret(there) or not there then return nil end
+
+	if kind == "action" then
+		out = call(api(C_ActionBar, "IsActionInRange"), id, unit)
+	elseif spell then
+		out = call(api(C_Spell, "IsSpellInRange"), spell, unit)
+	elseif item then
+		out = call(api(C_Item, "IsItemInRange"), item, unit)
 	end
 	if ns.Slot.Secret(out) then return nil end
 	if out == 0 then return false end
