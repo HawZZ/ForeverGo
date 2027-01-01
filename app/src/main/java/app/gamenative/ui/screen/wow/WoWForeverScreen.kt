@@ -588,6 +588,7 @@ internal fun graphicsEnvironment(
             if (debug.isNotEmpty()) append(" TU_DEBUG=${debug.joinToString(",")}")
             if (manufacturer.equals("samsung", true) && options[GraphicsOption.UBWC] != "off") append(" FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1")
         }
+        if (GraphicsOption.ASYNC_READBACK in options) append(" DXVK_ASYNC_READBACK=1")
         // Only DXVK's "compiling shaders" note, and its memory use in Dev builds. The app has its own FPS display.
         val hud = listOfNotNull("compiler".takeIf { GraphicsOption.SHADER_HUD in options }, "memory".takeIf { GraphicsOption.MEMORY_HUD in options })
         if (hud.isNotEmpty()) append(" DXVK_HUD=${hud.joinToString(",")}")

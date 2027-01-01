@@ -116,7 +116,7 @@ private val GraphicsOption.icon: ImageVector
         GraphicsOption.BCN -> FwIcons.Picture
         GraphicsOption.TEXTURE_CACHE, GraphicsOption.SHADER_CACHE -> FwIcons.Storage
         GraphicsOption.MEMORY, GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> FwIcons.Chip
-        GraphicsOption.SHADER_HUD, GraphicsOption.MEMORY_HUD -> FwIcons.Stats
+        GraphicsOption.SHADER_HUD, GraphicsOption.MEMORY_HUD, GraphicsOption.ASYNC_READBACK -> FwIcons.Stats
         GraphicsOption.DXVK -> FwIcons.Addons
     }
 
@@ -134,6 +134,7 @@ private val GraphicsOption.title: Int
         GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads
         GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks
         GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud
+        GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback
     }
 
 private val GraphicsOption.detail: Int
@@ -150,13 +151,12 @@ private val GraphicsOption.detail: Int
         GraphicsOption.SHARE_UPLOADS -> R.string.fw_tuning_share_uploads_detail
         GraphicsOption.SMALL_CHUNKS -> R.string.fw_tuning_small_chunks_detail
         GraphicsOption.MEMORY_HUD -> R.string.fw_tuning_memory_hud_detail
+        GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback_detail
     }
-
-private val OFF_BY_DEFAULT = setOf(GraphicsOption.SHADER_HUD, GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.MEMORY_HUD)
 
 @StringRes
 private fun valueLabel(option: GraphicsOption, value: String?): Int = when (value) {
-    null -> if (option in OFF_BY_DEFAULT) R.string.fw_off else R.string.fw_wrapper_automatic
+    null -> if ("on" in option.overrides) R.string.fw_off else R.string.fw_wrapper_automatic
     "on" -> R.string.fw_on
     "sysmem" -> R.string.fw_tuning_sysmem
     "gmem" -> R.string.fw_tuning_gmem

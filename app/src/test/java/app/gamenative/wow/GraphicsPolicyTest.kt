@@ -481,7 +481,7 @@ class GraphicsPolicyTest {
     }
 
     private val lab = mapOf(GraphicsOption.DXVK to "lab")
-    private val labSwitches = listOf(GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS).associateWith { "on" }
+    private val labSwitches = listOf(GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.ASYNC_READBACK).associateWith { "on" }
 
     /** What is only there to be measured never reaches a player, and a Dev build without a choice launches like a release. */
     @Test fun labChoicesDoNothingUnlessADevBuildPicksThem() {
@@ -496,6 +496,17 @@ class GraphicsPolicyTest {
             val picked = plan(gpu, saved = lab, dev = true)
             assertEquals(gpu.label, if (offered) DXVK_LAB else automatic.dxvk, picked.dxvk)
             assertEquals(gpu.label, automatic.env, picked.env)
+        }
+    }
+
+    /** The environment gets one more variable per switch and nothing else. */
+    @Test fun everySpeedSwitchOfTheLabDxvkIsOneVariable() {
+        val before = plan(GpuProfile.ADRENO_840, dev = true).env.split(" ")
+        mapOf(GraphicsOption.ASYNC_READBACK to "DXVK_ASYNC_READBACK=1").forEach { (option, variable) ->
+            val p = plan(GpuProfile.ADRENO_840, saved = lab + (option to "on"), dev = true)
+            assertEquals(listOf(variable), p.env.split(" ") - before.toSet())
+            assertEquals(before, p.env.split(" ") - variable)
+            assertTrue(p.summary, "${option.key}:on" in p.summary)
         }
     }
 
