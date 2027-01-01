@@ -37,14 +37,19 @@ local function cover(frame)
 	covered = covered + 4
 end
 
-local function lookAtWindows()
-	covered = 0
-	if ns.EachWindow then ns.EachWindow(cover) end
-	for _, frame in ipairs(ns.BagsShown()) do cover(frame) end
+-- Every open window for fn: the game's, other addons', the bags and our own.
+function ns.EachCover(fn)
+	if ns.EachWindow then ns.EachWindow(fn) end
+	for _, frame in ipairs(ns.BagsShown()) do fn(frame) end
 	for _, name in ipairs(OTHERS) do
 		local frame = _G[name]
-		if frame and frame:IsVisible() then cover(frame) end
+		if frame and frame:IsVisible() then fn(frame) end
 	end
+end
+
+local function lookAtWindows()
+	covered = 0
+	ns.EachCover(cover)
 	-- With what sticks out of a docked one. Upright it is as wide as the screen and ends above the buttons.
 	local right = not ns.Upright() and ns.PanelRight()
 	if right then

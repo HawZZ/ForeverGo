@@ -13,7 +13,7 @@ Bar.Load()
 local header, buttons = Bar.header, Bar.buttons
 assert(Grid.On() and ns.SpellBar() == Bar and #buttons == 36, "36 buttons, made at load")
 
-local function casts(i) return buttons[i].attrs.type == "spell" and buttons[i].attrs.spell or nil end
+local function casts(i) return buttons[i].attrs.type == "spell" and tonumber(buttons[i].attrs.spell:match("^Spell (%d+)$")) or nil end
 local function page(p) header:SetAttribute("state-page", p) end
 
 -- Page 1 = wheel pages 1 and 2 (sets 1 and 6), page 2 = 3 and 4 (sets 5 and 3).

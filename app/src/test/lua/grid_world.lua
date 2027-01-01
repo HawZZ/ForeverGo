@@ -783,11 +783,14 @@ C_Spell = { GetSpellTexture = function(id) return "spell" .. tostring(id) end, G
 	IsCurrentSpell = function() return false end, IsSpellInRange = noop, IsAutoRepeatSpell = function() return false end }
 C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function(id) return world.counts and (world.counts[id] or 0) or 1 end, GetItemSpell = function(id) return id < 1000 and "use" or nil end, IsEquippableItem = function(id) return id >= 2000 end }
 
+-- By number or name, as the client's.
+local function harmful(spell) return (world.harmful or {})[tonumber(tostring(spell):match("^Spell (%d+)")) or spell] == true end
+C_Spell.IsSpellHarmful = harmful
 API = {
 	tonumber = tonumber, abs = math.abs, math = math, strsub = string.sub, UnitExists = function(unit) return UnitExists(unit) end,
 	PlayerCanAssist = function(unit) return UnitCanAssist("player", unit) end, PlayerCanAttack = function(unit) return UnitCanAttack("player", unit) end,
 	PlayerInGroup = function() return world.group or false end,
-	IsSpellHarmful = function(spell) return (world.harmful or {})[spell] == true end, IsHarmfulItem = function(item) return (world.harmful or {})[item] == true end,
+	IsSpellHarmful = harmful, IsHarmfulItem = function(item) return (world.harmful or {})[item] == true end,
  newtable = function() return {} end, tremove = table.remove, pairs = pairs, ipairs = ipairs,
 	HasVehicleActionBar = function() return world.vehicle end, GetVehicleBarIndex = function() return 12 end,
 	HasOverrideActionBar = function() return false end, GetOverrideBarIndex = function() return 14 end,
@@ -825,7 +828,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "HealView", "EditMode", "Elements", "GridEdit", "GridChoose", "HealEdit", "PressPlaces", "Hud" }
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "HealView", "EditMode", "Elements", "GridEdit", "GridChoose", "HealEdit", "PressPlaces", "Hud", "BuffRemove" }
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).

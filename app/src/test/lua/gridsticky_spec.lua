@@ -33,7 +33,7 @@ local function page(p) Bar.header:SetAttribute("state-page", p) end
 -- What it casts, which is also what it shows.
 local function casts(i)
 	local b = buttons[i]
-	local id = b.attrs.type == "spell" and b.attrs.spell or nil
+	local id = b.attrs.type == "spell" and tonumber(b.attrs.spell:match("^Spell (%d+)$")) or nil
 	assert((b.fgEntry and b.fgEntry.id) == id and b.mouse == (id ~= nil or EM.IsOpen()), "button " .. i .. " shows another spell than it casts")
 	return id
 end

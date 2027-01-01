@@ -175,7 +175,7 @@ local ns = {
 	Slotless = {
 		Make = function(name, parent) local b = CreateFrame("Button", name, parent, "SecureActionButtonTemplate") b.icon = frame() return b end,
 		Set = function(b, e) b.attrs.type, b.attrs.macro = e and e.kind, e and e.id return true end,
-		Clear = function(b) b.attrs.type = nil end, HoldTip = function() end, TellGone = function() end, Castable = function(id) return id end,
+		Clear = function(b) b.attrs.type = nil end, HoldTip = function() end, TellGone = function() end, ByName = function(id) return id end, Castable = function(id) return id end,
 		Macro = function(e) return e.macro or e.id end, BarsLoaded = function() return true end,
 		Release = function(b) b:RegisterForClicks("LeftButtonUp") b:SetAttribute("useOnKeyDown", false) end,
 	},

@@ -114,7 +114,7 @@ eq(H.Code(spell(5)), nil, "without Heal mode") eq(H.Code(spell(5, {})), "D00") e
 -- Without Heal mode a button is as before -------------------------------------------------------------------------------------------------
 local wheel = ns.Wheel.buttons
 tap(wheel[2])
-eq(#casts, 1) eq(last(), "spell 102 on nil") eq(open(), false)
+eq(#casts, 1) eq(last(), "spell Spell 102 on nil") eq(open(), false)
 
 -- One tap opens, a tap on a friend casts and closes ------------------------------------------------------------------------------------------
 friends(4)
@@ -124,7 +124,7 @@ for i = 1, 6 do eq(H.faces[i]:IsVisible(), true) end
 eq(H.faces[7]:IsVisible(), false)
 for i, unit in ipairs({ "player", "party1", "party2", "party3", "party4", "target" }) do eq(H.faces[i].attrs.unit, unit) end
 tap(H.faces[3])
-eq(last(), "spell 101 on party2") eq(open(), false) eq(world.target, false, "the target is as it was")
+eq(last(), "spell Spell 101 on party2") eq(open(), false) eq(world.target, false, "the target is as it was")
 eq(#casts, 2)
 
 -- Tapped in vain: somebody missing, and nothing else happens. Outside and the spell itself close it, and only that.
@@ -138,9 +138,27 @@ tap(wheel[1]) tap(H.again) eq(open(), false) eq(#casts, 2)
 -- The target: a friend is healed, an enemy only takes a harmful spell.
 world.units.target = { name = "Wolf", enemy = true }
 tap(wheel[1]) tap(H.faces[6]) eq(#casts, 2, "no heal on an enemy") eq(open(), true) tap(H.outside)
-world.harmful = { [101] = true }
-tap(wheel[1]) tap(H.faces[6]) eq(last(), "spell 101 on target") tap(wheel[1]) tap(H.faces[2]) eq(last(), "spell 101 on party1")
-world.harmful, world.units.target = nil, nil
+world.harmful = { [101] = true } ns.Fire("SPELLS_CHANGED")
+tap(wheel[1]) tap(H.faces[6]) eq(last(), "spell 101 on target", "harmful: by its number") tap(wheel[1]) tap(H.faces[2]) eq(last(), "spell 101 on party1")
+world.harmful, world.units.target = nil, nil ns.Fire("SPELLS_CHANGED")
+
+-- A chosen lower rank stays that rank on the friend: by its name and rank, and by its number while the client has not loaded the rank.
+do
+	local real, loaded, HEAL = C_Spell, false, { [2054] = "Rank 1", [2055] = "Rank 2" }
+	C_Spell = setmetatable({
+		GetSpellName = function(id) return HEAL[id] and "Heal" or real.GetSpellName(id) end,
+		GetSpellSubtext = function(id) return loaded and HEAL[id] or "" end,
+		IsSpellDataCached = function(id) return loaded or not HEAL[id] end,
+		RequestLoadSpellData = function() end,
+		GetSpellInfo = function(name) return name:find("^Heal") and { spellID = name == "Heal(Rank 1)" and 2054 or 2055 } or real.GetSpellInfo(name) end,
+	}, { __index = real })
+	ns.Wheel.SetEntry(1, 1, { kind = "spell", id = 2054, name = "Heal", heal = {} })
+	tap(wheel[1]) tap(H.faces[2]) eq(last(), "spell 2054 on party1", "not the highest rank by a bare name")
+	loaded = true ns.Fire("SPELL_DATA_LOAD_RESULT", 2054, true)
+	tap(wheel[1]) tap(H.faces[2]) eq(last(), "spell Heal(Rank 1) on party1") eq(H.arch.attrs.harm, 0)
+	C_Spell = real
+	ns.Wheel.SetEntry(1, 1, spell(101, {}))
+end
 
 -- A finger's tap is where the friend is drawn, and lands on them through nothing else.
 tap(wheel[1])
@@ -191,7 +209,7 @@ boot() friends(4) wheel = ns.Wheel.buttons casts = { "-", "-", "-", "-" }
 
 -- The choices of a button ------------------------------------------------------------------------------------------------------------------
 local function give(heal) ns.Wheel.SetEntry(1, 1, spell(101, heal)) end
-give({ stay = true }) tap(wheel[1]) tap(H.faces[2]) eq(open(), true, "Stay open") tap(H.faces[3]) eq(last(), "spell 101 on party2") tap(H.again) eq(open(), false)
+give({ stay = true }) tap(wheel[1]) tap(H.faces[2]) eq(open(), true, "Stay open") tap(H.faces[3]) eq(last(), "spell Spell 101 on party2") tap(H.again) eq(open(), false)
 for _, place in ipairs({ "spell", "right", "left" }) do
 	give({ place = place, again = true }) tap(wheel[1])
 	eq(H.arch.attrs.way, ({ spell = "S", right = "R", left = "L" })[place])
@@ -199,7 +217,7 @@ for _, place in ipairs({ "spell", "right", "left" }) do
 	local l2, t2, r2, b2 = world.rect(H.again)
 	near(l, l2) near(t, t2) near(r, r2) near(b, b2)
 	local n = #casts
-	tap(H.again) eq(last(), "spell 101 on player", "Cast on me") eq(#casts, n + 1) eq(open(), false)
+	tap(H.again) eq(last(), "spell Spell 101 on player", "Cast on me") eq(#casts, n + 1) eq(open(), false)
 end
 give({}) ns.Set("healPlace", "left") tap(wheel[1]) eq(H.arch.attrs.way, "L", "Default follows the setting") tap(H.outside) ns.Set("healPlace", nil)
 -- The setting Size: 100 % without one, and no saved value is out of its range. The secure code gets it ahead of the tap, so a change in a
@@ -220,10 +238,10 @@ ns.Set("healStay", true) eq(H.New().stay, true) eq(H.New().again, nil) ns.Set("h
 -- In a fight the same, page turns too ---------------------------------------------------------------------------------------------------------
 ns.Wheel.SetEntry(6, 1, spell(601, { place = "spell", stay = true }))
 world.fight(true)
-tap(wheel[1]) eq(open(), true) tap(H.faces[2]) eq(last(), "spell 101 on party1") eq(open(), false)
+tap(wheel[1]) eq(open(), true) tap(H.faces[2]) eq(last(), "spell Spell 101 on party1") eq(open(), false)
 world.swipe(wheel[1], 1560, 640, 1500, 700)
 eq(open(), false, "a page swipe over a heal button opens nothing") eq(ns.Wheel.page, 2)
-tap(wheel[1]) eq(H.arch.attrs.way, "S") eq(H.faces[1].attrs.spell, 601) tap(H.outside)
+tap(wheel[1]) eq(H.arch.attrs.way, "S") eq(H.faces[1].attrs.spell, "Spell 601") tap(H.outside)
 -- Somebody joins: their place is theirs as soon as the game has them.
 world.units.party3 = { name = "New" }
 tap(wheel[1]) local n = #casts tap(H.faces[4]) eq(#casts, n + 1) eq(last():match("on (.+)"), "party3")
@@ -251,7 +269,7 @@ boot({ mode = "grid", quick = {} }) friends(1)
 local q = world.addQuick({ kind = "macro", id = "Heal", heal = { place = "spell" } })
 world.update()
 local grid = ns.Grid.Bar.buttons
-tap(grid[1]) eq(open(), true) tap(H.faces[2]) eq(last(), "spell 101 on party1")
+tap(grid[1]) eq(open(), true) tap(H.faces[2]) eq(last(), "spell Spell 101 on party1")
 tap(ns.Buttons.quick[q]) eq(open(), true) tap(H.faces[2]) eq(last(), "spell Spell 7 on party1", "a macro's spell")
 eq(H.Can({ kind = "macro", id = "Two" }), false)
 ns.Buttons.SetQuick(q, { kind = "item", id = 50, heal = { stay = true } })
@@ -281,11 +299,11 @@ tap(wheel[1])
 for i = 1, 21 do eq(H.faces[i]:IsVisible(), true) end
 for i, unit in ipairs({ "player", "party1", "party2", "party3", "party4", "target", "raid6", "raid7" }) do eq(H.faces[i].attrs.unit, unit) end
 eq(H.faces[21].attrs.unit, "raid20") eq(H.pager:IsVisible(), false, "20 have no second page")
-tap(H.faces[21]) eq(last(), "spell 101 on raid20") eq(open(), true)
+tap(H.faces[21]) eq(last(), "spell Spell 101 on raid20") eq(open(), true)
 -- The 21st joins in the fight.
 world.units.raid21 = { name = "Late" }
 tap(H.again) tap(wheel[1]) eq(H.pager:IsVisible(), true) local px, py = middle(H.pager) eq(world.at(px, py), H.pager) turns("a raid of two pages") eq(world.turn("LeftButton", px, py), false) eq(world.stuck, false)
-tap(H.pager) eq(H.faces[1].attrs.unit, "raid21") tap(H.faces[1]) eq(last(), "spell 101 on raid21")
+tap(H.pager) eq(H.faces[1].attrs.unit, "raid21") tap(H.faces[1]) eq(last(), "spell Spell 101 on raid21")
 tap(H.outside) world.fight(false)
 raid({ 5, 5, 5, 5, 5, 5, 5, 5 })
 world.fight(true) tap(wheel[1]) tap(H.pager)
@@ -323,14 +341,14 @@ boot()
 local W = ns.Wheel
 eq(W.Lock(1), true) eq(W.Home(1), 1)
 W.header:SetAttribute("state-page", 2) world.update()
-eq(W.buttons[1].attrs.spell, 101) eq(W.Entry(6, 1).id, 101) eq(W.Kept(6, 1).id, 601)
-world.fight(true) world.swipe(W.buttons[1], 1560, 640, 1500, 700) eq(W.page, 3) eq(W.buttons[1].attrs.spell, 101) world.fight(false) W.header:SetAttribute("state-page", 2)
+eq(W.buttons[1].attrs.spell, "Spell 101") eq(W.Entry(6, 1).id, 101) eq(W.Kept(6, 1).id, 601)
+world.fight(true) world.swipe(W.buttons[1], 1560, 640, 1500, 700) eq(W.page, 3) eq(W.buttons[1].attrs.spell, "Spell 101") world.fight(false) W.header:SetAttribute("state-page", 2)
 W.SetEntry(6, 1, spell(7)) eq(W.Kept(1, 1).id, 7, "a new spell goes to where it is locked") eq(W.Kept(6, 1).id, 601)
 eq(W.Undo(), true) eq(W.Entry(6, 1).id, 101)
-eq(W.Lock(1), true) eq(W.Home(1), nil) eq(W.buttons[1].attrs.spell, 601, "pages again")
+eq(W.Lock(1), true) eq(W.Home(1), nil) eq(W.buttons[1].attrs.spell, "Spell 601", "pages again")
 W.Lock(1) eq(W.Home(1), 6)
-W.header:SetAttribute("state-page", 1) eq(W.buttons[1].attrs.spell, 601)
+W.header:SetAttribute("state-page", 1) eq(W.buttons[1].attrs.spell, "Spell 601")
 -- The first grid takes it along.
 ns.Grid.SetMode("grid") eq(ns.Grid.Bar.Home(1), 6) eq(ns.Grid.Data().sets[1][1].id, 101)
-boot({ lock = { [2] = 1 } }) ns.Wheel.header:SetAttribute("state-page", 2) eq(ns.Wheel.buttons[2].attrs.spell, 102, "after a login")
+boot({ lock = { [2] = 1 } }) ns.Wheel.header:SetAttribute("state-page", 2) eq(ns.Wheel.buttons[2].attrs.spell, "Spell 102", "after a login")
 io.write("heal_spec ok\n")

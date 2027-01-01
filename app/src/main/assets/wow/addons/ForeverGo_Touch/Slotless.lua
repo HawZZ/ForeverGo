@@ -179,10 +179,10 @@ end
 -- What a tap on a spell entry casts now: the version a talent or a form gives of what the button holds, for a Max spell the
 -- highest known rank. The stored ID can be a version the player no longer has: grey, or with another form's icon.
 local casts = setmetatable({}, { __mode = "k" })
+local castID
 local function castOf(entry)
 	if not casts[entry] then
-		local cast = entry.max and spellNamed(entry.name) or S.Castable(entry)
-		casts[entry] = type(cast) == "number" and cast or entry.id or entry.spell
+		casts[entry] = entry.max and spellNamed(entry.name) or castID(entry)
 	end
 
 	return casts[entry]
@@ -252,14 +252,14 @@ local function knownRank(id)
 	return now
 end
 
--- What a "spell" attribute holds to cast an entry's spell (a fixed button's config, Buttons.lua, holds the ID as spell): the ID,
--- but a mount's name (the stored one, if the client has none yet), and for a talent's version of a spell the spell it replaced.
--- The game ignores a mount or a talent's version cast by ID, without an error. The replaced spell casts whichever version is
--- active, so the entry keeps it (base) for when the talent is gone and the client no longer tells.
-function S.Castable(entry)
+local function isMount(id) return call(C_MountJournal and C_MountJournal.GetMountFromSpell, id) end
+
+-- The spell a spell entry casts (a fixed button's config, Buttons.lua, holds the ID as spell): its own, or for a talent's version
+-- the one it replaced, as the game ignores the version cast by ID. The replaced spell casts whichever version is active, so the
+-- entry keeps it (base) for when the talent is gone and the client no longer tells.
+function castID(entry)
 	local id = entry.id or entry.spell
-	if not id then return nil end
-	if call(C_MountJournal and C_MountJournal.GetMountFromSpell, id) then return spellName(id) or entry.name or id end
+	if not id or isMount(id) then return id end
 
 	local base = baseSpell(id)
 	if base and base ~= entry.base then
@@ -269,6 +269,41 @@ function S.Castable(entry)
 	if entry.base then note(("spell %s casts as %s%s"):format(id, entry.base, base and "" or ", remembered"), "I", true) end
 
 	return knownRank(entry.base or id)
+end
+
+-- What a "spell" attribute holds to cast this spell: its name with its rank. A secure button casts a number with CastSpellByID and
+-- leaves out that function's third argument, "try to toggle": it starts a form, stealth or an aspect and never ends it (Ghost
+-- Wolf, #54). A name does both, as /cast does. The number stays for a harmful spell, which has nothing to end: a second tap
+-- must not take back a queued Heroic Strike or stop Auto Shot. It also stays while the name leads to another spell.
+local waiting, asked = {}, {}
+function S.ByName(id)
+	local spells = C_Spell or {}
+	if not (id and spells.GetSpellInfo) or call(spells.IsSpellHarmful, id) then return id end
+	-- The rank reads as empty until the client has loaded it, and a bare name casts the highest one.
+	if spells.IsSpellDataCached and spells.RequestLoadSpellData and not spells.IsSpellDataCached(id) then
+		if not asked[id] then
+			waiting[id], asked[id] = true, true
+			spells.RequestLoadSpellData(id)
+		end
+		return id
+	end
+
+	local name, rank = spellName(id), call(spells.GetSpellSubtext, id)
+	-- Only a rank ("Rank 2"): "Shapeshift" or "Racial" is no part of what a macro needs.
+	local full = name and rank and rank:find("%d") and ("%s(%s)"):format(name, rank) or name
+	local found = spellNamed(full)
+	if found and (found == id or baseSpell(found) == id or call(spells.GetOverrideSpell, id) == found) then return full end
+
+	note(("spell %s casts by its number, its name leads to %s"):format(id, tostring(found)), "W", true)
+	return id
+end
+
+-- For an entry. A mount by its name alone (the stored one, if the client has none yet): the game ignores one cast by ID.
+function S.Castable(entry)
+	local id = entry.id or entry.spell
+	if id and isMount(id) then return spellName(id) or entry.name or id end
+
+	return S.ByName(castID(entry))
 end
 
 -- A tap on something the player no longer has: the game mostly says nothing, so we do, in its red text. What only can't be used
@@ -950,6 +985,13 @@ end
 ns.Listen("SPELLS_CHANGED", function()
 	casts = setmetatable({}, { __mode = "k" })
 	ns.AfterCombat("slotless:spells", syncSpells)
+end)
+ns.Listen("SPELL_DATA_LOAD_RESULT", function(id)
+	if secret(id) or not waiting[id] then return end
+
+	waiting[id] = nil
+	-- Not inside the request, which can answer at once, and once for all of them.
+	if not next(waiting) then C_Timer.After(0, function() ns.AfterCombat("slotless:spells", syncSpells) end) end
 end)
 
 -- Another trinket in the slot, or none. FWT_WORN: as FWT_MACROS.
