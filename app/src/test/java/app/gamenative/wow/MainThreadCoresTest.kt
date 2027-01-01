@@ -29,6 +29,7 @@ class MainThreadCoresTest {
         val game = "G:\\_forever_\\Wow-arm64.exe\u0000-launcherlogin\u0000-uid\u0000wowf\u0000-d3d11\u0000"
         fun runs(cmdline: String) = MainThreadCores.runs("wow-arm64", cmdline)
         assertTrue(runs("wine\u0000$game"))
+        assertTrue(runs("/data/data/app.wowforeverytouch.dev/files/imagefs_shared/proton/proton-11.0-3-arm64ec/lib/wine/aarch64-unix/wine\u0000$game"))
         assertFalse("starts the game and ends", runs("wine\u0000wine\u0000$game"))
         assertFalse(runs("wine\u0000C:\\windows\\system32\\explorer.exe\u0000/desktop=shell,1280x720\u0000C:\\wow-session\\wow-session-bridge.exe\u0000$game"))
         assertFalse(runs("wine\u0000C:\\wow-session\\wow-session-bridge.exe\u0000$game"))
