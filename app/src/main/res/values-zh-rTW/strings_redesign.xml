@@ -208,7 +208,7 @@
     <string name="fw_set_reset">重設</string>
     <string name="fw_set_record">記錄問題</string>
     <string name="fw_set_record_hint">一直玩到問題出現</string>
-    <string name="fw_set_record_on">記錄中，點一下停止</string>
+    <string name="fw_set_record_on">偵錯已開啟，點一下停止</string>
     <string name="fw_set_share">分享報告</string>
     <string name="fw_set_share_hint">已移除登入資訊和名字</string>
     <string name="fw_set_device_report">裝置報告</string>

@@ -392,7 +392,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Nie udało się połączyć z GitHub, aby sprawdzić aktualizacje. Spróbuj ponownie później.</string>
     <string name="fw_creating_prefix">Tworzenie środowiska do pierwszego uruchomienia…</string>
     <string name="fw_current_install">Bieżąca instalacja</string>
-    <string name="fw_debugging_on">Nagrywanie włączone</string>
+    <string name="fw_debugging_on">Debugowanie włączone</string>
     <string name="fw_debug_report_contents">Raport zawiera logi oraz dane telefonu i gry. Dane logowania, czat i nazwy są usuwane.</string>
     <string name="fw_debug_pictures">Zdjęcia zostają na telefonie. Nie ma ich w raporcie.</string>
     <string name="fw_debug_picture">Problem %1$d</string>

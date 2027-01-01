@@ -208,7 +208,7 @@
     <string name="fw_set_reset">Resetuj</string>
     <string name="fw_set_record">Nagraj problem</string>
     <string name="fw_set_record_hint">Graj, aż się pojawi</string>
-    <string name="fw_set_record_on">Nagrywanie. Dotknij, aby zatrzymać</string>
+    <string name="fw_set_record_on">Debugowanie włączone. Dotknij, aby zatrzymać</string>
     <string name="fw_set_share">Udostępnij raport</string>
     <string name="fw_set_share_hint">Bez danych logowania i nazw</string>
     <string name="fw_set_device_report">Raport o urządzeniu</string>

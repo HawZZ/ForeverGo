@@ -208,7 +208,7 @@
     <string name="fw_set_reset">Resetează</string>
     <string name="fw_set_record">Înregistrează o problemă</string>
     <string name="fw_set_record_hint">Joacă până apare</string>
-    <string name="fw_set_record_on">Se înregistrează. Atinge ca să oprești</string>
+    <string name="fw_set_record_on">Depanare activă. Atinge ca să oprești</string>
     <string name="fw_set_share">Trimite raportul</string>
     <string name="fw_set_share_hint">Fără datele tale de conectare și nume</string>
     <string name="fw_set_device_report">Raport dispozitiv</string>

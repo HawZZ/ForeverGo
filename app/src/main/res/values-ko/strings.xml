@@ -392,7 +392,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">업데이트를 확인하기 위한 GitHub에 연결할 수 없습니다. 나중에 다시 시도하세요.</string>
     <string name="fw_creating_prefix">첫 실행을 위한 환경 만드는 중…</string>
     <string name="fw_current_install">현재 설치본</string>
-    <string name="fw_debugging_on">기록 중</string>
+    <string name="fw_debugging_on">디버깅 켜짐</string>
     <string name="fw_debug_report_contents">보고서에는 로그와 휴대폰 및 게임 정보가 들어갑니다. 로그인 정보, 채팅, 이름은 제거됩니다.</string>
     <string name="fw_debug_pictures">사진은 휴대폰에만 남고 보고서에는 들어가지 않습니다.</string>
     <string name="fw_debug_picture">문제 %1$d</string>

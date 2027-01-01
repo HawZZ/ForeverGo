@@ -392,7 +392,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Impossible de joindre GitHub pour rechercher une mise à jour. Réessayez plus tard.</string>
     <string name="fw_creating_prefix">Création de l\'environnement pour le premier lancement…</string>
     <string name="fw_current_install">Installation actuelle</string>
-    <string name="fw_debugging_on">Enregistrement activé</string>
+    <string name="fw_debugging_on">Débogage activé</string>
     <string name="fw_debug_report_contents">Le rapport contient les journaux et des détails sur le téléphone et le jeu. Identifiants, discussions et noms sont retirés.</string>
     <string name="fw_debug_pictures">Les images restent sur le téléphone. Elles ne sont pas dans le rapport.</string>
     <string name="fw_debug_picture">Problème %1$d</string>

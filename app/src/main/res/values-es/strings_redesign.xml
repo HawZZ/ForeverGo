@@ -208,7 +208,7 @@
     <string name="fw_set_reset">Restablecer</string>
     <string name="fw_set_record">Grabar un problema</string>
     <string name="fw_set_record_hint">Juega hasta que ocurra</string>
-    <string name="fw_set_record_on">Grabando. Toca para parar</string>
+    <string name="fw_set_record_on">Depuración activada. Toca para parar</string>
     <string name="fw_set_share">Compartir el informe</string>
     <string name="fw_set_share_hint">Sin tu inicio de sesión ni nombres</string>
     <string name="fw_set_device_report">Informe del dispositivo</string>

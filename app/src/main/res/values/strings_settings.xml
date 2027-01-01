@@ -58,7 +58,7 @@
     <string name="fw_set_reset">Reset</string>
     <string name="fw_set_record">Record a problem</string>
     <string name="fw_set_record_hint">Play until it happens</string>
-    <string name="fw_set_record_on">Recording. Tap to stop</string>
+    <string name="fw_set_record_on">Debugging on. Tap to stop</string>
     <string name="fw_set_share">Share the report</string>
     <string name="fw_set_share_hint">Your login and names removed</string>
     <string name="fw_set_device_report">Device report</string>

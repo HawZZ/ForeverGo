@@ -263,7 +263,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Не удалось подключиться к GitHub для проверки обновления. Повторите попытку позже.</string>
     <string name="fw_creating_prefix">Создание среды для первого запуска…</string>
     <string name="fw_current_install">Текущая установка</string>
-    <string name="fw_debugging_on">Идёт запись</string>
+    <string name="fw_debugging_on">Отладка включена</string>
     <string name="fw_debug_report_contents">В отчёте журналы и данные о телефоне и игре. Данные для входа, чат и имена удаляются.</string>
     <string name="fw_debug_pictures">Снимки остаются на телефоне. В отчёт они не входят.</string>
     <string name="fw_debug_picture">Проблема %1$d</string>

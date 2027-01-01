@@ -340,7 +340,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">GitHub ist für die Update-Suche nicht erreichbar. Versuche es später erneut.</string>
     <string name="fw_creating_prefix">Umgebung für den ersten Start wird erstellt…</string>
     <string name="fw_current_install">Aktuelle Installation</string>
-    <string name="fw_debugging_on">Aufnahme läuft</string>
+    <string name="fw_debugging_on">Fehlersuche aktiv</string>
     <string name="fw_debug_report_contents">Der Bericht enthält Protokolle und Angaben zu Handy und Spiel. Anmeldedaten, Chat und Namen werden entfernt.</string>
     <string name="fw_debug_pictures">Bilder bleiben auf deinem Handy. Sie sind nicht im Bericht.</string>
     <string name="fw_debug_picture">Problem %1$d</string>
