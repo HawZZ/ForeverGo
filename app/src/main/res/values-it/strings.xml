@@ -392,7 +392,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Impossibile raggiungere GitHub per cercare un aggiornamento. Riprova più tardi.</string>
     <string name="fw_creating_prefix">Creazione dell\'ambiente per il primo avvio…</string>
     <string name="fw_current_install">Installazione attuale</string>
-    <string name="fw_debugging_on">Registrazione attiva</string>
+    <string name="fw_debugging_on">Debug attivo</string>
     <string name="fw_debug_report_contents">Il report contiene log e dettagli di telefono e gioco. Accessi, chat e nomi vengono rimossi.</string>
     <string name="fw_debug_pictures">Le immagini restano sul telefono. Non sono nel report.</string>
     <string name="fw_debug_picture">Problema %1$d</string>

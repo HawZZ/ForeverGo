@@ -208,7 +208,7 @@
     <string name="fw_set_reset">Réinitialiser</string>
     <string name="fw_set_record">Enregistrer un problème</string>
     <string name="fw_set_record_hint">Jouez jusqu\'à ce qu\'il arrive</string>
-    <string name="fw_set_record_on">Enregistrement. Touchez pour arrêter</string>
+    <string name="fw_set_record_on">Débogage activé. Touchez pour arrêter</string>
     <string name="fw_set_share">Partager le rapport</string>
     <string name="fw_set_share_hint">Identifiants et noms retirés</string>
     <string name="fw_set_device_report">Rapport d\'appareil</string>

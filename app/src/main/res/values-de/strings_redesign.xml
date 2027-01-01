@@ -208,7 +208,7 @@
     <string name="fw_set_reset">Zurücksetzen</string>
     <string name="fw_set_record">Problem aufzeichnen</string>
     <string name="fw_set_record_hint">Spiele, bis es passiert</string>
-    <string name="fw_set_record_on">Aufnahme läuft. Zum Stoppen tippen</string>
+    <string name="fw_set_record_on">Fehlersuche aktiv. Zum Stoppen tippen</string>
     <string name="fw_set_share">Bericht teilen</string>
     <string name="fw_set_share_hint">Login und Namen entfernt</string>
     <string name="fw_set_device_report">Gerätebericht</string>

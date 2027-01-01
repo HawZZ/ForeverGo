@@ -208,7 +208,7 @@
     <string name="fw_set_reset">Reimposta</string>
     <string name="fw_set_record">Registra un problema</string>
     <string name="fw_set_record_hint">Gioca finché succede</string>
-    <string name="fw_set_record_on">Registrazione. Tocca per fermare</string>
+    <string name="fw_set_record_on">Debug attivo. Tocca per fermare</string>
     <string name="fw_set_share">Condividi il report</string>
     <string name="fw_set_share_hint">Accesso e nomi rimossi</string>
     <string name="fw_set_device_report">Report del dispositivo</string>

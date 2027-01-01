@@ -4,7 +4,7 @@ if not ns.app then return end
 -- it from the game's own frame, before anything scales or changes it (layout: the app's LineRow.kt). Every pixel is black or has some of its
 -- channels at LEVEL, which the eye sees as black too, so the row needs no cover. Pixel 0 shows the dark level and pixel 1 the lit one: colour
 -- settings can move both, and the app measures against them. Beacon.lua has pixels 2 to 57, Debug.lua 58 to 377, 378 to 465 are for other addons
--- (Beacon.lua, paintBlocks), the rest stays black.
+-- (Beacon.lua, paintBlocks), 466 to 689 say where our buttons are (PressPlaces.lua), the rest stays black.
 -- No parent: a movie hides UIParent, and the line has to stay. Above every window: covered, it would tell the app the player left the world.
 local LEVEL = 16 / 255
 local WHITE = "Interface\\Buttons\\WHITE8X8"

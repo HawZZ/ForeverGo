@@ -208,7 +208,7 @@
     <string name="fw_set_reset">Nulstil</string>
     <string name="fw_set_record">Optag et problem</string>
     <string name="fw_set_record_hint">Spil, til det sker</string>
-    <string name="fw_set_record_on">Optager. Tryk for at stoppe</string>
+    <string name="fw_set_record_on">Fejlfinding er slået til. Tryk for at stoppe</string>
     <string name="fw_set_share">Del rapporten</string>
     <string name="fw_set_share_hint">Dit login og navne er fjernet</string>
     <string name="fw_set_device_report">Enhedsrapport</string>

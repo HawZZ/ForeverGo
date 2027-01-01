@@ -82,6 +82,7 @@ object WowTouchLayer {
         layer.xHeight = xServer.screenInfo.height.toInt()
         layer.fullscreen = { xServer.renderer.isFullscreen }
         layer.letterboxed = { xServer.renderer.isLetterboxed }
+        cursor.onButton = { x, y -> BeaconReader.places.at(x, y, cursor.width, cursor.height, layer.xWidth, layer.xHeight, layer.fullscreen()) }
         layer.shield = View(context).apply { visibility = View.INVISIBLE; setOnTouchListener { _, _ -> true } }
         layer.addView(layer.shield)
         val deck = VirtualGamepadDeckView(

@@ -208,7 +208,7 @@
     <string name="fw_set_reset">リセット</string>
     <string name="fw_set_record">問題を記録</string>
     <string name="fw_set_record_hint">発生するまでプレイ</string>
-    <string name="fw_set_record_on">記録中。タップで停止</string>
+    <string name="fw_set_record_on">デバッグ中。タップで停止</string>
     <string name="fw_set_share">レポートを共有</string>
     <string name="fw_set_share_hint">ログイン情報と名前は削除済み</string>
     <string name="fw_set_device_report">端末レポート</string>

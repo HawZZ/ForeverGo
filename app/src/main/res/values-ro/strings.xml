@@ -391,7 +391,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">GitHub nu a putut fi accesat pentru a căuta o actualizare. Încearcă mai târziu.</string>
     <string name="fw_creating_prefix">Se creează mediul pentru prima pornire…</string>
     <string name="fw_current_install">Instalarea curentă</string>
-    <string name="fw_debugging_on">Înregistrare activă</string>
+    <string name="fw_debugging_on">Depanare activă</string>
     <string name="fw_debug_report_contents">Raportul conține jurnale și detalii despre telefon și joc. Datele de conectare, chatul și numele sunt eliminate.</string>
     <string name="fw_debug_pictures">Imaginile rămân pe telefon. Nu sunt în raport.</string>
     <string name="fw_debug_picture">Problema %1$d</string>

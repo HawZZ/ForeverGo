@@ -208,7 +208,7 @@
     <string name="fw_set_reset">초기화</string>
     <string name="fw_set_record">문제 기록</string>
     <string name="fw_set_record_hint">문제가 생길 때까지 플레이</string>
-    <string name="fw_set_record_on">기록 중. 탭하면 중지</string>
+    <string name="fw_set_record_on">디버깅 켜짐. 탭하면 중지</string>
     <string name="fw_set_share">보고서 공유</string>
     <string name="fw_set_share_hint">로그인 정보와 이름은 제거됨</string>
     <string name="fw_set_device_report">기기 보고서</string>

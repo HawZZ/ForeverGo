@@ -341,7 +341,7 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Não foi possível acessar o GitHub para buscar uma atualização. Tente mais tarde.</string>
     <string name="fw_creating_prefix">Criando o ambiente para a primeira inicialização…</string>
     <string name="fw_current_install">Instalação atual</string>
-    <string name="fw_debugging_on">Gravação ativada</string>
+    <string name="fw_debugging_on">Depuração ativada</string>
     <string name="fw_debug_report_contents">O relatório traz registros e dados do celular e do jogo. Logins, conversas e nomes são removidos.</string>
     <string name="fw_debug_pictures">As imagens ficam no celular. Elas não vão no relatório.</string>
     <string name="fw_debug_picture">Problema %1$d</string>

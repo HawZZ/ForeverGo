@@ -20,6 +20,14 @@ fun View.tick(type: Int) {
 @Volatile private var lastTickMs = 0L
 private const val ECHO_MS = 150L
 
+/** The same tick for a finger that lands on a button of the addon's. Not the app's own control, so a page turned by that finger still has its tick. */
+internal fun View.pressTick() {
+    if (TouchSettings.bool(context, TouchOption.HAPTICS)) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+}
+
+/** What [pressTick] has ticked already. Main thread. */
+internal val pressEcho = PressEcho()
+
 enum class Buzz { CLICK, DOUBLE_CLICK, HEAVY_CLICK }
 
 /** Beacon-driven haptics: combat rising = heavy, low HP rising = double, each alert flip = CLICK x (kind + 1). */
@@ -35,6 +43,7 @@ class TouchHaptics(private val context: Context) {
     fun start() {
         previous = TouchSession.beacon
         previousUi = TouchSession.ui
+        pressEcho.clear()
         unsubscribe = TouchSession.listen { onBeacon() }
     }
 
@@ -47,7 +56,7 @@ class TouchHaptics(private val context: Context) {
     private fun onBeacon() {
         val next = TouchSession.beacon
         val buzzes = buzzesFor(previous, next)
-        val pressed = flipped(previous, next) { it.press }
+        val pressed = flipped(previous, next) { it.press } && !pressEcho.takes(SystemClock.uptimeMillis())
         val failed = flipped(previous, next) { it.error }
         previous = next
         // Without a beacon the interface is loading, and its flips start over.

@@ -38,8 +38,8 @@ object AskLine {
     /** The first cell of 'A', in both colour orders: without it nothing more is read. */
     const val START = 2
 
-    /** What this app can do for them, for the addon. [interact]: [AddonKeyLine] too. */
-    fun setting(interact: Boolean) = "signal = { asks = 1, controls = true, digits = true, voice = true, areas = true, over = true${if (interact) ", interact = true" else ""} }"
+    /** What this app can do for them, for the addon. [interact]: [AddonKeyLine] too. places: [PressPlaceLine]. */
+    fun setting(interact: Boolean) = "signal = { asks = 1, controls = true, digits = true, voice = true, areas = true, over = true, places = 1${if (interact) ", interact = true" else ""} }"
     private const val BYTES = CELLS * 3 / 8
     private const val SUMMED = BYTES - 4
     private const val MAGIC = 0x41
