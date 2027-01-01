@@ -429,23 +429,68 @@ function ns.LootRect()
 	return left, top, left + w * ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK), H * LOOT_END
 end
 
--- Left edge and scale of a w x h loot list, clear of the app's controls.
-local function lootPlace(left, top, w, h, s)
-	if ns.Upright() then return left, s end
-
-	local W, H = ns.Screen()
-	local low, beside = H, left
+-- Each control of the app's that a w x h box would lie under.
+local function covered(l, t, w, h)
+	local out = {}
 	for _, id in ipairs(CONTROLS) do
 		local frame = _G["ForeverywhereTouchKey" .. id]
-		local l, t, r, b
-		if frame and frame:IsShown() then l, t, r, b = ns.Rect("key:" .. id) end
-		if l and l < left + w * s and r > left and t < top + h * s and b > top then low, beside = math.min(low, t), math.max(beside, r + ns.Dp(KEYS_GAP_DP)) end
+		local zl, zt, zr, zb
+		if frame and frame:IsShown() then zl, zt, zr, zb = ns.Rect("key:" .. id) end
+		if zl and zl < l + w and zr > l and zt < t + h and zb > t then out[#out + 1] = { zl, zt, zr, zb } end
 	end
-	if beside == left then return left, s end
+
+	return out
+end
+
+-- Where the player put the loot window in our Edit Mode, nil without a move. On the screen and clear of the app's controls, as near to that place
+-- as it can be.
+function ns.LootAt(w, h)
+	local place = ns.char and ns.char.layout and ns.char.layout["blz:loot"]
+	if type(place) ~= "table" or not place.point then return end
+
+	local W, H = ns.Screen()
+	local EM, gap = ns.EditMode, ns.Dp(KEYS_GAP_DP)
+	local l, t = EM.RectOf(place.point, ns.Dp(place.x or 0), ns.Dp(place.y or 0), w, h, W, H)
+	l, t = EM.Clamp(l, t, w, h, W, H)
+	local zones = covered(l, t, w, h)
+	if #zones == 0 then return l, t end
+
+	local best, x, y = math.huge, l, t
+	local function try(tl, tt)
+		local far = math.abs(tl - l) + math.abs(tt - t)
+		if far < best and tl >= 0 and tt >= 0 and tl + w <= W and tt + h <= H and #covered(tl, tt, w, h) == 0 then best, x, y = far, tl, tt end
+	end
+	-- Beside or over one of them, also where another one is in the way of that.
+	local xs, ys = { l }, { t }
+	for _, id in ipairs(CONTROLS) do
+		local zl, zt, zr, zb = ns.Rect("key:" .. id)
+		if zl then
+			for _, at in ipairs({ zl - gap - w, zr + gap }) do xs[#xs + 1] = at end
+			for _, at in ipairs({ zt - gap - h, zb + gap }) do ys[#ys + 1] = at end
+		end
+	end
+	for _, tl in ipairs(xs) do for _, tt in ipairs(ys) do try(tl, tt) end end
+	return x, y
+end
+
+-- Left edge, top and scale of a w x h loot list: the player's place, or else the dock, clear of the app's controls.
+local function lootPlace(left, top, w, h, s)
+	local W, H = ns.Screen()
+	local place = ns.char and ns.char.layout and ns.char.layout["blz:loot"]
+	local own = type(place) == "table" and type(place.scale) == "number" and place.scale > 0 and math.min(s * place.scale, W / w, H / h) or s
+	local x, y = ns.LootAt(w * own, h * own)
+	if x then return x, y, own end
+
+	s = own
+	if ns.Upright() then return left, top, s end
+
+	local low, beside = H, left
+	for _, zone in ipairs(covered(left, top, w * s, h * s)) do low, beside = math.min(low, zone[2]), math.max(beside, zone[3] + ns.Dp(KEYS_GAP_DP)) end
+	if beside == left then return left, top, s end
 
 	local fit = math.min(s, (low - ns.Dp(KEYS_GAP_DP) - top) / h)
-	if fit >= ns.Dp(LOOT_LEAST_DP) / LOOT_ROW then return left, fit end
-	return math.max(left, math.min(beside, W - w * s)), s
+	if fit >= ns.Dp(LOOT_LEAST_DP) / LOOT_ROW then return left, top, fit end
+	return math.max(left, math.min(beside, W - w * s)), top, s
 end
 
 local function dockPanel(name)
@@ -465,7 +510,7 @@ local function dockPanel(name)
 	-- Same top-left dock. Its rows are sized for a finger, so Window scale leaves it alone.
 	if name == "LootFrame" then
 		s = math.min(s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))
-		left, s = lootPlace(left, top, w, h, s)
+		left, top, s = lootPlace(left, top, w, h, s)
 	else
 		s, entry.share = shareOf(s)
 	end
@@ -540,7 +585,7 @@ local function apply(name, force)
 	if entry.kind == "panel" then
 		local first = lead()
 		local forGear = ns.gearOpen and name == "CharacterFrame"
-		if first and first ~= frame and not forGear and UIPanelWindows and UIPanelWindows[name] then
+		if first and first ~= frame and not forGear and not (PASSING[name] and ns.LootAt(1, 1)) and UIPanelWindows and UIPanelWindows[name] then
 			note(name, "left alone, another window leads")
 			return restore(name)
 		end
@@ -555,6 +600,16 @@ local function apply(name, force)
 			frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 		end
 	end
+end
+
+-- For Hud.lua, which places the loot window while it is not docked. True when it is docked: then this is its one place, shown or not (Edit Mode's
+-- box for it is where it opens).
+function ns.DockLoot()
+	local entry = info.LootFrame
+	if not (entry and enabled("LootFrame")) then return false end
+
+	if entry.frame:IsShown() then apply("LootFrame") else dockPanel("LootFrame") end
+	return true
 end
 
 -- The lowest edge of the open windows, down from the top of the screen in UIParent units, or nil. Bags.lua puts the bags under it upright.

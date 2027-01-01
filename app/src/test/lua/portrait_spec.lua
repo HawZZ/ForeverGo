@@ -158,6 +158,10 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 		assert(box.l >= 0 and box.r <= W + 0.01 and box.t >= 0 and box.b <= H - ns.Dp(ns.UPRIGHT_DP.cast) + 0.01, what .. ": " .. key .. " on the screen, over the buttons")
 	end
 	for _, pair in ipairs({ { "player", "target" }, { "player", "minimap" }, { "target", "minimap" }, { "target", "buff" }, { "buff", "debuff" }, { "minimap", "buff" }, { "tracker", "target" }, { "tracker", "buff" }, { "party", "debuff" }, { "chat", "cast" } }) do apart(pair[1], pair[2]) end
+	-- The target's target fits between the target frame and the minimap.
+	_G.TargetFrameToT = {} rects = ns.HudRects() _G.TargetFrameToT = nil
+	assert(rects.tot and rects.tot.l >= rects.target.art.r and rects.tot.t >= rects.player.art.b - ns.Dp(8), what .. ": beside the target")
+	for _, key in ipairs({ "minimap", "buff", "debuff", "focus", "tracker" }) do apart("tot", key) end
 	local eight, player, target = ns.Dp(8), rects.player.art, rects.target.art
 	assert(player.l == eight and player.t == eight and rects.minimap.t == eight and math.abs(rects.minimap.r - (W - eight)) < 0.01, "from the top edge, in the corners")
 	assert(player.r < W * 0.46 and rects.minimap.l > W * 0.54, "clear of the camera between them")

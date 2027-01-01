@@ -331,6 +331,8 @@ function EM.MoveTo(id, l, t)
 		place.link, place.point, place.x, place.y = def.link, nil, round(x), round(y)
 	else
 		local point, x, y = EM.Anchor(l, t, l + w, t + h, W, H)
+		-- def.fromTop: its height is another one each time, so it goes by its top edge where it would go by its middle.
+		if def.fromTop and not point:find("TOP") and not point:find("BOTTOM") then point, y = "TOP" .. point:gsub("CENTER", ""), t end
 		place.point, place.x, place.y = point, round(ns.Unit(x)), round(ns.Unit(y))
 		-- def.height: the frame's height follows something else until its first move, which keeps the height of that moment.
 		if def.height then place.h = place.h or round(ns.Unit(def.height())) end
@@ -344,7 +346,7 @@ end
 -- What it stays off: { l, t, r, b }, UIParent units. For ours the other layout's buttons count too, so that a switch between wheel and grid
 -- puts nothing under it. inUse, for another addon's element, which is looked for again after a switch: only those of the layout in use, also
 -- while the Action bars switch hides them (def.barred: this one is hidden, but wanted by the player).
-local HUD = { "player", "pet", "target", "focus", "party", "raid", "tabs", "tracker", "buff", "debuff", "minimap", "chat", "cast" }
+local HUD = { "player", "pet", "target", "tot", "focus", "party", "raid", "tabs", "tracker", "buff", "debuff", "minimap", "chat", "cast" }
 local function taken(frame, inUse)
 	local out = {}
 	local function add(l, t, r, b) if l then out[#out + 1] = { l, t, r, b } end end
