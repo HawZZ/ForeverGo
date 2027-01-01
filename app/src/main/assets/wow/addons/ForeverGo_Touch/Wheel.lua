@@ -136,7 +136,7 @@ Slot.Inset = inset
 local function hang(s, region, to, units, fixed) s.hung[#s.hung + 1] = { region = region, to = to, units = units, fixed = fixed } end
 
 -- owner: our own frame. icon: its icon texture (nil creates one). The black masked backdrop is shown (the reserved-slot look)
--- until Slot.Empty says otherwise.
+-- until Slot.Empty says otherwise. Its mouse scripts turn the owner's mouse on: EnableMouse(false) goes after it.
 function Slot.Skin(owner, icon, tap)
 	local had = rawget(owner, "fwtSlot")
 	if had then return had end
@@ -824,7 +824,7 @@ return false
 -- What an addon gave is read from attributes, never part of this text. Edit Mode has the type put away in "fwt-type" (TouchCore.lua).
 Wheel.SELECT_SNIPPET = [[
 local main, pick = self:GetFrameRef("main"), "own"
-if self:GetAttribute("state-fight") ~= "1" then pick = self:GetAttribute("state-quest") == "1" and "quest" or self:GetAttribute("state-offer") or "own" end
+if tonumber(self:GetAttribute("state-fight")) ~= 1 then pick = self:GetAttribute("state-quest") == "1" and "quest" or self:GetAttribute("state-offer") or "own" end
 local kind, text = "macro", self:GetAttribute("tap") or self:GetAttribute("tap-" .. (self:GetAttribute("state-ctx") or "none"))
 local spell, item
 if pick == "quest" then

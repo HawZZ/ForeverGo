@@ -180,6 +180,11 @@ function GE.CanRemove(id)
 	return not i or Bar.Entry(Bar.Ap(), i) ~= nil or not usedElsewhere(i)
 end
 
+local function hide(grid, id)
+	grid.hidden[id] = true
+	if grid.sticky then grid.sticky[id] = nil end
+end
+
 -- A spell goes first, then its empty button. Quick buttons go for good, the others are kept for Choose.
 function GE.Remove()
 	local id = P.sel
@@ -191,9 +196,17 @@ function GE.Remove()
 	if i and Bar.Entry(set, i) then return edit(function() Bar.SetEntry(set, i, nil) end) end
 	if q then return edit(function() ns.RemoveQuick(tonumber(q)) end) end
 
+	edit(function(grid) hide(grid, id) end)
+end
+
+-- Both at once, for the toolbar of a held button (HealEdit.lua): one Undo brings them back. With a spell on another page the button stays.
+function GE.Delete(id)
+	local i, q = spellIndex(id), id:match("^q(%d+)$")
 	edit(function(grid)
-		grid.hidden[id] = true
-		if grid.sticky then grid.sticky[id] = nil end
+		if q then return ns.RemoveQuick(tonumber(q)) end
+
+		Bar.SetEntry(Bar.Ap(), i, nil)
+		if not usedElsewhere(i) then hide(grid, id) end
 	end)
 end
 

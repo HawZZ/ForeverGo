@@ -55,7 +55,7 @@ end
 
 -- The key ------------------------------------------------------------------------------------------------------------------------
 local BIND = [[
-	local on = self:GetAttribute("state-fight") ~= "1" and self:GetAttribute("state-open") == "1" and (self:GetAttribute("state-main") == "1" or self:GetAttribute("state-button") == "1")
+	local on = tonumber(self:GetAttribute("state-fight")) ~= 1 and self:GetAttribute("state-open") == "1" and (self:GetAttribute("state-main") == "1" or tonumber(self:GetAttribute("state-button")) == 1)
 	self:SetBinding(true, self:GetAttribute("key"), on and "INTERACTTARGET" or "CLICK ForeverGoInteractNothing:LeftButton")
 ]]
 
@@ -71,7 +71,7 @@ end
 local function current()
 	if not (binder and open()) then return end
 	if binder:GetAttribute("state-main") == "1" then return ns.Wheel.main, ns.MainOffer.KeyOwner(), true end
-	if top and binder:GetAttribute("state-button") == "1" and visible(top) then return top.button, top.who end
+	if top and tonumber(binder:GetAttribute("state-button")) == 1 and visible(top) then return top.button, top.who end
 end
 
 -- For the app: owner counts every change of whom or what it is for, renewals while it is there. Its place in 65535ths of the screen, y from the top.

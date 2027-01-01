@@ -84,7 +84,8 @@ local function build()
 	end
 	stage = Heal.View.New(root, Preview.faces, Preview.again)
 	local row, x = CreateFrame("Frame", nil, root), 0
-	row:SetPoint("TOP", root, "TOP", 0, -ns.Dp(6))
+	-- Under the app's status box.
+	row:SetPoint("TOP", root, "TOP", 0, -ns.Dp(34))
 	row:SetFrameLevel(root:GetFrameLevel() + 40)
 	keys = {}
 	local function key(label, on, pick)

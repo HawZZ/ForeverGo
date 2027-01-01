@@ -1,8 +1,8 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.Heal and ns.Heal.View and ns.GridEdit) then return end
--- Hold a filled spell button, or tap it while the spellbook is open: a row beside it with Heal mode, Lock and Delete, and with Heal mode on
--- its choices. Out of a fight only. Our own plain frames, so the hold keeps its tooltip and hold, then drag still moves the button: the
--- drag's press closes the row like any press beside it.
+-- Hold a filled spell button and let go, or tap it while the spellbook is open: a row beside it with Heal mode, Lock and Delete, and with
+-- Heal mode on its choices. Out of a fight only. While the finger is down there is only the hold's tooltip, so hold, then drag moves the
+-- button as if this file was not there.
 local Heal, Slot, look, T = ns.Heal, ns.Slot, ns.EditBar.look, ns.Heal.T
 local Wheel, Grid, Bar = ns.Wheel, ns.Grid, ns.Grid.Bar
 local Edit = {}
@@ -134,9 +134,10 @@ local function build()
 	shade:SetColorTexture(0, 0, 0, SHADE)
 	-- The button itself is under the shade: its picture stands on it in the light.
 	local face = CreateFrame("Frame", nil, root)
-	face:EnableMouse(false)
 	local slot = Slot.Skin(face)
-	ui = { root = root, shade = shade, face = face, slot = slot, plus = Heal.View.Plus(face, slot.box), rows = {} }
+	-- After the skin: its mouse scripts turn the mouse on, and the picture would take the finger from the button under it.
+	face:EnableMouse(false)
+	ui = { root = root, shade = shade, face = face, slot = slot, badge = Heal.View.Badge(face), rows = {} }
 
 	local row = box(root, ROW_W, ROW_H, RIM, BACK, 3)
 	local keys = {
@@ -146,17 +147,7 @@ local function build()
 	}
 	for i, key in ipairs(keys) do key:SetPoint("LEFT", row, "LEFT", 10 + (i - 1) * (KEY_W + 6), 0) end
 	local holder = icon(keys[1], nil, nil, 26)
-	local green = look.disc(holder, "BORDER", { 0.92, 1, 0.92 }, 1, 0)
-	green:SetAllPoints(holder)
-	local inside = look.disc(holder, "ARTWORK", { 0.12, 0.48, 0.2 }, 1, 1)
-	inside:SetPoint("TOPLEFT", 2, -2)
-	inside:SetPoint("BOTTOMRIGHT", -2, 2)
-	for i = 1, 2 do
-		local bar = holder:CreateTexture(nil, "OVERLAY")
-		bar:SetColorTexture(1, 1, 1, 1)
-		bar:SetSize(i == 1 and 14 or 4, i == 1 and 4 or 14)
-		bar:SetPoint("CENTER")
-	end
+	Heal.View.Badge(holder):SetAllPoints(holder)
 	icon(keys[2], "QuestSharing-Padlock", [[Interface\PetBattles\PetBattle-LockIcon]], 26)
 	local _, bin = icon(keys[3], "common-icon-delete", [[Interface\Buttons\UI-GroupLoot-Pass-Up]], 26)
 	bin:SetVertexColor(RED[1], RED[2], RED[3])
@@ -232,8 +223,8 @@ local function paint()
 	Slot.Empty(ui.face, false)
 	ui.slot.icon:SetTexture(ns.Slotless.Icon(entry))
 	local heal = entry.heal
-	ui.plus.Size(d)
-	ui.plus.Show(heal ~= nil)
+	Heal.View.SizeBadge(ui.badge, ui.slot)
+	ui.badge:SetShown(heal ~= nil)
 	-- The spellbook stays in the light: its spells are for this button.
 	ui.shade:SetShown(not ns.Book.IsOpen())
 
@@ -262,10 +253,13 @@ function Edit.Lock()
 	if edited then paint() end
 end
 
+-- A button the player added goes with its spell, as in Edit Mode. A wheel place stays, empty.
 function Edit.Delete()
 	local button = edited
+	local quick, i = button.fgQuick, button.fwtIndex
 	Edit.Close()
-	put(button, nil)
+	if Grid.On() then return ns.GridEdit.Delete(quick and "q" .. quick or "s" .. i) end
+	if not (quick and ns.RemoveQuick(quick)) then put(button, nil) end
 end
 
 function Edit.Open(button)
@@ -297,14 +291,23 @@ function Edit.Tap(button)
 	return true
 end
 
+-- The app (GestureReducer.kt) turns a still finger into a right click. Then either it moves on: a left press at the same point and a drag. Or
+-- it lifts: the cursor goes to the corner of the screen and the button sees only that it left.
+local held
 local function holds(button)
-	button:HookScript("OnMouseDown", function(self, mouse) if mouse == "RightButton" then Edit.Open(self) end end)
+	button:HookScript("OnMouseDown", function(self, mouse) held = mouse == "RightButton" and self or nil end)
+	button:HookScript("OnLeave", function(self)
+		local still = held == self and not self:IsMouseOver()
+		held = nil
+		if still and self:IsVisible() then Edit.Open(self) end
+	end)
 end
 for _, list in ipairs({ Wheel.buttons, Bar.buttons, ns.Buttons.quick }) do for _, button in ipairs(list) do holds(button) end end
 
--- The hold's own press is a right one on the button. A left one there is a tap or the start of a move.
+-- Any press beside it closes it, a new hold too: nothing is in the way of its drag.
 ns.Listen("GLOBAL_MOUSE_DOWN", function(mouse)
-	if not edited or ui.row:IsMouseOver() or ui.panel:IsShown() and ui.panel:IsMouseOver() or mouse == "RightButton" and edited:IsMouseOver() then return end
+	if mouse == "LeftButton" then held = nil end
+	if not edited or ui.row:IsMouseOver() or ui.panel:IsShown() and ui.panel:IsMouseOver() then return end
 
 	Edit.Close()
 end)

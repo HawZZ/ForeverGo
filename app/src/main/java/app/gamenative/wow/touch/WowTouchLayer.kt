@@ -112,7 +112,7 @@ object WowTouchLayer {
         layer.addView(OpenerButton(context, menu = true) { quickOptions() })
         // The wheel already partitions the space around Use. A second shield here swallows neighbouring taps.
         layer.shielded = controls.filter { (id) -> id != "mic" && id != "key:USE" }.map { (_, view) -> view }
-        layer.aside = controls.filter { (id) -> stepsAside(id) }.map { (_, view) -> view }
+        layer.aside = controls.filter { (id) -> stepsAside(id) }.map { (_, view) -> view } + listOfNotNull(layer.addonKey)
 
         TouchSession.attach(context, sink)
         BeaconReader.arm(xServer.screenInfo.width.toInt())

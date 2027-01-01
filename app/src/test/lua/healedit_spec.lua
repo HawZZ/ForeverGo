@@ -60,7 +60,8 @@ end
 GetMacroInfo = function() return "Two", 1, "/cast Spell 1\n/cast Spell 2" end
 GetNumMacros = function() return 1, 0 end
 
-local function hold(button) local l, t, r, b = world.rect(button) world.hold(button, (l + r) / 2, (t + b) / 2) ns.Fire("GLOBAL_MOUSE_DOWN", "RightButton") end
+-- A hold and the lift: the toolbar opens then (healhold_spec.lua has the drags).
+local function hold(button) local l, t, r, b = world.rect(button) world.finger.hold((l + r) / 2, (t + b) / 2) world.finger.up() end
 local function press(key) local l, t, r, b = world.rect(key) world.mouse = { (l + r) / 2, (t + b) / 2 } ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") assert(key:IsVisible() and key:IsEnabled(), "a key that can be pressed") key.scripts.OnClick(key) end
 local function rows(field) return E.Frames().rows[field] end
 local function lit(field) for _, key in ipairs(rows(field)) do if key.on then return key.value end end end
@@ -69,19 +70,19 @@ local function lit(field) for _, key in ipairs(rows(field)) do if key.on then re
 boot({})
 local wheel = ns.Wheel.buttons
 hold(wheel[1])
-eq(E.Button(), wheel[1]) eq(casts, 0) eq(GameTooltip:IsVisible(), true, "the hold's tooltip stays")
+eq(E.Button(), wheel[1]) eq(casts, 0) eq(GameTooltip:IsVisible(), false)
 local ui = E.Frames()
 eq(ui.row:IsVisible(), true) eq(ui.panel:IsVisible(), false, "no choices while Heal mode is off") eq(asks[1], "edit")
 -- Heal mode on: the panel, the plus on the button, and what a new one starts with.
 press(ui.heal)
 local function entry(i) return ns.Wheel.Entry(ns.Wheel.Ap(), i or 1) end
-eq(next(entry().heal), nil) eq(ui.panel:IsVisible(), true) eq(wheel[1].attrs.fgheal, "D00") eq(rawget(wheel[1], "fgPlus").rim:IsShown(), true) eq(E.Button(), wheel[1], "it stays open")
+eq(next(entry().heal), nil) eq(ui.panel:IsVisible(), true) eq(wheel[1].attrs.fgheal, "D00") eq(rawget(wheel[1], "fgHeal"):IsShown(), true) eq(rawget(wheel[1], "fgHeal"):GetAtlas(), "groupfinder-icon-role-micro-heal") eq(E.Button(), wheel[1], "it stays open")
 eq(lit("place"), false) eq(lit("stay"), false) eq(lit("again"), false)
 for field, want in pairs({ place = { false, "spell", "right", "left" }, stay = { false, true }, again = { false, true } }) do
 	for i, value in ipairs(want) do press(rows(field)[i]) eq(entry().heal[field], value or nil, field) eq(lit(field), value) end
 end
 eq(wheel[1].attrs.fgheal, "L11") eq(entry().id, 101)
-press(ui.heal) eq(entry().heal, nil) eq(wheel[1].attrs.fgheal, nil) eq(rawget(wheel[1], "fgPlus").rim:IsShown(), false) eq(ui.panel:IsVisible(), false)
+press(ui.heal) eq(entry().heal, nil) eq(wheel[1].attrs.fgheal, nil) eq(rawget(wheel[1], "fgHeal"):IsShown(), false) eq(ui.panel:IsVisible(), false)
 ns.Set("healStay", true) ns.Set("healAgain", true) press(ui.heal) eq(wheel[1].attrs.fgheal, "D11", "a new heal button starts as set") ns.Set("healStay", nil) ns.Set("healAgain", nil)
 -- Lock.
 eq(ui.lock.on, false) press(ui.lock) eq(ns.Wheel.Home(1), 1) eq(ui.lock.on, true) press(ui.lock) eq(ns.Wheel.Home(1), nil)
@@ -93,6 +94,8 @@ hold(wheel[3]) eq(ui.heal:IsEnabled(), false) eq(ui.lock:IsEnabled(), true) hold
 local quick = ns.Buttons.quick[1]
 hold(quick) eq(E.Button(), quick) eq(ui.lock.on, true) eq(ui.lock:IsEnabled(), false) press(ui.heal) eq(ns.Buttons.QuickEntry(1).heal ~= nil, true) eq(quick.attrs.fgheal, "D00")
 press(ui.delete) eq(ns.Buttons.QuickEntry(1), nil) eq(ns.Wheel.Entry(1, 2).id, 102)
+-- The button the player added goes with its spell; the wheel's own places never do.
+eq(ns.char.quick.n, 0, "no empty button is left") eq(quick:IsVisible(), false) hold(wheel[2]) press(ui.delete) eq(wheel[2]:IsShown(), true, "an empty place") eq(ns.Wheel.Undo(), true)
 
 -- What closes it ----------------------------------------------------------------------------------------------------------------------------
 local function closes(what, change) hold(wheel[1]) eq(E.Button(), wheel[1], what) change() eq(E.Button(), nil, what) eq(ui.row:IsVisible(), false, what) end
@@ -102,12 +105,12 @@ for _, event in ipairs({ "FWT_PAGE", "FWT_SCREEN", "FWT_ENABLED", "FWT_LIFT" }) 
 closes("a window", function() ns.Fire("FWT_SHEET", true) end) ns.Fire("FWT_SHEET", false)
 closes("a fight", function() world.fight(true) end)
 -- In a fight a hold is the tooltip alone.
-GameTooltip:Hide() hold(wheel[1]) eq(E.Button(), nil) eq(GameTooltip:IsVisible(), true) world.fight(false)
+hold(wheel[1]) eq(E.Button(), nil) world.fight(false)
 ns.EditMode.Enter() hold(wheel[1]) eq(E.Button(), nil, "Edit Mode has its own row") ns.EditMode.Cancel()
 ns.EditMode.IsOpen = function() return false end
 
 -- With the spellbook open a tap does it, and casts nothing. A second tap closes it.
-ns.Buttons.SetQuick(1, spell(50))
+ns.AddQuick(spell(50))
 ns.Book.Open()
 local function tap(button) local l, t, r, b = world.rect(button) world.mouse = { (l + r) / 2, (t + b) / 2 } ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") world.click(button) end
 casts = 0
@@ -120,7 +123,15 @@ boot({ mode = "grid" })
 local grid = ns.Grid.Bar.buttons
 hold(grid[1]) ui = E.Frames() press(ui.heal) eq(grid[1].attrs.fgheal, "D00") press(ui.lock) eq(ns.Grid.Data().sticky.s1, 1) eq(ui.lock.on, true)
 ns.Grid.Bar.header:SetAttribute("state-page", 2) world.update() eq(grid[1].attrs.fgheal, "D00", "locked: a heal button on every page") eq(grid[1].attrs.spell, 101)
-hold(grid[1]) press(ui.delete) eq(grid[1].attrs.type, nil) eq(ns.Grid.Bar.Undo(), true) eq(grid[1].attrs.fgheal, "D00")
+hold(grid[1]) press(ui.delete) eq(grid[1].attrs.type, nil) eq(ns.Grid.Data().hidden.s1, true, "the button goes too") eq(grid[1]:IsVisible(), false)
+eq(ns.Grid.Bar.Undo(), true) eq(grid[1].attrs.fgheal, "D00") eq(ns.Grid.Data().hidden.s1, nil, "one Undo for both") eq(ns.Grid.Data().sticky.s1, 1)
+-- With a spell on another page the button stays and only this page is empty, as in Edit Mode.
+hold(grid[1]) press(ui.lock) E.Close() eq(ns.Grid.Data().sticky.s1, nil)
+ns.Grid.Bar.SetEntry(ns.Grid.Bar.PageSet(2), 1, spell(201)) ns.Grid.Bar.header:SetAttribute("state-page", 1) world.update()
+hold(grid[1]) press(ui.delete) eq(ns.Grid.Data().hidden.s1, nil, "needed on page 2") eq(grid[1].attrs.type, nil) ns.Grid.Bar.header:SetAttribute("state-page", 2) world.update() eq(grid[1].attrs.spell, 201)
+-- A quick button on the grid, and its Undo.
+local q = world.addQuick(spell(50)) local extra = ns.Buttons.quick[q]
+hold(extra) eq(E.Button(), extra) press(ui.delete) eq(ns.Grid.Data().quick[q], nil) eq(ns.Grid.Data().items["q" .. q], nil) eq(ns.Grid.Bar.Undo(), true) eq(ns.Buttons.QuickEntry(q).id, 50)
 
 -- The row and the panel are on every screen and never on the button ------------------------------------------------------------------------------
 for _, size in ipairs({ { 1600, 738 }, { 1200, 738 }, { 1000, 840 }, { 840, 1000 }, { 738, 1600 } }) do
@@ -134,6 +145,7 @@ end
 local l, t, pl, pt = E.Place(1288, 565, 1600, 738)
 eq(l, 780) eq(t, 527) eq(pl, 640) eq(pt, 193)
 
+local function centre(frame) local L, T, R, B = world.rect(frame) return math.floor((L + R) / 2 + 0.5), math.floor((T + B) / 2 + 0.5) end
 -- What a face shows -------------------------------------------------------------------------------------------------------------------------------
 boot({}) wheel = ns.Wheel.buttons
 local stage = H.View.stage
@@ -148,11 +160,19 @@ eq(f[1].name:GetText(), "You") eq(f[2].name:GetText(), "Borin") eq(f[2].health.v
 eq(f[2].health.bar[2], 0.8, "class colour") eq(f[2].role:GetAtlas(), "groupfinder-icon-role-micro-tank") eq(f[2].glow:IsShown(), true) eq(f[2].portrait.alpha, 1)
 eq(f[3].skull:IsShown(), true) eq(f[3].health.max, 100) eq(f[3].pulse:IsShown(), false)
 eq(f[4].backdrop:IsShown(), true, "nobody: the empty place") eq(f[4].mid:IsShown(), false) eq(f[2].backdrop:IsShown(), false)
-eq(f[6].portrait.alpha, 0.45, "an enemy for a heal: greyed out") eq(f[6].ring:GetAtlas(), "gamepad-flyout-circular-slot-disabled")
+eq(f[6].portrait.alpha, 0.45, "an enemy for a heal: greyed out") eq(f[6].slot.alpha, 0.45)
+-- The border is the wheel's own, no finger on it, and its shadow is under the health.
+local border, own = rawget(f[2].slot, "fwtSlot"), rawget(wheel[1], "fwtSlot")
+eq(border.border:GetAtlas(), own.border:GetAtlas()) eq(border.selected:GetAtlas(), own.selected:GetAtlas()) eq(border.shadow:GetParent(), f[2].shade) eq(border.backdrop:IsShown(), false)
+assert(f[2].slot:GetFrameLevel() > f[2].shield:GetFrameLevel() and f[2].slot:GetFrameLevel() < f[2].top:GetFrameLevel() and not f[2].slot.mouse, "over the health, under the icons")
+eq(math.abs(border.d - H.faces[2].w) < 0.01, true, "as large as the button") for i = 1, 6 do local x, y = centre(H.faces[i]) eq(world.at(x, y), H.faces[i], "the face takes the finger") end
+-- Every ring starts at the top, and the next heal where the health ends.
+eq(f[2].health.barTex.turn, -math.pi) eq(f[2].shield.barTex.turn, -math.pi) eq(H.View.Curves().rotation.points[1][2], -math.pi) eq(H.View.Curves().rotation.points[2][2], -3 * math.pi)
+eq(f[2].crit:GetAtlas(), f[2].glow:GetAtlas(), "the red pulse has art this client shows")
 eq(asks[1], "heal") eq(ns.seeThrough == nil or ns.seeThrough[H.outside] == true, true)
 -- The finger on a friend: the border and the beam; off again, neither.
-H.faces[2].scripts.OnEnter(H.faces[2]) eq(f[2].over:IsShown(), true) eq(stage.beam:IsShown(), true) eq(f[1].over:IsShown(), false)
-H.faces[2].scripts.OnLeave(H.faces[2]) eq(f[2].over:IsShown(), false) eq(stage.beam:IsShown(), false)
+H.faces[2].scripts.OnEnter(H.faces[2]) eq(border.selected:IsShown(), true) eq(stage.beam:IsShown(), true) eq(rawget(f[1].slot, "fwtSlot").selected:IsShown(), false)
+H.faces[2].scripts.OnLeave(H.faces[2]) eq(border.selected:IsShown(), false) eq(stage.beam:IsShown(), false)
 -- Who joins shows at the next look, twice a second.
 world.units.party3 = { name = "New", class = "MAGE" } world.tick(0.6) eq(f[4].name:GetText(), "New") eq(f[4].mid:IsShown(), true)
 -- The cast plays on the friend healed last.
@@ -196,7 +216,6 @@ end end
 eq(casts, 0)
 -- On a small spell button, never on the main one.
 P.keys[1].scripts.OnClick(P.keys[1]) P.keys[4].scripts.OnClick(P.keys[4])
-local function centre(frame) local L, T, R, B = world.rect(frame) return math.floor((L + R) / 2 + 0.5), math.floor((T + B) / 2 + 0.5) end
 local x, y = centre(P.again) local bx, by = centre(wheel[1]) eq(x, bx) eq(y, by)
 world.click(P.again) eq(P.root:IsVisible(), false)
 P.Open() world.fight(true) eq(P.root:IsVisible(), false, "gone in a fight") P.Open() eq(P.root:IsVisible(), false) world.fight(false)

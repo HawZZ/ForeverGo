@@ -887,7 +887,7 @@ heard = {}
 world.click(t.Offer)
 says(t, "Answer: SetMainAction true")
 local own = ns.Wheel.main.attrs
-assert(own.type == "none" and ns.Wheel.Picked() == "1" and own.spell == nil and own.macrotext == nil)
+assert(own.type == "none" and ns.Wheel.Picked() == 1 and own.spell == nil and own.macrotext == nil)
 world.combat = true world.update()
 assert(own.type == "macro" and ns.Wheel.Picked() == "own")
 world.combat = false world.update()

@@ -122,7 +122,7 @@ OWN = ns.Wheel.CTX_MACRO
 assert(main().type == "macro" and main().macrotext == OWN.none and ns.Wheel.Picked() == "own")
 assert(API.SetMainAction("TestAddon", { FREE }) == true)
 told()
-assert(main().type == "spell" and main().spell == "Fishing" and main().macrotext == nil and ns.Wheel.Picked() == "1")
+assert(main().type == "spell" and main().spell == "Fishing" and main().macrotext == nil and ns.Wheel.Picked() == 1)
 assert(ns.Context.Kind() == "offer" and ns.Wheel.main.icon.texture == 136245, "its picture")
 local fire = ns.Fire
 ns.Fire = function() end
