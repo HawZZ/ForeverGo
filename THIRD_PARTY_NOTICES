@@ -635,8 +635,8 @@ patches do nothing until they are switched on, except the second, which only act
 - tools/dxvk/arm-release-command-pools.patch, from a finding of the same project.
 - tools/dxvk/small-memory-chunks.patch, the rule of https://github.com/Droid-Deck/DroidDeck/pull/5083 by Kurt Himebauch
   (xXJSONDeruloXx, GPL-3.0), written again for this version.
-- tools/dxvk/async-readback.patch, adapted from https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu
-  (zlib/libpng license).
+- tools/dxvk/async-readback.patch and tools/dxvk/share-copies.patch, adapted from
+  https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu (zlib/libpng license).
 
 The WeHavePhones patch is under this license:
 
