@@ -49,6 +49,10 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
     /** True while auto-run is on: a camera drag then turns the character too (right-button mouselook), so the run follows it. */
     var steer: () -> Boolean = { false }
     private var dragButton = MouseButton.LEFT
+    /** This drag is on the UI for certain, so the cursor goes to the finger itself. See [drag]. */
+    private var sure = false
+    /** What a drag was just taken as, for the debug log. The reader clears it. */
+    var taken: String? = null
 
     /** Size of the touch view in px, for [Beacon.dockRight] and [Beacon.areas]. */
     var viewWidth = 0f
@@ -115,8 +119,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         when (phase) {
             Phase.PENDING -> if (id == pid && travel(f) > slop) startDrag(t)
             Phase.WAIT -> if (id == pid) { if (buffered.size < MAX_BUFFER) buffered.add(Out.MoveTo(x, y)) else buffered[MAX_BUFFER - 1] = Out.MoveTo(x, y); decide(t) }
-            Phase.UI -> if (id == pid) out.add(Out.MoveTo(x, y))
-            // A held finger that then moves over UI (the book, a button) drags it: the hold's right click is let go first.
+            Phase.UI -> if (id == pid) out.add(if (sure) Out.MoveTo(x, y) else Out.MoveBy(x - px, y - py))
+            // A held finger that then moves drags the UI (the book, a button) or turns the camera: the hold's right click is let go first.
             Phase.HELD -> if (id == pid && travel(f) > slop) heldDrag(f)
             Phase.WORLD -> when {
                 id == pid -> if (resumeAt == 0L) { reSteer(); out.add(Out.MoveBy((x - px) * gain, (y - py) * gain)) }
@@ -249,15 +253,41 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
 
     private fun apart() = fingers.values.toList().let { (a, b) -> hypot(a.x - b.x, a.y - b.y) }
 
-    /** Only over UI (a fresh beacon says so, or camera drags are off): a hold on the world stays a right click. */
     private fun heldDrag(f: Finger) {
         val b = beacon
-        if (camera && !(b != null && b.at > f.downT && b.uiHover)) return
         flushClick()
-        dragButton = MouseButton.LEFT
-        button(MouseButton.LEFT, true)
-        phase = Phase.UI
-        out.add(Out.MoveTo(f.x, f.y))
+        val certain = certain(f)
+        drag(f, ui = certain || b != null && b.at > f.downT && b.uiHover, certain)
+    }
+
+    /**
+     * Presses the button and catches up with the finger. Unless [certain], the drag can be on the world even when [ui]: the
+     * hover answer is newer than the finger, but the game may have painted it before it saw the cursor there. While a button
+     * turns the camera the game puts its cursor back after every move, so a place on the screen would turn it by the whole way
+     * again each time. A step is right on both.
+     */
+    private fun drag(f: Finger, ui: Boolean, certain: Boolean) {
+        dragButton = if (!ui && steer()) MouseButton.RIGHT else MouseButton.LEFT
+        button(dragButton, true)
+        sure = certain
+        phase = if (ui) Phase.UI else Phase.WORLD
+        taken = (if (certain) "UI" else if (ui) "UI, if the hover answer is not old" else "camera") + if (held) ", after a hold" else ""
+        // A camera drag parks the cursor as late as any other.
+        if (!ui) held = false
+        val scale = if (ui) 1f else gain
+        if (certain) out.addAll(buffered.ifEmpty { listOf(Out.MoveTo(f.x, f.y)) })
+        else out.add(Out.MoveBy((f.x - f.downX) * scale, (f.y - f.downY) * scale))
+        buffered.clear()
+    }
+
+    /**
+     * Camera drags are off, or the finger landed inside the open panel or bags: a UI drag (spell or item pickup) whatever the
+     * hover sample says, as that sample can be older than the cursor move to the finger.
+     */
+    private fun certain(f: Finger): Boolean {
+        val b = beacon
+        return !camera || b != null && viewWidth > 0f && (b.dockRight > 0f && f.downX < b.dockRight * viewWidth ||
+            b.areas.any { f.downX / viewWidth in it.left..it.right && viewHeight > 0f && f.downY / viewHeight in it.top..it.bottom })
     }
 
     private fun startDrag(t: Long) {
@@ -278,27 +308,15 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         val f = fingers[pid] ?: return
         val b = beacon
         val rested = slopT - f.downT >= TouchSpec.REST_DRAG_MS
-        // A finger that lands inside the open panel or bags is a UI drag (spell or item pickup) whatever the hover sample says:
-        // that sample can be older than the cursor move to the finger.
-        val inPanel = b != null && viewWidth > 0f && (b.dockRight > 0f && f.downX < b.dockRight * viewWidth ||
-            b.areas.any { f.downX / viewWidth in it.left..it.right && viewHeight > 0f && f.downY / viewHeight in it.top..it.bottom })
+        val certain = certain(f)
         val ui = when {
-            inPanel || !camera -> true
+            certain -> true
             b != null && b.at > f.downT -> b.uiHover
             (b == null && rested) || force || now >= waitUntil -> rested
             else -> return
         }
         waitUntil = 0
-        dragButton = if (!ui && steer()) MouseButton.RIGHT else MouseButton.LEFT
-        button(dragButton, true)
-        if (ui) {
-            phase = Phase.UI
-            out.addAll(buffered)
-        } else {
-            phase = Phase.WORLD
-            out.add(Out.MoveBy((f.x - f.downX) * gain, (f.y - f.downY) * gain))
-        }
-        buffered.clear()
+        drag(f, ui, certain)
     }
 
     /** Auto-run can start (stick released) or stop while the camera finger is already down: the drag follows it at once. */

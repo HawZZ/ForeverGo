@@ -48,23 +48,71 @@ class GestureReducerTest {
         assertFalse(held.contains(left(true)))
     }
 
-    @Test fun holdIsRightClickWithHapticAndRestIgnored() {
+    @Test fun holdIsRightClickWithHapticAndTheNextDragTurnsTheCamera() {
         down(0, 10f, 10f, 0)
         assertEquals(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong(), r.wakeAt)
         assertEquals(listOf(right(true), Out.Haptic), tick(450))
-        assertEquals(emptyList<Out>(), move(0, 300f, 300f, 460))
-        assertEquals(listOf<Out>(right(false), AfterClick), tick(450 + TouchSpec.CLICK_MS))
-        assertEquals(listOf<Out>(MoveTo(0f, 0f)), up(0, 300f, 300f, 600)) // the cursor parks at once: the held tooltip hides
-        assertFalse(log.contains(left(true)))
+        assertEquals(listOf(right(false), AfterClick, left(true), MoveBy(290f, 290f)), move(0, 300f, 300f, 460))
+        assertEquals(emptyList<Out>(), tick(450 + TouchSpec.CLICK_MS))
+        assertEquals(listOf<Out>(left(false)), up(0, 300f, 300f, 600))
     }
 
     @Test fun uiDragWhenBeaconSaysHover() {
         r.beacon = Beacon(uiHover = true, window = false, at = 50)
         down(0, 100f, 100f, 10)
         val outs = move(0, 130f, 100f, 60)
-        assertEquals(listOf<Out>(left(true), MoveTo(130f, 100f)), outs)
-        assertEquals(listOf<Out>(MoveTo(140f, 100f)), move(0, 140f, 100f, 70))
+        assertEquals(listOf<Out>(left(true), MoveBy(30f, 0f)), outs)
+        assertEquals(listOf<Out>(MoveBy(10f, 0f)), move(0, 140f, 100f, 70))
         assertEquals(listOf<Out>(left(false), AfterClick), up(0, 140f, 100f, 80))
+    }
+
+    /** How far the game turns: from the press on it puts its cursor back after every move, and the next move counts from there. */
+    private fun turned(outs: List<Out>): Pair<Float, Float> {
+        var (x, y) = 0f to 0f
+        var pressedAt: Pair<Float, Float>? = null
+        var (turnX, turnY) = 0f to 0f
+        outs.forEach { out ->
+            if (out is Button) pressedAt = (x to y).takeIf { out.down }
+            if (out is MoveTo) { x = out.x; y = out.y }
+            if (out is MoveBy) { x += out.dx; y += out.dy }
+            pressedAt?.let { (px, py) -> turnX += x - px; turnY += y - py; x = px; y = py }
+        }
+        return turnX to turnY
+    }
+
+    @Test fun aCameraDragRightAfterASpellTapTurnsAsFarAsTheFinger() {
+        // The sample is newer than the finger, but the game painted it with the cursor still on the spell.
+        r.beacon = Beacon(uiHover = true, window = false, at = 50)
+        down(0, 2000f, 1100f, 10)
+        for (step in 1..10) move(0, 2000f + step * 20f, 1100f - step * 5f, 50L + step * 8)
+        up(0, 2200f, 1050f, 140)
+        assertEquals(200f to -50f, turned(log))
+    }
+
+    @Test fun aCameraDragAfterARestWithNoBeaconTurnsAsFarAsTheFinger() {
+        down(0, 2000f, 1100f, 0)
+        for (step in 1..5) move(0, 2000f + step * 20f, 1100f, TouchSpec.REST_DRAG_MS + step * 8)
+        up(0, 2100f, 1100f, 300)
+        assertEquals(100f to 0f, turned(log))
+    }
+
+    @Test fun aThumbThatRestedPastTheHoldStillTurnsTheCamera() {
+        for (autoRun in listOf(false, true)) {
+            log.clear()
+            r.steer = { autoRun }
+            r.beacon = Beacon(uiHover = false, window = false, at = 400)
+            down(0, 2000f, 1100f, 0)
+            tick(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong())
+            tick(TouchSpec.HOLD_RIGHT_CLICK_MS + TouchSpec.CLICK_MS)
+            assertEquals("its right click is as before", listOf(right(true), right(false)), log.filterIsInstance<Button>())
+            assertTrue("a small slip is no drag", move(0, 2008f, 1100f, 600).isEmpty())
+
+            val button = if (autoRun) MouseButton.RIGHT else MouseButton.LEFT
+            assertEquals(listOf(Button(button, true), MoveBy(20f, 0f)), move(0, 2020f, 1100f, 620))
+            assertEquals(listOf<Out>(MoveBy(30f, 5f)), move(0, 2050f, 1105f, 640))
+            assertEquals(listOf<Out>(Button(button, false)), up(0, 2050f, 1105f, 660))
+            assertEquals("parked like after any drag", listOf<Out>(MoveTo(0f, 0f)), tick(660 + TouchSpec.PARK_MS))
+        }
     }
 
     @Test fun cameraOffMakesWorldDragAUiDrag() {
@@ -143,7 +191,7 @@ class GestureReducerTest {
         move(0, 130f, 100f, 50)
         move(0, 140f, 100f, 60)
         r.beacon = Beacon(true, false, 70)
-        assertEquals(listOf(left(true), MoveTo(130f, 100f), MoveTo(140f, 100f)), tick(70))
+        assertEquals(listOf<Out>(left(true), MoveBy(40f, 0f)), tick(70))
     }
 
     @Test fun noBeaconRestRule() {
@@ -154,7 +202,8 @@ class GestureReducerTest {
         val r2 = GestureReducer(d)
         r2.down(0, 100f, 100f, 0)
         val outs = r2.move(0, 130f, 100f, TouchSpec.REST_DRAG_MS)
-        assertEquals(listOf(left(true), MoveTo(130f, 100f)), outs)
+        assertEquals(listOf(left(true), MoveBy(30f, 0f)), outs)
+        assertTrue("a drag on the UI", r2.up(0, 130f, 100f, 300).contains(AfterClick))
     }
 
     @Test fun noBeaconQuickDragTurnsTheCameraAfterTheWaitWithItsFullMovement() {
@@ -485,8 +534,8 @@ class GestureReducerTest {
         r.beacon = Beacon(uiHover = true, window = false, at = 5)
         down(0, 10f, 10f, 0)
         tick(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong())
-        assertEquals(listOf<Out>(right(false), AfterClick, left(true), MoveTo(40f, 10f)), move(0, 40f, 10f, TouchSpec.HOLD_RIGHT_CLICK_MS + 10L))
-        assertEquals(listOf<Out>(MoveTo(80f, 10f)), move(0, 80f, 10f, 600))
+        assertEquals(listOf<Out>(right(false), AfterClick, left(true), MoveBy(30f, 0f)), move(0, 40f, 10f, TouchSpec.HOLD_RIGHT_CLICK_MS + 10L))
+        assertEquals(listOf<Out>(MoveBy(40f, 0f)), move(0, 80f, 10f, 600))
         assertTrue(up(0, 80f, 10f, 700).contains(left(false)))
     }
 
@@ -496,14 +545,6 @@ class GestureReducerTest {
         tick(450)
         tick(500)
         assertEquals(listOf(MoveTo(0f, 0f)), up(0, 10f, 10f, 600))
-    }
-
-    @Test fun heldFingerMovingOverTheWorldStaysStill() {
-        r.beacon = Beacon(uiHover = false, window = false, at = 5)
-        down(0, 10f, 10f, 0)
-        tick(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong())
-        tick(TouchSpec.HOLD_RIGHT_CLICK_MS + TouchSpec.CLICK_MS)
-        assertEquals(emptyList<Out>(), move(0, 80f, 10f, 600))
     }
 
     @Test fun tapStillParksAfterTheDelay() {

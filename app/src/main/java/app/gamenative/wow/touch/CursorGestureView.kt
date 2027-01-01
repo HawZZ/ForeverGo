@@ -11,7 +11,9 @@ import android.view.HapticFeedbackConstants
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import app.gamenative.wow.debug.DebugParts
 import timber.log.Timber
+import kotlin.math.hypot
 
 /** One finger is the mouse (D9). Sits at the bottom of the touch layer and takes every finger no control claimed. */
 @SuppressLint("ViewConstructor")
@@ -21,6 +23,8 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
     private val wake = Runnable { apply(reducer.tick(SystemClock.uptimeMillis())) }
     private val movieTap = MovieTap()
     private val fingerLog = FingerLog()
+    // Debug log only: the longest step of this gesture, in view px.
+    private var longest = 0f
     private var unlisten: (() -> Unit)? = null
 
     override fun onAttachedToWindow() {
@@ -74,6 +78,8 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             fingerLog.end(action == MotionEvent.ACTION_CANCEL)?.let { Timber.d(it) }
+            if (longest > 0f) DebugParts.input.log { "drag ended, longest step ${longest.toInt()} px" }
+            longest = 0f
         }
         return true
     }
@@ -89,7 +95,10 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
             fingerLog.out(out)
             when (out) {
                 is Out.MoveTo -> sink.pointerTo(this, out.x, out.y)
-                is Out.MoveBy -> sink.pointerBy(out.dx, out.dy)
+                is Out.MoveBy -> {
+                    longest = maxOf(longest, hypot(out.dx, out.dy))
+                    sink.pointerBy(out.dx, out.dy)
+                }
                 is Out.Button -> sink.button(out.button, out.down)
                 is Out.Wheel -> sink.wheel(out.steps)
                 Out.Keyboard -> toggleKeyboard(sink)
@@ -98,6 +107,8 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
                 Out.AfterClick -> sink.afterClick()
             }
         }
+        reducer.taken?.let { taken -> DebugParts.input.log { "drag taken as $taken" } }
+        reducer.taken = null
         handler.removeCallbacks(wake)
         reducer.wakeAt?.let { handler.postDelayed(wake, (it - SystemClock.uptimeMillis()).coerceAtLeast(0L)) }
     }
