@@ -714,7 +714,8 @@ wrong("AddMenuEntry", "entry.id must be a string", "TestAddon", entry({ id = 5 }
 for _, id in ipairs({ "", "two words", "a:b", ("n"):rep(25) }) do wrong("AddMenuEntry", "entry.id must be a word", "TestAddon", entry({ id = id })) end
 wrong("RemoveMenuEntry", "id must be a word", "TestAddon", 5)
 -- Each has its own place in the player's order, also after a reload.
-local function top(b) return select(2, world.rect(b)) end
+-- The place in the list: row by row, from the left.
+local function top(b) local l, t = world.rect(b) return t * 1e4 + l end
 assert(top(first) < top(second), "in the order they came")
 ns.char.menuOrder = { "addon:testaddon:pole", "gamemenu", "addon:testaddon" }
 ns.Buttons.QueueRail()

@@ -642,7 +642,10 @@ linkedElement("bags", "Bags", bags, SIZE, LINKED.bags)
 api.bags = bags
 
 -- Menu rail ----------------------------------------------------------------------------------------------------------------
--- Design B: no window. The Menu cog opens ONE scrollable column of round controller slots (ns.Slot: gold circle border, drop
+-- Two shapes of one list. In landscape a panel in the game's dialog frame shows every entry at once, in up to three columns with the
+-- name right of its icon (PANEL); it scrolls only when other addons add more than fit. Upright it is the column below. The buttons, their
+-- order, the hold to move one and what closes the list are the same in both.
+-- The column (design B): no window. The Menu cog opens ONE scrollable column of round controller slots (ns.Slot: gold circle border, drop
 -- shadow, CircleMask, the entry's icon inside) down the right edge, 40 dp each with 6 dp gaps, from just under the top safe edge
 -- to just above the cog (or under a cog in the upper half), top to bottom: Game Menu, ForeverGo, Quick Options, Character ... Shop. Each slot has its name to its left, always visible, gold with a
 -- shadow. Behind the column a scrim fades from transparent to 82% black at the right edge (a texture: touches pass through to
@@ -688,6 +691,9 @@ local RAIL = {
 	size = 40, gap = 6, top = 6, bottom = 6, labelGap = 8, label = 150, slop = 8, bar = 4, minThumb = 24, edge = 40, speed = 400, dim = 0.5,
 	scrim = 0.45, fade = 0.73, strata = "DIALOG", level = 20,
 }
+-- dp: a cell, the panel's rim around the cells (left and right together, top, bottom), its place from the screen's top and right edge, the
+-- least it leaves under it, and how dark the game behind it gets.
+local PANEL = { columns = 3, w = 154, h = 56, left = 18, sides = 22, head = 26, foot = 16, top = 18, right = 52, under = 8, text = 98, textGap = 10, dim = 0.35 }
 local RAIL_IDS = { "gamemenu", "forevergo", "quickoptions", "character", "spellbook", "professions", "talents", "map", "quest", "achievements", "social", "lfg", "guide", "collections", "shop" }
 local HIDE_SNIPPET = "control:Hide()"
 local ENTRY_LEVEL = RAIL.level + 5
@@ -792,6 +798,21 @@ if hasAtlas(VIGNETTE) then
 	scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)
 end
 
+-- Behind the panel the whole game is dimmed instead.
+local dimmer = scrimFrame:CreateTexture(nil, "BACKGROUND")
+dimmer:SetAllPoints()
+dimmer:SetColorTexture(0, 0, 0, PANEL.dim)
+
+-- The panel under the entries: mouse on, so a tap between two of them does not close it.
+local panel = CreateFrame("Frame", "ForeverywhereTouchMenuPanel", rail)
+panel:SetFrameStrata(RAIL.strata)
+panel:SetFrameLevel(RAIL.level)
+panel:EnableMouse(true)
+panel:Hide()
+CreateFrame("Frame", nil, panel, "DialogBorderDarkTemplate"):SetAllPoints()
+local plate = CreateFrame("Frame", nil, panel, "DialogHeaderTemplate")
+if plate.Setup then plate:Setup("Menu") end
+
 local railEntries = {}
 
 -- The column: a ScrollFrame over the entries (its mouse on, so a touch between buttons scrolls instead of closing the rail).
@@ -874,6 +895,15 @@ end
 -- lift: id, x and y = where it was held, from = its place, top = its distance under the column's top, grab = the finger's under its own
 -- top, on = being dragged.
 local lift
+-- 1 upright: the column. More: the panel.
+local columns = 1
+
+-- Where entry i stands from the list's top left.
+local function spot(i)
+	if columns == 1 then return 0, (i - 1) * ns.Dp(RAIL.size + RAIL.gap) end
+
+	return (i - 1) % columns * ns.Dp(PANEL.w), math.floor((i - 1) / columns) * ns.Dp(PANEL.h)
+end
 
 local function cursor()
 	local x, y = GetCursorPosition()
@@ -882,11 +912,12 @@ local function cursor()
 end
 
 local function placeEntries()
-	local step = ns.Dp(RAIL.size + RAIL.gap)
+	local inset = ns.Dp((PANEL.h - RAIL.size) / 2)
 	for i, id in ipairs(shownIds) do
-		local button = railEntries[id]
+		local button, left, top = railEntries[id], spot(i)
+		if lift and lift.id == id then left, top = lift.left, lift.top end
 		button:ClearAllPoints()
-		button:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -(lift and lift.id == id and lift.top or (i - 1) * step))
+		if columns == 1 then button:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -top) else button:SetPoint("TOPLEFT", child, "TOPLEFT", left, -top - inset) end
 	end
 end
 
@@ -911,8 +942,8 @@ local function startLift(id)
 	endLift()
 	local x, y = cursor()
 	local from = indexOf(shownIds, id)
-	local top = (from - 1) * ns.Dp(RAIL.size + RAIL.gap)
-	lift = { id = id, x = x, y = y, from = from, top = top, grab = scroll:GetTop() - y + (scroll:GetVerticalScroll() or 0) - top }
+	local left, top = spot(from)
+	lift = { id = id, x = x, y = y, from = from, left = left, top = top, grab = scroll:GetTop() - y + (scroll:GetVerticalScroll() or 0) - top }
 	for other, entry in pairs(railEntries) do entry:SetAlpha(other == id and 1 or RAIL.dim) end
 	railEntries[id]:SetFrameLevel(ENTRY_LEVEL + 5)
 	setEntriesEnabled(false)
@@ -949,9 +980,16 @@ local function trackLift(down, x, y, elapsed)
 	local pull = math.max(0, math.min(1, sink)) - math.max(0, math.min(1, up))
 	if pull ~= 0 then api.RailScrollTo((scroll:GetVerticalScroll() or 0) + pull * dp(RAIL.speed) * elapsed) end
 
-	local step = dp(RAIL.size + RAIL.gap)
-	lift.top = math.max(0, math.min(high - y + (scroll:GetVerticalScroll() or 0) - lift.grab, (#shownIds - 1) * step))
-	local to = math.floor(lift.top / step + 0.5) + 1
+	local _, last = spot(#shownIds)
+	lift.top = math.max(0, math.min(high - y + (scroll:GetVerticalScroll() or 0) - lift.grab, last))
+	local to
+	if columns == 1 then
+		to = math.floor(lift.top / dp(RAIL.size + RAIL.gap) + 0.5) + 1
+	else
+		local w, home = dp(PANEL.w), spot(lift.from)
+		lift.left = math.max(0, math.min(home + x - lift.x, (columns - 1) * w))
+		to = math.min(#shownIds, math.floor(lift.top / dp(PANEL.h) + 0.5) * columns + math.floor(lift.left / w + 0.5) + 1)
+	end
 	table.insert(shownIds, to, table.remove(shownIds, indexOf(shownIds, lift.id)))
 	placeEntries()
 end
@@ -1058,9 +1096,71 @@ local function exists(names)
 	end
 end
 
+-- How many columns this screen has: one upright, else as many as its width takes.
+function api.RailColumns()
+	if ns.Upright() then return 1 end
+
+	local g = ns.Grid()
+	return math.max(2, math.min(PANEL.columns, math.floor((g.w - g.L - ns.Dp(PANEL.right + PANEL.sides)) / ns.Dp(PANEL.w))))
+end
+
+-- The column down the right edge, over the cog, or under it when the cog is in the upper half.
+local function placeColumn(g, cogTop, side)
+	local dp = ns.Dp
+	local top, low = g.T + dp(RAIL.top), g.h - g.B
+	local bottom, under = math.min(low, cogTop - dp(RAIL.bottom)), math.max(top, cogTop + side + dp(RAIL.bottom))
+	-- With the cog in the upper half there is more room under it.
+	if low - under > bottom - top then top, bottom = under, low end
+	local width = dp(RAIL.size + RAIL.labelGap + RAIL.label)
+	scroll:SetSize(width, bottom - top)
+	scroll:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -g.R, -top)
+	child:SetSize(width, #shownIds * dp(RAIL.size + RAIL.gap) - dp(RAIL.gap))
+	strip:SetPoint("TOPLEFT", scroll, "TOPRIGHT", dp(2), 0)
+end
+
+-- The panel near the right edge, clear of the cog: a tap there closes the list too. A phone has no room beside a cog in the middle: the
+-- panel covers that one, and a tap outside closes it.
+local function placePanel(g, cogLeft, cogTop, side)
+	local dp = ns.Dp
+	local rows = math.ceil(#shownIds / columns)
+	local fit = math.max(1, math.min(rows, math.floor((g.h - dp(PANEL.top + PANEL.under + PANEL.head + PANEL.foot)) / dp(PANEL.h) + 1e-6)))
+	local w, h = dp(columns * PANEL.w + PANEL.sides), dp(fit * PANEL.h + PANEL.head + PANEL.foot)
+	local left, top = math.max(g.L, g.w - math.max(g.R, dp(PANEL.right)) - w), math.max(g.T, dp(PANEL.top))
+	if cogLeft < left + w and cogLeft + side > left and cogTop < top + h and cogTop + side > top then
+		local gap = dp(RAIL.labelGap)
+		local before, after, over, under = cogLeft - gap - w, cogLeft + side + gap, cogTop - gap - h, cogTop + side + gap + dp(PANEL.head) / 2
+		if before >= g.L then left = before elseif after + w <= g.w - g.R then left = after
+		elseif under + h <= g.h - g.B then top = under elseif over >= g.T then top = over end
+	end
+	panel:SetSize(w, h)
+	panel:ClearAllPoints()
+	panel:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left, -top)
+	plate:SetScale(dp(1))
+	scroll:SetSize(dp(columns * PANEL.w), dp(fit * PANEL.h))
+	scroll:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left + dp(PANEL.left), -top - dp(PANEL.head))
+	child:SetSize(dp(columns * PANEL.w), dp(rows * PANEL.h))
+	strip:SetPoint("TOPLEFT", scroll, "TOPRIGHT", -dp(RAIL.bar), 0)
+end
+
+-- The name left of its icon in the column, right of it and in the tap area in the panel.
+local function placeName(button)
+	local dp, text = ns.Dp, button.text
+	local beside = columns > 1
+	-- The panel's names are in dp like the settings window's, so their offsets and width are too.
+	text:SetScale(beside and dp(1) or 1)
+	text:SetFontObject(beside and "GameFontNormalMed2" or "GameFontNormal")
+	text:SetJustifyH(beside and "LEFT" or "RIGHT")
+	text:SetWidth(beside and PANEL.text or 0)
+	text:ClearAllPoints()
+	if beside then text:SetPoint("LEFT", button, "RIGHT", PANEL.textGap, 0) else text:SetPoint("RIGHT", button, "LEFT", -dp(RAIL.labelGap), 0) end
+	local over = beside and -dp((PANEL.h - RAIL.size) / 2) or 0
+	button:SetHitRectInsets(0, beside and -dp(PANEL.w - RAIL.size - RAIL.gap) or 0, over, over)
+end
+
 -- Creates what is missing and places every entry. Out of combat only (secure buttons).
 local function layoutRail()
 	endLift()
+	columns = api.RailColumns()
 	shownIds = {}
 	for _, id in ipairs(railOrder()) do
 		local spec = specs[id]
@@ -1079,33 +1179,28 @@ local function layoutRail()
 	local g, dp = ns.Grid(), ns.Dp
 	local place = ns.Place("menu")
 	local side = dp(MENU_DP) * (place.scale or 1)
-	local cogTop = select(2, api.placeRect(place, side, side))
-	local top, low = g.T + dp(RAIL.top), g.h - g.B
-	local bottom, under = math.min(low, cogTop - dp(RAIL.bottom)), math.max(top, cogTop + side + dp(RAIL.bottom))
-	-- With the cog in the upper half there is more room under it.
-	if low - under > bottom - top then top, bottom = under, low end
-	local d, step, width = dp(RAIL.size), dp(RAIL.size + RAIL.gap), dp(RAIL.size + RAIL.labelGap + RAIL.label)
-	scroll:SetSize(width, bottom - top)
+	local cogLeft, cogTop = api.placeRect(place, side, side)
+	local d = dp(RAIL.size)
 	scroll:ClearAllPoints()
-	scroll:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -g.R, -top)
-	child:SetSize(width, #shownIds * step - dp(RAIL.gap))
-	strip:SetWidth(dp(RAIL.bar))
 	strip:ClearAllPoints()
-	strip:SetPoint("TOPLEFT", scroll, "TOPRIGHT", dp(2), 0)
+	strip:SetWidth(dp(RAIL.bar))
+	if columns == 1 then placeColumn(g, cogTop, side) else placePanel(g, cogLeft, cogTop, side) end
+	panel:SetShown(columns > 1)
 	placeEntries()
 	for _, id in ipairs(shownIds) do
 		local button = railEntries[id]
 		button:SetSize(d, d)
 		button:SetFrameLevel(ENTRY_LEVEL)
 		Slot.Size(button, d, button.iconInset)
-		button.text:ClearAllPoints()
-		button.text:SetPoint("RIGHT", button, "LEFT", -dp(RAIL.labelGap), 0)
+		placeName(button)
 		button:Show()
 	end
 	drag, moved = nil, false
 	setEntriesEnabled(true)
 	api.RailScrollTo(0)
-	local width = g.w * RAIL.scrim
+	local width = g.w * (columns == 1 and RAIL.scrim or 1)
+	scrim:SetShown(columns == 1)
+	dimmer:SetShown(columns > 1)
 	scrimFrame:SetWidth(width)
 	scrim:SetWidth(width / RAIL.fade)
 end

@@ -176,7 +176,8 @@ do
 	checkWheel("along with the wheel", { 1488, 644, 1552, 708 })
 end
 
--- The column opens from every place, on the screen, clear of the gear, with room for some entries.
+-- The panel opens from every place, on the screen, with every entry in it, clear of the gear where there is room beside it. Where there is
+-- none (a phone, the gear in the middle) a tap outside closes it.
 for _, screen in ipairs({ { w = 3120, h = 1440, density = 3.75, cutout = 100 }, { w = 2184, h = 1968, density = 2.6, cutout = 0 } }) do
 	local char = base(nil)
 	char.mode = nil
@@ -188,12 +189,18 @@ for _, screen in ipairs({ { w = 3120, h = 1440, density = 3.75, cutout = 100 }, 
 				local side = 32 * scale
 				ns.SetPlace("menu", { point = "TOPLEFT", x = ix / 6 * (W / ns.Dp(1) - side), y = iy / 6 * (H / ns.Dp(1) - side), scale = scale, visible = true })
 				world.click(gear())
-				local l, t, r, b = world.rect(ns.Buttons.railScroll)
-				local _, gt, _, gb = world.rect(gear())
+				local l, t, r, b = world.rect(world.named.ForeverywhereTouchMenuPanel)
+				local gl, gt, gr, gb = world.rect(gear())
 				local where = ("%d %d at %.1f: %.0f to %.0f, gear %.0f to %.0f"):format(ix, iy, scale, t, b, gt, gb)
-				assert(ns.railOpen and l >= 0 and t >= 0 and r <= W and b <= H and b - t >= ns.Dp(3 * 46), where)
-				assert(b <= gt or t >= gb, "clear of the gear " .. where)
-				world.click(gear())
+				assert(ns.railOpen and l >= 0 and t >= 0 and r <= W and b <= H and ns.Buttons.railChild:GetHeight() <= ns.Buttons.railScroll:GetHeight() + 0.01, where)
+				if b <= gt or t >= gb or r <= gl or l >= gr then
+					world.click(gear())
+				else
+					local pw = r - l
+					assert(screen.w == 3120 and gl - pw < ns.Dp(8) + ns.Grid().L and gr + pw > W - ns.Grid().R - ns.Dp(8), "room beside the gear " .. where)
+					assert(world.at(l > W - r and l / 2 or (r + W) / 2, H - 4) == ns.Buttons.railOutside, "a place to tap outside " .. where)
+					world.click(ns.Buttons.railOutside)
+				end
 				assert(not ns.Buttons.rail:IsShown(), "and closes " .. where)
 			end
 		end

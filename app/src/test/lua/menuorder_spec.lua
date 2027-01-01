@@ -1,5 +1,6 @@
 -- Run from the repo root: lua app/src/test/lua/menuorder_spec.lua
 -- The order of the gear's list: hold an entry, then drag it. Saved per character, reset in the settings window, and nothing else changes.
+-- Sections 1 to 9: the column of Portrait mode, on a low screen so that it scrolls. From 10: the panel of landscape.
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
 local function eq(a, b, msg) if a ~= b then error((msg or "") .. "\n  expected " .. tostring(b) .. "\n  got      " .. tostring(a), 2) end end
@@ -23,7 +24,7 @@ local files = {}
 for i, name in ipairs(world.FILES) do files[i] = name end
 files[#files + 1] = "HubLayout"
 -- extras: the four micro buttons that not every client has.
-local function boot(char, extras, screen)
+local function boot(char, extras, screen, panel)
 	for _, name in ipairs(EXTRAS) do _G[name] = nil end
 	ns = world.boot({ char = char, forms = 3, files = files, screen = screen, setup = function(new)
 		if extras then for _, name in ipairs(EXTRAS) do CreateFrame("Button", name, UIParent) end end
@@ -32,17 +33,18 @@ local function boot(char, extras, screen)
 		new.Listen("FWT_MENU_ORDER", function() page.refreshed = (page.refreshed or 0) + 1 end)
 	end })
 	api = ns.Buttons
+	if not panel then api.RailColumns = function() return 1 end end
 end
 local function gear() world.click(world.named.ForeverywhereTouchMenu) end
 local function open() if not api.rail:IsShown() then gear() end assert(ns.railOpen, "the list is open") end
 local function close() if api.rail:IsShown() then gear() end end
 local function middle(f) local l, t, r, b = world.rect(f) return (l + r) / 2, (t + b) / 2 end
--- What the player sees, top to bottom.
+-- What the player sees, top to bottom, in the panel row by row.
 local function list()
 	open()
 	local rows, ids = {}, {}
-	for id, b in pairs(api.railEntries) do if b:IsVisible() then rows[#rows + 1] = { id, select(2, middle(b)) } end end
-	table.sort(rows, function(a, b) return a[2] < b[2] end)
+	for id, b in pairs(api.railEntries) do if b:IsVisible() then local x, y = middle(b) rows[#rows + 1] = { id, y, x } end end
+	table.sort(rows, function(a, b) if math.abs(a[2] - b[2]) > 1 then return a[2] < b[2] end return a[3] < b[3] end)
 	for i, row in ipairs(rows) do ids[i] = row[1] end
 	return table.concat(ids, " ")
 end
@@ -300,5 +302,129 @@ for _, screen in ipairs({ { w = 3120, h = 1440, density = 3.75, cutout = 100 }, 
 		end
 	end
 end
+
+-- The panel ---------------------------------------------------------------------------------------------------------------------------
+local PHONE, FOLD = { w = 3120, h = 1440, density = 3.75, cutout = 100 }, { w = 2184, h = 1968, density = 2.6, cutout = 0 }
+local near = function(a, b) return math.abs(a - b) < 0.01 end
+-- Three columns of 154 x 56 dp; each name in its cell, right of its icon, and both take the tap. Nothing is left of a hold.
+local function panelAtRest(what)
+	local dp, shown = ns.Dp, ids(list())
+	local fl, ft, fr, fb = world.rect(world.named.ForeverywhereTouchMenuPanel)
+	local x0, y0 = middle(api.railEntries[shown[1]])
+	for i, id in ipairs(shown) do
+		local b, where = api.railEntries[id], what .. ": " .. id
+		local x, y = middle(b)
+		assert(near(x - x0, (i - 1) % 3 * dp(154)) and near(y - y0, math.floor((i - 1) / 3) * dp(56)), where .. " has its place")
+		assert(near(b:GetWidth(), dp(40)) and b.alpha == 1 and b:IsEnabled() and not b.fwtSlot.down and b:GetFrameLevel() == api.railEntries.gamemenu:GetFrameLevel(), where)
+		local l, t, r, bottom = world.touch(b)
+		assert(near(r - l, dp(148)) and near(bottom - t, dp(56)), where .. " takes taps on its name too")
+		local _, _, icon = world.rect(b)
+		assert(b.text.points[1][1] == "LEFT" and b.text.points[1][2] == b and icon + (b.text.points[1][4] + b.text:GetWidth()) * b.text:GetScale() <= r + 0.01, where .. ": the name's place")
+		if api.railChild:GetHeight() <= api.railScroll:GetHeight() + 0.01 then
+			assert(l >= fl and t >= ft and r <= fr and bottom <= fb, where .. " is in the panel")
+			assert(world.at(l + 1, t + 1) == b and world.at(r - 1, bottom - 1) == b, where .. ": nothing lies over it")
+		end
+	end
+end
+-- To another place of the panel, in a straight line.
+local function carry(id, to, stay)
+	hold(id)
+	local x, y = middle(api.railEntries[id])
+	local x0, y0 = middle(api.railEntries[ids(list())[1]])
+	press()
+	moveTo(world.mouse[1] + x0 + (to - 1) % 3 * ns.Dp(154) - x, world.mouse[2] + y0 + math.floor((to - 1) / 3) * ns.Dp(56) - y)
+	if not stay then release(true) end
+end
+
+-- 10. Every entry at once, on a phone and a fold, at the place of the drawing, and every cell takes a tap.
+for _, screen in ipairs({ PHONE, FOLD }) do
+	boot(saved(nil), true, screen, true)
+	ns.BeaconMenu, ns.Book = function() end, nil
+	open()
+	eq(list(), DEFAULT, "the panel's order") panelAtRest("default")
+	assert(api.railChild:GetHeight() <= api.railScroll:GetHeight() + 0.01 and not api.railStrip:IsShown(), "nothing to scroll")
+	local l, t, r, b = world.rect(world.named.ForeverywhereTouchMenuPanel)
+	local W, H = ns.Screen()
+	assert(near(r - l, ns.Dp(484)) and near(b - t, ns.Dp(322)) and near(t, ns.Dp(18)) and l >= 0 and r < W and b < H)
+	assert(world.at(l + 2, t + 2) == world.named.ForeverywhereTouchMenuPanel, "the rim takes the finger and does nothing")
+	assert(world.at(l / 2, H / 2) == api.railOutside, "beside it a tap closes")
+	activated = 0
+	for i, id in ipairs(ids(DEFAULT)) do
+		touch(id)
+		world.mouse[1] = world.mouse[1] + ns.Dp(100)
+		press() release()
+		eq(activated, i, id .. " by its name") eq(ns.railOpen, false, id .. " closes it")
+	end
+	open() world.click(api.railOutside) eq(ns.railOpen, false)
+end
+
+-- 11. Every entry to every place, over rows and columns. A hold alone, a short slide and a swipe move nothing.
+boot(saved(nil), true, PHONE, true)
+count()
+activated = 0
+for from = 1, 15 do
+	for to = 1, 15 do
+		api.ResetMenuOrder()
+		close()
+		local want = ids(DEFAULT)
+		local id = table.remove(want, from)
+		table.insert(want, to, id)
+		carry(id, to)
+		eq(list(), table.concat(want, " "), ("%s from %d to %d"):format(id, from, to))
+		if to == 15 then panelAtRest("a drop") end
+	end
+end
+eq(activated, 0, "no drag opens anything")
+api.ResetMenuOrder() close()
+hold("map") world.mouse = { 0, 0 } frames(1) panelAtRest("a hold let go")
+carry("map", 9, true) moveTo(-500, 5000) moveTo(5000, -500) assert(ids(list())[3] == "map", "past the edges it stays in the panel") moveTo(-500, 5000) release(true)
+eq(ids(list())[13], "map", "the last row's first place") panelAtRest("past the edges")
+api.ResetMenuOrder() close()
+touch("character") press() moveTo(world.mouse[1] + ns.Dp(60), world.mouse[2] - ns.Dp(60)) release()
+eq(activated, 0, "a swipe") eq(list(), DEFAULT) panelAtRest("a swipe")
+
+-- 12. Combat ends a move without a change and takes the panel away; afterwards both work. Nothing blocked (world.check).
+local quiet = text(ns.char)
+carry("map", 1, true) world.fight(true) frames(3)
+assert(not world.named.ForeverywhereTouchMenuPanel:IsVisible() and not api.railOutside:IsVisible() and not api.railScrim:IsVisible(), "gone with the fight")
+gear() assert(not ns.railOpen)
+release(true) world.fight(false) frames(2)
+eq(text(ns.char), quiet) eq(list(), DEFAULT) panelAtRest("after combat")
+close()
+
+-- 13. More entries than fit: it scrolls, no row is cut, and an entry can be carried from the last row to the first.
+for i = 1, 4 do api.SetEntry("addon:test" .. i, { id = "addon:test" .. i, name = "Test " .. i, icon = 5, frame = "Test" .. i }) end
+open()
+eq(list(), (DEFAULT:gsub("quickoptions", "%0 addon:test1 addon:test2 addon:test3 addon:test4")), "the addons' entries") panelAtRest("with more entries")
+assert(api.railChild:GetHeight() > api.railScroll:GetHeight() and api.railStrip:IsShown(), "it scrolls")
+assert(near(api.railScroll:GetHeight() / ns.Dp(56) % 1, 0), "whole rows")
+api.RailScrollTo(0)
+touch("map") press() moveTo(world.mouse[1], world.mouse[2] - ns.Dp(50)) release() assert(api.railScroll:GetVerticalScroll() > ns.Dp(40) and ns.railOpen, "a swipe scrolls")
+api.RailScrollTo(1e9)
+local _, top = world.rect(api.railScroll)
+hold("shop") press() moveTo(world.mouse[1], top + 2) frames(120) release(true)
+eq(ids(list())[1], "shop", "from the last row to the first") panelAtRest("after the scroll") eq(api.railScroll:GetVerticalScroll(), 0)
+close()
+
+-- 14. Turned to Portrait mode and back: the column as it ever was (40 dp every 46, flush right, the name left of its icon), the same order.
+boot(saved(nil), true, PHONE, true)
+carry("map", 2)
+local kept, columns = list(), api.RailColumns
+close()
+api.RailColumns = function() return 1 end
+eq(list(), kept, "the same order in the column") atRest("the column")
+assert(not world.named.ForeverywhereTouchMenuPanel:IsVisible(), "no panel")
+for _, id in ipairs(ids(kept)) do
+	local b = api.railEntries[id]
+	local l, t, r, bottom = world.touch(b)
+	local point = b.text.points[1]
+	assert(near(r - l, ns.Dp(40)) and near(bottom - t, ns.Dp(40)) and near(r, ns.Screen() - ns.Grid().R), id .. " takes taps on its icon only, as before")
+	assert(point[1] == "RIGHT" and point[3] == "LEFT" and near(point[4], -ns.Dp(8)) and b.text:GetScale() == 1, id .. ": the name left of it")
+end
+drag("map", 3)
+local again = list()
+assert(again ~= kept) close()
+api.RailColumns = columns
+eq(list(), again, "and back in the panel") panelAtRest("turned back")
 
 io.write("menuorder_spec ok\n")
