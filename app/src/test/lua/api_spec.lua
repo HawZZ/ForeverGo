@@ -623,7 +623,7 @@ assert(#log == 0)
 -- Vibration ---------------------------------------------------------------------------------------------------------------------------
 boot()
 local felt = {}
-for _, name in ipairs({ "BeaconPress", "BeaconError", "BeaconStrong" }) do
+for _, name in ipairs({ "BeaconPress", "BeaconDouble", "BeaconStrong" }) do
 	local real = ns[name]
 	ns[name] = function() felt[#felt + 1] = name real() end
 end
@@ -635,7 +635,7 @@ world.now = world.now + 0.2
 assert(API.Vibrate("TestAddon", "double"))
 world.now = world.now + 0.1
 refused("limit", API.Vibrate("TestAddon", "tap"))
-assert(table.concat(felt, " ") == "BeaconPress BeaconStrong BeaconError", "one gate for all: " .. table.concat(felt, " "))
+assert(table.concat(felt, " ") == "BeaconPress BeaconStrong BeaconDouble", "one gate for all: " .. table.concat(felt, " "))
 world.now = world.now + 0.75
 assert(API.Vibrate("TestAddon", "tap"), "a second after the first")
 world.now = world.now + 2

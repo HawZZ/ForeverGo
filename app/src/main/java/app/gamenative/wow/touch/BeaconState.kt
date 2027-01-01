@@ -24,7 +24,7 @@ value class BeaconState(val bits: Int) {
     val hub get() = bit(20)
     val dirty get() = bit(21)
     val press get() = bit(22)
-    val error get() = bit(23)
+    val double get() = bit(23)
     /** The addon's mode changed since its UI load (ForeverGo_Touch vs ForeverGo_Controller), or its voice button Edit Mode saved: reload. */
     val reload get() = bit(24)
     /** Heal mode's arch is open, and the pointer is on the pet portrait: see [GestureReducer.Beacon]. */
