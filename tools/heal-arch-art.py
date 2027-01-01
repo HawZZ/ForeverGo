@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the leather bands and the beam of the heal arch (ForeverGo/Art/heal-*.tga) from the agreed drawing's numbers.
+"""Draws the leather bands, the beam and the shield ring of the heal arch (ForeverGo/Art/heal-*.tga) from the agreed drawing's numbers.
 
 Run from the repo root: python3 tools/heal-arch-art.py
 Sizes are the drawing's px from the arch's centre, y up. Heal.lua has the same radii and angles, HealView.lua the same boxes.
@@ -8,9 +8,10 @@ import math
 import struct
 
 ART = "app/src/main/assets/wow/addons/ForeverGo/Art/"
-GLOW, GLOW_BLUR = (0xA8, 0x86, 0x2F), 5
-# Outer to inner: how much wider than the band, and the colour.
-LAYERS = [(6, (0x8F, 0x75, 0x36)), (2, (0x14, 0x10, 0x0E)), (-5, (0x5A, 0x50, 0x48)), (-9, (0x1E, 0x17, 0x14))]
+SHADOW, SHADOW_BLUR, SHADOW_OPACITY = (0, 0, 0), 5, 0.55
+# The rim is the spellwheel border's (gamepad-actionbar-circleslot-border-normal) as measured on a phone. Outer to inner: how much wider than the
+# band for a face of radius 38, and the colour. It grows with the face, as the face's own border does.
+LAYERS = [(5, (0x2A, 0x21, 0x1A)), (3, (0x66, 0x54, 0x43)), (1, (0x85, 0x70, 0x5A)), (-2, (0x66, 0x54, 0x43)), (-4, (0x24, 0x1B, 0x15)), (-10, (0x19, 0x13, 0x10))]
 OPACITY = 0.95
 
 
@@ -41,20 +42,20 @@ def write(name, size, pixel):
         f.write(data)
 
 
-def bands(name, size, left, bottom, side, arcs):
-    step = side / size
+def bands(name, size, left, bottom, side, face, arcs):
+    step, grow = side / size, face / 38
 
     def pixel(col, row):
         x, y = left + (col + 0.5) * step, bottom + (row + 0.5) * step
-        color, alpha = GLOW, 0
-        for radius, first, last, width in arcs:
-            d = distance(x, y, radius, first, last)
-            half = width / 2
-            if d > half + 22:
-                continue
-            color, alpha = over(color, alpha, GLOW, 0.5 * math.erfc((d - half - 4.5) / (GLOW_BLUR * math.sqrt(2))))
+        color, alpha = SHADOW, 0
+        near = [(distance(x, y, radius, first, last), width / 2) for radius, first, last, width in arcs]
+        near = [(d, half) for d, half in near if d <= half + 22]
+        # All the shadows first: none falls on the next band's rim.
+        for d, half in near:
+            color, alpha = over(color, alpha, SHADOW, SHADOW_OPACITY * 0.5 * math.erfc((d - half - 7) / (SHADOW_BLUR * math.sqrt(2))))
+        for d, half in near:
             for wider, shade in LAYERS:
-                cover = max(0, min(1, (half + wider / 2 - d) / step + 0.5))
+                cover = max(0, min(1, (half + wider * grow / 2 - d) / step + 0.5))
                 if cover:
                     color, alpha = over(color, alpha, shade, cover)
         return color, alpha * OPACITY
@@ -69,8 +70,15 @@ def beam(col, row):
     return (0xC9, 0xA0, 0x3F), 0.5 * edge
 
 
-bands("heal-spell.tga", 512, -293, -293, 586, [(215, -74, 74, 116)])
-bands("heal-corner.tga", 512, -327, -327, 654, [(255, -61, 61, 104)])
-bands("heal-thumb.tga", 512, -415, -143, 558, [(330, 85, 190, 130)])
-bands("heal-raid.tga", 1024, -588, -132, 720, [(310, 85, 190, 96), (415, 85, 188, 96), (520, 84, 187, 96)])
+def shield(col, row):
+    """A mask: white from just outside a face's border, which is 20 of HealView.lua's units from the centre, in a box of 46."""
+    r = math.hypot(col - 63.5, row - 63.5) * 46 / 128
+    return (255, 255, 255), max(0, min(1, (r - 20.4) * 128 / 46 + 0.5)) * max(0, min(1, (22 - r) * 128 / 46 + 0.5))
+
+
+bands("heal-spell.tga", 1024, -293, -293, 586, 38, [(215, -74, 74, 116)])
+bands("heal-corner.tga", 1024, -327, -327, 654, 38, [(255, -61, 61, 104)])
+bands("heal-thumb.tga", 1024, -415, -143, 558, 45, [(330, 85, 190, 130)])
+bands("heal-raid.tga", 1024, -588, -132, 720, 33, [(310, 85, 190, 96), (415, 85, 188, 96), (520, 84, 187, 96)])
 write("heal-beam.tga", 256, beam)
+write("heal-shield-mask.tga", 128, shield)

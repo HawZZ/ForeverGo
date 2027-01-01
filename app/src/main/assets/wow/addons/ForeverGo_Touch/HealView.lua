@@ -2,16 +2,17 @@ local ns = ForeverGoUI
 if not (ns and ns.app and ns.Heal and ns.EditBar) then return end
 -- What the heal arch (Heal.lua) looks like: the leather band, the faces with their health, the spell and the beam to the friend under the
 -- finger. Only textures and plain frames on the secure buttons, so all of it may change in a fight.
--- The faces are ForeverController Tweaks' healer ring places one to one (ForeverControllerTweaks_Rings/View.lua, MIT, same author), scaled up
--- by one factor. Health, shields and heals are secret values in a fight: they go straight into bars and curves, never compared or added.
+-- The faces are ForeverController Tweaks' healer ring places (ForeverControllerTweaks_Rings/View.lua, MIT, same author), scaled up by one
+-- factor, in the border of every other round button (ns.Slot). Health, shields and heals are secret values in a fight: they go straight into bars and curves, never compared or added.
 local Heal, Slot, look = ns.Heal, ns.Slot, ns.EditBar.look
 local View = {}
 Heal.View = View
 
 local ART = [[Interface\AddOns\ForeverGo\Art\]]
-local CLAMP, FLY = "CLAMPTOBLACKADDITIVE", "gamepad-flyout-circular-"
--- Sizes in the units of the ring they come from. The drawing's face radius is the health meter's.
-local HEAL = { GLOW = 48, CRIT = 52, SLOT = 56, PORTRAIT = 26, METER = 45, SHIELD = 42, SKULL = 16, DISPEL = 12, OVER = 70, ROLE = 13, RIM = 12, CAST = 36 }
+local CLAMP = "CLAMPTOBLACKADDITIVE"
+-- Sizes in the units of the ring they come from; the slot, the whole button, is FACE of them. The meter's art has empty space around it: its
+-- ring ends just inside the slot's border. The shield's (tools/heal-arch-art.py) starts just outside it.
+local HEAL = { FACE = 40, GLOW = 54, CRIT = 57, SLOT = 56, PORTRAIT = 26, METER = 45, SHIELD = 46, SKULL = 16, DISPEL = 12, LAYER = 70, ROLE = 13, RIM = 12, CAST = 36 }
 local METER_ATLAS, WHITE = "gamepad-targetingradial-target-meterbg-64", [[Interface\Buttons\WHITE8X8]]
 -- Dispel type ids 1-4 (GetAuraDispelTypeColor's curve x), their DEBUFF_TYPE_*_COLOR and the raid frames' icons.
 local DISPEL = { { "Magic", 0, 129, 255 }, { "Curse", 159, 6, 228 }, { "Disease", 241, 106, 9 }, { "Poison", 123, 199, 0 } }
@@ -19,6 +20,8 @@ local ROLE_ATLAS = { TANK = "groupfinder-icon-role-micro-tank", HEALER = "groupf
 -- The raid frames' incoming-heal teal; the tooltip bar's green for a unit without a class.
 local MY_HEAL, NO_CLASS, HOSTILE, HOSTILE_NAME = { 11 / 255, 136 / 255, 105 / 255 }, { r = 0, g = 1, b = 0 }, { r = 1, g = 0, b = 0 }, { r = 0.82, g = 0.42, b = 0.38 }
 local CRITICAL, DIM, DEAD_SHADE, MISSING_ALPHA, PULSE, HEAL_EVERY = 0.3, 0.45, 0.55, 0.5, 0.5, 0.5
+-- A radial bar fills from the bottom; turned by this much it starts at the top.
+local TOP = -math.pi
 local HEAL_EVENTS = {
 	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_AURA", "UNIT_PORTRAIT_UPDATE", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED",
 	"UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_CONNECTION", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",
@@ -26,7 +29,8 @@ local HEAL_EVENTS = {
 -- The drawing's px: each picture's box around the arch's centre (left, bottom, side), as tools/heal-arch-art.py draws it. Names' size and room.
 local BANDS = { [215] = { "heal-spell", -293, -293, 586 }, [255] = { "heal-corner", -327, -327, 654 }, [330] = { "heal-thumb", -415, -143, 558 }, [310] = { "heal-raid", -588, -132, 720 } }
 local SCRIM, NAME_ROOM, LIT_ROOM = 0.3, 88, 170
-local GREEN, PLUS, INK = { 0.35, 0.75, 0.29 }, { 0.48, 0.88, 0.42 }, { 0.08, 0.06, 0.055 }
+-- As ForeverController Tweaks' SlotView.HealerBadge, for a slot of 30.
+local BADGE, BADGE_OUT, SLOT_UNITS = 14, 4, 30
 
 -- A plain value, or nil for a secret one.
 local function plain(value)
@@ -41,8 +45,8 @@ local function makeCurves()
 	local util, kind = C_CurveUtil, Enum.LuaCurveType
 	local rotation = util.CreateCurve()
 	rotation:SetType(kind.Linear)
-	rotation:AddPoint(0, 0)
-	rotation:AddPoint(1, -2 * math.pi)
+	rotation:AddPoint(0, TOP)
+	rotation:AddPoint(1, TOP - 2 * math.pi)
 	local critical = util.CreateCurve()
 	critical:SetType(kind.Step)
 	critical:AddPoint(0, 1)
@@ -69,6 +73,7 @@ local function getCurves()
 	end
 	return curves
 end
+View.Curves = getCurves
 
 -- Incoming heals, no more than the missing health; false without a calculator.
 local calculator
@@ -115,7 +120,7 @@ end
 
 local function layer(button, depth)
 	local f = CreateFrame("Frame", nil, button)
-	f:SetSize(HEAL.OVER, HEAL.OVER)
+	f:SetSize(HEAL.LAYER, HEAL.LAYER)
 	f:SetPoint("CENTER")
 	f:SetFrameLevel(button:GetFrameLevel() + depth)
 	f:EnableMouse(false)
@@ -123,13 +128,16 @@ local function layer(button, depth)
 end
 
 local function newFace(button)
-	local h = { button = button, empty = layer(button, 0), back = layer(button, 1), pulse = layer(button, 2), mid = layer(button, 3), bars = layer(button, 4), top = layer(button, 9), text = layer(button, 10), icons = {} }
-	h.backdrop = centredTex(h.empty, "BACKGROUND", HEAL.SLOT, FLY .. "slot-backdrop")
+	local h = { button = button, empty = layer(button, 0), shade = layer(button, 0), slot = layer(button, 8), back = layer(button, 1), pulse = layer(button, 2), mid = layer(button, 3), bars = layer(button, 4), top = layer(button, 9), text = layer(button, 10), icons = {} }
+	h.backdrop = centredTex(h.empty, "BACKGROUND", HEAL.SLOT, "gamepad-flyout-circular-slot-backdrop")
 	h.backdrop:SetAlpha(MISSING_ALPHA)
 	h.glow = centredTex(h.back, "BACKGROUND", HEAL.GLOW, "gamepad-targetingradial-target-selected-glow")
 	h.glow:SetDesaturated(true)
 	-- Critical: the frame's alpha is the secret 0 or 1 from the step curve; the texture's own looping animation pulses.
-	h.crit = centredTex(h.pulse, "ARTWORK", HEAL.CRIT, "gamepad-targetingradial-target-incombat")
+	-- The dispel glow's art in red: the targeting radial's own red ring (target-incombat) does not show in this client.
+	h.crit = centredTex(h.pulse, "ARTWORK", HEAL.CRIT, "gamepad-targetingradial-target-selected-glow")
+	h.crit:SetDesaturated(true)
+	h.crit:SetVertexColor(1, 0.1, 0.1)
 	local group = h.crit:CreateAnimationGroup()
 	group:SetLooping("BOUNCE")
 	local fade = group:CreateAnimation("Alpha")
@@ -137,7 +145,10 @@ local function newFace(button)
 	fade:SetToAlpha(1)
 	fade:SetDuration(PULSE)
 	h.critAnim = group
-	h.ring = centredTex(h.mid, "BACKGROUND", HEAL.SLOT, FLY .. "slot-normal")
+	-- The border over the health, its shadow under everything. After the skin, whose scripts turn the mouse on.
+	Slot.Skin(h.slot).shadow:SetParent(h.shade)
+	h.slot:EnableMouse(false)
+	Slot.Empty(h.slot, false)
 	h.portrait = centredTex(h.mid, "ARTWORK", HEAL.PORTRAIT)
 	h.track = centredTex(h.mid, "OVERLAY", HEAL.METER, METER_ATLAS)
 	local level = h.bars:GetFrameLevel()
@@ -152,6 +163,7 @@ local function newFace(button)
 		h.absorb:SetStatusBarColor(1, 1, 1, 0.75)
 	end
 	if h.shield then pcall(h.shield.SetStatusBarTexture, h.shield, "raidframe-shield-fill") end
+	for _, bar in pairs({ health = h.health, shield = h.shield }) do bar:GetStatusBarTexture():SetRotation(TOP) end
 	h.skull = centredTex(h.top, "ARTWORK", HEAL.SKULL)
 	h.skull:SetTexture([[Interface\TargetingFrame\UI-TargetingFrame-Skull]])
 	for i, spec in ipairs(DISPEL) do
@@ -159,13 +171,11 @@ local function newFace(button)
 		icon:SetPoint("CENTER", HEAL.RIM, -HEAL.RIM)
 		h.icons[i] = icon
 	end
-	h.over = centredTex(h.top, "OVERLAY", HEAL.OVER, FLY .. "slot-over-border")
-	h.over:Hide()
 	h.role = centredTex(h.top, "OVERLAY", HEAL.ROLE, nil, 1)
 	h.role:SetPoint("CENTER", -HEAL.RIM, HEAL.RIM)
 	h.name = h.text:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	h.name:SetWordWrap(false)
-	h.scaled, h.frames = { h.empty, h.back, h.pulse, h.mid, h.bars, h.top }, { h.back, h.pulse, h.mid, h.bars, h.top }
+	h.scaled, h.frames = { h.empty, h.back, h.pulse, h.mid, h.bars, h.top }, { h.shade, h.slot, h.back, h.pulse, h.mid, h.bars, h.top }
 	return h
 end
 
@@ -181,13 +191,12 @@ local function paint(h, s)
 	if not s.exists then return end
 
 	local dim, dead, color = s.pickable and 1 or DIM, s.dead, s.color
-	h.ring:SetAtlas(FLY .. (s.pickable and "slot-normal" or "slot-disabled"))
 	s.portrait(h.portrait)
 	h.portrait:SetDesaturated(dead)
 	local shade = dead and DEAD_SHADE or 1
 	h.portrait:SetVertexColor(shade, shade, shade)
 	h.skull:SetShown(dead)
-	for _, f in ipairs({ h.portrait, h.track, h.bars }) do f:SetAlpha(dim) end
+	for _, f in ipairs({ h.portrait, h.track, h.bars, h.slot }) do f:SetAlpha(dim) end
 	local role = ROLE_ATLAS[s.role or ""]
 	h.role:SetShown(role ~= nil)
 	if role then h.role:SetAtlas(role) end
@@ -264,7 +273,7 @@ local function drawPretend(h, p)
 	paint(h, {
 		exists = true, pickable = not p.enemy, dead = not not p.dead, name = p.name, role = p.role, max = 1, health = p.health, shield = p.shield or 0,
 		color = p.enemy and HOSTILE or classColor(p.class), nameColor = p.enemy and HOSTILE_NAME or nil,
-		turns = true, turn = -2 * math.pi * p.health, critical = p.health < CRITICAL and 1 or 0, absorb = 0, heals = true, incoming = p.incoming or 0,
+		turns = true, turn = TOP - 2 * math.pi * p.health, critical = p.health < CRITICAL and 1 or 0, absorb = 0, heals = true, incoming = p.incoming or 0,
 		portrait = function(tex)
 			tex:SetTexture([[Interface\TargetingFrame\UI-Classes-Circles]])
 			tex:SetTexCoord(unpack(coords))
@@ -278,41 +287,36 @@ local function drawPretend(h, p)
 	})
 end
 
--- The green plus ----------------------------------------------------------------------------------------------------------------------------
+-- The heal icon -----------------------------------------------------------------------------------------------------------------------------
 
--- On every button in Heal mode and on the spell of an open arch. d: that button's size.
-local function plus(owner, box)
-	local p = { rim = look.disc(owner, "OVERLAY", GREEN, 1, 4), disc = look.disc(owner, "OVERLAY", INK, 1, 5), owner = owner, box = box }
-	for i = 1, 2 do
-		p[i] = owner:CreateTexture(nil, "OVERLAY", nil, 6)
-		p[i]:SetColorTexture(PLUS[1], PLUS[2], PLUS[3], 1)
-		p[i]:SetPoint("CENTER", p.disc)
+-- The group finder's green cross, on every button in Heal mode, on the spell of an open arch and on the toolbar.
+function View.Badge(owner)
+	local t = owner:CreateTexture(nil, "OVERLAY", nil, 7)
+	if Slot.Atlas(ROLE_ATLAS.HEALER) then
+		t:SetAtlas(ROLE_ATLAS.HEALER)
+	else
+		t:SetTexture([[Interface\LFGFrame\UI-LFG-ICON-PORTRAITROLES]])
+		t:SetTexCoord(20 / 64, 39 / 64, 1 / 64, 20 / 64)
 	end
-	p.disc:SetPoint("CENTER", p.rim)
-	function p.Size(d)
-		if p.d == d then return end
-
-		p.d = d
-		p.rim:SetPoint("CENTER", box, "CENTER", 0.36 * d, 0.36 * d)
-		p.rim:SetSize(0.38 * d, 0.38 * d)
-		p.disc:SetSize(0.3 * d, 0.3 * d)
-		p[1]:SetSize(0.19 * d, 0.06 * d)
-		p[2]:SetSize(0.06 * d, 0.19 * d)
-	end
-	function p.Show(on) for _, t in ipairs({ p.rim, p.disc, p[1], p[2] }) do t:SetShown(on) end end
-	return p
+	return t
 end
-View.Plus = plus
+
+-- Out of the top right corner of a slot (Slot.Skin), for the size it has now.
+function View.SizeBadge(badge, slot)
+	local u = slot.d / SLOT_UNITS
+	badge:SetSize(BADGE * u, BADGE * u)
+	badge:SetPoint("TOPRIGHT", slot.box, "TOPRIGHT", BADGE_OUT * u, BADGE_OUT * u)
+end
 
 -- From Slotless.Update, for every button of ours.
 function Heal.Badge(button)
-	local on, s, mark = button.fgEntry ~= nil and button.fgEntry.heal ~= nil, rawget(button, "fwtSlot"), rawget(button, "fgPlus")
-	if not s or not (on or mark) then return end
+	local on, slot, badge = button.fgEntry ~= nil and button.fgEntry.heal ~= nil, rawget(button, "fwtSlot"), rawget(button, "fgHeal")
+	if not slot or not (on or badge) then return end
 
-	mark = mark or plus(button, s.box)
-	button.fgPlus = mark
-	mark.Size(s.d)
-	mark.Show(on)
+	badge = badge or View.Badge(button)
+	button.fgHeal = badge
+	View.SizeBadge(badge, slot)
+	badge:SetShown(on)
 end
 
 -- The whole arch ----------------------------------------------------------------------------------------------------------------------------
@@ -329,7 +333,7 @@ function View.New(root, faces, again)
 	beam:Hide()
 	stage.band, stage.beam, stage.again = band, beam, again
 	local slot = Slot.Skin(again)
-	stage.plus = plus(again, slot.box)
+	stage.badge = View.Badge(again)
 	local font = GameFontNormal and GameFontNormal:GetFont() or STANDARD_TEXT_FONT
 
 	for i, button in ipairs(faces) do
@@ -363,14 +367,15 @@ function View.New(root, faces, again)
 		stage.reach:ClearAllPoints()
 		stage.reach:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", (l - half) * u, (b - half) * u)
 		for _, h in ipairs(stage.faces) do
-			for _, f in ipairs(h.scaled) do f:SetScale(2 * g.r * px / HEAL.METER) end
+			for _, f in ipairs(h.scaled) do f:SetScale(2 * g.r * px / HEAL.FACE) end
+			Slot.Size(h.slot, 2 * g.r * px)
 			h.name:SetFont(font, (raid and 15 or g.way == "S" and 16 or 18) * px, "OUTLINE")
 			h.name:ClearAllPoints()
 			h.name:SetPoint("TOP", h.button, "CENTER", 0, -(g.r + 1) * px)
 			h.name:SetWidth(NAME_ROOM * px)
 		end
 		Slot.Size(again, g.d * u)
-		stage.plus.Size(g.d * u)
+		View.SizeBadge(stage.badge, slot)
 		Slot.Selected(again, true)
 	end
 
@@ -385,14 +390,14 @@ function View.New(root, faces, again)
 	function stage.Light(i)
 		local old, h, g = stage.faces[stage.lit], stage.faces[i], stage.g
 		if old then
-			old.over:Hide()
+			Slot.Selected(old.slot, false)
 			old.name:SetWidth(NAME_ROOM * g.k * g.u)
 		end
 		stage.lit = i
 		beam:SetShown(h ~= nil and g.way == "S")
 		if not h then return end
 
-		h.over:Show()
+		Slot.Selected(h.slot, true)
 		local x, y = Heal.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
 		local room = math.min(x, root:GetWidth() / g.u - x) / g.k
 		if room > LIT_ROOM / 2 and g.raid ~= 1 then h.name:SetWidth(LIT_ROOM * g.k * g.u) end
@@ -459,7 +464,7 @@ local function follow(place)
 	cast.fgEntry = face and source() and source().fgEntry or nil
 	if not face then return end
 
-	local d = 2 * stage.g.r * stage.g.k * stage.g.u * HEAL.CAST / HEAL.METER
+	local d = 2 * stage.g.r * stage.g.k * stage.g.u * HEAL.CAST / HEAL.FACE
 	cast:SetSize(d, d)
 	Slot.Size(cast, d)
 	cast:ClearAllPoints()

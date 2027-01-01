@@ -246,9 +246,15 @@ function M:GetID() return rawget(self, "id") or 0 end
 function M:IsProtected() return not not rawget(self, "protected") end
 function M:GetObjectType() return self.kind end
 function M:HasScript(s) return s ~= "PostClick" or self.kind == "Button" or self.kind == "CheckButton" end
-function M:SetScript(s, fn) self.scripts[s] = fn end
+-- As in the client: a frame that gets a mouse script takes the mouse from then on, whatever EnableMouse(false) said before.
+local MOUSE = { OnEnter = true, OnLeave = true, OnMouseDown = true, OnMouseUp = true }
+function M:SetScript(s, fn)
+	if fn and MOUSE[s] then self.mouse = true end
+	self.scripts[s] = fn
+end
 function M:GetScript(s) return self.scripts[s] end
 function M:HookScript(s, fn)
+	if MOUSE[s] then self.mouse = true end
 	local old = self.scripts[s]
 	self.scripts[s] = old and function(...) old(...) fn(...) end or fn
 end
@@ -293,6 +299,8 @@ function M:SetVerticalScroll(v)
 	if rawget(self, "child") then self.child.points[1][5] = v end
 end
 function M:GetVerticalScroll() return rawget(self, "vscroll") or 0 end
+function M:SetOwner(owner) self.owner = owner end
+function M:IsOwned(by) return rawget(self, "owner") == by end
 function M:GetFont() return "font", 10, "" end
 
 -- Restricted code: only these are known to a snippet.
@@ -375,6 +383,10 @@ end
 
 local function drive(f, state, rule)
 	local value = evaluate(rule)
+	-- As SecureStateDriver.lua: a state that reads as a number is stored as one, so "[combat] 1; 0" gives 1 and 0, never "1".
+	if state ~= "visibility" then
+		if value == "nil" then value = nil else value = tonumber(value) or value end
+	end
 	if state == "visibility" then
 		if value == "show" ~= f.shown then
 			local fn = f.scripts[value == "show" and "OnShow" or "OnHide"]
@@ -550,6 +562,72 @@ end
 function world.lift()
 	world.down = false
 	world.tick(0.02)
+end
+
+-- The same as the app sends it (GestureReducer.kt), each event to whatever frame is on top at that moment, never straight to a button: a
+-- frame that comes up under the finger takes it. finger.hold: the finger lands, and after 450 ms a right click. Then finger.up, which puts
+-- the cursor at 0, 0 and clicks nothing, or finger.drag: a left press at the same point, the way, the release.
+-- world.globalLast: GLOBAL_MOUSE_DOWN after the frame's own OnMouseDown instead of before it.
+local finger, over = {}, nil
+world.finger = finger
+local function point(x, y)
+	world.mouse = { x, y }
+	local now = world.at(x, y)
+	if now == over then return end
+
+	local old = over
+	over = now
+	if old then handle(old, "OnLeave") end
+	if now then handle(now, "OnEnter") end
+end
+local function press(mouse)
+	local f = over
+	if not world.globalLast then ns.Fire("GLOBAL_MOUSE_DOWN", mouse) end
+	if f then handle(f, "OnMouseDown", mouse) end
+	if world.globalLast then ns.Fire("GLOBAL_MOUSE_DOWN", mouse) end
+	point(unpack(world.mouse))
+	return f
+end
+-- Up, and a click where the button takes one and nothing was dragged.
+local function release(f, mouse, dragged)
+	if f and f.scripts.OnMouseUp then f.scripts.OnMouseUp(f, mouse) end
+	if f and f == over and not dragged and (rawget(f, "clicks") or { "LeftButtonUp" })[1] == mouse .. "Up" then world.click(f, mouse) end
+	point(unpack(world.mouse))
+end
+function finger.hold(x, y)
+	point(x, y)
+	local f = press("RightButton")
+	world.tick(0.04)
+	release(f, "RightButton")
+	return over
+end
+function finger.up()
+	point(0, 0)
+	world.tick(0.02)
+	world.check()
+end
+function finger.drag(x, y)
+	local fromX, fromY = unpack(world.mouse)
+	world.down = true
+	local f = press("LeftButton")
+	local drags = f and (rawget(f, "drags") or {}).LeftButton
+	-- Just past the slop it is still on the button.
+	point(fromX + 12, fromY + 3)
+	if drags then handle(f, "OnDragStart", "LeftButton") end
+	for i = 1, 4 do
+		point(fromX + (x - fromX) * i / 4, fromY + (y - fromY) * i / 4)
+		world.tick(0.02)
+	end
+	world.down = false
+	world.tick(0.02)
+	release(f, "LeftButton", drags)
+	finger.up()
+	return f
+end
+function finger.tap(x, y)
+	point(x, y)
+	release(press("LeftButton"), "LeftButton")
+	finger.up()
 end
 
 function world.check()
@@ -749,7 +827,7 @@ function world.resize(pw, ph)
 	world.check()
 end
 
--- Every frame's place, size, shown state, attributes, drivers, touch area and transparency, as text per name.
+-- Every frame's place, size, shown state, whether it takes the finger, attributes, drivers, touch area and transparency, as text per name.
 function world.snapshot(skip)
 	local out = {}
 	for _, f in ipairs(frames) do
@@ -757,7 +835,7 @@ function world.snapshot(skip)
 		if name and not (skip and skip(name)) then
 			local line = {}
 			for _, p in ipairs(f.points) do line[#line + 1] = ("%s %s %s %.3f %.3f"):format(p[1], tostring(p[2] and p[2].name), p[3], p[4], p[5]) end
-			line[#line + 1] = ("size %s %s scale %s alpha %s shown %s mouse %s"):format(tostring(f.w), tostring(f.h), f.scale, f.alpha, tostring(f.shown), tostring(f.mouse))
+			line[#line + 1] = ("size %s %s scale %s alpha %s shown %s mouse %s"):format(tostring(f.w), tostring(f.h), f.scale, f.alpha, tostring(f.shown), tostring(f.mouse and f:IsVisible()))
 			for _, v in ipairs(rawget(f, "hit") or { 0, 0, 0, 0 }) do line[#line + 1] = ("hit %.3f"):format(v) end
 			local attrs = {}
 			for k, v in pairs(f.attrs) do if type(v) ~= "table" then attrs[#attrs + 1] = k .. "=" .. tostring(v) end end

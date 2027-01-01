@@ -200,7 +200,7 @@ Heal.OPEN = [[
 if button ~= "LeftButton" then return end
 local code, kind = self:GetAttribute("fgheal"), self:GetAttribute("type")
 local u = owner:GetAttribute("u")
-if not code or not kind or not u or owner:GetAttribute("state-keep") ~= "1" then return end
+if not code or not kind or not u or tonumber(owner:GetAttribute("state-keep")) ~= 1 then return end
 local l, b, w, h = self:GetRect()
 if not l then return end
 
@@ -392,7 +392,8 @@ arch:SetAttribute("_spot", Heal.SPOT)
 arch:SetAttribute("_lay", LAY)
 arch:SetAttribute("_fill", FILL)
 -- Dead, in a vehicle or a pet battle the buttons are not the player's spells. Another kind of group has other places.
-arch:SetAttribute("_onstate-keep", [[if newstate ~= "1" then self:Hide() end]])
+-- The client stores what a state driver gives as a number where it can (SecureStateDriver.lua).
+arch:SetAttribute("_onstate-keep", [[if tonumber(newstate) ~= 1 then self:Hide() end]])
 arch:SetAttribute("_onstate-kind", [[self:Hide()]])
 RegisterStateDriver(arch, "keep", "[@player,dead][petbattle][vehicleui][overridebar][possessbar] 0; 1")
 RegisterStateDriver(arch, "kind", "[group:raid] raid; [group:party] party; solo")

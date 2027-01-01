@@ -1232,9 +1232,9 @@ end
 -- A Button for its highlight layer; no mouse, the app owns the touch.
 local function keyFace(holder, art)
 	local face = CreateFrame("Button", nil, holder)
-	face:EnableMouse(false)
 	face:SetPoint("CENTER")
 	local icon = Slot.Skin(face).icon
+	face:EnableMouse(false)
 	if art.atlas and (hasAtlas(art.atlas) or not art.texture) then icon:SetAtlas(art.atlas) else icon:SetTexture(art.texture) crop(icon) end
 
 	return face

@@ -317,7 +317,7 @@ end
 ]]
 -- The buttons are live from the first combat frame even when the insecure PLAYER_REGEN_DISABLED handler is late or errors
 -- (Touchbars COMBAT_SNIPPET, SPTouchBars.lua L746; MIT, Straw Dynamics / rollarz).
-ns.COMBAT_SNIPPET = [[if newstate == "1" and self:GetAttribute("state-editing") == "1" then self:SetAttribute("state-editing", "0") end]]
+ns.COMBAT_SNIPPET = [[if tonumber(newstate) == 1 and self:GetAttribute("state-editing") == "1" then self:SetAttribute("state-editing", "0") end]]
 
 if ns.Secure.SetAttribute and RegisterStateDriver then
 	ns.Secure:SetAttribute("_onstate-editing", ns.EDIT_SNIPPET)

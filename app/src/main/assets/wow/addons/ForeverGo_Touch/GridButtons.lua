@@ -22,7 +22,7 @@ function ns.SpellBar() return Grid.On() and Bar or Wheel end
 -- the camera. An empty button keeps its place and only loses its mouse, so the "Target only" driver stays the one that hides it.
 Bar.PAGE_SNIPPET = [[
 local view = tonumber(self:GetAttribute("state-page")) or 1
-local open = self:GetAttribute("open") == 1 and self:GetAttribute("state-combat") ~= "1"
+local open = self:GetAttribute("open") == 1 and tonumber(self:GetAttribute("state-combat")) ~= 1
 local first, mine
 for dozen = 1, 3 do
 	local page = view == 1 and dozen == 1 and 1 or 0
