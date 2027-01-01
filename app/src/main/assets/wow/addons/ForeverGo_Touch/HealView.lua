@@ -12,7 +12,7 @@ local ART = [[Interface\AddOns\ForeverGo\Art\]]
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 -- Sizes in the units of the ring they come from; the slot, the whole button, is FACE of them. The meter's art has empty space around it: its
 -- ring ends just inside the slot's border. The shield's (tools/heal-arch-art.py) starts just outside it.
-local HEAL = { FACE = 40, GLOW = 54, CRIT = 57, SLOT = 56, PORTRAIT = 26, METER = 45, SHIELD = 46, SKULL = 16, DISPEL = 12, LAYER = 70, ROLE = 13, RIM = 12, CAST = 36 }
+local HEAL = { FACE = 40, GLOW = 54, CRIT = 57, PORTRAIT = 26, METER = 45, SHIELD = 46, SKULL = 16, DISPEL = 12, LAYER = 70, ROLE = 13, RIM = 12, CAST = 36 }
 local METER_ATLAS, WHITE = "gamepad-targetingradial-target-meterbg-64", [[Interface\Buttons\WHITE8X8]]
 -- Dispel type ids 1-4 (GetAuraDispelTypeColor's curve x), their DEBUFF_TYPE_*_COLOR and the raid frames' icons.
 local DISPEL = { { "Magic", 0, 129, 255 }, { "Curse", 159, 6, 228 }, { "Disease", 241, 106, 9 }, { "Poison", 123, 199, 0 } }
@@ -130,9 +130,7 @@ local function layer(button, depth)
 end
 
 local function newFace(button)
-	local h = { button = button, empty = layer(button, 0), shade = layer(button, 0), slot = layer(button, 8), back = layer(button, 1), pulse = layer(button, 2), mid = layer(button, 3), bars = layer(button, 4), top = layer(button, 9), text = layer(button, 10), icons = {} }
-	h.backdrop = centredTex(h.empty, "BACKGROUND", HEAL.SLOT, "gamepad-flyout-circular-slot-backdrop")
-	h.backdrop:SetAlpha(MISSING_ALPHA)
+	local h = { button = button, shade = layer(button, 0), slot = layer(button, 8), back = layer(button, 1), pulse = layer(button, 2), mid = layer(button, 3), bars = layer(button, 4), top = layer(button, 9), text = layer(button, 10), icons = {} }
 	h.glow = centredTex(h.back, "BACKGROUND", HEAL.GLOW, "gamepad-targetingradial-target-selected-glow")
 	h.glow:SetDesaturated(true)
 	-- Critical: the frame's alpha is the secret 0 or 1 from the step curve; the texture's own looping animation pulses.
@@ -148,9 +146,9 @@ local function newFace(button)
 	fade:SetDuration(PULSE)
 	h.critAnim = group
 	-- The border over the health, its shadow under everything. After the skin, whose scripts turn the mouse on.
-	Slot.Skin(h.slot).shadow:SetParent(h.shade)
+	h.skin = Slot.Skin(h.slot)
+	h.skin.shadow:SetParent(h.shade)
 	h.slot:EnableMouse(false)
-	Slot.Empty(h.slot, false)
 	h.portrait = centredTex(h.mid, "ARTWORK", HEAL.PORTRAIT)
 	h.track = centredTex(h.mid, "OVERLAY", HEAL.METER, METER_ATLAS)
 	local level = h.bars:GetFrameLevel()
@@ -177,13 +175,16 @@ local function newFace(button)
 	h.role:SetPoint("CENTER", -HEAL.RIM, HEAL.RIM)
 	h.name = h.text:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	h.name:SetWordWrap(false)
-	h.scaled, h.frames = { h.empty, h.back, h.pulse, h.mid, h.bars, h.top }, { h.shade, h.slot, h.back, h.pulse, h.mid, h.bars, h.top }
+	h.scaled, h.frames = { h.back, h.pulse, h.mid, h.bars, h.top }, { h.shade, h.back, h.pulse, h.mid, h.bars, h.top }
 	return h
 end
 
 -- s: what the client says of a unit, or what the preview pretends. Every value but exists, pickable, dead, role and color may be secret.
 local function paint(h, s)
-	h.backdrop:SetShown(not s.exists)
+	-- A place with nobody is the same slot as a friend's, faint and without the finger's gold border: so it can have no other size.
+	Slot.Empty(h.slot, not s.exists)
+	h.skin.selected:SetAlpha(s.exists and 1 or 0)
+	h.slot:SetAlpha(s.exists and 1 or MISSING_ALPHA)
 	for _, f in ipairs(h.frames) do f:SetShown(s.exists) end
 	if s.exists then h.critAnim:Play() else h.critAnim:Stop() end
 	h.name:SetText(s.name)

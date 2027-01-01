@@ -159,13 +159,13 @@ world.click(wheel[1])
 eq(f[1].name:GetText(), "You") eq(f[2].name:GetText(), "Borin") eq(f[2].health.value, world.units.party1.health, "a secret goes in as it is") eq(f[2].shield.value, world.units.party1.shield)
 eq(f[2].health.bar[2], 0.8, "class colour") eq(f[2].role:GetAtlas(), "groupfinder-icon-role-micro-tank") eq(f[2].glow:IsShown(), true) eq(f[2].portrait.alpha, 1)
 eq(f[3].skull:IsShown(), true) eq(f[3].health.max, 100) eq(f[3].pulse:IsShown(), false)
-eq(f[4].backdrop:IsShown(), true, "nobody: the empty place") eq(f[4].mid:IsShown(), false) eq(f[2].backdrop:IsShown(), false)
+eq(f[4].skin.backdrop:IsShown(), true, "nobody: the empty place") eq(f[4].mid:IsShown(), false) eq(f[2].skin.backdrop:IsShown(), false)
 eq(f[6].portrait.alpha, 0.45, "an enemy for a heal: greyed out") eq(f[6].slot.alpha, 0.45)
 -- With no target the place is empty like any other, without a word. With one it has their name.
-eq(f[6].name:GetText(), "Wolf") eq(f[6].backdrop:IsShown(), false)
+eq(f[6].name:GetText(), "Wolf") eq(f[6].skin.backdrop:IsShown(), false)
 local wolf = world.units.target
 world.units.target = nil world.fire("PLAYER_TARGET_CHANGED") world.tick(1)
-eq(f[6].name:GetText(), "") eq(f[6].backdrop:IsShown(), true)
+eq(f[6].name:GetText(), "") eq(f[6].skin.backdrop:IsShown(), true)
 local g = stage.g
 local function spot(i) return H.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to, g.r) end
 -- The leather: each piece from half a width before its first place to half a width after its last, its quads edge to edge, none over another.
@@ -265,6 +265,23 @@ for _, size in ipairs({ 80, 100, 125, 150 }) do for way = 1, 3 do for _, raid in
 	g = stage.g eq(g.size, 0.8 * size / 100) leather(("%d %%, way %d"):format(size, way), raid == 5)
 end end end
 larger.scripts.OnClick(larger) eq(ns.Get("healSize"), 150, "the largest") smaller.scripts.OnClick(smaller) eq(ns.Get("healSize"), 145) eq(math.abs(stage.g.size - 1.16) < 1e-9, true)
+-- A place with nobody has the size of a friend's: its disc and its ring, for the group, the target and a raid, at every size and place.
+for _, size in ipairs({ 80, 100, 125, 150 }) do for way = 1, 3 do for _, raid in ipairs({ 4, 5 }) do
+	P.keys[way].scripts.OnClick(P.keys[way]) P.keys[raid].scripts.OnClick(P.keys[raid]) ns.Set("healSize", size)
+	local d = 2 * stage.g.r * stage.g.k * stage.g.u
+	for i = 1, raid == 5 and 21 or 6 do
+		local h, sizes = stage.faces[i], {}
+		for n, friend in ipairs({ P.PARTY[i] or P.RAID[i], false }) do
+			stage.Pretend(i, friend or nil)
+			eq(h.slot:IsShown(), true) eq(h.skin.backdrop:IsShown(), not friend) eq(h.mid:IsShown(), not not friend) eq(h.skin.selected:GetAlpha(), friend and 1 or 0)
+			for _, part in ipairs({ "border", "backdrop" }) do local l, t, r, b = world.rect(h.skin[part]) sizes[n .. part] = r - l eq(math.abs(r - l - d) < 0.01 and math.abs(b - t - d) < 0.01, true, ("place %d at %d %%, %s"):format(i, size, part)) end
+		end
+		-- On the leather, clear of its rim and of the next place.
+		eq(d < 2 * (stage.g.r + 10 * stage.g.size) * stage.g.k * stage.g.u, true)
+		if i > 1 and i ~= 7 and i ~= 14 then local x, y = centre(P.faces[i]) local x2, y2 = centre(P.faces[i - 1]) eq(math.sqrt((x - x2) ^ 2 + (y - y2) ^ 2) > d, true, ("apart: %d at %d %%"):format(i, size)) end
+		stage.Pretend(i, P.PARTY[i] or P.RAID[i])
+	end
+end end end
 ns.Set("healSize", nil) eq(stage.g.size, 0.8) stage = real
 -- On a small spell button, never on the main one.
 P.keys[1].scripts.OnClick(P.keys[1]) P.keys[4].scripts.OnClick(P.keys[4])

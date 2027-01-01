@@ -119,7 +119,8 @@ eq(#casts, 1) eq(last(), "spell Spell 102 on nil") eq(open(), false)
 -- One tap opens, a tap on a friend casts and closes ------------------------------------------------------------------------------------------
 friends(4)
 tap(wheel[1])
-eq(#casts, 1, "the first tap casts nothing") eq(open(), true) eq(H.arch.attrs.way, "R", "the setting's default: right thumb")
+eq(#casts, 1, "the first tap casts nothing") eq(open(), true) eq(H.arch.attrs.way, "S", "the setting's default: around the spell")
+tap(H.outside) ns.Set("healPlace", "right") tap(wheel[1]) eq(H.arch.attrs.way, "R", "a chosen one stays") tap(H.outside) ns.Set("healPlace", nil) tap(wheel[1]) eq(H.arch.attrs.way, "S")
 for i = 1, 6 do eq(H.faces[i]:IsVisible(), true) end
 eq(H.faces[7]:IsVisible(), false)
 for i, unit in ipairs({ "player", "party1", "party2", "party3", "party4", "target" }) do eq(H.faces[i].attrs.unit, unit) end

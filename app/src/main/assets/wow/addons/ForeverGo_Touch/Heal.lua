@@ -230,7 +230,7 @@ if not l then return end
 
 local s = self:GetEffectiveScale() / owner:GetEffectiveScale() / u
 local way, raid = strsub(code, 1, 1), PlayerInGroup() == "raid" and 1 or 0
-if way == "D" then way = owner:GetAttribute("place") or "R" end
+if way == "D" then way = owner:GetAttribute("place") or "S" end
 local spell, item = self:GetAttribute("spell"), self:GetAttribute("item")
 if kind == "macro" then kind, spell = "spell", strsub(code, 4) end
 owner:SetAttribute("kind", kind)
@@ -429,7 +429,7 @@ local function syncRoom()
 	arch:SetAttribute("size", Heal.Size())
 	arch:SetAttribute("cutL", cutL)
 	arch:SetAttribute("cutR", cutR)
-	arch:SetAttribute("place", LETTERS[ns.Get("healPlace")] or "R")
+	arch:SetAttribute("place", LETTERS[ns.Get("healPlace")] or "S")
 end
 
 -- The raid's other groups in order, five places each, the own group left out: it has the game's party units. A number nobody has yet
