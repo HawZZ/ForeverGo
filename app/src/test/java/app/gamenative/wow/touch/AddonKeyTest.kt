@@ -266,14 +266,52 @@ class AddonKeyTest {
         assertTrue("upright a window ends above it", shown(SessionMode.TOUCH, window, upright = true))
     }
 
-    /** All of it together, from the picture to the key. Runs with [AddonKey.ON] only. */
-    @Test fun fromTheLineToTheKey() {
-        assumeTrue(AddonKey.ON)
+    private fun attach() {
         val xServer = mockk<XServer>(relaxed = true)
         XServer::class.java.getField("screenInfo").apply { isAccessible = true }.set(xServer, ScreenInfo(2000, 1000))
         XServer::class.java.getField("windowManager").apply { isAccessible = true }.set(xServer, mockk<WindowManager>(relaxed = true))
         every { xServer.renderer.isFullscreen } returns true
         WowTouchLayer.attach(FrameLayout(app), xServer, mockk(relaxed = true), {}, {}, {}, {})
+    }
+
+    private fun lay() = WowTouchLayer.root!!.run {
+        measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY))
+        layout(0, 0, 2000, 1000)
+    }
+
+    /** Heal mode's friends ([Asks.over]) can lie on the addon's button. The view is laid by hand, so this runs without [AddonKey.ON] too. */
+    @Test fun aFingerOnAFriendOverTheKeyIsTheGames() {
+        attach()
+        val layer = WowTouchLayer.root as ViewGroup
+        val key = layer.children.filterIsInstance<AddonKeyView>().single()
+        val hits = mutableListOf<String>()
+        key.setOnTouchListener { _, event -> if (event.actionMasked == MotionEvent.ACTION_DOWN) hits += "key"; true }
+        layer.children.filterIsInstance<CursorGestureView>().single().setOnTouchListener { _, event -> if (event.actionMasked == MotionEvent.ACTION_DOWN) hits += "game"; true }
+
+        fun tap(asks: IntArray): String {
+            val beacon = message(1)
+            frame(beacon, null, SystemClock.uptimeMillis(), asks = signed(beacon, asks, 11))
+            TouchSession.onBeacon(1)
+            TouchSession.onBeaconUi(BeaconReader.pendingUi)
+            lay()
+            key.visibility = View.VISIBLE
+            key.layout(700, 300, 760, 360)
+            val now = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) MotionEvent.obtain(now, now, action, 730f, 330f, 0).let { layer.dispatchTouchEvent(it); it.recycle() }
+            assertEquals("still there for the next finger", View.VISIBLE, key.visibility)
+            return hits.joinToString().also { hits.clear() }
+        }
+        // 'A', flags (16: over), renewals, focus, an area in 63rds: the left half, or the right one.
+        assertEquals("key", tap(intArrayOf(0x41, 0, 1)))
+        assertEquals("game", tap(intArrayOf(0x41, 16, 2, 0, 0, 7, 255)))
+        assertEquals("the friends are elsewhere", "key", tap(intArrayOf(0x41, 16, 3, 0, 32 * 4, 15, 255)))
+        assertEquals("the arch is gone", "key", tap(intArrayOf(0x41, 0, 4)))
+    }
+
+    /** All of it together, from the picture to the key. Runs with [AddonKey.ON] only. */
+    @Test fun fromTheLineToTheKey() {
+        assumeTrue(AddonKey.ON)
+        attach()
         fun view() = (WowTouchLayer.root as ViewGroup).children.filterIsInstance<AddonKeyView>().single()
         val beacon = message(1)
         fun stand(now: Int) {
@@ -281,10 +319,7 @@ class AddonKeyTest {
             frame(beacon, cells(beacon, renewals = now % 256, at = at), SystemClock.uptimeMillis())
             TouchSession.onBeacon(1)
             TouchSession.onBeaconUi(BeaconReader.pendingUi)
-            WowTouchLayer.root!!.run {
-                measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY))
-                layout(0, 0, 2000, 1000)
-            }
+            lay()
         }
         repeat(5) {
             ShadowSystemClock.advanceBy(Duration.ofMillis(50))
