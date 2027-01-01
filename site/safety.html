@@ -81,10 +81,13 @@
 				<p>Your login only ever goes to Blizzard. Nothing in ForeverGo sends your email or password anywhere else, and our one server, the addon proxy, never sees them. You choose how the game signs in on the Account screen, under Sign-in method.</p>
 
 				<h3>Battle.net Sign-in Page</h3>
-				<p>You sign in on Blizzard's own page, shown inside the app. ForeverGo reads only the one-time ticket Blizzard hands back at the end, and turns it into a session for the game, the way the Battle.net app does. Your password isn't saved, and the session never goes into files or logs. This option is still experimental and works for WoW Forever.</p>
+				<p>You sign in on Blizzard's own page, shown inside the app. ForeverGo doesn't save your password. It reads only the one-time ticket Blizzard hands back at the end, and turns it into a session for the game, the way the Battle.net app does. This is the recommended sign-in, and it only works for WoW Forever.</p>
+				<p>The session never goes into logs or the game folder. While the game runs, it is kept in the app's private storage, and it is removed when the game closes normally. The page's cookies can stay in the app's private storage, so Blizzard can recognise you next time, until you tap Sign out of Battle.net in Account.</p>
 
 				<h3>Saved Login</h3>
-				<p>Your email and password are stored encrypted on your phone, with a key kept in Android's Keystore (hardware-backed where your phone has it). The Windows game client reads its login from a file, so when you press Play the app writes it to <code>login.txt</code> in the game folder, then wipes it once you're in the game, when you leave, or after 10 minutes at most. Forget login, under Battle.net login, deletes the saved copy.</p>
+				<p>If you save your email and password for Game login, they are stored encrypted in the app's private storage, with a key kept in Android's Keystore (hardware-backed where your phone has it). They stay there until you tap Forget login, under Battle.net login, or uninstall the app. Android's backups and phone-to-phone transfers leave them out.</p>
+				<p>The Windows game client reads its login from a file. So each time you press Play with Game login, the app writes your email and password unencrypted to <code>login.txt</code> in the game folder. If that folder is in shared storage, another app with access to all your files could read it. The app wipes the file once you're past the login, when you leave the game, or after 10 minutes. If Android ends the app before that, the file stays until you open ForeverGo again.</p>
+				<p>A debug report says whether a login is saved. The app takes your email and password out of the report, and it doesn't add <code>login.txt</code> or the saved copy.</p>
 
 				<h3>Protect Your Account</h3>
 				<p>Turn on the Battle.net Authenticator (Battle.net, <a href="https://account.battle.net/security">Account Settings, Security</a>) before you sign in on any new device or app, this one included. With it on, a password alone can't get into your account.</p>

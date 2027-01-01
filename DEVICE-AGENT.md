@@ -140,10 +140,10 @@ A "dumpsys package $PKG | grep -E -m2 'versionName|versionCode'"
 - Battery temperature is in tenths of a degree: `352` is 35.2 °C, and the stop limit is `420`. It is not the chip's temperature.
 - Thermal status: 0 none, 1 light, 2 moderate, 3 severe, 4 critical, 5 emergency, 6 shutdown. [Some phones always report 0](https://developer.android.com/games/optimize/adpf/thermal).
 - Write down the rotation value. It must be the same after every step.
-- `df` shows the phone's shared storage and the app volume. If the game is on an SD card, ask the player where it is and how much is free there (**Settings → Storage** in the app). Leave room for what the game still has to download: it needs up to about 60 GB in total.
+- `df` shows the phone's shared storage and the app volume. If the game is on an SD card, ask the player where it is and how much is free there (**Settings → Storage** in the app). Leave room for what the game still has to download: its world data is about 67 GB, and the app asks for about 80 GB of free space for a new install.
 - Set `PKG` to the build you are testing before anything else. The Dev control further down only exists in builds made with `-Pdev`; a public test build may not have it.
 
-ForeverGo needs Android 10 or newer on 64-bit ARM, about 60 GB for the game and 4 GB for the app. See [requirements](https://forevergo.app/devices.html) for the chips that have run it.
+ForeverGo needs Android 10 or newer on 64-bit ARM, about 80 GB of free space for the game and 4 GB for the app. See [requirements](https://forevergo.app/devices.html) for the chips that have run it.
 
 Helpers used below:
 
@@ -451,7 +451,7 @@ Before Dev, with the player:
 
 - Their yes to building and installing it.
 - Is a Dev or test build already installed? `A pm path app.wowforeverytouch.dev`. Installing replaces it and keeps its settings. The public test builds use the same package.
-- Where is the game? If the released app keeps it in **App storage**, Dev can't use it and would download about 60 GB again: stop here. If it is in shared storage, both apps are closed, the backup of `WTF` and `Interface` is complete, and after the install the player picks the existing folder in Dev and checks that it shows the same game build.
+- Where is the game? If the released app keeps it in **App storage**, Dev can't use it and would download about 67 GB again: stop here. If it is in shared storage, both apps are closed, the backup of `WTF` and `Interface` is complete, and after the install the player picks the existing folder in Dev and checks that it shows the same game build.
 - Enough free space on the app volume: the app needs about 4 GB.
 - Set `PKG=app.wowforeverytouch.dev` for every later command.
 
