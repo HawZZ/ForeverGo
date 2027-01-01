@@ -142,7 +142,7 @@ local CVARS = {
 local LOGIN_CVARS = {
 	"gxApi", "gxMaximize", "GxFullscreenResolution", "RenderScale", "ResampleQuality", "VSync", "maxFPS", "maxFPSBk", "targetFPS", "useTargetFPS", "graphicsQuality", "graphicsShadowQuality",
 	"graphicsTextureResolution", "graphicsViewDistance", "graphicsEnvironmentDetail", "graphicsGroundClutter", "graphicsLiquidDetail", "graphicsParticleDensity", "graphicsSSAO", "uiScale", "useUiScale",
-	"GamePadEnable", "InputDeviceInterfaceStyle", "cameraSmoothStyle", "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement", "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusEnemyEnable", "SoftTargetInteract", "SoftTargetEnemy", "ActionButtonUseKeyDown", "autoLootDefault", "combinedBags", "taintLog",
+	"GamePadEnable", "InputDeviceInterfaceStyle", "cameraSmoothStyle", "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement", "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusEnemyEnable", "test_cameraTargetFocusEnemyStrengthYaw", "test_cameraTargetFocusEnemyStrengthPitch", "SoftTargetForce", "SoftTargetInteract", "SoftTargetEnemy", "ActionButtonUseKeyDown", "autoLootDefault", "combinedBags", "taintLog",
 }
 local wrote = {}
 

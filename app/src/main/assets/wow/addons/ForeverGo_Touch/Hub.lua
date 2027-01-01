@@ -623,7 +623,7 @@ local function newEntry()
 	return entry
 end
 
--- The list beside the page. More groups than fit at full height stand closer.
+-- The list beside the page. Where the window is too low for one under the other, the last ones stand two in a row: no entry gets lower.
 local function paintList()
 	list:SetShown(wide)
 	hub.line:SetShown(wide)
@@ -631,14 +631,18 @@ local function paintList()
 
 	local groups, open = sorted(), group(current)
 	local room = (hub:GetHeight() or 0) - LIST_Y - BOTTOM
-	local pitch = math.min(ROW, math.floor(room / math.max(1, #groups)))
-	list:SetSize(LIST_W, pitch * #groups)
+	local lines = math.max(math.ceil(#groups / 2), math.min(#groups, math.floor(room / ROW)))
+	local single, pitch = 2 * lines - #groups, math.min(ROW, math.floor(room / math.max(1, lines)))
+	list:SetSize(LIST_W, pitch * lines)
 	for i, page in ipairs(groups) do
 		local entry = list.entries[i] or newEntry()
 		local badge, on = page.spec.badge, page == open
 		list.entries[i], entry.id = entry, page.id
-		entry:SetSize(LIST_W, pitch)
-		entry:SetPoint("TOPLEFT", 0, -(i - 1) * pitch)
+		local past = math.max(0, i - single - 1)
+		local half = i > single
+		entry:SetSize(half and LIST_W / 2 or LIST_W, pitch)
+		entry:SetPoint("TOPLEFT", half and past % 2 * LIST_W / 2 or 0, -(half and single + math.floor(past / 2) or i - 1) * pitch)
+		entry.label:SetPoint("LEFT", half and PAD or PAD * 2, 0)
 		entry.label:SetText(page.spec.title)
 		entry.label:SetFontObject(on and "GameFontHighlightMed2" or "GameFontNormalMed2")
 		entry.active:SetShown(on)

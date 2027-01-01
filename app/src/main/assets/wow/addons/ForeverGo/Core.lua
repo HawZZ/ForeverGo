@@ -67,7 +67,7 @@ ns.DEFAULTS = {
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
 	healPlace = "right", healSize = 100, healStay = false, healAgain = false,
-	cameraSide = "off", cameraDistance = 100, cameraTilt = true, cameraFocus = false,
+	cameraSide = "off", cameraDistance = 100, cameraTilt = true, cameraFocus = "off", cameraRealOnly = true,
 }
 
 local app = settings
@@ -417,6 +417,8 @@ ns.Listen("ADDON_LOADED", function(name)
 	end
 	-- Up to Beta 4.2 this ran from 1 to 2.4 and did nothing. It is a share of the size that fits now, so an old value means 100%.
 	if (tonumber(settings.values.windowScale) or 0) > 1 then settings.values.windowScale = 1 end
+	-- In Dev 285 this was a switch.
+	if type(settings.values.cameraFocus) == "boolean" then settings.values.cameraFocus = settings.values.cameraFocus and "gentle" or "off" end
 	if type(db.hud) ~= "table" then db.hud = {} end
 	ForeverGoDB = db
 	ns.db = db
