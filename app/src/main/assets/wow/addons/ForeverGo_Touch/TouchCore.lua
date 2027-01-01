@@ -471,7 +471,7 @@ end)
 
 -- /fgo open and the Options > AddOns page, which opens the settings hub (Hub.lua). The Options page stays a canvas of our own
 -- frames, never a vertical-layout category: Options' search reads every setting initializer and tainted on ours (FCT).
-local HEADER = "Touch-friendly settings for ForeverGo. They open in their own window beside the game."
+local HEADER = ns.L("Touch-friendly settings for ForeverGo. They open in their own window beside the game.")
 local CATEGORY_NAME = "ForeverGo"
 local OPEN_NAMES = "character, spells, map, menu, settings, social, collections, group"
 
@@ -522,7 +522,7 @@ local function buildPage()
 	local open = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 	open:SetPoint("TOPLEFT", 16, -80)
 	open:SetSize(240, 40)
-	open:SetText("Open ForeverGo settings")
+	open:SetText(ns.L("Open ForeverGo settings"))
 	open:SetScript("OnClick", function() ns.Hub.Open() end)
 
 	return page

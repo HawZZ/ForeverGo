@@ -13,6 +13,10 @@ internal object BrowserAuthUrl {
     private val LOCALE = Regex("[a-z]{2}(-[a-z]{2})?", RegexOption.IGNORE_CASE)
     private val navigationDomains = listOf("battle.net", "blizzard.com", "battlenet.com.cn", "blizzard.cn")
 
+    // NetEase runs China's Battle.net sign-in. account.battlenet.com.cn/login/ posts to /login/signin/ntes and the
+    // main frame is redirected to NetEase's account OAuth page (oauth.g.mkey.163.com). Allowed for China only.
+    private val chinaAuthHosts = setOf("oauth.g.mkey.163.com", "dl.reg.163.com", "passport.163.com")
+
     // Exact HTTPS auth hosts for Battle.net's third-party sign-in providers (Google, Apple, Discord, Facebook,
     // Microsoft/Xbox, Nintendo, PlayStation, Steam). Exact host match only — never wildcard subdomains.
     private val thirdPartyAuthHosts = setOf(
@@ -44,14 +48,24 @@ internal object BrowserAuthUrl {
         "login.steampowered.com",
     )
 
-    fun isInitialUrl(value: String): Boolean = httpsHost(value)?.let { belongsTo(it, "battle.net") } == true
+    // Global regions open *.battle.net; China opens account.battlenet.com.cn.
+    fun isInitialUrl(value: String): Boolean = httpsHost(value)?.let { host ->
+        belongsTo(host, "battle.net") || belongsTo(host, "battlenet.com.cn")
+    } == true
 
     fun isBlizzardUrl(value: String): Boolean = httpsHost(value)?.let { host ->
         navigationDomains.any { belongsTo(host, it) }
     } == true
 
-    fun isNavigationUrl(value: String): Boolean = httpsHost(value)?.let { host ->
-        navigationDomains.any { belongsTo(host, it) } || host in thirdPartyAuthHosts
+    /** A China login starts under battlenet.com.cn; only then may the page hand over to NetEase's account hosts. */
+    fun isChinaLogin(value: String): Boolean = httpsHost(value)?.let { host ->
+        belongsTo(host, "battlenet.com.cn") || belongsTo(host, "blizzard.cn")
+    } == true
+
+    fun isNavigationUrl(value: String, china: Boolean = false): Boolean = httpsHost(value)?.let { host ->
+        navigationDomains.any { belongsTo(host, it) } ||
+            (china && host in chinaAuthHosts) ||
+            host in thirdPartyAuthHosts
     } == true
 
     /** Whether [address] is Battle.net's login [step] page (`/login/authenticator`, `/login/en-us/password`, ...). */

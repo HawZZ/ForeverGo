@@ -8,6 +8,7 @@
 
 Settings.lua
 Core.lua
+Locale.lua
 Line.lua
 Debug.lua
 Control.lua

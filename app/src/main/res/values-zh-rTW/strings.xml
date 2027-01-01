@@ -524,6 +524,9 @@
     <string name="fw_region_eu">歐洲</string>
     <string name="fw_region_kr">韓國</string>
     <string name="fw_region_tw">台灣</string>
+    <string name="fw_region_cn">中國大陸</string>
+    <string name="fw_syncing_client">正在下載所選地區的遊戲用戶端…</string>
+    <string name="fw_client_check_failed">所選地區的遊戲用戶端不完整。請再次開始遊戲以重試。</string>
     <string name="fw_account_name">帳號名稱</string>
     <string name="fw_add_addon">新增插件</string>
     <string name="fw_reload">重新載入</string>

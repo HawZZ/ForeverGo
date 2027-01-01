@@ -550,7 +550,8 @@ fun InstallStep(
     }
     var product by remember { mutableStateOf<WowProduct?>(null) }
     var region by remember { mutableStateOf(GameRegions.effective(null)) }
-    val locale = remember { GameLanguages.chosen?.code ?: deviceLocale() }
+    // China's own product config offers Simplified Chinese only.
+    val locale = remember(region) { GameLanguages.chosen?.code ?: if (region == GameRegion.CN) GameLanguage.ZH_CN.code else deviceLocale() }
     // Android 13+ hides the progress notification unless the app may post notifications. The download
     // starts either way; this only asks once per screen visit.
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -559,10 +560,10 @@ fun InstallStep(
         InstallController.start(context, req)
     }
 
-    LaunchedEffect(Unit) {
-        // The launch game; the beta only if Blizzard lists no launch build yet.
+    LaunchedEffect(region) {
+        // The launch game; the beta only if Blizzard lists no launch build yet for the region being installed.
         product = withContext(Dispatchers.IO) {
-            if (runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER) }.getOrDefault(false)) WowProduct.FOREVER else WowProduct.BETA
+            if (runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER, region.code) }.getOrDefault(false)) WowProduct.FOREVER else WowProduct.BETA
         }
     }
     LaunchedEffect(state) {

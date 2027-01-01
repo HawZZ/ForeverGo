@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- The Go actions: Forever Controller Tweaks' picker actions (its Actions.lua GAME list), same names, icons and behaviour
 -- (the camera zooms are ours: a tap is one step, where FCT's keep moving while held), each behind a per-character macro "FG:<short>" so it can sit on the Spellwheel or a quick button like any
 -- macro. The macro is made when the action is placed (EnsureMacro), never all up front: the character cap is 30.
@@ -159,7 +160,7 @@ function api.List()
 	local list = {}
 	for _, row in ipairs(CATALOG) do
 		local body = bodyOf(row)
-		if body then list[#list + 1] = { name = row[3], icon = ICONS .. row[4], entry = { row[2], row[3], body }, group = row[1] } end
+		if body then list[#list + 1] = { name = translate(row[3]), icon = ICONS .. row[4], entry = { row[2], row[3], body }, group = row[1] } end
 	end
 
 	return list

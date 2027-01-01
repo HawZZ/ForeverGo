@@ -7,7 +7,7 @@ if not (ns and ns.app) then return end
 -- Save writes ForeverGoDB.keys.MIC with a rising stamp, as ForeverGo_Touch's Edit Mode does (Buttons.lua api.saveKey). The app
 -- reads it from SavedVariables, which the client writes only on a reload, so Save also asks for one (ns.saveWanted).
 
-local KEY, LABEL = "MIC", "Voice"
+local KEY, LABEL = "MIC", ns.L("Voice")
 local SCALE_STEP = 0.1
 local STEP, BAR_W, BAR_H, BTN_W, BTN_H, GAP = 4, 300, 27, 44, 20, 5
 local FILL = { 0.29, 0.64, 1, 0.45 }
@@ -134,8 +134,8 @@ local function build()
 	end
 	button("-", x, BTN_W / 2, function() resize(-SCALE_STEP) end)
 	button("+", x + BTN_W / 2 + GAP, BTN_W / 2, function() resize(SCALE_STEP) end)
-	button(SAVE or "Save", BAR_W - 2 * (BTN_W + GAP), BTN_W, PadEdit.Save)
-	button(CANCEL or "Cancel", BAR_W - BTN_W - GAP, BTN_W, PadEdit.Close)
+	button(SAVE or ns.L("Save"), BAR_W - 2 * (BTN_W + GAP), BTN_W, PadEdit.Save)
+	button(CANCEL or ns.L("Cancel"), BAR_W - BTN_W - GAP, BTN_W, PadEdit.Close)
 end
 
 function PadEdit.IsOpen() return open end
@@ -144,7 +144,7 @@ function PadEdit.Open()
 	if open then return end
 
 	entry = appEntry()
-	if not entry then return ns.Print("The voice button is off in the app.") end
+	if not entry then return ns.Print(ns.L("The voice button is off in the app.")) end
 
 	if not mover then build() end
 	place = currentPlace(entry)

@@ -7,6 +7,7 @@ import app.gamenative.wow.install.InstallRequest
 import app.gamenative.wow.install.keepingInstallRegion
 import app.gamenative.wow.install.selectFiles
 import app.gamenative.wow.product.BuildInfo
+import app.gamenative.wow.product.GameRegion
 import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.WowProduct
 import app.gamenative.wow.product.detectProduct
@@ -32,7 +33,10 @@ object WowClientDownloader {
     private const val PLATFORM_ARCH = "arm64"
     private const val EXCLUDED_ARCH = "x86_64"
     // Blizzard's HTTPS version service; it lists every region's build like the plain-HTTP patch server on port 1119.
-    private fun patchUrl(product: WowProduct) = "https://us.version.battle.net/v2/products/${product.code}"
+    // China runs its own service under battlenet.com.cn and uses NetEase's CDN.
+    private fun patchUrl(product: WowProduct, region: String = "us") =
+        if (region.equals(GameRegion.CN.code, ignoreCase = true)) "https://cn.version.battlenet.com.cn/v2/products/${product.code}"
+        else "https://us.version.battle.net/v2/products/${product.code}"
     private const val DEFAULT_CDN_PATH = "tpr/wow"
     private val DEFAULT_CDN_HOSTS = listOf("level3.blizzard.com", "us.cdn.blizzard.com")
 
@@ -55,8 +59,8 @@ object WowClientDownloader {
     )
 
     /** True when the patch service lists a build of [product]. */
-    fun isProductLive(product: WowProduct): Boolean {
-        val versions = runCatching { fetchText("${patchUrl(product)}/versions") }.getOrNull() ?: return false
+    fun isProductLive(product: WowProduct, region: String = "us"): Boolean {
+        val versions = runCatching { fetchText("${patchUrl(product, region)}/versions") }.getOrNull() ?: return false
         return Psv.parse(versions).any { !it["BuildConfig"].isNullOrBlank() }
     }
 
@@ -85,15 +89,15 @@ object WowClientDownloader {
             return null
         }
 
-        val versions = runCatching { fetchText("${patchUrl(product)}/versions") }.getOrElse {
+        // Regions patch on different days, so compare with the region the player logs into, not the first (US) row (#36).
+        val region = GameRegions.effective(row["Branch"]).code
+        val versions = runCatching { fetchText("${patchUrl(product, region)}/versions") }.getOrElse {
             Timber.w(it, "checkVersion: http call failed")
             return null
         } ?: run {
             Timber.w("checkVersion: response body is null or unsuccessful")
             return null
         }
-        // Regions patch on different days, so compare with the region the player logs into, not the first (US) row (#36).
-        val region = GameRegions.effective(row["Branch"]).code
         val remoteRow = regionRow(Psv.parse(versions), "Region", region)
             ?: run {
                 Timber.w("checkVersion: no remote row in $versions")
@@ -106,8 +110,9 @@ object WowClientDownloader {
             }
         val remoteBuildKey = remoteRow["BuildConfig"].orEmpty()
 
-        val cdns = runCatching { fetchText("${patchUrl(product)}/cdns") }.getOrNull()?.let(Psv::parse).orEmpty()
+        val cdns = runCatching { fetchText("${patchUrl(product, region)}/cdns") }.getOrNull()?.let(Psv::parse).orEmpty()
         val cdnsRow = regionRow(cdns, "Name", region)
+        if (region.equals("cn", true) && runCatching { validateHosts(region, cdnsRow?.get("Hosts")) }.isFailure) return null
 
         val isOutdated = localVersion != remoteVersion || (remoteBuildKey.isNotBlank() && localBuildKey != remoteBuildKey)
         Timber.i("checkVersion: region=$region, localVersion=$localVersion, remoteVersion=$remoteVersion, isOutdated=$isOutdated")
@@ -122,11 +127,17 @@ object WowClientDownloader {
         )
     }
 
-    /** The patch service row for [region] in [column], else the US row, else the first if neither is listed. */
+    internal fun validateHosts(region: String, raw: String?) {
+        if (!region.equals("cn", true)) return
+        val hosts = raw.orEmpty().split(" ").filter { it.isNotBlank() }
+        if (hosts.isEmpty() || hosts.any { !it.endsWith(".netease.com", true) && !it.endsWith(".battlenet.com.cn", true) })
+            throw IOException("Missing or unexpected CN CDN host")
+    }
+    // Never substitute a foreign region for a missing China row.
     internal fun regionRow(rows: List<Map<String, String>>, column: String, region: String): Map<String, String>? =
         rows.firstOrNull { it[column].equals(region, ignoreCase = true) }
-            ?: rows.firstOrNull { it[column].equals("us", ignoreCase = true) }
-            ?: rows.firstOrNull()
+            ?: if (region.equals("cn", true)) null else
+                (rows.firstOrNull { it[column].equals("us", ignoreCase = true) } ?: rows.firstOrNull())
 
     fun updateGame(
         context: Context,

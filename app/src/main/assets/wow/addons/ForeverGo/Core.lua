@@ -46,6 +46,7 @@ local now = GetServerTime and GetServerTime()
 if not now or now <= 0 then now = time and time() end
 if not (beat and now and now - beat <= HEARTBEAT_MAX_AGE) then return print("|cffe0b040ForeverGo|r: off, the ForeverGo app did not start this game.") end
 
+ns.L = ns.L or function(text) return text end
 ForeverGoUI = ns
 
 local PREFIX = "|cffe0b040ForeverGo|r: "

@@ -75,7 +75,7 @@ end
 local function font(parent, template, text)
 	local fs = parent:CreateFontString(nil, "ARTWORK", template)
 	fs:SetJustifyH("LEFT")
-	fs:SetText(text or "")
+	fs:SetText(ns.L(text or ""))
 
 	return fs
 end
@@ -125,7 +125,7 @@ end
 -- The note under the label: the reason in red when blocked or refused, else the row's own. The two stand in the middle of the row.
 local function paint(row, enabled, reason)
 	local why = reason and reason ~= "" and reason
-	local text = why or row.descText or ""
+	local text = ns.L(why or row.descText or "")
 	row.label:SetFontObject(enabled and "GameFontNormalMed2" or "GameFontDisableMed2")
 	row.desc:SetFontObject(why and "GameFontRed" or "GameFontHighlight")
 	if not why then row.desc:SetTextColor(NOTE[1], NOTE[2], NOTE[3]) end
@@ -166,7 +166,7 @@ local function info(page, label, valueFn, opts)
 	return row
 end
 
-local function onOff(v) return v and "On" or "Off" end
+local function onOff(v) return v and ns.L("On") or ns.L("Off") end
 
 local function readOnly(page, key, label, show)
 	return info(page, label, function() return show(ns.Get(key)) end, { desc = APP_NOTE })
@@ -342,7 +342,7 @@ local function segment(parent, text, onClick)
 	b.label = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	b.label:SetPoint("LEFT", 4, 0)
 	b.label:SetPoint("RIGHT", -4, 0)
-	b.label:SetText(text)
+	b.label:SetText(ns.L(text))
 	b:SetScript("OnClick", onClick)
 	function b.Paint(on, live)
 		local rim, ink, body = on and GOLD or EDGE_COLOR, not live and INK_OFF or on and GOLD or { 1, 1, 1 }, on and FILL_ON or FILL
@@ -414,7 +414,7 @@ local function button(page, label, fn, opts)
 	b:SetNormalFontObject("GameFontNormalMed2")
 	b:SetHighlightFontObject("GameFontHighlightMed2")
 	b:SetDisabledFontObject("GameFontDisableMed2")
-	b:SetText(label)
+	b:SetText(ns.L(label))
 	b:SetScript("OnClick", function() if not swiping() then fn() end end)
 	row.button = b
 	function row.refresh() b:SetEnabled(not blocked(opts)) end
@@ -655,7 +655,7 @@ local function paintList()
 		if on and (list.open ~= page.id or list.room ~= room) then at = math.max(i * ROW - room, math.min(at, (i - 1) * ROW)) end
 		entry:SetSize(LIST_W, ROW)
 		entry:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-		entry.label:SetText(page.spec.title)
+		entry.label:SetText(ns.L(page.spec.title))
 		entry.label:SetFontObject(on and "GameFontHighlightMed2" or "GameFontNormalMed2")
 		entry.active:SetShown(on)
 		entry.badge:SetShown(not not (badge and badge()))
@@ -707,7 +707,7 @@ local function showPage(page, back)
 	if page.id ~= "list" then ns.db.hub.page = group(page).id end
 	scroll:SetScrollChild(page.content)
 	page.content:Show()
-	hub.title:SetText((page.spec.parent or not wide) and page.spec.title or "ForeverGo")
+	hub.title:SetText((page.spec.parent or not wide) and ns.L(page.spec.title) or "ForeverGo")
 	hub.back:SetShown(page.id ~= "list" and (page.spec.parent ~= nil or not wide))
 	scrollTo(scroll, back and page.at or 0)
 	Hub.Refresh()
@@ -730,7 +730,7 @@ function Hub.IsOpen() return not not (hub and hub:IsShown()) end
 
 function Hub.Open(id)
 	if InCombatLockdown() then
-		ns.Print("Settings open out of combat")
+		ns.Print(ns.L("Settings open out of combat"))
 		return false
 	end
 	if not ns.db then return false end
@@ -811,7 +811,7 @@ local function showOffer()
 		offer:SetFrameStrata("DIALOG")
 		offer:SetFrameLevel(150)
 		offer:SetSize(240, BTN)
-		offer:SetText("Resume ForeverGo settings")
+		offer:SetText(ns.L("Resume ForeverGo settings"))
 		offer:SetScript("OnClick", function(self)
 			self:Hide()
 			Hub.Open(self.page)
@@ -842,7 +842,7 @@ end)
 ns.Listen("PLAYER_REGEN_ENABLED", function()
 	if not resume then return end
 
-	ns.Print("Resume settings: /ftui")
+	ns.Print(ns.L("Resume settings: /ftui"))
 	showOffer()
 end)
 

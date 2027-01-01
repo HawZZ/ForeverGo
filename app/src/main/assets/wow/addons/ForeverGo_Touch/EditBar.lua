@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- Edit Mode's bar and the row of the selected button, one of each for both views (the wheel: EditMode.lua, the grid: GridEdit.lua), and
 -- the look they are made of. Each view adds its own parts; Undo, Cancel and Save stand on the same spot in both.
 local Slot = ns.Slot
@@ -220,7 +221,7 @@ local function buildRow()
 	Slot.Size(row.pic, dp(ROW))
 	row.title, row.label = text(row, ""), text(row, "", "GameFontNormal")
 	row.size = stepper(row, nil, function(by) row.spec.Size(by) end)
-	row.remove = newButton(row, _G.REMOVE or "Remove", function() row.spec.Remove() end)
+	row.remove = newButton(row, _G.REMOVE or translate("Remove"), function() row.spec.Remove() end)
 	B.row = row
 end
 
@@ -232,17 +233,17 @@ function B.Build(parts)
 	bar:SetFrameStrata("HIGH")
 	bar:SetFrameLevel(LEVEL)
 	local EM, y = ns.EditMode, dp(PAD + ROW / 2)
-	bar.undo = newButton(bar, "Undo", function() EM.Undo() end)
-	bar.cancel = newButton(bar, CANCEL or "Cancel", function() EM.Cancel() end)
-	bar.save = newButton(bar, SAVE or "Save", function() EM.Save() end)
+	bar.undo = newButton(bar, translate("Undo"), function() EM.Undo() end)
+	bar.cancel = newButton(bar, CANCEL or translate("Cancel"), function() EM.Cancel() end)
+	bar.save = newButton(bar, SAVE or translate("Save"), function() EM.Save() end)
 	bar.save.color = RED
-	local grid = newButton(bar, "Grid", function() EM.SetView("grid") end)
-	grid.mark = text(grid, "New", "GameFontGreenSmall")
+	local grid = newButton(bar, translate("Grid"), function() EM.SetView("grid") end)
+	grid.mark = text(grid, translate("New"), "GameFontGreenSmall")
 	grid.label:ClearAllPoints()
 	grid.label:SetPoint("LEFT", dp(8), 0)
 	grid.mark:SetPoint("LEFT", grid.label, "RIGHT", dp(4), 0)
 	grid:SetWidth(grid:GetWidth() + dp(4) + grid.mark:GetStringWidth())
-	bar.switch = segments(bar, { newButton(bar, "Wheel", function() EM.SetView("wheel") end), grid })
+	bar.switch = segments(bar, { newButton(bar, translate("Wheel"), function() EM.SetView("wheel") end), grid })
 	local left, wide = flow(bar, dp(PAD), y, { newGrip(), bar.switch }), 0
 	bar.parts = {}
 	for view, make in pairs(parts) do

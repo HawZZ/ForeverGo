@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- Spellwheel "1·5·7": a context button bottom-right, an inner arc of 5 and an outer arc of 7 slot-free action buttons
 -- (Slotless.lua: secure attributes from our own entries, ActionButtonTemplate's art and effects), 4 looping quarter pages.
 -- Each page shows one stored set (ns.char.wheelSets, see Wheel actions); the page snippet copies its attributes onto the 12
@@ -629,7 +630,7 @@ end
 
 -- Gap guard: every two discs (main, shown slots, the target buttons at their default spots, the page dots while there are
 -- pages to turn) at least MIN_GAP dp apart edge to edge. The targets among themselves and the dots among themselves are fixed.
-local GAP_NAMES = { main = "Main button", inner = "Inner row", outer = "Outer row", target = "Target buttons", dot = "Page dots" }
+local GAP_NAMES = { main = translate("Main button"), inner = translate("Inner row"), outer = translate("Outer row"), target = translate("Target buttons"), dot = translate("Page dots") }
 local FIXED_PAIRS = { target = true, dot = true }
 
 local function gapProblem(geo)
@@ -1009,7 +1010,7 @@ local targets = {}
 local TARGET_ICON = [[Interface\TargetingFrame\UI-RaidTargetingIcon_]]
 local CLEAR_ICON = [[Interface\Buttons\UI-GroupLoot-Pass-Up]]
 local TARGET_MACRO = { enemy = "/targetenemy", friend = "/targetfriend", clear = "/stopcasting\n/stopspelltarget\n/cleartarget" }
-local TARGET_NAMES = { enemy = "Target enemy", friend = "Target friend", clear = "Clear target" }
+local TARGET_NAMES = { enemy = translate("Target enemy"), friend = translate("Target friend"), clear = translate("Clear target") }
 local TARGET_FALLBACK = { enemy = TARGET_ICON .. 8, friend = TARGET_ICON .. 1 }
 
 -- dp from the main centre, x right, y up.
@@ -1073,8 +1074,8 @@ function Wheel.HitAreas(geo, scale)
 			left = 0, right = 0, top = 0, bottom = 0 }
 	end
 	local m = spec.main
-	add(main, "Main button", m.x, m.y, m.size)
-	for _, s in ipairs(spec.slots) do add(buttons[s.i], "Slot " .. s.i, s.x, s.y, s.size) end
+	add(main, translate("Main button"), m.x, m.y, m.size)
+	for _, s in ipairs(spec.slots) do add(buttons[s.i], translate("Slot ") .. s.i, s.x, s.y, s.size) end
 	for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 		local p = ns.Place("target:" .. kind)
 		if p and p.link == "wheel" and p.visible ~= false then
@@ -1083,7 +1084,7 @@ function Wheel.HitAreas(geo, scale)
 		end
 	end
 	if geo.pages > 1 then
-		for _, d in ipairs(spec.dots) do add(nil, "Page button", d.x, d.y, d.hit) end
+		for _, d in ipairs(spec.dots) do add(nil, translate("Page button"), d.x, d.y, d.hit) end
 	end
 	local problem
 	for i, a in ipairs(areas) do
@@ -1499,10 +1500,10 @@ end
 
 -- The same copy whenever the player asks for it. False and why when it can't run now, nothing changed.
 function Wheel.SyncBars()
-	if InCombatLockdown() then return false, "Sync after combat" end
+	if InCombatLockdown() then return false, translate("Sync after combat") end
 	if not ns.char then return false, "not loaded" end
-	if GetCursorInfo() then return false, "Put down what you're holding first" end
-	if not ns.Slotless.BarsLoaded() then return false, "Your action bars are empty" end
+	if GetCursorInfo() then return false, translate("Put down what you're holding first") end
+	if not ns.Slotless.BarsLoaded() then return false, translate("Your action bars are empty") end
 
 	return copyBars(true)
 end
@@ -1625,7 +1626,7 @@ local function apply(place)
 end
 
 ns.Element({
-	id = "wheel", name = "Spellwheel", frame = header, icon = main,
+	id = "wheel", name = translate("Spellwheel"), frame = header, icon = main,
 	default = { point = "BOTTOMRIGHT", x = 0, y = 0, scale = 1, visible = true },
 	minScale = LIMITS.scale[1], maxScale = LIMITS.scale[2], apply = apply, removable = false,
 })

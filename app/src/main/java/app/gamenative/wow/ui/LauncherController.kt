@@ -47,6 +47,9 @@ import app.gamenative.wow.install.GameTransfer
 import app.gamenative.wow.install.GameTransferController
 import app.gamenative.wow.install.InstallProgress
 import app.gamenative.wow.install.InstallRequest
+import app.gamenative.wow.install.InsufficientSpaceException
+import app.gamenative.wow.install.MissingOnCdnException
+import app.gamenative.wow.install.needsClientSync
 import app.gamenative.wow.install.TransferState
 import app.gamenative.wow.install.installError
 import app.gamenative.wow.product.DeviceClock
@@ -319,7 +322,7 @@ class LauncherController(
         if (region != GameRegions.chosen) return
         versionStatus = status
         canConvertToLaunch = product == WowProduct.BETA &&
-            withContext(Dispatchers.IO) { runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER) }.getOrDefault(false) }
+            withContext(Dispatchers.IO) { runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER, region?.code ?: "us") }.getOrDefault(false) }
         isCheckingVersion = false
         versionChecked = true
     }
@@ -445,6 +448,21 @@ class LauncherController(
                 val screenSize = fitScreenSizeToWindow(context, gpu.screenSize)
                 val (containerId, setup) = withContext(Dispatchers.IO) {
                     launchPreparationLock.withLock {
+                        val branch = app.gamenative.wow.product.BuildInfo.read(gameRoot)?.active(product)?.get("Branch")
+                        val region = GameRegions.effective(branch).code
+                        if (needsClientSync(gameRoot, product, region)) {
+                            val label = context.getString(R.string.fw_syncing_client)
+                            GameInstaller().run(InstallRequest(gameRoot, product, installLocale(gameRoot, product), region = region)) { progress ->
+                                preparationJob.ensureActive()
+                                scope.launch(Dispatchers.Main) {
+                                    if (preparationJob.isActive) {
+                                        statusText = label
+                                        onPreparation(label, progress.fraction ?: -1f)
+                                    }
+                                }
+                            }
+                            check(!needsClientSync(gameRoot, product, region)) { context.getString(R.string.fw_client_check_failed) }
+                        }
                         val id = prepareLaunch(context, gameRoot, product, gpu, screenSize) { message, fraction ->
                             preparationJob.ensureActive()
                             scope.launch(Dispatchers.Main) {
@@ -469,7 +487,7 @@ class LauncherController(
                 needsStoragePermission = true
             } catch (e: Exception) {
                 Timber.e(e, "Error launching WoW Forever")
-                errorMessage = e.message ?: context.getString(R.string.fw_launch_failed)
+                errorMessage = if (e is InsufficientSpaceException || e is MissingOnCdnException) context.installError(e) else e.message ?: context.getString(R.string.fw_launch_failed)
                 statusText = context.getString(R.string.fw_launch_failed)
                 isLaunching = false
             } finally {

@@ -16,6 +16,14 @@ class BgsClientTest {
         listOf("https://eu.battle.net/login/en/?x=1", "https://battle.net:443/login").forEach {
             assertTrue(BgsClient.isTrustedSignInUrl(it))
         }
+        // China's page only from China's server, and nothing else from there.
+        val china = BgsClient.signInDomain("cn.actual.battlenet.com.cn")
+        val global = BgsClient.signInDomain("eu.actual.battle.net")
+        val chinaPage = "https://account.battlenet.com.cn/login/?externalChallenge=login&app=wow"
+        assertTrue(BgsClient.isTrustedSignInUrl(chinaPage, china))
+        assertFalse(BgsClient.isTrustedSignInUrl(chinaPage, global))
+        assertFalse(BgsClient.isTrustedSignInUrl("https://eu.battle.net/login", china))
+        assertFalse(BgsClient.isTrustedSignInUrl("https://battlenet.com.cn.evil.example/login", china))
         listOf("http://eu.battle.net/login", "https://battle.net.evil.example/login",
             "https://evilbattle.net/", "https://battle.net@evil.example/", "https://user@battle.net/",
             "https://battle.net:444/", "https://battle.net/#secret", "file:///battle.net",

@@ -11,6 +11,7 @@ class BrowserAuthUrlTest {
     fun acceptsOnlyBattleNetHttpsChallenges() {
         assertTrue(BrowserAuthUrl.isInitialUrl("https://eu.battle.net/login/en/?app=wow"))
         assertTrue(BrowserAuthUrl.isInitialUrl("https://BATTLE.NET:443/login"))
+        assertTrue(BrowserAuthUrl.isInitialUrl("https://account.battlenet.com.cn/login/?externalChallenge=login&app=wow"))
         listOf(
             "http://eu.battle.net/login",
             "https://battle.net.evil.example/login",
@@ -71,6 +72,31 @@ class BrowserAuthUrlTest {
         // Third-party hosts must never be treated as Battle.net login steps.
         assertFalse(BrowserAuthUrl.isLoginStep("https://accounts.google.com/login/password", "password"))
         assertFalse(BrowserAuthUrl.isLoginStep("https://discord.com/login/authenticator", "authenticator"))
+    }
+
+    @Test
+    fun acceptsNetEaseSignInHostsOnlyForChinaLogin() {
+        assertTrue(BrowserAuthUrl.isChinaLogin("https://account.battlenet.com.cn/login/?externalChallenge=login&app=wow"))
+        assertFalse(BrowserAuthUrl.isChinaLogin("https://eu.battle.net/login/en/?app=wow"))
+        // Clicking 登录或注册 on the China page redirects the main frame to NetEase's account OAuth page.
+        listOf(
+            "https://oauth.g.mkey.163.com/oauth/oauth_page?client_id=ld12&redirect_uri=https%3A%2F%2Faccount.battlenet.com.cn",
+            "https://oauth.g.mkey.163.com/oauth-front/?client_id=ld12",
+            "https://dl.reg.163.com/webzj/v1/index.html",
+            "https://passport.163.com/login",
+        ).forEach { url ->
+            assertTrue(url, BrowserAuthUrl.isNavigationUrl(url, china = true))
+            assertFalse(url, BrowserAuthUrl.isNavigationUrl(url))
+            assertFalse(url, BrowserAuthUrl.isInitialUrl(url))
+        }
+        // Still only HTTPS on the default port and only under the NetEase domains themselves.
+        listOf(
+            "http://oauth.g.mkey.163.com/oauth/oauth_page",
+            "https://oauth.g.mkey.163.com:8443/oauth/oauth_page",
+            "https://163.com.evil.example/login",
+            "https://evil163.com/login",
+            "https://user@oauth.g.mkey.163.com/oauth",
+        ).forEach { assertFalse(it, BrowserAuthUrl.isNavigationUrl(it, china = true)) }
     }
 
     @Test

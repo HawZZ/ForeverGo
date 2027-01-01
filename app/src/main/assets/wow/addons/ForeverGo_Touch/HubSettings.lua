@@ -19,11 +19,11 @@ local SUB = { dimAlpha = true, questBox = true, chatPreviewLines = true, bagScal
 local PERCENT = { windowScale = true, dimAlpha = true, bagScale = true }
 
 local APP_ROWS = {
-	{ "touch", "Touch mode" }, { "addonUi", "Touch-friendly windows and HUD" }, { "uiMode", "UI mode" },
-	{ "stick", "Movement stick" }, { "stickAutoRun", "Stick auto-run" }, { "mic", "Voice button" },
-	{ "keyButtons", "Jump and Use buttons" }, { "modLatch", "Shift, Ctrl and Alt buttons" },
-	{ "twoFingerTurn", "Two-finger turn" }, { "padHandoff", "Hide controls with a controller" }, { "haptics", "Vibration" },
-	{ "padKeyboard", "Controller keyboard" }, { "padVoice", "Controller voice" },
+	{ "touch", ns.L("Touch mode") }, { "addonUi", ns.L("Touch-friendly windows and HUD") }, { "uiMode", ns.L("UI mode") },
+	{ "stick", ns.L("Movement stick") }, { "stickAutoRun", ns.L("Stick auto-run") }, { "mic", ns.L("Voice button") },
+	{ "keyButtons", ns.L("Jump and Use buttons") }, { "modLatch", ns.L("Shift, Ctrl and Alt buttons") },
+	{ "twoFingerTurn", ns.L("Two-finger turn") }, { "padHandoff", ns.L("Hide controls with a controller") }, { "haptics", ns.L("Vibration") },
+	{ "padKeyboard", ns.L("Controller keyboard") }, { "padVoice", ns.L("Controller voice") },
 }
 
 local OPTION = {}
@@ -153,16 +153,16 @@ Hub.AddPage("game", { title = "Game", order = 6, build = function(_, ui)
 end })
 
 local function show(v)
-	if type(v) == "boolean" then return v and "On" or "Off" end
+	if type(v) == "boolean" then return v and ns.L("On") or ns.L("Off") end
 
 	return tostring(v)
 end
 
 local function save()
-	if InCombatLockdown() then return ns.Print("Save & reload after combat") end
+	if InCombatLockdown() then return ns.Print(ns.L("Save & reload after combat")) end
 
 	-- ReloadUI from a hub button is forbidden on this client; the confirm's secure /reload button is not.
-	ns.Confirm("Reload the UI to save these settings?", ReloadUI, RELOADUI or "Reload UI", CANCEL)
+	ns.Confirm(ns.L("Reload the UI to save these settings?"), ReloadUI, RELOADUI or ns.L("Reload UI"), CANCEL)
 end
 
 local function isNew() return ns.WhatsNew ~= nil and ns.WhatsNew.IsNew() end
@@ -181,11 +181,11 @@ end })
 Hub.AddPage("app", { title = "From the app", parent = "about", build = function(_, ui)
 	local app = ns.app
 	local screen = type(app.screen) == "table" and app.screen or {}
-	ui.Section("Session")
-	ui.Info("Mode", function() return ns.SessionMode and ns.SessionMode() or ns.Session() and "Touch" or "Controller or desktop" end)
-	ui.Info("App settings", function() return ("v%s, stamp %s"):format(tostring(app.v or 3), tostring(app.stamp or 0)) end)
-	ui.Info("Screen", function() return ("%sx%s, %s"):format(tostring(screen.w or "?"), tostring(screen.h or "?"), tostring(screen.density or "?")) end)
-	ui.Info("Beacon", function() return ns.BeaconBits and ns.BeaconBits() or "-" end)
+	ui.Section(ns.L("Session"))
+	ui.Info(ns.L("Mode"), function() return ns.SessionMode and ns.SessionMode() or ns.Session() and ns.L("Touch") or ns.L("Controller or desktop") end)
+	ui.Info(ns.L("App settings"), function() return (ns.L("v%s, stamp %s")):format(tostring(app.v or 3), tostring(app.stamp or 0)) end)
+	ui.Info(ns.L("Screen"), function() return ("%sx%s, %s"):format(tostring(screen.w or "?"), tostring(screen.h or "?"), tostring(screen.density or "?")) end)
+	ui.Info(ns.L("Beacon"), function() return ns.BeaconBits and ns.BeaconBits() or "-" end)
 
 	ui.Section("Touch controls")
 	ui.Info("", nil, { desc = "Change these in the ForeverGo app: Settings > Touch controls" })

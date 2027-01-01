@@ -12,6 +12,7 @@ enum class GameRegion(val code: String, val label: String, val portal: String = 
     EU("eu", "Europe"),
     KR("kr", "Korea"),
     TW("tw", "Taiwan", portal = "KR"),
+    CN("cn", "China", portal = "CN"),
     ;
 
     companion object {

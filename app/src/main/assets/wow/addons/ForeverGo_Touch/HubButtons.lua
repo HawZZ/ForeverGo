@@ -7,8 +7,8 @@ if not (ns and ns.app) then return end
 -- is closed in combat; every change lands out of combat.
 local Buttons, Hub = ns.Buttons, ns.Hub
 local DOES = {
-	menu = "Opens the menu", stance = "Your stances and forms", totems = "Your totems. Hold one to change it.", pet = "Your pet's actions",
-	["key:JUMP"] = "Jump", ["key:MIC"] = "Voice chat",
+	menu = ns.L("Opens the menu"), stance = ns.L("Your stances and forms"), totems = "Your totems. Hold one to change it.", pet = ns.L("Your pet's actions"),
+	["key:JUMP"] = ns.L("Jump"), ["key:MIC"] = ns.L("Voice chat"),
 }
 
 local selected
@@ -25,11 +25,11 @@ local function defOf(id)
 end
 
 local function actionName(entry)
-	if not entry then return "Empty" end
+	if not entry then return ns.L("Empty") end
 
 	local kind, id = entry.kind, entry.id
-	if kind == "spell" then return entry.name or "Spell" end
-	if kind == "item" then return GetItemInfo and GetItemInfo(id) or "Item" end
+	if kind == "spell" then return entry.name or ns.L("Spell") end
+	if kind == "item" then return GetItemInfo and GetItemInfo(id) or ns.L("Item") end
 
 	return entry.name or tostring(id)
 end
@@ -60,13 +60,13 @@ local function card(ui, def)
 	if id:match("^key:") then return ui.Info("Does", function() return DOES[id] or "" end, { desc = "Move and size it in Edit Mode" }) end
 
 	if not (onGrid() and ns.Grid.Has(id)) then
-		ui.Stepper("button:scale", "Size", {
+		ui.Stepper("button:scale", ns.L("Size"), {
 			min = def.minScale * 100, max = def.maxScale * 100, step = 5, unit = "%", fmt = "%.0f",
 			get = function() return (ns.Place(id).scale or 1) * 100 end, set = function(v) setPlace(id, "scale", v / 100) end,
 		})
-		ui.Toggle("button:visible", "Visible", {
+		ui.Toggle("button:visible", ns.L("Visible"), {
 			get = function() return ns.Place(id).visible ~= false end, set = function(v) setPlace(id, "visible", v) end,
-			disabled = id == "menu" and function() return "The way to this menu" end or nil,
+			disabled = id == "menu" and function() return ns.L("The way to this menu") end or nil,
 		})
 	end
 
@@ -76,19 +76,19 @@ local function card(ui, def)
 		ui.Button("Change action", function() pick(def, placeQuick(i)) end)
 		ui.Button("Remove button", function() if ns.RemoveQuick(i) then Hub.Back() end end, { beside = true })
 	elseif Buttons.Customizable(id) then
-		ui.Info("Action", function()
+		ui.Info(ns.L("Action"), function()
 			local cfg = Buttons.ButtonAction(id)
-			return cfg and cfg.name or "Its own"
+			return cfg and cfg.name or ns.L("Its own")
 		end)
-		ui.Button("Choose spell or macro", function()
+		ui.Button(ns.L("Choose spell or macro"), function()
 			pick(def, function(item)
 				local cfg = ns.Actions.Describe(item)
 				if cfg then Buttons.SetButtonAction(id, cfg) end
 			end)
 		end)
-		ui.Button("Use its own action", function() Buttons.SetButtonAction(id, nil) end, { disabled = function() return not Buttons.ButtonAction(id) and "" or nil end })
+		ui.Button(ns.L("Use its own action"), function() Buttons.SetButtonAction(id, nil) end, { disabled = function() return not Buttons.ButtonAction(id) and "" or nil end })
 	else
-		ui.Info("Does", function() return DOES[id] or "" end)
+		ui.Info(ns.L("Does"), function() return DOES[id] or "" end)
 	end
 end
 

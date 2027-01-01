@@ -1,6 +1,8 @@
 package app.gamenative.wow.install
 
 import app.gamenative.wow.product.BuildInfo
+import app.gamenative.wow.product.GameRegion
+import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.WowProduct
 import app.gamenative.wow.product.detectProduct
 import app.gamenative.wow.tact.TactFixtures
@@ -34,9 +36,11 @@ class GameInstallerTest {
     private lateinit var root: File
 
     private val exe = ByteArray(5000) { (it % 251).toByte() }
+    private val chinaExe = ByteArray(6000) { (it % 241).toByte() }
     private val dll = "loader dll".toByteArray()
     private val x64 = ByteArray(300) { 7 }
     private val exeEkey = "a1".repeat(16)
+    private val chinaExeEkey = "a7".repeat(16)
     private val dllEkey = "b2".repeat(16)
     private val x64Ekey = "c3".repeat(16)
     private val archive = "d4".repeat(16)
@@ -51,12 +55,13 @@ class GameInstallerTest {
         val manifest = TactFixtures.installManifest(
             listOf(
                 FileSpec("Wow-arm64.exe", exe, setOf("Windows", "arm64", "enUS", "deDE", "US", "EU")),
-                FileSpec("Utils\\loader.dll", dll, setOf("Windows", "arm64", "enUS", "US", "EU")),
+                FileSpec("Wow-arm64.exe", chinaExe, setOf("Windows", "arm64", "enUS", "deDE", "CN")),
+                FileSpec("Utils\\loader.dll", dll, setOf("Windows", "arm64", "enUS", "US", "EU", "CN")),
                 FileSpec("Wow.exe", x64, setOf("Windows", "x86_64", "enUS", "deDE", "US", "EU")),
             ),
         )
         val encoding = TactFixtures.encodingFile(
-            mapOf(TactFixtures.md5(exe) to exeEkey, TactFixtures.md5(dll) to dllEkey, TactFixtures.md5(x64) to x64Ekey),
+            mapOf(TactFixtures.md5(exe) to exeEkey, TactFixtures.md5(chinaExe) to chinaExeEkey, TactFixtures.md5(dll) to dllEkey, TactFixtures.md5(x64) to x64Ekey),
         )
         val dllBlte = TactFixtures.blte(listOf(dll), 'Z')
         val archiveBytes = ByteArray(100) + dllBlte
@@ -72,6 +77,7 @@ class GameInstallerTest {
         files[cdnPath("data", installEkey)] = TactFixtures.blte(listOf(manifest), 'Z')
         files[cdnPath("data", encodingEkey)] = TactFixtures.blte(listOf(encoding), 'N')
         files[cdnPath("data", exeEkey)] = TactFixtures.blte(listOf(exe.copyOfRange(0, 2000), exe.copyOfRange(2000, 5000)), 'Z')
+        files[cdnPath("data", chinaExeEkey)] = TactFixtures.blte(listOf(chinaExe), 'Z')
         files[cdnPath("data", x64Ekey)] = TactFixtures.blte(listOf(x64), 'N')
         files[cdnPath("data", archive)] = archiveBytes
         files[cdnPath("data", "$archive.index")] = TactFixtures.archiveIndex(mapOf(dllEkey to (100 to dllBlte.size)))
@@ -92,7 +98,10 @@ class GameInstallerTest {
     }
 
     @After
-    fun tearDown() = server.shutdown()
+    fun tearDown() {
+        GameRegions.chosen = null
+        server.shutdown()
+    }
 
     private fun cdnPath(kind: String, key: String) = "/tpr/wow/$kind/${key.substring(0, 2)}/${key.substring(2, 4)}/$key"
 
@@ -100,6 +109,96 @@ class GameInstallerTest {
         GameInstaller(patchBase = server.url("/").toString().trimEnd('/'), http = OkHttpClient(), cdnScheme = "http", usableSpace = { space })
 
     private val req get() = InstallRequest(root, WowProduct.FOREVER)
+
+    /** China's version service and CDN have fixed names, so their requests are sent to [server]. */
+    private fun chinaInstaller(): GameInstaller {
+        listOf("versions", "cdns").forEach { list ->
+            val rows = String(files["/wowf/$list"]!!).trimEnd()
+            val cn = rows.lines().last().replaceFirst("us|", "cn|").replace("${server.hostName}:${server.port}", "cdn.netease.com")
+            files["/v2/products/wowf/$list"] = "$rows\n$cn\n".toByteArray()
+        }
+        val toServer = OkHttpClient.Builder().addInterceptor { chain ->
+            val url = chain.request().url.newBuilder().scheme("http").host(server.hostName).port(server.port).build()
+            chain.proceed(chain.request().newBuilder().url(url).build())
+        }.build()
+        return GameInstaller(patchBase = server.url("/v2/products").toString(), http = toServer, cdnScheme = "http", usableSpace = { Long.MAX_VALUE })
+    }
+
+    private fun installedExe() = File(root, "_forever_/Wow-arm64.exe").readBytes()
+
+    private fun needsSync(region: String) = needsClientSync(root, WowProduct.FOREVER, region)
+
+    @Test
+    fun switchingToChinaAndBackSwapsTheClientAndKeepsThePlayersFiles() = runBlocking {
+        val installer = chinaInstaller()
+        installer.run(req) {}
+        val own = listOf("WTF/Config.wtf", "Interface/AddOns/Mine/Mine.lua").map { File(root, "_forever_/$it").apply { parentFile!!.mkdirs(); writeText("mine") } }
+        assertFalse(needsSync("us") || needsSync("eu"))
+        assertTrue(needsSync("cn"))
+
+        GameRegions.chosen = GameRegion.CN
+        installer.run(req) {}
+        assertArrayEquals(chinaExe, installedExe())
+        assertEquals("cn", BuildInfo.read(root)!!.active(WowProduct.FOREVER)!!["Branch"])
+        assertFalse(needsSync("cn"))
+        assertTrue(needsSync("us"))
+
+        GameRegions.chosen = GameRegion.US
+        installer.run(req) {}
+        assertArrayEquals(exe, installedExe())
+        assertFalse(needsSync("us"))
+        assertTrue(own.all { it.readText() == "mine" })
+    }
+
+    @Test
+    fun aFailedSwitchToChinaNeverLeavesAMixedClientToPlayWith() = runBlocking {
+        val installer = chinaInstaller()
+        installer.run(req) {}
+        GameRegions.chosen = GameRegion.CN
+
+        // Nothing replaced yet: the game that worked still does.
+        failPath = cdnPath("data", chinaExeEkey)
+        assertTrue(runCatching { installer.run(req) {} }.isFailure)
+        assertArrayEquals(exe, installedExe())
+        assertFalse(needsSync("us"))
+
+        // China's program is in, the rest isn't: either region finishes the job first.
+        File(root, "_forever_/Utils/loader.dll").delete()
+        failPath = cdnPath("data", archive)
+        assertTrue(runCatching { installer.run(req) {} }.isFailure)
+        assertArrayEquals(chinaExe, installedExe())
+        assertTrue(needsSync("us") && needsSync("cn"))
+
+        failPath = null
+        GameRegions.chosen = GameRegion.US
+        installer.run(req) {}
+        assertArrayEquals(exe, installedExe())
+        assertFalse(needsSync("us"))
+    }
+
+    @Test
+    fun aCopiedPcInstallOfChinaNeedsTheArmClient() = runBlocking {
+        val installer = chinaInstaller()
+        installer.run(req) {}
+        val info = File(root, BuildInfo.FILE_NAME)
+        info.writeText(info.readText().replace("\nus|", "\ncn|").replace("arm64 US?", "x86_64 CN?"))
+        File(root, "_forever_/Wow-arm64.exe").delete()
+        assertTrue(needsSync("cn"))
+
+        installer.run(req) {}
+        assertArrayEquals(chinaExe, installedExe())
+        assertFalse(needsSync("cn"))
+    }
+
+    @Test
+    fun otherRegionsKeepThePlatformAPcCopyNames() = runBlocking {
+        installer().run(req) {}
+        val info = File(root, BuildInfo.FILE_NAME)
+        info.writeText(info.readText().replace("Windows arm64", "Windows x86_64"))
+        GameRegions.chosen = GameRegion.EU
+        installer().run(req) {}
+        assertTrue("Windows x86_64" in BuildInfo.read(root)!!.active(WowProduct.FOREVER)!!["Tags"].orEmpty())
+    }
 
     @Test
     fun installsOnlyMatchingTagsAndWritesInstallInfo() = runBlocking {

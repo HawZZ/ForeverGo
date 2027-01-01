@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- The Spellwheel's main button icon, as the crossbar's X / Square button picks it (Blizzard_GamepadActionBars
 -- MainActionBarFrame.lua interactActions / ResolveNonBindableInteract / UpdateInteractIcons / RefreshAttackFlash): the first
 -- row that holds wins. Only the icon, the red attack flash and the kind change here (textures, so in combat too); the tap
@@ -66,7 +67,7 @@ end
 -- accepted or turned in with this NPC are skipped, so a repeatable offered again does not loop. Blizzard frames are only
 -- read; their buttons get an insecure :Click() from our own button's PostClick.
 local AVAILABLE, ACTIVE = [[Interface\GossipFrame\AvailableQuestIcon]], [[Interface\GossipFrame\ActiveQuestIcon]]
-local CAPTION = { quest = "Quest", accept = ACCEPT or "Accept", continue = CONTINUE or "Continue", turnIn = "Turn in", reward = "Reward", wait = "Wait" }
+local CAPTION = { quest = translate("Quest"), accept = ACCEPT or translate("Accept"), continue = CONTINUE or translate("Continue"), turnIn = translate("Turn in"), reward = translate("Reward"), wait = translate("Wait") }
 local handled, npc = {}, nil
 
 local function shown(frame) return frame and frame:IsShown() end
@@ -226,7 +227,7 @@ if main.HookScript then
 
 		if s.select then s.select(s.value)
 		elseif ready(s.button) then s.button:Click("LeftButton")
-		elseif s.pick then ns.Print("Choose a reward, then tap again to turn the quest in.") end
+		elseif s.pick then ns.Print(translate("Choose a reward, then tap again to turn the quest in.")) end
 		paintNext()
 	end)
 end
@@ -245,7 +246,7 @@ local function applyBlizzard()
 	local addons = C_AddOns
 	if on and addons and not addons.IsAddOnLoaded(BLIZZARD_ADDON) then pcall(addons.LoadAddOn, BLIZZARD_ADDON) end
 	local ready = on and _G[BLIZZARD_BUTTON] ~= nil
-	if on and not ready then ns.Print("Blizzard interact is not available on this client; the ForeverGo button stays as it is.") end
+	if on and not ready then ns.Print(translate("Blizzard interact is not available on this client; the ForeverGo button stays as it is.")) end
 	blizzard = ready
 	ns.Wheel.SetOwn(ready and Context.BLIZZARD_MACRO or nil)
 	paint()

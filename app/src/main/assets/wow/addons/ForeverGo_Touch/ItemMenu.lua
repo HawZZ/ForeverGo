@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 
 -- Double-tap on an item button opens Blizzard's own context menu (MenuUtil.CreateContextMenu) with the actions that
 -- need Shift/Ctrl on a PC. Tap and hold stay untouched: we only post-hook the buttons' Blizzard click handlers, we
@@ -9,7 +10,7 @@ local DOUBLE_TAP = 0.35
 -- Menu rows are 20 units tall (MenuVariants.CreateFontString). TARGET_DP of a PHONE_DP-tall landscape screen is the
 -- finger-sized row; the menu is scaled up to that, but never so far that all rows no longer fit the screen height.
 local ROW, PHONE_DP, TARGET_DP, FIT, MAX_SCALE = 20, 411, 48, 0.85, 2.6
-local HINT = "Hold the item to use, equip or sell"
+local HINT = translate("Hold the item to use, equip or sell")
 
 local ItemMenu = {}
 ns.ItemMenu = ItemMenu
@@ -23,21 +24,21 @@ local function entries(item)
 	local list, link, questID = {}, item.link, item.questID
 	local function add(text, fn) list[#list + 1] = { text = text, fn = fn } end
 
-	add("Link in chat", function() if not ChatFrameUtil.InsertLink(link) then ChatFrameUtil.OpenChat(link) end end)
-	add("Preview", function() DressUpItemLink(link) end)
-	if (item.count or 0) > 1 and not item.locked and item.split then add("Split stack", item.split) end
-	add("Compare", function()
+	add(translate("Link in chat"), function() if not ChatFrameUtil.InsertLink(link) then ChatFrameUtil.OpenChat(link) end end)
+	add(translate("Preview"), function() DressUpItemLink(link) end)
+	if (item.count or 0) > 1 and not item.locked and item.split then add(translate("Split stack"), item.split) end
+	add(translate("Compare"), function()
 		compareShown = true
 		GameTooltip:SetOwner(item.owner, "ANCHOR_RIGHT")
 		GameTooltip:SetHyperlink(link)
 		GameTooltip_ShowCompareItem(GameTooltip)
 	end)
 	if questID then
-		if C_QuestLog.GetQuestWatchType(questID) then add("Untrack quest", function() C_QuestLog.RemoveQuestWatch(questID) end)
-		else add("Track quest", function() C_QuestLog.AddQuestWatch(questID) end) end
+		if C_QuestLog.GetQuestWatchType(questID) then add(translate("Untrack quest"), function() C_QuestLog.RemoveQuestWatch(questID) end)
+		else add(translate("Track quest"), function() C_QuestLog.AddQuestWatch(questID) end) end
 	end
-	if item.pickup then add("Pick up", item.pickup) end
-	add("Cancel", nop)
+	if item.pickup then add(translate("Pick up"), item.pickup) end
+	add(translate("Cancel"), nop)
 
 	return list
 end

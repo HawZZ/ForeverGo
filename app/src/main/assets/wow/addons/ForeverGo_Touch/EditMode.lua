@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- In-game HUD Edit Mode over ns.Elements(): grid, drag to move, scale, hide, Reset Position, Undo / Cancel / Save / Exit,
 -- one layout per character, a draft when combat starts. Knows nothing about modules: every element is a ns.Element def.
 -- Patterns: Blizzard_EditMode (EditModeGridMixin lines from the centre, EditModeSystemSelectionLayout nine-slice kits
@@ -19,8 +20,8 @@ local GRID_LEVEL = 28
 local GRID_TOUCH, GRID_DESKTOP = 20, 32
 local SCALE_STEP = 5
 local KIT_IDLE, KIT_SELECTED = "editmode-actionbar-highlight", "editmode-actionbar-selected"
-local COMBAT_MSG = "You can't edit the HUD in combat."
-local DRAFT_MSG = "Unsaved layout kept: tap Edit Mode to finish it."
+local COMBAT_MSG = translate("You can't edit the HUD in combat.")
+local DRAFT_MSG = translate("Unsaved layout kept: tap Edit Mode to finish it.")
 local SELECTION_LAYOUT = {
 	TopRightCorner = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = 8, y = 8 },
 	TopLeftCorner = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = -8, y = 8 },
@@ -173,7 +174,7 @@ local function styleMover(m)
 	local grid, level = gridView() ~= nil, m.level or MOVER_LEVEL
 	m:EnableMouse(not grid)
 	m:SetAlpha(isHidden(m.def) and 0.45 or 1)
-	m.label:SetText((m.def.name or m.def.id) .. (isHidden(m.def) and " (hidden)" or ""))
+	m.label:SetText((m.def.name or m.def.id) .. (isHidden(m.def) and translate(" (hidden)") or ""))
 	m:SetFrameStrata(grid and "MEDIUM" or "HIGH")
 	m:SetFrameLevel(grid and math.min(GRID_LEVEL, level - MOVER_LEVEL + 6) or level)
 end
@@ -668,17 +669,17 @@ end
 -- The wheel's part of the bar and of the row (EditBar.lua).
 local function barParts(bar)
 	local look = B.look
-	ui.exit = look.button(bar, "Exit", function() EM.Exit() end)
-	return { ui.exit, look.WIDE, look.text(bar, "Tap a button", "GameFontNormal") }
+	ui.exit = look.button(bar, translate("Exit"), function() EM.Exit() end)
+	return { ui.exit, look.WIDE, look.text(bar, translate("Tap a button"), "GameFontNormal") }
 end
 
 local function buildOwn()
 	local look, row = B.look, B.row
 	ui.own = {
 		shape = look.shapes(row, function(shape) EM.SetSquare(S.selected, shape == "square") end),
-		visible = look.button(row, "Visible", function() local id = S.selected EM.SetVisible(id, ns.Place(id).visible == false) end),
+		visible = look.button(row, translate("Visible"), function() local id = S.selected EM.SetVisible(id, ns.Place(id).visible == false) end),
 		option = look.button(row, "", function() EM.SetOption(S.selected, not optionOn(EM.Selected())) end),
-		reset = look.button(row, "Reset position", function() EM.Reset(S.selected) end),
+		reset = look.button(row, translate("Reset position"), function() EM.Reset(S.selected) end),
 		note = look.text(row, "", "GameFontDisableSmall"),
 	}
 	for _, it in pairs(ui.own) do it:Hide() end
@@ -943,9 +944,9 @@ local function handOff()
 end
 
 function EM.ReloadText(names)
-	if #names == 1 then return ("Reload UI to apply the new %s position?"):format(names[1]) end
+	if #names == 1 then return (translate("Reload UI to apply the new %s position?")):format(names[1]) end
 
-	return ("Reload UI to apply the new %s positions?"):format(table.concat(names, " and "))
+	return (translate("Reload UI to apply the new %s positions?")):format(table.concat(names, " and "))
 end
 
 function EM.Save()
@@ -969,7 +970,7 @@ function EM.Save()
 		notify()
 	end
 	-- The app reads the keys from SavedVariables, which the client writes only on a reload or logout.
-	if #moved > 0 then ns.Confirm(EM.ReloadText(moved), ReloadUI, RELOADUI or "Reload UI", CANCEL) end
+	if #moved > 0 then ns.Confirm(EM.ReloadText(moved), ReloadUI, RELOADUI or translate("Reload UI"), CANCEL) end
 end
 
 function EM.Discard()
@@ -988,7 +989,7 @@ end
 
 function EM.Cancel()
 	if not S.open then return end
-	if S.dirty then return ns.Confirm("Discard changes?", EM.Discard) end
+	if S.dirty then return ns.Confirm(translate("Discard changes?"), EM.Discard) end
 
 	EM.Discard()
 end
@@ -1016,7 +1017,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function()
 	if not S.resume then return end
 
 	S.resume = false
-	ns.Print("Resume editing: /ftui edit")
+	ns.Print(translate("Resume editing: /ftui edit"))
 end)
 
 ns.Listen("FWT_LAYOUT", function(id)

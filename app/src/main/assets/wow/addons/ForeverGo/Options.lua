@@ -6,8 +6,8 @@ if not ns.app then return end
 
 local DUMP_SYSTEMS = { "MinimapCluster", "ObjectiveTrackerFrame", "BuffFrame", "DebuffFrame", "ChatFrame1", "MicroMenuContainer", "BagsBar" }
 
-local function check(key, label) return { key = key, label = label, kind = "check" } end
-local function slider(key, label, min, max, step) return { key = key, label = label, kind = "slider", min = min, max = max, step = step } end
+local function check(key, label) return { key = key, label = ns.L(label), kind = "check" } end
+local function slider(key, label, min, max, step) return { key = key, label = ns.L(label), kind = "slider", min = min, max = max, step = step } end
 
 local ROWS = {
 	{ header = "Master" },

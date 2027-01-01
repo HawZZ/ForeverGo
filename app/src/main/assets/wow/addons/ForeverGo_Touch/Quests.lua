@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- ForeverGo quest box: the watched quests in Blizzard's tracker fonts, colours and art, inside the HUD tracker rect. With
 -- questBox on, Hud.lua parks ObjectiveTrackerFrame and calls ns.Quests.Place(rect) instead of clipping the Blizzard tracker. Moved in
 -- our Edit Mode, the box has a place of its own (api.Rect).
@@ -180,7 +181,7 @@ function api.Lines(quest)
 	local level = tonumber(quest.level)
 	local out = { title = (level and level > 0 and ("[" .. level .. "] ") or "") .. (quest.title or ""), rows = {} }
 	if quest.complete then
-		out.rows[1] = { text = QUEST_WATCH_QUEST_READY or "Ready for turn-in", ready = true }
+		out.rows[1] = { text = QUEST_WATCH_QUEST_READY or translate("Ready for turn-in"), ready = true }
 		return out
 	end
 
@@ -361,7 +362,7 @@ local function paintToggle()
 end
 
 local function paintHeader(n)
-	header.text:SetText((TRACKER_HEADER_QUESTS or QUESTS_LABEL or "Quests") .. " · " .. n)
+	header.text:SetText((TRACKER_HEADER_QUESTS or QUESTS_LABEL or translate("Quests")) .. " · " .. n)
 	paintToggle()
 end
 
@@ -714,10 +715,10 @@ box:SetScript("OnUpdate", api.OnUpdate)
 -- is in the left column in place of the party frames and has the column's height. It does not scale.
 -- "apart:quests" is the box on its own. blizz: Portrait.lua, Totems.lua and the fade already have this frame from "quests".
 local function element(id, on, from) return ns.Element({
-	id = id, name = "Quest box", frame = box, default = {}, from = from, blizz = on or nil, when = function() return apart() == on end,
+	id = id, name = translate("Quest box"), frame = box, default = {}, from = from, blizz = on or nil, when = function() return apart() == on end,
 	note = function(place) return hasPlace(place) and "Stays where you put it." or "Follows the left column until moved." end,
 	height = function() return ns.HudRects().tracker.h end,
-	setting = { key = "questBg", label = "Background" }, option = { key = "questBgFade", label = "Faded edges" },
+	setting = { key = "questBg", label = translate("Background") }, option = { key = "questBgFade", label = translate("Faded edges") },
 	resets = { "questBg", "questBgFade" },
 	apply = function() if ns.HudChrome then ns.HudChrome() end end,
 }) end
