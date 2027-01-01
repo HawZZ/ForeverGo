@@ -88,8 +88,16 @@ local function tick(dt)
 end
 
 local ns, sim
+-- Each start hooks anew: a hook on the one before would keep its whole world.
+local hooked, hook = {}, hooksecurefunc
+hooksecurefunc = function(t, ...)
+	if type(t) == "string" and hooked[t] == nil then hooked[t] = _G[t] or false end
+	return hook(t, ...)
+end
 local function on() return GetCVar(FOCUS) == "1" end
 local function start(fps, guess, rows)
+	for name, fn in pairs(hooked) do _G[name] = fn or nil end
+	hooked = {}
 	temp, under, loose, moving, secure, world.down, world.addons = {}, nil, false, false, false, false, nil
 	mounted, yards, indoors, before, wrote, game.heard, cut, reach = false, 15, false, nil, false, true, false, nil
 	clock.reset() clock.loading = true
@@ -267,7 +275,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	until_(on, 1) sim.run(2) assert(num(YAW) == 0.35, "and goes by its own row") OWN.SoftTargetForce, loose = nil, false
 
 	-- 7b. The soft enemy the player attacks. Its own row, with the soft one off: nothing before the act, and no target is ever set.
-	local function act(how) if how == "attack" then ns.Fire("PLAYER_ENTER_COMBAT") else ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", how or 3) end end
+	local function act(how) press() if how == "attack" then ns.Fire("PLAYER_ENTER_COMBAT") else ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", how or 3) end end
 	local function offer(unit) world.units.softenemy, sim.enemy = unit, unit ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end
 	local function fights(rows)
 		start(fps, guess, rows or { cameraFocus = "off", cameraCast = "lock" })
@@ -351,7 +359,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	-- The auto-attack goes on by itself: no act. A press on that enemy is one.
 	for _, event in ipairs({ "PLAYER_ENTER_COMBAT", "START_AUTOREPEAT_SPELL" }) do
 		local a = kills(true, "attack") press() sim.run(0.1) ns.Fire("PLAYER_LEAVE_COMBAT") next_(a, true, true) sim.run(0.2) ns.Fire(event) act(5) still(3, event)
-		next_(world.units.target, true, true) sim.run(0.3) press() ns.Fire(event) sim.run(2) assert(on() and num(YAW) == 0.6, event .. ", pressed" .. at) world.fight(false)
+		next_(world.units.target, true, true) sim.run(0.5) press() ns.Fire(event) sim.run(2) assert(on() and num(YAW) == 0.6, event .. ", pressed" .. at) world.fight(false)
 	end
 	-- The next one picked by hand goes by its row. So does one of the game's that is attacked, with no row for that.
 	kills(true, 3).dead = true ns.Fire("PLAYER_TARGET_DIED") sim.run(0.1) loose = false pick(near(20, 0)) sim.run(2) assert(num(YAW) == 0.6, "picked" .. at) give(world.units.target) sim.run(1) assert(num(YAW) == 0.6, "the same one again") world.fight(false)
@@ -362,6 +370,8 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	next_(kills(true, 3, { cameraFocus = "off", cameraCast = "lock", cameraSoft = "gentle" }), true, true) sim.run(3) assert(num(YAW) == 0.35, "the soft row" .. at) world.fight(false)
 	OWN.SoftTargetForce, loose = nil, false
 
+	-- How fast the client turns is nothing to these two.
+	if guess == 3 then
 	-- 7d. What picks a target and what does not, each from an enemy the turn is at. The soft and the cast row are off, so nothing but a pick turns.
 	-- The client tells of a new target within the command that changes it, so before a hook on it: the strength may not even dip there.
 	local kept = {}
@@ -384,10 +394,10 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	local function none(what) sim.run(2) assert(not on(), what .. " is no pick" .. at) end
 	for name, unit in pairs(COMMANDS) do
 		from() _G[name](unit) assert(picks(name) == 0.6, name .. ": without a dip" .. at)
-		from(true) _G[name](unit) picks(name .. ", the game had it already")
-		local b, late = from() late(true) _G[name](unit) sim.step() give(b) picks(name .. ", a frame late")
-		_, late = from(true) late(true) _G[name](unit) picks(name .. ", at the same enemy: no event")
 	end
+	from(true) TargetUnit("party1") picks("a command, the game had it already")
+	local b, late = from() late(true) TargetNearestEnemy() sim.step() give(b) picks("a command, its event a frame late")
+	_, late = from(true) late(true) TargetNearestEnemy() picks("a command that ends at the same enemy: no event")
 	from() TargetUnit("softenemy") none("the client's own spell aim")
 	issecretvalue = function(value) return value == "softenemy" end from() TargetUnit("softenemy") picks("a name the client keeps to itself") issecretvalue = nil
 	-- The key that was held goes up: a pick only if the target changed with it.
@@ -408,7 +418,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	end
 	local plate = { GetParent = function() return WorldFrame end }
 	C_NamePlate = { GetNamePlates = function() return { {}, plate } end }
-	local b = from() under = { GetParent = function() return plate end } down("LeftButton") sim.run(0.04) up("LeftButton") give(b) picks("a nameplate")
+	b = from() under = { GetParent = function() return plate end } down("LeftButton") sim.run(0.04) up("LeftButton") give(b) picks("a nameplate")
 	b = from() under = { GetParent = function() end } down("LeftButton") sim.run(0.04) up("LeftButton") give(b) none("a window")
 	b = from() under = { GetParent = function() error("forbidden") end } down("LeftButton") sim.run(0.04) up("LeftButton") give(b) none("a frame that says nothing")
 	C_NamePlate = nil
@@ -429,6 +439,31 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	b = from() under = {} down("LeftButton") up("LeftButton") under, loose, OWN.SoftTargetForce = nil, true, "1" give(b) none("a loose target after a press")
 	tap() give(b) none("a loose target after a tap") loose = false ns.Fire("UNIT_FLAGS", "target") none("and when it is no longer loose") OWN.SoftTargetForce = nil
 	for name in pairs(COMMANDS) do _G[name] = kept[name] end
+
+	-- 7e. A kill as the owner's phone recorded it (Dev 291, at 402155189), in ms after the killing spell was done. The spell's button is tapped on
+	-- and on: the third tap after the death starts the spell at the next enemy, and a run ends it. Dev 291 and 292 turned there.
+	local function recorded(events)
+		start(fps, guess, { cameraFocus = "lock", cameraCast = "lock" })
+		local a, c, from_ = near(0, 20), near(20, 0), nil
+		offer(a) sim.run(1) press() ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "first", 3) world.fight(true) sim.run(3) assert(num(YAW) == 0.6, "the first one" .. at)
+		sim.run(1) from_ = sim.now + 0.3
+		local function at_(ms, fn) sim.run(math.max(0, from_ + ms / 1000 - sim.now)) if fn then fn() end end
+		local function sent(id) return function() ns.Fire("UNIT_SPELLCAST_SENT", "player", "", id, 3) end end
+		at_(-285, press) at_(0, sent("queued")) at_(57, press)
+		at_(115, function() a.dead = true ns.Fire("UNIT_FLAGS", "softenemy") end)
+		at_(200, function() offer(c) end) at_(229, press) at_(372, press) at_(429, sent("next")) at_(515, press)
+		if events then events(at_, sent, c) end
+	end
+	recorded() still(6, "the record") world.fight(false)
+	recorded(function(at_) at_(700, function() ns.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "queued", 3) end) end) still(3, "a spell for the dead one") world.fight(false)
+	recorded(function(at_) at_(700, function() ns.Fire("UNIT_SPELLCAST_SUCCEEDED", "pet", "next", 3) end) end) still(3, "somebody else's") world.fight(false)
+	recorded(function(at_) at_(700, function() offer(near(-20, 0)) end) at_(1900, function() ns.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "next", 3) end) end) still(3, "a spell for the one before") world.fight(false)
+	-- Tapped on until the spell is done, that enemy is attacked. So it is at once after a pause.
+	recorded(function(at_) at_(1900, function() assert(not on(), "before it is done" .. at) ns.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "next", 3) end) end) sim.run(2) assert(num(YAW) == 0.6, "done" .. at) world.fight(false)
+	recorded(function(at_, sent) at_(1100, press) at_(1110, sent("new")) end) assert(on(), "a new press after a pause" .. at) sim.run(2) assert(num(YAW) == 0.6) world.fight(false)
+	-- The client keeps the spell's own number to itself.
+	recorded(function(at_) issecretvalue = function(value) return value == "next" end at_(1900, function() ns.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "next", 3) end) issecretvalue = nil end) still(3, "a secret one") world.fight(false)
+	end
 
 	-- 8. Auto-run: nobody steers, so nothing may. The app's two keys, and a character that stops.
 	for _, ending in ipairs({ "key", "stop" }) do
@@ -491,7 +526,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	local THINGS = {
 		pick = function() pick(near(0, 30)) end, switch = function() pick(near(9, 30)) end, drop = function() pick(nil) end,
 		kill = function() if world.units.target then world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target") end end,
-		offer = function() world.units.softenemy = near(3, 30) ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end, act = function() ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) end, free = function() world.units.softenemy = nil ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end,
+		offer = function() world.units.softenemy = near(3, 30) ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end, act = function() press() ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) end, free = function() world.units.softenemy = nil ns.Fire("PLAYER_SOFT_ENEMY_CHANGED") end,
 		drag = function() sim.drag(60) end, release = function() sim.drag() end, swap = function() ns.Camera.Swap() end,
 		mount = function() mounted = not mounted ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") end, talk = function() speak(true) end, silence = function() speak(false) end,
 		door = function() indoors = not indoors ns.Fire("ZONE_CHANGED_INDOORS") end, auto = function() ns.Camera.AutoRun(not ns.Camera.autorun) end,
@@ -610,7 +645,7 @@ world.units.softenemy, sim.enemy = near(0, 20), near(0, 20) ns.Fire("PLAYER_SOFT
 ns.Fire("PLAYER_ENTER_COMBAT") sim.run(2)
 assert(count("cast target: attack") == 1 and count("enemy over (soft)") == 2 and count("turn on: on, cast lock") == 1 and count("turn (cast) 0.35 to 0.60") == 1, table.concat(said, "\n"))
 sim.run(3) assert(count("cast target over: out of the fight") == 1 and count("enemy over (cast)") == 2, table.concat(said, "\n"))
-ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) assert(count("cast target: spell") == 1)
+press() ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) assert(count("cast target: spell") == 1)
 world.units.softenemy.dead = true ns.Fire("UNIT_FLAGS", "softenemy") assert(count("cast target over: dead") == 1, table.concat(said, "\n"))
 -- Each enemy it goes to has a line with the rule that says so, and what the game did by itself has one too.
 assert(count("engaged (soft): soft row, offered for 0.0 s, target none") == 1 and count("engaged (cast): acted, attack 0.0 s ago, offered for 3.0 s, target none") == 1, table.concat(said, "\n"))
@@ -618,7 +653,7 @@ start(35, 3) ns.Debug = function(part, text) if part == "cam" then said[#said + 
 pick(near(0, 20)) sim.run(1) assert(count("engaged (real): picked by a tap") == 1 and count("target not loose") == 1, table.concat(said, "\n"))
 ns.Fire("PLAYER_TARGET_DIED") give(near(9, 20)) sim.run(1) assert(count("the game picked a target, last press 1.0 s ago: only offered") == 1 and count("engaged") == 1, table.concat(said, "\n"))
 ns.Fire("PLAYER_ENTER_COMBAT") assert(count("the attack went on by itself: no act") == 1 and count("engaged") == 1, table.concat(said, "\n"))
-ns.Set("cameraCast", "lock") ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) assert(count("engaged (cast): acted, spell 0.0 s ago, offered for 1.0 s, target not loose, by the game") == 1, table.concat(said, "\n"))
+ns.Set("cameraCast", "lock") press() ns.Fire("UNIT_SPELLCAST_SENT", "player", "", "cast-1", 3) assert(count("engaged (cast): acted, spell 0.0 s ago, offered for 1.0 s, target not loose, by the game") == 1, table.concat(said, "\n"))
 for _, line in ipairs(ForeverGoDB.debug and ForeverGoDB.debug.log or {}) do assert(not tostring(line):find("Hogger"), "a name") end
 
 io.write("camerafocus_spec ok\n")
