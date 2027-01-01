@@ -175,7 +175,7 @@
 	"Runs. No FPS given.": "Roda. FPS não informado.",
 	"Samsung Exynos, Experimental": "Samsung Exynos, experimental",
 	"Ran at 25 FPS on very low settings, with the GameNative wrapper and the phone’s own driver. The graphics broke after a phone and app update.": "Rodou a 25 FPS em configurações muito baixas, com o wrapper GameNative e o driver do próprio celular. Os gráficos quebraram depois de uma atualização do celular e do app.",
-	"Black screen on Beta 6 with Android 17. Runs well after the player added a RADV Xclipse driver by hand. No FPS given.": "Tela preta no Beta 6 com Android 17. Roda bem desde que o jogador adicionou um driver RADV Xclipse manualmente. FPS não informado.",
+	"One player’s report: black screen on Beta 6 with Android 17, then it ran well after they added RADV Xclipse 2.0.0 by hand, with the wrapper on Automatic. No FPS given.": "Relato de um único jogador: tela preta no Beta 6 com Android 17. Rodou bem depois de adicionar o RADV Xclipse 2.0.0 manualmente, com o wrapper em Automático. FPS não informado.",
 	"Too Slow or Not Working Yet": "Lentos demais ou ainda sem funcionar",
 	"Mostly under 20 FPS, and close to 0 in Stormwind.": "Quase sempre abaixo de 20 FPS, e perto de 0 em Ventobravo.",
 	"9 to 15 FPS.": "9 a 15 FPS.",

@@ -143,7 +143,7 @@ Read the [Mali guide](MALI.md) first.
 | Phone | GPU | Report |
 | :--- | :--- | :--- |
 | Samsung Galaxy S26+ (Exynos 2600) | Xclipse | Ran at 25 FPS on very low settings, with the GameNative wrapper and the phone's own driver. The graphics broke after a phone and app update. |
-| Samsung Galaxy Z Flip 7 | Xclipse 950 | Black screen on Beta 6 with Android 17. Runs well after the player added a RADV Xclipse driver by hand. No FPS given. |
+| Samsung Galaxy Z Flip 7 | Xclipse 950 | One player's report: black screen on Beta 6 with Android 17, then it ran well after they added RADV Xclipse 2.0.0 by hand, with the wrapper on Automatic. No FPS given. |
 
 ### Too slow or not working yet
 

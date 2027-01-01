@@ -326,7 +326,8 @@ class GraphicsPaneTest(private val size: String) {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("RADV Xclipse 1.9.5")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasText("Automatic") and hasText("Phone's own driver")).assertIsSelected()
         rule.onNodeWithText("Turnip", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("RADV Xclipse 2.0.0").assert(hasText("Not tested yet"))
+        rule.onNodeWithText("RADV Xclipse 2.0.0").assert(hasText("Newest"))
+        rule.onNodeWithText("RADV Xclipse 1.9.5").assert(hasText("Not tested yet"))
         click("RADV Xclipse 2.0.0")
         rule.onNodeWithText("Released", substring = true).assertExists()
         rule.onNodeWithText("Download RADV Xclipse 2.0.0 from JimVulkan on GitHub?", substring = true).assertExists()

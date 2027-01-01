@@ -195,7 +195,7 @@ If it fails, save the evidence first (see [Debugging](#debugging)), then change 
 | Adreno 845 | The phone's own driver, because the bundled Turnip V32 builds don't know this GPU | Turnip-Banners-A8xx-20261223-r3-a845, downloaded on the Driver page. Not tested on an 845 yet. Then Turnip V41. |
 | Mali, Immortalis | GameNative wrapper, the phone's own driver | The Standard wrapper. PanVK only if the player accepts the warning, see below. |
 | PowerVR (Pixel 10, 11) | GameNative wrapper, the phone's own driver, patched DXVK 2.6.2 | The Standard wrapper. Leave DXVK on Automatic. |
-| Xclipse | GameNative wrapper, the phone's own driver | RADV Xclipse 2.0.0 or 1.9.5, downloaded on the Driver page on Android 14 or newer. We have not tested them. Then the phone's own driver with the Standard wrapper. |
+| Xclipse | GameNative wrapper, the phone's own driver | RADV Xclipse 2.0.0, downloaded on the Driver page on Android 14 or newer. One player reports that it runs well, see below. Then RADV Xclipse 1.9.5, not tested yet. Then the phone's own driver with the Standard wrapper. |
 | Unknown | Standard wrapper, the phone's own driver | Report the renderer string. Don't force another chip's driver. |
 
 Downloads are in **Settings → Graphics → Driver**: the driver cards with a download icon. A download is not selected: tap its card afterwards to pick it.
@@ -301,8 +301,8 @@ Report what the evidence supports: the exact build when the plan and DXVK agree,
 ### Samsung Xclipse and RADV
 
 - Automatic uses the GameNative wrapper with the phone's own driver. We have no Xclipse phone, so everything here comes from players.
-- The **Driver** page offers JimVulkan's RADV Xclipse 1.9.5 and 2.0.0 on the Xclipse 920, 530, 940, 540, 550, 950 and 960 with Android 14 or newer. They are third-party builds, checked against a pinned SHA-256. In reports they are called `RADV Xclipse (Mesa 27.0.0-devel-1fb017b)` (1.9.5) and `RADV Xclipse (Mesa 27.0.0-devel-27c7d7c)` (2.0.0).
-- One player with a Galaxy Z Flip 7 (Xclipse 950, Android 17, Beta 6) had a black screen, added a RADV Xclipse driver by hand, and the game ran well. We don't know which version or wrapper that was.
+- The **Driver** page offers JimVulkan's RADV Xclipse 2.0.0 and 1.9.5 on the Xclipse 920, 530, 940, 540, 550, 950 and 960 with Android 14 or newer. They are third-party builds, checked against a pinned SHA-256. In reports they are called `RADV Xclipse (Mesa 27.0.0-devel-27c7d7c)` (2.0.0) and `RADV Xclipse (Mesa 27.0.0-devel-1fb017b)` (1.9.5).
+- One player with a Galaxy Z Flip 7 (Xclipse 950, Android 17, Beta 6) had a black screen, added RADV Xclipse 2.0.0 by hand with the wrapper on Automatic, and the game ran well. That is the only report so far, without a frame rate. We have none for 1.9.5.
 - Picking RADV changes only the driver. The wrapper, the DXVK build and the texture conversion setting stay the same as with the phone's own driver.
 - The driver's author advises turning off texture conversion (BCn) in the app, because the driver does it itself. Leave it on Automatic, which only converts what the driver can't read. Don't pick **Always** with this driver.
 - After a GPU hang, the author advises restarting the phone before the next game: the GPU can stay stuck, and the next app that uses it can restart the phone.

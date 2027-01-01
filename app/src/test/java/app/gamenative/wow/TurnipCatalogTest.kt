@@ -33,7 +33,7 @@ class TurnipCatalogTest {
             GpuProfile.forRenderer("", 34)).forEach { assertTrue(names(it).isEmpty()) }
     }
 
-    private val xclipseNames = listOf("RADV Xclipse (Mesa 27.0.0-devel-1fb017b)", "RADV Xclipse (Mesa 27.0.0-devel-27c7d7c)")
+    private val xclipseNames = listOf("RADV Xclipse (Mesa 27.0.0-devel-27c7d7c)", "RADV Xclipse (Mesa 27.0.0-devel-1fb017b)")
     private val otherVendors = listOf(GpuProfile.QUEST, GpuProfile.ADRENO_722, GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_8XX,
         GpuProfile.ADRENO_830, GpuProfile.ADRENO_840, GpuProfile.ADRENO_845, GpuProfile.ADRENO_85X) +
         listOf("Adreno (TM) 710", "Mali-G715", "Mali-G78", "Immortalis-G925", "PowerVR D-Series").map { GpuProfile.forRenderer(it, 34) }

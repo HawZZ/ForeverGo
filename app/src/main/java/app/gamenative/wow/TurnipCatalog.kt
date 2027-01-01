@@ -71,10 +71,10 @@ internal object TurnipCatalog {
     private const val XCLIPSE_MIN_API = 34
     private val xclipseModels = Regex("""\bXclipse (920|530|940|540|550|950|960)\b""", RegexOption.IGNORE_CASE)
     private val xclipse = listOf(
-        Build(XCLIPSE_195_NAME, "$XCLIPSE_RELEASE/v1.9.5/radv-xclipse-27.0.0-devel-1fb017b.zip",
-            "fb3e499f9f15ace690423a983f07cb40d7288384895f64a286ba75aed141f216"),
         Build(XCLIPSE_200_NAME, "$XCLIPSE_RELEASE/v2.0.0/radv-xclipse-27.0.0-devel-27c7d7c.zip",
             "40f188c4e9e6fbbc4438c072091e80a0b0432999b1d07126010dcca4ac7bf5fa"),
+        Build(XCLIPSE_195_NAME, "$XCLIPSE_RELEASE/v1.9.5/radv-xclipse-27.0.0-devel-1fb017b.zip",
+            "fb3e499f9f15ace690423a983f07cb40d7288384895f64a286ba75aed141f216"),
     )
 
     private val flushed = setOf(banners.name, banners845.name)
