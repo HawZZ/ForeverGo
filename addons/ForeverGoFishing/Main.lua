@@ -53,7 +53,8 @@ line:SetScript("OnAttributeChanged", function(_, name, value)
 	feel(value)
 	if button then
 		button.icon:SetDesaturated(value ~= "fish" and value ~= "reel")
-		ns.Go.SetButtonActive(button, value == "reel")
+		-- Without ForeverGo's Interact key this button can't reel in.
+		ns.Go.SetButtonActive(button, value == "reel" and ns.Go.Supports("SetInteractKey"))
 	end
 	ns.Fire("LINE", value)
 end)

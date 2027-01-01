@@ -178,6 +178,17 @@ assert(world.bindings[KEY] ~= "INTERACTTARGET")
 world.setTarget(false)
 world.channel(false)
 assert(world.bindings[KEY] ~= "INTERACTTARGET")
+-- Lit while the line is out only where a tap on it reels in.
+for _, key in ipairs({ true, false }) do
+	mine, ns = world.start({ main = POLE, allow = true, key = key, go = { char = world.grid() } })
+	local lit
+	ns.Slot.Selected = function(button, on) if button == f("ForeverGoFishingFish") then lit = on end end
+	world.channel(FISHING)
+	assert(lit == key, "lit with the key only")
+	world.channel(false)
+	assert(lit == false)
+	world.fine()
+end
 -- The wheel hidden and back: the button moves between the two.
 mine, ns = world.start({ main = POLE, allow = true })
 ns.Set("wheel", false)

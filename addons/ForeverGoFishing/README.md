@@ -8,6 +8,8 @@ When Portrait mode goes on and a pole is in the bags, a small window asks "Do yo
 
 While a lure is in the bags and none on the pole, the main button puts it on with one tap and casts with the next. That, the vibration and the sound each have a switch in the addon's window, on at first.
 
+Without the app's Interact key (`AddonKey.ON`, off in Beta 6.1) nothing asks about Interact, and the addon's own buttons only cast. ForeverGo's main button is the player's own while the line is out, so it can be Use on the bobber.
+
 One tap is one action. Nothing casts, reels in, equips or uses an item without the player's tap on a secure button.
 
 The folder is not called `ForeverGo_Fishing`, because ForeverGo Beta 6 writes its own files into a folder of that name at every start. When that old addon is loaded, this one only says so in the chat.
@@ -24,6 +26,6 @@ From the repo root:
 
 The zip has one folder, `ForeverGoFishing`, without the specs, the app texts and this file:
 
-    cd addons && zip -rX ForeverGoFishing.zip ForeverGoFishing -i '*.lua' '*.toc' -x '*/spec/*'
+    cd addons && zip -rX ForeverGoFishing.zip ForeverGoFishing -i '*.lua' '*.toc' '*/LICENSE' -x '*/spec/*'
 
 `texts/` has two texts the app showed for Fishing, in 15 languages. The game's texts are in `Texts.lua`.
