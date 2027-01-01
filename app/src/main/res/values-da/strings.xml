@@ -624,7 +624,7 @@
     <string name="fw_version_1_s_is_available">Version %1$s er tilgængelig.</string>
     <string name="fw_version_and_language">"Version: %1$s  ·  Sprog: %2$s"</string>
     <string name="fw_welcome">Velkommen</string>
-    <string name="fw_when_you_press_play_the_app_hands">Når du trykker på Spil, giver appen dit login videre til spillet i en midlertidig fil og sletter den kort efter, at spillet har læst den, eller senest efter ti minutter.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Når du trykker på Spil med „Spillets login“, skriver appen din e-mail og adgangskode ukrypteret i en midlertidig fil, fordi spillet læser dem der. Den sletter filen efter login, når du forlader spillet, eller efter cirka ti minutter. Hvis Android lukker appen forinden, kan filen blive liggende, til du åbner appen igen.</string>
     <string name="fw_where_s_the_game">Hvor er spillet?</string>
     <string name="fw_working">Arbejder…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever er lanceret. Skift denne beta-installation til lanceringsversionen. Dine spildata, indstillinger og addons genbruges, så kun det nye spilprogram hentes.</string>

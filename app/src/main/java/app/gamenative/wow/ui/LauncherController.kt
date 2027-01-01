@@ -257,7 +257,7 @@ class LauncherController(
         val previous = loginWipe
         loginWipe = scope.launch(Dispatchers.IO) {
             previous?.join()
-            BattleNetSignIn.removeLoginFile(root)
+            BattleNetSignIn.removeLoginFile(context, root)
         }
     }
 
@@ -287,6 +287,8 @@ class LauncherController(
         gamePath = root
         GamePath.save(context, root)
         versionStatus = null
+        // A folder the player moved can have brought a login.txt along.
+        if (!isLaunching && PluviaApp.xEnvironment == null) wipeLoginFile()
         val ok = checkFiles()
         files.product?.let { registry.add(GameInstall(root, it, versionStatus?.localVersion.orEmpty())) }
         registry.setActive(root)
@@ -303,7 +305,7 @@ class LauncherController(
 
     fun forgetLogin() {
         BattleNetSignIn.forget(context)
-        BattleNetSignIn.removeLoginFile(File(gamePath))
+        BattleNetSignIn.removeLoginFile(context, File(gamePath))
         app.gamenative.ui.screen.wow.auth.BattleNetBrowserLogin.signOut()
         hasSavedLogin = false
     }

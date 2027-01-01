@@ -321,7 +321,7 @@ fun PluviaMain(
                         initialSplash = false
                         preLaunchJob?.cancel()
                         preLaunchJob = null
-                        BattleNetSignIn.removeLoginFile(File(GamePath.load(context)))
+                        BattleNetSignIn.removeLoginFile(context, File(GamePath.load(context)))
                         viewModel.setLoadingDialogVisible(false)
                         WoWLauncherState.shouldAutoLaunch = false
                         viewModel.abortBoot()
@@ -411,7 +411,7 @@ fun PluviaMain(
                             viewModel.exitApp(context, state.launchedAppId, onComplete)
                         },
                         onGameLaunchError = { error ->
-                            BattleNetSignIn.removeLoginFile(File(GamePath.load(context)))
+                            BattleNetSignIn.removeLoginFile(context, File(GamePath.load(context)))
                             viewModel.onGameLaunchError(error)
                         },
                     )

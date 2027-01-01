@@ -446,7 +446,7 @@
     <string name="fw_folders">Folders</string>
     <string name="fw_your_email_and_password_are_saved_on">Your email and password are saved on this device, encrypted with the Android keystore. The game logs you in automatically. Authenticator codes are still typed in the game.</string>
     <string name="fw_no_login_saved_save_one_to_skip">No login saved. Save one to skip the login screen, or sign in inside the game each time.</string>
-    <string name="fw_when_you_press_play_the_app_hands">When you press Play the app hands your login to the game in a temporary file, then wipes it shortly after the game has read it, or after ten minutes at most.</string>
+    <string name="fw_when_you_press_play_the_app_hands">When you press Play with Game login, the app writes your email and password unencrypted to a temporary file, because the game reads them there. It wipes the file after the login, when you leave the game, or after about ten minutes. If Android ends the app first, the file can stay until you open the app again.</string>
     <string name="fw_you_can_change_the_region_once_the">You can change the region once the game update finishes.</string>
     <string name="fw_version_1_s_is_available">Version %1$s is available.</string>
     <string name="fw_this_app_installs_blizzard_s_wow_forever">This app installs Blizzard\'s WoW Forever client, keeps it updated, manages your addons and starts the game. You need a Battle.net account with WoW Forever. Nothing here comes from Blizzard: it\'s an unofficial community app.</string>

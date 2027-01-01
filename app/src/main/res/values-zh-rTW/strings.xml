@@ -387,7 +387,7 @@
     <string name="fw_folders">資料夾</string>
     <string name="fw_your_email_and_password_are_saved_on">郵箱和密碼使用 Android 金鑰庫加密並儲存在此裝置上。遊戲將自動登入，仍需在遊戲內輸入驗證器程式碼。</string>
     <string name="fw_no_login_saved_save_one_to_skip">尚未儲存登入資訊。儲存後可跳過登入介面，也可以每次在遊戲內登入。</string>
-    <string name="fw_when_you_press_play_the_app_hands">點選開始遊戲後，應用會透過臨時檔案將登入資訊交給遊戲，並在遊戲讀取後不久或最多十分鐘後將其刪除。</string>
+    <string name="fw_when_you_press_play_the_app_hands">使用「遊戲登入」點選開始遊戲時，應用會將您的電子郵件和密碼以未加密的形式寫入臨時檔案，因為遊戲要從那裡讀取。登入後、離開遊戲時或約十分鐘後，應用會將其刪除。如果 Android 提前結束了應用，該檔案可能會保留到您再次開啟應用為止。</string>
     <string name="fw_you_can_change_the_region_once_the">遊戲更新完成後即可更改地區。</string>
     <string name="fw_version_1_s_is_available">版本 %1$s 已推出。</string>
     <string name="fw_this_app_installs_blizzard_s_wow_forever">此應用可安裝並更新暴雪的 WoW Forever 客戶端、管理插件及啟動遊戲。您需要有權遊玩 WoW Forever 的戰網帳號。這是非官方社群應用，與暴雪無關。</string>

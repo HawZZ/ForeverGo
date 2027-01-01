@@ -672,7 +672,7 @@
     <string name="fw_version_1_s_is_available">バージョン %1$s が利用可能です。</string>
     <string name="fw_version_and_language">"バージョン: %1$s  ·  言語: %2$s"</string>
     <string name="fw_welcome">ようこそ</string>
-    <string name="fw_when_you_press_play_the_app_hands">「プレイ」を押すと、アプリはログイン情報を一時ファイルでゲームに渡し、ゲームが読み取った後すぐに、遅くとも 10 分後に消去します。</string>
+    <string name="fw_when_you_press_play_the_app_hands">「ゲームのログイン」で「プレイ」を押すと、ゲームがそこから読み取るため、アプリはメールアドレスとパスワードを暗号化せずに一時ファイルへ書き込みます。ファイルはログイン後、ゲーム終了時、または約 10 分後に消去されます。その前に Android がアプリを終了した場合、次にアプリを開くまでファイルが残ることがあります。</string>
     <string name="fw_where_s_the_game">ゲームはどこ？</string>
     <string name="fw_working">処理中…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever がローンチされました。このベータ版インストールをローンチバージョンに切り替えてください。ゲームデータ、設定、アドオンは再利用されるため、新しいゲームプログラムだけがダウンロードされます。</string>

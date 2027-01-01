@@ -675,7 +675,7 @@
     <string name="fw_version_1_s_is_available">La versione %1$s è disponibile.</string>
     <string name="fw_version_and_language">"Versione: %1$s  ·  Lingua: %2$s"</string>
     <string name="fw_welcome">Benvenuto</string>
-    <string name="fw_when_you_press_play_the_app_hands">Quando premi Gioca l\'app passa il tuo accesso al gioco in un file temporaneo, poi lo cancella poco dopo che il gioco lo ha letto, o dopo dieci minuti al massimo.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Quando premi Gioca con «Accesso del gioco», l\'app scrive email e password non cifrate in un file temporaneo, perché il gioco le legge lì. Cancella il file dopo l\'accesso, quando esci dal gioco o dopo circa dieci minuti. Se Android chiude l\'app prima, il file può restare finché non la riapri.</string>
     <string name="fw_where_s_the_game">Dov\'è il gioco?</string>
     <string name="fw_working">Elaborazione…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever è stato lanciato. Passa questa installazione beta alla versione di lancio. Dati di gioco, impostazioni e addon vengono riutilizzati, quindi si scarica solo il nuovo programma del gioco.</string>

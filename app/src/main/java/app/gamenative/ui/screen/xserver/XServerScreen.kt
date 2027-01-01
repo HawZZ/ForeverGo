@@ -3105,7 +3105,7 @@ private fun endSession(
         Timber.e(e, "killAllWineProcesses failed during exit")
     }
     BattleNetBrowserLogin.cancel(preserveFailure = true)
-    BattleNetSignIn.removeLoginFile(File(GamePath.load(PluviaApp.instance)))
+    BattleNetSignIn.removeLoginFile(PluviaApp.instance, File(GamePath.load(PluviaApp.instance)))
 
     app.gamenative.wow.touch.TouchHeartbeat.stop()
     // After the kill, so the game cannot save over them: the player's own CVars go back into Config.wtf and the caches.

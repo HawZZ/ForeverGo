@@ -99,7 +99,7 @@ internal object BattleNetBrowserLogin {
         val portal = runCatching { configPortal(File(gameRoot, "${product.flavorDir}/WTF/Config.wtf").readLines()) }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: installPortal(gameRoot, product)
         val locale = installLocale(gameRoot, product)
-        BattleNetSignIn.removeLoginFile(gameRoot)
+        BattleNetSignIn.removeLoginFile(context, gameRoot)
         check(!File(gameRoot, "${product.flavorDir}/login.txt").exists()) {
             context.getString(R.string.fw_browser_login_remove_file)
         }

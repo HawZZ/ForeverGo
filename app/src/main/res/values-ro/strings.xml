@@ -674,7 +674,7 @@
     <string name="fw_version_1_s_is_available">Versiunea %1$s este disponibilă.</string>
     <string name="fw_version_and_language">"Versiune: %1$s  ·  Limbă: %2$s"</string>
     <string name="fw_welcome">Bun venit</string>
-    <string name="fw_when_you_press_play_the_app_hands">Când apeși Joacă, aplicația predă autentificarea ta jocului într-un fișier temporar, apoi îl șterge la scurt timp după ce jocul l-a citit sau după cel mult zece minute.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Când apeși Joacă cu „Autentificarea jocului”, aplicația scrie e-mailul și parola necriptate într-un fișier temporar, pentru că jocul le citește de acolo. Șterge fișierul după autentificare, când ieși din joc sau după aproximativ zece minute. Dacă Android închide aplicația înainte, fișierul poate rămâne până când o deschizi din nou.</string>
     <string name="fw_where_s_the_game">Unde este jocul?</string>
     <string name="fw_working">Se lucrează…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever a fost lansat. Treci această instalare beta la versiunea de lansare. Datele jocului, setările și addonurile sunt refolosite, așa că se descarcă doar noul program al jocului.</string>
