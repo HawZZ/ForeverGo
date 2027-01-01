@@ -96,18 +96,20 @@ class MoveStickViewTest {
         touch(MotionEvent.ACTION_POINTER_UP, Finger(0, 200f, -400f), rest, time = 1000)
         touch(MotionEvent.ACTION_UP, rest, time = 1100)
         assertEquals(0f to 0f, sticks.last())
-        assertEquals(listOf("tap"), others)
+        assertEquals(listOf("AUTORUN_ON"), others)
+        shadowOf(Looper.getMainLooper()).idleFor(1000, TimeUnit.MILLISECONDS)
+        assertEquals(listOf("AUTORUN_ON", "tap"), others)
     }
 
-    /** The addon hears of it after the key itself, and of a start that is over by then not at all. */
+    /** The addon hears of a start before the key itself and of an end after it. One that is over before its key goes down never runs. */
     @Test fun autoRunIsToldToTheAddon() {
         fun start() { drive(-400f); touch(MotionEvent.ACTION_POINTER_UP, Finger(0, 200f, -400f), rest, time = 1000); touch(MotionEvent.ACTION_UP, rest, time = 1100) }
         fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
         start()
-        wait(TouchSpec.AUTORUN_TELL_MS - 10)
-        assertEquals(listOf("tap"), others)
-        wait(20)
-        assertEquals(listOf("tap", "AUTORUN_ON"), others)
+        wait(TouchSpec.TAP_HOLD_MS)
+        assertEquals(listOf("AUTORUN_ON"), others)
+        wait(TouchSpec.AUTORUN_LEAD_MS)
+        assertEquals(listOf("AUTORUN_ON", "tap"), others)
 
         others.clear()
         touch(MotionEvent.ACTION_DOWN, Finger(0, 200f, 200f))
@@ -119,7 +121,7 @@ class MoveStickViewTest {
         start()
         touch(MotionEvent.ACTION_DOWN, Finger(0, 200f, 200f))
         wait(200)
-        assertEquals(listOf("tap", "tap", "AUTORUN_OFF"), others.filter { it != "rightClickAt" })
+        assertEquals(listOf("AUTORUN_ON", "AUTORUN_OFF"), others.filter { it != "rightClickAt" })
     }
 
     @Test fun quickTapClicksOnTheTappingFingersLift() {

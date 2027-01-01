@@ -40,10 +40,7 @@ local ACTIVE = {
 	end,
 }
 
-local function distance()
-	local ok, yards = pcall(function() return GetCameraZoom() + 0 end)
-	return ok and yards or nil
-end
+local distance = Camera.Distance
 
 local function zoomTo(from, to)
 	to = math.min(to, (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or DEFAULT_FACTOR) * YARDS_PER_FACTOR)

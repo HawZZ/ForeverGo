@@ -1,71 +1,112 @@
 -- Run from the repo root: lua app/src/test/lua/camerafocus_spec.lua
 -- When the turn towards an enemy (ForeverGo/Camera.lua) is on and when it rests, in a simulated run (camera_sim.lua) at 20 and 35 frames a
--- second. This proves our switching, not the client: how fast its focus turns is a guess, so each runs with a slow and a quick one.
+-- second, and that nothing of ours moves the view within one frame. This proves our switching, not the client: how fast its focus turns is a guess, so each runs with a slow and a quick one.
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
 local Sim = dofile("app/src/test/lua/camera_sim.lua")
 for _, name in ipairs({ "Quests", "Upright", "Hub", "HubSettings" }) do table.insert(world.FILES, name) end
 
+local SIDE, TILT, TALK, TALK_YAW = "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusInteractEnable", "test_cameraTargetFocusInteractStrengthYaw"
 local FOCUS, YAW, PITCH = "test_cameraTargetFocusEnemyEnable", "test_cameraTargetFocusEnemyStrengthYaw", "test_cameraTargetFocusEnemyStrengthPitch"
+local PAD, CUTOFF = "test_cameraDynamicPitchBaseFovPad", "test_cameraDynamicPitchSmartPivotCutoffDist"
 local STICK, PAD_STICK = "CameraFollowOnStick", "GamepadCameraFollowOnStick"
-local OWN = { [FOCUS] = "0", [YAW] = "0.5", [PITCH] = "0.4", [STICK] = "0", [PAD_STICK] = "1", cameraYawMoveSpeed = "180" }
+local OWN = { [FOCUS] = "0", [YAW] = "0.5", [PITCH] = "0.4", [STICK] = "0", [PAD_STICK] = "1", cameraYawMoveSpeed = "180", [TALK_YAW] = "1", test_cameraTargetFocusInteractStrengthPitch = "0.75", [PAD] = "0.4", [CUTOFF] = "10" }
 local TURN = { [FOCUS] = true, [YAW] = true, [PITCH] = true, [STICK] = true, [PAD_STICK] = true }
 
 -- The client ------------------------------------------------------------------------------------------------------------
-local temp, writes, due, secure = {}, 0, {}, false
+local clock = Sim.clock(world)
+local temp, writes, secure, wrote = {}, 0, false, false
+-- Auto-run, the saddle and what gives everything back may end a turn at once.
+local cut = false
+-- What put() found wrong, for the next frame to say: an error in a listener is swallowed.
+local bad
+-- The game's window about experimental settings: whether it would hear of a change.
+local game = { heard = true }
+function game:UnregisterEvent() self.heard = false end
+function game:RegisterEvent() self.heard = true end
+function GetFramesRegisteredForEvent() if game.heard then return game end end
 GetCurrentKeyBoardFocus = function() end
-Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
+Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }, SpellBookSpellBank = { Player = 0 }, SpellBookItemType = { Spell = 1 } }
 GetCVar = function(name) return temp[name] or OWN[name] or name:find("amera") and "0" or name == "SoftTargetForce" and "0" or "1" end
 local function put(name, value)
-	assert(not (secure and world.combat and name == FOCUS), "blocked in a fight")
+	if secure and world.combat and name == FOCUS then bad = "blocked in a fight" end
+	local was = GetCVar(name)
 	temp[name] = value
+	if name == TILT and GetCVar(name) ~= was and not cut and math.abs(GetCVar(PAD) - 0.25) > 0.0051 then bad = "the tilt switched at " .. GetCVar(PAD) end
+	-- A switch for a turn is thrown at no strength.
+	local pull = name == FOCUS and YAW or name == TALK and TALK_YAW
+	if pull and GetCVar(name) ~= was and not cut and tonumber(GetCVar(pull)) > 0.01 then bad = name .. " " .. GetCVar(name) .. " at " .. GetCVar(pull) end
+	-- Given back the other way round, or the player's own strength would pull for a moment.
+	if name == YAW and value == nil and GetCVar(FOCUS) == "1" then bad = "the strength given back before the switch" end
+	if name:find("^test_") then wrote = true if game.heard then bad = "the window hears of " .. name end end
 	if TURN[name] then writes = writes + 1 end
 end
 C_CVar = { GetCVar = GetCVar, SetTempCVar = function(name, value) put(name, tostring(value)) end, RemoveTempCVar = function(name) put(name, nil) end, GetCVarInfo = function(name) return GetCVar(name), "0", false, false, false, secure and name == FOCUS, false end }
-local under, loose, moving, loading = nil, false, false, false
+local under, loose, moving = nil, false, false
 GetMouseFoci = function() return { under or WorldFrame } end
 IsTargetLoose = function() return loose end
 IsPlayerMoving = function() return moving end
-C_Timer.After = function(seconds, fn)
-	if loading then return fn() end
+local mounted, yards, indoors = false, 15, false
+IsMounted, GetCameraZoom, IsIndoors = function() return mounted end, function() return yards end, function() return indoors end
 
-	due[#due + 1] = { world.now + seconds, fn }
-end
-C_Timer.NewTicker = function(seconds, fn)
-	local on = true
-	local function again() if on then fn() C_Timer.After(seconds, again) end end
-	C_Timer.After(seconds, again)
-	return { Cancel = function() on = false end }
-end
--- Timers run at the edge of a frame, in their order.
+-- The player's book: a passive one, one for friends, a shot, and a melee ability, the only one that is asked about.
+local MELEE, reach, asked = 1752, nil, 0
+local BOOK = { { spellID = 1, itemType = 1, isPassive = true }, { spellID = 2, itemType = 1 }, { spellID = 3, itemType = 1 }, { spellID = MELEE, itemType = 1 } }
+C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end, GetSpellBookItemInfo = function(i) return BOOK[i] end }
+C_Spell.IsSpellHarmful = function(id) return id ~= 2 end
+C_Spell.GetSpellInfo = function(id) return { maxRange = (id == MELEE or id == 2) and 5 or 30 } end
+
+-- Every frame of every test: no step wider than this, and no tilt switched away from its mild place.
+local function num(name) return tonumber(GetCVar(name)) end
+local before
+-- What section 11 did so far, for a message.
+local steps = {}
+local function look() return { yaw = num(YAW), side = num(SIDE), talk = num(TALK_YAW), focus = num(FOCUS), speaks = num(TALK), tilt = num(TILT), pad = num(PAD) } end
 local function tick(dt)
-	world.now = world.now + dt
-	while true do
-		local first
-		for i, entry in ipairs(due) do if entry[1] <= world.now and (not first or entry[1] < due[first][1]) then first = i end end
-		if not first then return end
+	local was, told = before, wrote
+	assert(not bad, bad)
+	wrote = false
+	clock.tick(dt)
+	-- The client may tell of a change a frame later.
+	assert(not told or not game.heard, "the window hears of the frame before")
+	local now = look()
+	before = now
+	if not was or cut then return end
 
-		table.remove(due, first)[2]()
-	end
+	local function near(a, b, most, what) assert(math.abs(a - b) <= most + 0.0101, ("%s: %.3f to %.3f in a frame, %s"):format(what, a, b, table.concat(steps, " "):sub(-80))) end
+	if was.focus == 1 and now.focus == 1 then near(was.yaw, now.yaw, 0.08, "the turn") end
+	if was.speaks == 1 and now.speaks == 1 then near(was.talk, now.talk, 0.08, "the turn to an NPC") end
+	near(was.side, now.side, 0.25, "the offset")
+	assert(not (now.focus == 1 and now.speaks == 1), "two turns at once")
+	near(was.pad, now.pad, was.tilt == 1 and now.tilt == 1 and 0.08 or 1, "the tilt")
 end
 
 local ns, sim
 local function on() return GetCVar(FOCUS) == "1" end
 local function start(fps, guess, rows)
-	temp, due, loading, under, loose, moving, secure, world.down, world.addons = {}, {}, true, nil, false, false, false, false, nil
-	ForeverGoDB, ForeverGoCharDB, world.units.target, world.units.softenemy = nil, nil, nil, nil
+	temp, under, loose, moving, secure, world.down, world.addons = {}, nil, false, false, false, false, nil
+	mounted, yards, indoors, before, wrote, game.heard, cut, reach = false, 15, false, nil, false, true, false, nil
+	clock.reset() clock.loading = true
+	ForeverGoDB, ForeverGoCharDB, world.units.target, world.units.softenemy, world.units.npc = nil, nil, nil, nil, nil
 	ns = world.boot({ portrait = true, core = { "Line", "Debug", "Control", "Camera", "CameraZoom", "CameraLog", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
-	loading = false
+	clock.loading = false
 	for key, value in pairs({ cameraSide = "right", cameraFocus = "lock" }) do ns.Set(key, rows and rows[key] or value) end
-	ns.Set("cameraSoft", rows and rows.cameraSoft or "off")
+	for _, key in ipairs({ "cameraSoft", "cameraDrag", "cameraTilt" }) do if rows and rows[key] then ns.Set(key, rows[key]) end end
 	sim = Sim.new({ fps = fps, focus = guess, cvar = GetCVar, update = tick, fire = function(event, ...)
 		if event == "GLOBAL_MOUSE_DOWN" then world.down = true elseif event == "GLOBAL_MOUSE_UP" then world.down = false end
 		if event == "PLAYER_STARTED_MOVING" then moving = true elseif event == "PLAYER_STOPPED_MOVING" then moving = false end
 		ns.Fire(event, ...)
 	end })
-	sim.run(1)
+	C_Spell.IsSpellInRange = function(id, unit)
+		assert(id == MELEE, "asks about " .. id) asked = asked + 1
+		if reach ~= nil then return reach end
+		return sim.distance(world.units[unit]) <= 5
+	end
+	sim.run(3)
 	writes = 0
 end
+-- The interface goes with it: the window of the game hears again at once.
+local function unload() cut = true ns.Fire("ADDONS_UNLOADING", false) cut = false assert(game.heard) wrote = false end
 local function pick(unit) world.units.target, sim.enemy = unit, unit ns.Fire("PLAYER_TARGET_CHANGED") end
 local function near(x, y) return { enemy = true, x = x, y = y } end
 -- Until it holds, in seconds; to the next frame edge.
@@ -88,57 +129,107 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 
 	-- 1. A run with the stick, which the client calls a look: the turn is on all the way and nothing is written.
 	start(fps, guess)
-	pick(near(0, 60)) sim.run(1) writes = 0
+	pick(near(0, 200)) sim.run(2) writes = 0
 	sim.stick(0, 1)
 	assert(share(10, on) >= 0.99 and writes == 0, "a run" .. at)
 
-	-- 2. Round the enemy, with the stick to the side.
-	for _, yards in ipairs({ 5, 10 }) do for _, side in ipairs({ -1, 1 }) do
+	-- 2. Round the enemy, with the stick to the side. Close up the pull is weak on purpose and may lose it, so only from farther away.
+	for _, side in ipairs({ -1, 1 }) do
 		start(fps, guess)
-		pick(near(0, yards)) sim.run(1) writes = 0
+		pick(near(0, 10)) sim.run(2) writes = 0
 		sim.stick(side, 0)
-		assert(share(10, function() return sim.visible() end) >= 0.95 and writes == 0, yards .. " yards, a circle" .. at)
-	end end
+		local seen = share(10, function() return sim.visible() end)
+		assert(writes == 0 and (guess == 1 or seen >= 0.95), ("a circle: seen %.2f"):format(seen) .. at)
+	end
 
-	-- 3. A drag in the run: the hand at once, the turn a moment after it. Two writes.
-	for how, rest in pairs({ lock = 0.6, gentle = 1.5 }) do
+	-- 3. A drag in the run: the turn gives way to the hand, rests a moment after it and comes back.
+	local PULL, WEAK = { lock = 0.6, gentle = 0.35 }, { lock = 0.3, gentle = 0.2 }
+	for how, rest in pairs({ lock = 0.8, gentle = 1.5 }) do
 		start(fps, guess, { cameraFocus = how })
-		pick(near(0, 60)) sim.stick(0, 1) sim.run(1) writes = 0
+		pick(near(0, 200)) sim.stick(0, 1) sim.run(2) assert(num(YAW) == PULL[how])
 		sim.drag(60)
-		assert(until_(function() return not on() end, 1) <= 0.15 + 0.011, how .. ": off" .. at)
+		-- 0.2 s is asked for; with 0.08 a frame it is eight of them for the strongest.
+		assert(until_(function() return num(YAW) <= 0.05 end, 1) <= 0.1 + math.max(0.2, 8 / fps) + frame, how .. ": gone" .. at)
 		sim.run(0.9) assert(not on() and ns.Camera.Dragging())
 		sim.drag()
 		local back = until_(on, 3)
 		assert(back >= rest - 0.011 and back <= rest + frame, how .. ": back after " .. back .. at)
-		sim.run(3) assert(on() and writes == 2, how .. ": " .. writes .. " writes" .. at)
+		local most = until_(function() return num(YAW) >= PULL[how] * 0.95 end, 3)
+		assert(most >= 0.5 and most <= 0.9, how .. ": most of it after " .. most .. at)
+		sim.run(1) assert(num(YAW) == PULL[how] and #clock.movers() == 0)
 	end
+
+	-- 3b. "Nudge": a drag changes nothing at all here, and what the app is told is only whether it has to hold one back.
+	for how in pairs(PULL) do
+		start(fps, guess, { cameraFocus = how, cameraDrag = "nudge" })
+		assert(not ns.Camera.Nudging(), "nobody there")
+		pick(near(0, 200)) sim.stick(0, 1) sim.run(2) writes = 0
+		sim.drag(60) assert(share(2, on) == 1 and writes == 0 and num(YAW) == PULL[how] and ns.Camera.Dragging() and ns.Camera.Nudging(), "a nudge" .. at)
+		sim.drag() assert(share(2, on) == 1 and writes == 0, "after it" .. at)
+		-- Everything else rests it as before.
+		cut = true sim.drag(60) sim.autorun(true) ns.Camera.AutoRun(true) assert(not on() and not ns.Camera.Nudging(), "auto-run" .. at)
+		sim.run(0.5) sim.drag() assert(not on()) ns.Camera.AutoRun(false) sim.autorun(false) cut = false sim.run(2) assert(num(YAW) == PULL[how])
+	end
+
+	-- 3c. Within reach of a melee hit it is weaker: asked twice a second, and two answers count, not one.
+	for how in pairs(PULL) do
+		start(fps, guess, { cameraFocus = how })
+		reach = false pick(near(0, 30)) sim.run(2) assert(num(YAW) == PULL[how])
+		asked = 0 sim.run(5) assert(asked >= 9 and asked <= 11, "asked " .. asked) writes = 0
+		for _ = 1, 6 do reach = not reach sim.run(0.5) end
+		assert(writes == 0, "back and forth" .. at)
+		reach = true assert(until_(function() return num(YAW) < PULL[how] end, 2) >= 0.5) sim.run(1) assert(num(YAW) == WEAK[how], how .. " near" .. at)
+		reach = false sim.run(2.5) assert(num(YAW) == PULL[how], "far again")
+		-- No answer, an answer the client keeps to itself, and no melee ability at all.
+		C_Spell.IsSpellInRange = function() return nil end sim.run(2.5) assert(num(YAW) == WEAK[how], "no answer")
+		reach = false C_Spell.IsSpellInRange = function() return false end sim.run(2.5) assert(num(YAW) == PULL[how])
+		issecretvalue = function(value) return value == false end sim.run(2.5) issecretvalue = nil assert(num(YAW) == WEAK[how], "a secret")
+		local book = BOOK BOOK = {} ns.Fire("SPELLS_CHANGED") pick(near(0, 30)) sim.run(2.5) assert(num(YAW) == WEAK[how], "no ability") BOOK = book ns.Fire("SPELLS_CHANGED")
+		pick(nil) sim.run(4) asked = 0 sim.run(2) assert(asked == 0, "nobody there, nothing asked")
+	end
+
+	-- 3d. Another enemy: no dip. The last one dies: it fades, and the switch stays a while longer for the client's own ease.
+	start(fps, guess)
+	pick(near(0, 200)) sim.run(2) writes = 0 pick(near(20, 200)) assert(share(2, on) == 1 and writes == 0, "a switch" .. at)
+	world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target")
+	local gone = until_(function() return num(YAW) == 0 end, 3) assert(gone >= 0.7 and gone <= 1.6, "fades in " .. gone .. at)
+	local off = until_(function() return not on() end, 3) assert(off >= 1.5 - 0.011 and off <= 2.5, "off after " .. off .. at)
+	pick(near(0, 200)) sim.run(2) pick(nil) sim.run(1.8) assert(on() and num(YAW) == 0) pick(near(0, 200)) assert(share(3, on) == 1 and num(YAW) == 0.6, "the next one in time" .. at)
+	pick(nil) sim.run(5) assert(not on(), "and that one too")
+	-- One within reach is taken for that at once.
+	pick(near(0, 200)) sim.run(2) pick(near(0, 3)) sim.run(0.3) assert(num(YAW) < 0.55, "a near one next" .. at)
+	-- Another goal on the way: the speed stays, so the view never stops for it.
+	start(fps, guess, { cameraFocus = "gentle" })
+	pick(near(0, 200)) sim.run(0.25)
+	local one = num(YAW) sim.step() local two = num(YAW) ns.Set("cameraFocus", "lock") sim.step()
+	assert(two > one and num(YAW) - two >= (two - one) * 0.9, "it stops on the way" .. at)
 
 	-- 4. Taps: 40 ms each, twenty in five seconds. Also one that picks the enemy.
 	start(fps, guess)
-	pick(near(0, 60)) sim.stick(0, 1) sim.run(1) writes = 0
+	pick(near(0, 200)) sim.stick(0, 1) sim.run(2) writes = 0
 	local tapped = 0
 	assert(share(5, function()
 		local time = (sim.now + 1e-6) % 0.25
 		if sim.button and time >= 0.04 then sim.drag() elseif not sim.button and time < 0.04 then sim.drag(0) tapped = tapped + 1 end
 		return on()
 	end) == 1 and writes == 0 and tapped >= 19, "taps" .. at)
-	sim.drag() sim.run(1) writes = 0
-	ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") pick(near(5, 60)) assert(on(), "the tap that picks an enemy" .. at)
-	sim.step() ns.Fire("GLOBAL_MOUSE_UP", "LeftButton") assert(share(2, on) == 1 and writes == 0, "and after it" .. at)
+	sim.drag() sim.run(2) writes = 0
+	ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") pick(near(5, 200)) assert(on(), "the tap that picks another enemy" .. at)
+	sim.step() ns.Fire("GLOBAL_MOUSE_UP", "LeftButton") assert(share(2, on) == 1 and num(YAW) == 0.6, "and after it" .. at)
 
 	-- 5. A tap by a second finger during a drag: up for 40 ms and down again.
 	start(fps, guess)
-	pick(near(0, 60)) sim.stick(0, 1) sim.run(1)
-	sim.drag(60) sim.run(0.5) writes = 0
+	pick(near(0, 200)) sim.stick(0, 1) sim.run(1)
+	sim.drag(60) sim.run(1) writes = 0
 	sim.drag() sim.run(0.04) assert(not on()) sim.drag(60)
 	assert(share(2, on) == 0 and writes == 0, "a second finger" .. at)
-	sim.drag() sim.run(2) assert(on() and writes == 1)
+	sim.drag() sim.run(2.5) assert(num(YAW) == 0.6)
 
 	-- 6. The event for the button that goes up is lost.
 	start(fps, guess)
-	pick(near(0, 60)) sim.stick(0, 1) sim.run(1)
+	pick(near(0, 200)) sim.stick(0, 1) sim.run(1)
 	ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") world.down = true sim.run(1.3) assert(not on(), "down")
-	world.down = false assert(until_(on, 3) <= 1.2, "a lost button" .. at)
+	world.down = false assert(until_(on, 3) <= 0.4 + 0.8 + 2 * frame, "a lost button" .. at)
 
 	-- 7. Soft enemies: none while they change, one that stays after half a second. A picked one comes before, at once.
 	start(fps, guess, { cameraFocus = "lock", cameraSoft = "gentle" })
@@ -149,33 +240,40 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 		if sim.now >= nextAt then nextAt = sim.now + 0.3 - 1 / fps / 2 soft(near(0, 40)) end
 		return on()
 	end) == 0, "they change" .. at)
-	soft(near(0, 60))
+	soft(near(0, 200))
 	local after = until_(on, 2)
-	assert(after >= 0.5 - 0.011 and after <= 0.5 + frame and GetCVar(YAW) == "0.5", "one stays" .. at)
-	pick(near(5, 60)) assert(on() and GetCVar(YAW) == "1", "a real one" .. at)
-	world.units.softenemy, world.units.target.dead = nil, true ns.Fire("UNIT_FLAGS", "target") assert(not on(), "dead" .. at)
+	assert(after >= 0.5 - 0.011 and after <= 0.5 + frame, "one stays" .. at) sim.run(2) assert(num(YAW) == 0.35)
+	pick(near(5, 200)) sim.run(1.5) assert(on() and num(YAW) == 0.6, "a real one" .. at)
+	world.units.softenemy, world.units.target.dead = nil, true ns.Fire("UNIT_FLAGS", "target") sim.run(4) assert(not on(), "dead" .. at)
 	-- The client's own way to make a soft enemy the target.
-	OWN.SoftTargetForce, loose = "1", true pick(near(0, 60)) assert(not on(), "a loose one rests" .. at)
-	until_(on, 1) assert(GetCVar(YAW) == "0.5", "and goes by its own row") OWN.SoftTargetForce, loose = nil, false
+	OWN.SoftTargetForce, loose = "1", true pick(near(0, 200)) assert(not on(), "a loose one rests" .. at)
+	until_(on, 1) sim.run(2) assert(num(YAW) == 0.35, "and goes by its own row") OWN.SoftTargetForce, loose = nil, false
 
 	-- 8. Auto-run: nobody steers, so nothing may. The app's two keys, and a character that stops.
 	for _, ending in ipairs({ "key", "stop" }) do
 		start(fps, guess)
-		pick(near(10, 30)) sim.run(0.2) assert(on())
-		sim.autorun(true) ns.Camera.AutoRun(true) assert(not on(), "off" .. at)
-		sim.combat = true
+		pick(near(10, 30)) sim.run(0.5) assert(on() and num(YAW) > 0.05)
+		-- In the same frame as the word of it, which comes before the key. Between the stick and the run the character stands.
+		cut = true sim.stick(0, 1) sim.run(0.2) sim.stick(0, 0) ns.Camera.AutoRun(true) assert(not on() and num(YAW) == 0, "off" .. at)
+		sim.run(0.1) cut = false sim.autorun(true) sim.run(0.2) assert(ns.Camera.autorun and not on(), "it stood for a moment")
+		sim.combat = true sim.step()
 		local heading = sim.facing
 		sim.run(10) assert(not on() and sim.facing == heading, "straight" .. at)
 		if ending == "key" then ns.Camera.AutoRun(false) else sim.autorun(false) sim.run(0.1) end
-		assert(on(), "on again: " .. ending .. at)
+		sim.run(0.1) assert(on(), "on again: " .. ending .. at)
 	end
 	start(fps, guess)
-	moving = true ns.Fire("PLAYER_ENTERING_WORLD") pick(near(0, 30)) assert(not on(), "a load during a run may be an auto-run")
-	ns.Fire("PLAYER_STOPPED_MOVING") assert(on())
+	pick(near(0, 30)) sim.run(2) cut = true ns.Camera.AutoRun(true) sim.run(0.9) assert(not on()) cut = false sim.run(0.3) assert(on() and not ns.Camera.autorun, "a run that never began")
+	-- In the saddle as well.
+	sim.run(1) cut = true mounted = true ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") assert(not on() and num(YAW) == 0) sim.run(1) cut = false mounted = false ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") sim.run(1.5) assert(num(YAW) == 0.6)
+	cut = true UnitOnTaxi = function() return true end ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") assert(not on(), "a taxi") UnitOnTaxi = function() return false end cut = false
+	start(fps, guess)
+	moving = true cut = true ns.Fire("PLAYER_ENTERING_WORLD") cut, before = false, nil pick(near(0, 30)) sim.run(1) assert(not on(), "a load during a run may be an auto-run")
+	ns.Fire("PLAYER_STOPPED_MOVING") sim.run(0.1) assert(on())
 
 	-- 9. Buttons of ours and of the game: a tap, a hold and a swipe on one are no drag.
 	start(fps, guess)
-	pick(near(0, 60)) sim.stick(0, 1) sim.run(1) writes = 0
+	pick(near(0, 200)) sim.stick(0, 1) sim.run(2) writes = 0
 	under = { GetName = function() return "ForeverGoTouchWheel1" end }
 	for _, seconds in ipairs({ 0.04, 0.6, 2 }) do
 		sim.drag(0) assert(share(seconds, on) == 1, "on a button") sim.drag() assert(share(1, on) == 1, "after it")
@@ -186,7 +284,7 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 	-- 10. The owner's own minute: the client's look, which lasts as long as the gamepad is in use, and the buttons. Times from the Debug
 	-- Log of Dev 285, in ms. There the turn was off for every moment of it.
 	start(fps, guess)
-	pick(near(0, 60)) sim.run(1)
+	pick(near(0, 200)) sim.run(1)
 	local from, log = sim.now, {
 		{ 0, "pad", true }, { 1028, "down", "LeftButton" }, { 1200, "up", "LeftButton" }, { 1828, "down", "RightButton" }, { 2257, "up", "RightButton" }, { 3657, "down", "RightButton" }, { 3657, "pad", false }, { 4371, "up", "RightButton" },
 		{ 4628, "down", "RightButton" }, { 4914, "up", "RightButton" }, { 5085, "pad", true }, { 7285, "down", "LeftButton", true }, { 7314, "up", "LeftButton" }, { 9857, "down", "LeftButton" }, { 10457, "up", "LeftButton" },
@@ -205,57 +303,159 @@ for _, fps in ipairs({ 20, 35 }) do for _, guess in ipairs({ 1, 3 }) do
 		all, held = all + 1, held + (on() and 1 or 0)
 	end)
 	local rested = (1 - held / all) * 60
-	assert(n == #log + 1 and rested > 3 and rested <= DRAGGED + 6 * 0.6 + 12 / fps, ("the log: rested %.1f s%s"):format(rested, at))
+	assert(n == #log + 1 and rested > 3 and rested <= DRAGGED + 6 * 0.8 + 12 / fps, ("the log: rested %.1f s%s"):format(rested, at))
+
+	-- 11. Each thing that moves the view, and each in the middle of the one before: tick above looks at every frame.
+	local function speak(yes) ns.Camera.talking = yes ns.Camera.Sync() end
+	local THINGS = {
+		pick = function() pick(near(0, 30)) end, switch = function() pick(near(9, 30)) end, drop = function() pick(nil) end,
+		kill = function() if world.units.target then world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target") end end,
+		drag = function() sim.drag(60) end, release = function() sim.drag() end, swap = function() ns.Camera.Swap() end,
+		mount = function() mounted = not mounted ns.Fire("PLAYER_MOUNT_DISPLAY_CHANGED") end, talk = function() speak(true) end, silence = function() speak(false) end,
+		door = function() indoors = not indoors ns.Fire("ZONE_CHANGED_INDOORS") end, auto = function() ns.Camera.AutoRun(not ns.Camera.autorun) end,
+		pinch = function() yards = yards > 5 and 1 or 15 end, reach = function() reach = not reach end, wide = function() ns.Set("cameraDistance", ns.Get("cameraDistance") == 250 and 50 or 250) end,
+		tilt = function() ns.Set("cameraTilt", ns.Get("cameraTilt") == "off" and "strong" or "off") end, mode = function() ns.Set("cameraDrag", ns.Get("cameraDrag") == "nudge" and "letgo" or "nudge") end,
+		side = function() ns.Set("cameraSide", ns.Get("cameraSide") == "off" and "left" or "off") end, pad = function() ns.SetSession(ns.SessionKind() ~= "touch", ns.SessionKind() == "touch" and "pad" or "touch") end,
+	}
+	local names = {}
+	for name in pairs(THINGS) do names[#names + 1] = name end
+	table.sort(names)
+	start(fps, guess, { cameraSide = "left", cameraTilt = "strong" })
+	local seed = fps * 10 + guess
+	steps = {}
+	local function random(n) seed = (seed * 1103515245 + 12345) % 2147483648 return math.floor(seed / 65536) % n + 1 end
+	for _ = 1, 200 do
+		local name = names[random(#names)]
+		steps[#steps + 1] = name
+		-- These three may end the turn at once.
+		cut = name == "mount" or name == "auto" or name == "pad"
+		THINGS[name]()
+		sim.step() cut = false
+		sim.run(random(12) / 10)
+	end
+	cut = false
+	-- Each by itself, to its end, and nothing runs at rest.
+	start(fps, guess, { cameraSide = "left", cameraTilt = "strong" })
+	for _, name in ipairs({ "pick", "switch", "drag", "release", "swap", "mount", "mount", "door", "door", "talk", "silence", "reach", "reach", "pinch", "pinch", "wide", "kill" }) do
+		cut = name == "mount" THINGS[name]() sim.step() cut = false sim.run(4)
+		assert(#clock.movers() == 0 and game.heard, name .. ": at rest" .. at)
+	end
+	-- A slow pinch through the yards where the offset and the tilt fade.
+	for way = -1, 1, 2 do for _ = 1, 40 do yards = math.max(2, math.min(10, (way < 0 and yards > 10 and 10 or yards) + way * 0.2)) sim.run(0.1) end end
+	sim.run(3) assert(num(SIDE) ~= 0 and num(PAD) == 0.7 and #clock.movers() == 0, "a pinch" .. at)
+	-- Both turns wanted: the one goes before the other comes.
+	pick(near(0, 30)) sim.run(2) speak(true) sim.run(3) assert(not on() and num(TALK) == 1 and num(TALK_YAW) == 1, "talking" .. at)
+	speak(false) sim.run(3) assert(on() and temp[TALK] == nil and temp[TALK_YAW] == nil, "after it" .. at)
+	-- A very long frame is one step, not a jump.
+	pick(nil) sim.run(5) pick(near(0, 30)) tick(0.05) tick(3) assert(num(YAW) < 0.1, "a hitch" .. at)
 end end
 
--- 11. Nothing of ours is held, and no timer is left, where the turn has no business.
-local function quiet(what)
-	sim.run(3)
+-- 12. Nothing of ours is held, and no timer is left, where the turn has no business.
+local function quiet(what, looks)
+	sim.run(5)
 	for name in pairs(TURN) do assert(temp[name] == nil, what .. ": " .. name) end
-	assert(#due == 0, what .. ": a timer")
+	assert(clock.left() == (looks or 0) and #clock.movers() == 0, what .. ": a timer")
 end
 local function drag() ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") world.down = true sim.run(1) ns.Fire("GLOBAL_MOUSE_UP", "LeftButton") world.down = false end
-start(20, 1, { cameraFocus = "off" }) pick(near(0, 20)) sim.stick(0, 1) drag() quiet("both rows off")
+start(20, 1, { cameraFocus = "off" }) pick(near(0, 20)) sim.stick(0, 1) drag() quiet("both rows off", 1)
 start(20, 1, { cameraSide = "off", cameraSoft = "lock" }) pick(near(0, 20)) sim.stick(0, 1) drag() quiet("the camera off") assert(writes == 0)
-start(20, 1) pick(near(0, 20)) drag() ns.SetSession(false, "pad") quiet("a controller") drag() quiet("a controller, a drag")
-start(20, 1) pick(near(0, 20)) drag() world.addons = { DynamicCam = true } ns.Fire("ADDON_LOADED", "DynamicCam") quiet("another camera addon") drag() quiet("and a drag")
-start(20, 1) pick(near(0, 20)) ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") sim.run(0.5) ns.Fire("ADDONS_UNLOADING", false) ns.Fire("PLAYER_TARGET_CHANGED") quiet("a logout during a drag")
+start(20, 1) pick(near(0, 20)) sim.run(1) ns.Set("cameraSide", "off") quiet("switched off")
+start(20, 1) pick(near(0, 20)) drag() sim.run(3) assert(on()) cut = true ns.SetSession(false, "pad") assert(temp[FOCUS] == nil, "at once") sim.step() cut = false quiet("a controller", 1) drag() quiet("a controller, a drag", 1)
+start(20, 1) pick(near(0, 20)) drag() world.addons = { DynamicCam = true } cut = true ns.Fire("ADDON_LOADED", "DynamicCam") cut, before = false, nil quiet("another camera addon") drag() quiet("and a drag")
+start(20, 1) pick(near(0, 20)) ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") sim.run(0.5) unload() before = nil ns.Fire("PLAYER_TARGET_CHANGED") quiet("a logout during a drag")
 
--- 12. A client that calls the switch secure: it stays on in a fight, and nothing is blocked.
-start(20, 1) pick(near(0, 20)) secure = true world.fight(true) drag() assert(on()) world.fight(false)
+-- In the middle of an ease as well, and the window of the game hears again.
+start(20, 1, { cameraSide = "left" }) pick(near(0, 20)) sim.run(0.3) ns.Camera.Swap() sim.run(0.2) assert(#clock.movers() == 1)
+unload() assert(next(temp) == nil and #clock.movers() == 0) before = nil quiet("a logout in an ease") assert(game.heard)
 
--- 13. /fgo cam: a number at once and kept, nothing outside its range, and back.
+-- 13. A client that calls the switch secure: it stays on in a fight, and nothing is blocked.
+start(20, 1) pick(near(0, 20)) secure = true world.fight(true) ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") world.down = true sim.run(1.5) assert(on() and num(YAW) == 0, "on, without any strength") ns.Fire("GLOBAL_MOUSE_UP", "LeftButton") world.down = false sim.run(2.5) assert(num(YAW) == 0.6) world.fight(false)
+
+-- 14. /fgo cam: a number at once and kept, nothing outside its range, and back.
 start(20, 1) pick(near(0, 20))
 local function cam(text) world.prints = {} SlashCmdList.FTUI("cam" .. (text and " " .. text or "")) return tostring(world.prints[#world.prints]) end
-assert(cam():find("lock 1, gentle own, pitch 0, back 0.6, backGentle 1.5, hold 0.1, soft 0.5, follow keep", 1, true), cam())
-cam("lock 0.8") assert(GetCVar(YAW) == "0.8" and ForeverGoDB.cameraTune.lock == 0.8, "at once, and kept")
-for _, wrong in ipairs({ "lock 2", "lock -1", "lock", "lock x", "lock nan", "lock inf", "back 6", "hold 0.01", "hold 1", "soft 4", "follow maybe", "swing 1", "auto 1" }) do cam(wrong) end
-assert(ForeverGoDB.cameraTune.lock == 0.8 and next(ForeverGoDB.cameraTune, next(ForeverGoDB.cameraTune)) == nil, "refused")
+assert(cam():find("lock 0.6, lockNear 0.3, gentle 0.35, gentleNear 0.2, pitch 0, in 1, range 0.6, death 1.2, linger 1.5, talk 0.3, drag 0.2, again 0.8, dip 0, side 0.5, tilt 0.8, hold 0.1, back 0.8, backGentle 1.5, soft 0.5, follow off", 1, true), cam())
+sim.run(2) cam("lock 0.5") sim.run(1.5) assert(num(YAW) == 0.5 and ForeverGoDB.cameraTune.lock == 0.5, "at once, and kept")
+for _, wrong in ipairs({ "lock 2", "lock 0.7", "lockNear 1", "lock -1", "lock", "lock x", "lock nan", "lock inf", "back 6", "hold 0.01", "hold 1", "soft 4", "follow maybe", "swing 1", "auto 1", "holdDrag 0.3", "in 0", "side 9", "drag 0" }) do cam(wrong) end
+local kept = 0 for _ in pairs(ForeverGoDB.cameraTune) do kept = kept + 1 end assert(ForeverGoDB.cameraTune.lock == 0.5 and ForeverGoDB.cameraTune.v == 290 and kept == 2, "refused")
 cam("pitch 0.3") assert(GetCVar(PITCH) == "0.3")
 cam("backGentle 2") assert(ForeverGoDB.cameraTune.backGentle == 2, "capitals")
-ns.Set("cameraFocus", "gentle") cam("gentle 0.9") assert(GetCVar(YAW) == "0.9") ns.Set("cameraFocus", "lock")
-cam("follow off") assert(GetCVar(STICK) == "0" and GetCVar(PAD_STICK) == "0" and on(), "follow off")
-cam("follow on") assert(GetCVar(STICK) == "1" and GetCVar(PAD_STICK) == "1" and not on(), "follow on: in place of the lock")
+ns.Set("cameraFocus", "gentle") cam("gentle 0.1") sim.run(2) assert(num(YAW) == 0.1) ns.Set("cameraFocus", "lock")
+cam("follow keep") assert(temp[STICK] == nil and temp[PAD_STICK] == nil, "left alone") cam("follow off") assert(GetCVar(STICK) == "0" and GetCVar(PAD_STICK) == "0" and on(), "follow off") sim.run(1)
+cam("follow on") sim.run(2) assert(GetCVar(STICK) == "1" and GetCVar(PAD_STICK) == "1" and not on(), "follow on: in place of the lock")
 ns.Fire("GLOBAL_MOUSE_DOWN", "LeftButton") world.down = true sim.run(0.5) assert(GetCVar(STICK) == "0" and not on(), "and rests like it") ns.Fire("GLOBAL_MOUSE_UP", "LeftButton") world.down = false sim.run(1) assert(GetCVar(STICK) == "1")
-pick(nil) assert(temp[STICK] == nil and temp[PAD_STICK] == nil, "only with an enemy") pick(near(0, 20))
-cam("reset") assert(ForeverGoDB.cameraTune == nil and GetCVar(YAW) == "1" and on() and temp[STICK] == nil, "reset")
+pick(nil) sim.run(4) assert(temp[STICK] == nil and temp[PAD_STICK] == nil, "only with an enemy") pick(near(0, 20))
+cam("reset") sim.run(2) assert(ForeverGoDB.cameraTune == nil and num(YAW) == 0.6 and on() and temp[STICK] == "0", "reset")
+-- Numbers from before this build go at the next load, its own stay.
+for v, lock in pairs({ [false] = 0.6, [290] = 0.4 }) do
+	local db = ForeverGoDB db.cameraTune = { lock = 0.4, v = v or nil }
+	unload() clock.reset() clock.loading = true
+	ns = world.boot({ db = db, core = { "Line", "Debug", "Control", "Camera", "CameraZoom", "CameraLog", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
+	clock.loading = false
+	assert(ns.Camera.Tune("lock") == lock, "kept since " .. tostring(v))
+end
 
--- 14. The Debug Log: each change with its reason, a line a second, the sum at the end, never a name. Without it nothing runs.
+-- 14b. /fgo cam try: a minute of something else, a line at each step, and all of it back.
+local function state() local out = {} for _, name in ipairs({ SIDE, TILT, PAD, CUTOFF, STICK, PAD_STICK, PITCH, YAW, FOCUS, TALK }) do out[#out + 1] = name .. " " .. num(name) end return table.concat(out, ", ") end
+for name, spec in pairs({ strength = { { 20, YAW, 1 }, { 20, YAW, 0.6 }, { 20, YAW, 0.3 } }, follow = { { 60, STICK, 1 } }, pivot = { { 30, CUTOFF, 0 }, { 30, CUTOFF, 30 } } }) do
+	for _, ending in ipairs({ "time", "stop", "logout", "pad", "addon", "off" }) do
+		start(20, 3) pick(near(0, 20)) sim.run(3)
+		local was = state()
+		world.prints = {} SlashCmdList.FTUI("cam try " .. name) assert(#world.prints == 1, "a line")
+		local began, over = sim.now, 0
+		for n, one in ipairs(spec) do
+			sim.run(3) over = over + one[1] assert(num(one[2]) == one[3], name .. ", step " .. n .. ": " .. num(one[2]))
+			if name == "follow" then assert(not on() and num(PAD_STICK) == 1) end
+			if ending ~= "time" then break end
+			sim.run(began + over - 0.15 - sim.now) assert(#world.prints == n, "one step at a time") sim.run(0.3) assert(#world.prints == n + 1, "the next")
+		end
+		if ending == "stop" then SlashCmdList.FTUI("cam try stop") end
+		if ending == "time" or ending == "stop" then
+			sim.run(3) assert(state() == was and ns.Camera.trial == nil, name .. ", " .. ending .. ": " .. state())
+		else
+			cut = true
+			if ending == "logout" then unload() elseif ending == "pad" then ns.SetSession(false, "pad") elseif ending == "off" then ns.Set("cameraSide", "off")
+			else world.addons = { DynamicCam = true } ns.Fire("ADDON_LOADED", "DynamicCam") end
+			before = nil sim.step() cut = false sim.run(3) assert(temp[CUTOFF] == nil and temp[STICK] == nil and temp[YAW] == nil and ns.Camera.trial == nil, name .. ", " .. ending)
+			world.prints = {} SlashCmdList.FTUI("cam try " .. name) assert(ns.Camera.trial == nil and #world.prints == 1, "refused") sim.run(60) assert(#world.prints == 1 and temp[CUTOFF] == nil)
+		end
+	end
+end
+start(20, 3, { cameraFocus = "off" }) assert(cam("try strength"):find("is off") and cam("try what"):find("strength, follow") and ns.Camera.trial == nil)
+
+-- 15. The Debug Log: each change with its reason, a line a second, the sum at the end, never a name. Without it nothing runs.
 local said = {}
-start(35, 3) pick(near(0, 20)) sim.run(2) assert(#due == 0, "no log, no timer")
+start(35, 3) pick(near(0, 20)) sim.run(2) assert(clock.left() == 2, "no log, no timer but the looks at the zoom and the range")
 local debug = ns.Debug
 ns.Debug = function(part, text, ...) if part == "cam" then said[#said + 1] = text end return debug(part, text, ...) end
 UnitName = function() return "Hogger" end
 ns.SetDebug(true)
 local function count(what) local n = 0 for _, line in ipairs(said) do if line:find(what, 1, true) then n = n + 1 end end return n end
-assert(count("target lock, soft target off") == 1 and count("secure=false") == 1 and count("turn on: on, real lock") == 1, table.concat(said, "\n"))
+assert(count("target lock, soft target off, drag letgo") == 1 and count("secure=false") == 1 and count("turn on: on, real lock") == 1, table.concat(said, "\n"))
 said = {} sim.run(5) assert(#said >= 4 and #said <= 6 and count("real lock, turn on") == #said, "one a second: " .. table.concat(said, "\n"))
 drag() sim.run(1) assert(count("turn off: drag") == 1 and count("turn off: back") == 1 and count("turn on: on") == 1, table.concat(said, "\n"))
-ns.Camera.AutoRun(true) ns.Camera.AutoRun(false) assert(count("turn off: autorun") == 1)
-world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target") assert(count("turn off: dead") == 1 and count("enemy over") == 1 and count("drags 1") == 1, table.concat(said, "\n"))
-pick(near(0, 20)) sim.run(3) said = {} pick(near(5, 20)) assert(count("enemy over") == 1, "the next one is counted alone")
+cut = true ns.Camera.AutoRun(true) ns.Camera.AutoRun(false) cut, before = false, nil assert(count("turn off: autorun") == 1)
+world.units.target.dead = true ns.Fire("UNIT_FLAGS", "target") assert(count("turn off: dead") == 1 and count("enemy over") == 2 and count("drags 1") == 1, table.concat(said, "\n"))
+pick(near(0, 20)) sim.run(3) said = {} pick(near(5, 20)) assert(count("enemy over") == 2, "the next one is counted alone")
 ns.Set("cameraFocus", "off") assert(count("turn off: setting") == 1, table.concat(said, "\n"))
-ns.Set("cameraFocus", "lock") ns.SetDebug(false) said = {} sim.run(3) assert(#said == 0 and #due == 0, "the log off: nothing runs")
+ns.Set("cameraFocus", "lock") ns.SetDebug(false) said = {} sim.run(3) assert(#said == 0 and clock.left() == 2, "the log off: nothing runs")
+-- An ease is one line at its end, and none for its frames; a drag is one. At Mark problem the last ten seconds.
+start(35, 3, { cameraTilt = "light" }) pick(near(0, 20)) sim.run(2)
+local log = ns.Debug
+ns.Debug = function(part, text, ...) if part == "cam" then said[#said + 1] = text end return log(part, text, ...) end
+ns.SetDebug(true)
+-- What Debug.lua is told of each write: silent, or one for a line (debug_spec.lua).
+local loud, silent, tell = {}, 0, ns.DebugCVar
+ns.DebugCVar = function(name, quietly) if quietly then silent = silent + 1 else loud[name] = (loud[name] or 0) + 1 end return tell(name, quietly) end
+GetPlayerFacing = function() return math.rad(90 * GetTime() % 360) end
+said = {} drag() sim.run(3)
+assert(count("turn 0.60 to 0.00, drag: reached at 0.00") == 1 and count("turn 0.00 to 0.60, again: reached at 0.60") == 1 and count("largest step 0.08") == 1 and count("drag over: 0.9 s, turn at 0.00") == 1, table.concat(said, "\n"))
+ns.Set("cameraFocus", "gentle") sim.run(0.3) ns.Set("cameraFocus", "lock") sim.run(3) assert(count("interrupted") == 0 and count("range: reached") == 1, "the same reason is one ease")
+assert(silent > 20 and not loud[YAW] and loud[FOCUS] == 2, "no line for a frame, one for the switch")
+sim.run(10) said = {} ns.Fire("FWT_MARK") assert(count("s before: turn 0.60 to 0.60 on, far, moving") == 50 and count("zoom 15.0, offset -1.20, tilt 0.40, frame 29 ms") == 50, table.concat(said, "\n"))
+said = {} ns.Fire("FWT_MARK") assert(#said == 0, "once")
+-- The character turns 90 degrees a second.
+pick(nil) assert(count("most in a second 90") == 1 and count("near 0%") == 1, table.concat(said, "\n"))
 for _, line in ipairs(ForeverGoDB.debug and ForeverGoDB.debug.log or {}) do assert(not tostring(line):find("Hogger"), "a name") end
 
 io.write("camerafocus_spec ok\n")

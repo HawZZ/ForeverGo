@@ -73,7 +73,8 @@ object TouchSpec {
     const val STICK_FADE_MS = 150f
     const val STICK_GOLD_HI = 0xFFF6D77A.toInt(); const val STICK_GOLD_MID = 0xFFB8862E.toInt(); const val STICK_GOLD_LO = 0xFF6E4A16.toInt()
     val AUTORUN_CHORD = cs(XKeycode.KEY_F3)
-    const val AUTORUN_TELL_MS = 150L   // after the chord, so that its Ctrl+Shift never lies over that key
+    const val AUTORUN_TELL_MS = 150L   // the addon hears of an end after the chord, so that its Ctrl+Shift never lies over that key
+    const val AUTORUN_LEAD_MS = 80L    // and of a start before it: longer than TAP_HOLD_MS, for the same reason
     val STICK_FWD = XKeycode.KEY_W; val STICK_BACK = XKeycode.KEY_S
     val STICK_LEFT = XKeycode.KEY_Q; val STICK_RIGHT = XKeycode.KEY_E          // strafe, WoW defaults
 
@@ -92,6 +93,7 @@ object TouchSpec {
     const val DRAG_SLOP_DP = 10f; const val HOVER_WAIT_MS = 80L; const val REST_DRAG_MS = 200L
     const val CLICK_MS = 40L; const val PREEMPT_TAP_MS = 200L
     const val PINCH_STEP_DP = 30f; const val TWO_FINGER_SLOP_DP = 12f; const val SCROLL_STEP_DP = 24f
+    const val NUDGE_DP = 48f            // the farthest a drag turns the view while the camera has it ("When I drag": Nudge)
     const val CAMERA_GAIN = 1.0f; const val PARK_MS = 1500L
     const val KEY_BTN_R_DP = 19f; const val RIM_DP = 1.5f
     const val SHIELD_DP = 6f            // a finger landing this close to the stick or a key is swallowed until it lifts (Touchbars)

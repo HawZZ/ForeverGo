@@ -170,6 +170,10 @@ fire("PLAYER_REGEN_DISABLED")
 ns.DebugCVar("uiScale")
 fire("CVAR_UPDATE", "uiScale", "0.8")
 fire("CVAR_UPDATE", "uiScale", "0.9")
+-- One of many, which the caller sums up: no line, and the next one has its own again.
+ns.DebugCVar("cameraYawMoveSpeed", true)
+fire("CVAR_UPDATE", "cameraYawMoveSpeed", "111")
+fire("CVAR_UPDATE", "cameraYawMoveSpeed", "112")
 fire("CVAR_UPDATE", "accountName", "elmer@example.com")
 handler("Interface/AddOns/Other/x.lua:3: attempt to index a nil value")
 handler("Interface/AddOns/Other/x.lua:3: attempt to index a nil value")
@@ -185,6 +189,7 @@ local function has(text) return out:find(text, 1, true) ~= nil end
 assert(has("2195256758 state I world entered (login)"), "world entered")
 assert(has("2195256758 blocked E BadAddOn UseAction() (blocked), last button ForeverGoMenu, 0.0 s before"), "blocked, and what was pressed")
 assert(has("2195256758 input I LeftButton down on ForeverGoMenu"), "the press and its target")
+assert(not has("cameraYawMoveSpeed = 111") and has("cameraYawMoveSpeed = 112, by the game"), "an ease has no line for each step")
 assert(has("uiScale = 0.8, by ForeverGo") and has("uiScale = 0.9, by the game"), "who changed a CVar")
 local frames = " < Other/x.lua:7: in function 'Fail' < [string]:1: in main chunk < [C]: in function 'pcall'"
 assert(has("2195256758 lua E error: [Other 1.2.3] Other/x.lua:3: attempt to index a nil value" .. frames), "an addon's error, its version and its stack")

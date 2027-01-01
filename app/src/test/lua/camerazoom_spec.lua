@@ -6,7 +6,7 @@ for _, name in ipairs({ "Quests", "Upright", "Hub", "HubSettings" }) do table.in
 local SIDE, TALK, FOCUS = "test_cameraOverShoulder", "test_cameraTargetFocusInteractEnable", "test_cameraTargetFocusEnemyEnable"
 
 -- The client ------------------------------------------------------------------------------------------------------------
-local at, calls, factor, temp, mounted, taxi, place, due = 15, 0, "1.9", {}, false, false, "none", {}
+local at, calls, factor, temp, mounted, taxi, place = 15, 0, "1.9", {}, false, false, "none"
 GetCameraZoom = function() return at end
 local function glide(by)
 	calls = calls + 1
@@ -20,35 +20,20 @@ IsTargetLoose = function() return false end
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
 GetCVar = function(name) return name == "cameraDistanceMaxZoomFactor" and factor or temp[name] or name:find("amera") and "0" or "1" end
 C_CVar = { GetCVar = GetCVar, SetTempCVar = function(name, value) temp[name] = value end, RemoveTempCVar = function(name) temp[name] = nil end, GetCVarInfo = function() end }
--- At once while the addon loads, as in the other specs.
-local loading = false
-C_Timer.After = function(seconds, fn)
-	if loading then return fn() end
-
-	due[#due + 1] = { world.now + seconds, fn }
-end
--- Time passes and the timers run in their order.
+local clock = dofile("app/src/test/lua/camera_sim.lua").clock(world)
 local function wait(seconds)
-	local stop = world.now + seconds
-	while true do
-		local first
-		for i, entry in ipairs(due) do if entry[1] <= stop and (not first or entry[1] < due[first][1]) then first = i end end
-		if not first then break end
-
-		local entry = table.remove(due, first)
-		world.now = math.max(world.now, entry[1])
-		entry[2]()
-	end
-	world.now = stop
+	-- A timer comes at the edge of a frame, and what it starts a frame later.
+	clock.run(seconds + 0.04, 50)
 	world.check()
 end
 local ns
 local function boot(keep, pixels)
 	if not keep then ForeverGoDB, ForeverGoCharDB, at, mounted, taxi, place, factor = nil, nil, 15, false, false, "none", "1.9" end
-	temp, due, calls, loading = {}, {}, 0, true
+	temp, calls = {}, 0
+	clock.reset() clock.loading = true
 	world.units.npc = nil
 	ns = world.boot({ db = ForeverGoDB, char = ForeverGoCharDB, portrait = true, pixels = pixels, core = { "Line", "Control", "Camera", "CameraZoom", "Options", "Beacon" }, setup = function(n) n.WindowStrata = function() end end })
-	loading = false
+	clock.loading = false
 	wait(5)
 end
 local function is(yards, what) assert(math.abs(at - yards) < 0.01, ("%s: %.1f yards, not %.1f"):format(what, at, yards)) end
@@ -137,7 +122,7 @@ ns.Fire("GOSSIP_SHOW") is(15, "the window finds its place") wait(1)
 is(6, "close") assert(temp[TALK] == "1" and temp[FOCUS] == "0" and tonumber(temp[SIDE]) == 0, "towards them, and the character out from under the window")
 ns.Fire("GOSSIP_CLOSED") ns.Fire("QUEST_DETAIL") wait(2) is(6, "the next page") assert(calls == 1)
 ns.Fire("QUEST_FINISHED") wait(2) is(15, "after it") assert(temp[TALK] == nil and temp[FOCUS] == "1" and temp[SIDE] == "1.20", "all as before")
-ns.Set("cameraSide", "right") ns.Fire("MERCHANT_SHOW") wait(1) assert(temp[SIDE] == "-1.20", "on the right it is clear of the window") is(6, "a merchant")
+ns.Set("cameraSide", "right") ns.Fire("MERCHANT_SHOW") wait(2) assert(temp[SIDE] == "-1.20", "on the right it is clear of the window") is(6, "a merchant")
 ns.Fire("PLAYER_REGEN_DISABLED") wait(2) is(15, "attacked") assert(temp[TALK] == nil)
 ns.Fire("PLAYER_REGEN_ENABLED") wait(5)
 window(0.5) ns.Fire("QUEST_DETAIL") wait(1) is(15, "not when the window would cover the character") window(0.4)

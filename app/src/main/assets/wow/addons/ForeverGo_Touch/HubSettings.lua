@@ -119,6 +119,8 @@ Hub.AddPage("camera", { title = ns.Camera.T.camera, order = 3.5, build = functio
 	ui.Choice("cameraTilt", T.tilt, { "off", "light", "strong" }, { T.off, T.light, T.strong }, { sub = true, disabled = idle })
 	ui.Choice("cameraFocus", T.focus, { "off", "gentle", "lock" }, { T.off, T.gentle, T.lock }, { sub = true, disabled = idle })
 	ui.Choice("cameraSoft", T.soft, { "off", "gentle", "lock" }, { T.off, T.gentle, T.lock }, { sub = true, disabled = idle })
+	local function straight() return ns.Get("cameraFocus") == "off" and ns.Get("cameraSoft") == "off" and "" or idle() end
+	ui.Choice("cameraDrag", T.drag, { "letgo", "nudge" }, { T.letgo, T.nudge }, { sub = true, disabled = straight })
 	ui.Toggle("cameraIndoors", T.indoors, { sub = true, disabled = idle })
 
 	ui.Section(T.zoom)

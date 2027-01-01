@@ -92,7 +92,7 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
     private fun syncBeacon() {
         reducer.viewWidth = width.toFloat()
         reducer.viewHeight = height.toFloat()
-        reducer.beacon = TouchSession.beacon?.let { GestureReducer.Beacon(it.uiHover, it.window, maxOf(TouchSession.beaconAt, BeaconReader.sampleAt), if (it.window) it.dockRight else 0f, TouchSession.asks.areas, it.healArch, it.petPortrait) }
+        reducer.beacon = TouchSession.beacon?.let { GestureReducer.Beacon(it.uiHover, it.window, maxOf(TouchSession.beaconAt, BeaconReader.sampleAt), if (it.window) it.dockRight else 0f, TouchSession.asks.areas, it.healArch, it.petPortrait, it.nudge) }
     }
 
     private fun apply(outs: List<Out>) {

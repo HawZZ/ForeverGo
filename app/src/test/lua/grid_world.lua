@@ -732,6 +732,8 @@ function IsMouseButtonDown() return world.down end
 function GetMouseFoci() return {} end
 function GetTime() return world.now end
 function IsIndoors() return false end
+function IsMounted() return false end
+function UnitOnTaxi() return false end
 function GetCVar() return "1" end
 function time() return 1000 end
 function GetCVarBool() return true end
@@ -777,7 +779,7 @@ for _, name in ipairs({ "JumpOrAscendStart", "AscendStop", "SetOverrideBindingCl
 CANCEL, SAVE, UNDO = "Cancel", "Save", "Undo"
 SlashCmdList = {}
 -- At once, or in world.timers when a spec wants to stand in between (world.later).
-C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.timers + 1] = fn else fn() end end, NewTimer = function() return { Cancel = noop } end }
+C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.timers + 1] = fn else fn() end end, NewTimer = function() return { Cancel = noop } end, NewTicker = function() return { Cancel = noop } end }
 C_Texture = { GetAtlasInfo = function() return { file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_Spell = { GetSpellTexture = function(id) return "spell" .. tostring(id) end, GetSpellName = function(id) return "Spell " .. tostring(id) end, IsSpellUsable = function() return true, false end,
 	GetSpellInfo = function(name) local id = tonumber(tostring(name):match("^Spell (%d+)")) return id and { spellID = id, name = name } or nil end,
