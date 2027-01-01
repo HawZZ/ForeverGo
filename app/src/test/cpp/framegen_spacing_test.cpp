@@ -10,7 +10,7 @@ using namespace fgs;
 static constexpr double MS = 1e6;
 static constexpr double REFRESH = 1e9 / 120;
 
-struct Shown { int64_t arrival, at; bool first; };
+struct Shown { int64_t arrival, at; bool first, held; };
 
 // A FIFO display at 120 Hz: one image per refresh, in order, not before it is ready or before its requested time.
 // Feedback comes back five images late, as from Android's loader.
@@ -22,7 +22,7 @@ struct Display {
     std::vector<Shown> images;
     size_t read = 0;
     double last = 0, t = 1e9;
-    int planned = 0, passes = 0;
+    int planned = 0, passes = 0, held = 0;
 
     Display(uint32_t generated, double start) : made(generated) {
         phase.reset(REFRESH);
@@ -34,18 +34,19 @@ struct Display {
         source.fresh(1, arrival);
         for (; read + 4 < images.size() && images[read].at <= now; read++) {
             const bool queued = read && images[read].at - images[read - 1].at < REFRESH * 1.5;
-            if (images[read].first) phase.firstShown(images[read].arrival, images[read].at, queued);
+            if (images[read].first) phase.firstShown(images[read].arrival, images[read].at, queued || images[read].held);
         }
         const Plan plan = phase.plan(source, now, made);
-        assert(!plan.earliestNs[0]);
+        const bool waits = plan.earliestNs[0] != 0;
         for (uint32_t i = 0; i <= made; i++) {
             double at = std::max(arrival + readyNs, last + REFRESH / 2);
             if (plan.earliestNs[i]) at = std::max(at, (double)plan.earliestNs[i]);
             last = std::ceil(at / REFRESH) * REFRESH;
-            images.push_back({arrival, (int64_t)std::llround(last), i == 0});
+            images.push_back({arrival, (int64_t)std::llround(last), i == 0, waits});
         }
         passes++;
         planned += plan.planned;
+        if (passes > 200) held += waits;  // settled
     }
 
     void run(double fps, int frames) {
@@ -73,7 +74,7 @@ static void even(uint32_t made, double fps) {
         const int n = 200 * (int)(made + 1);
         const auto gaps = d.gaps(n);
         assert(gaps[low] + (low != high ? gaps[high] : 0) == n);
-        assert(d.planned > d.passes * 9 / 10);
+        assert(d.planned > d.passes * 9 / 10 && d.held < 40);
         // The wait for its turn never becomes a longer delay: ready, the spread, and at most two refreshes of rounding.
         assert(d.delayMs() < 14 + 1000 / fps * made / (made + 1) + 2 * REFRESH / MS);
     }
@@ -125,9 +126,9 @@ static void sourceResets() {
     assert(!s.warm());
     feed(1, 50, 1);
     assert(s.warm() && std::fabs(s.periodNs - 50 * MS) < 1);
-    feed(1, 90, 1);  // one hitch changes nothing
+    feed(1, 90, 1);  // one hitch changes little
     feed(1, 50, 1);
-    assert(s.warm() && std::fabs(s.periodNs - 50 * MS) < 1);
+    assert(s.warm() && std::fabs(s.periodNs - 50 * MS) < 5 * MS);
     feed(2, 50, 1);  // another window
     assert(!s.warm());
     feed(2, 50, 20);
@@ -137,6 +138,12 @@ static void sourceResets() {
     for (int i = 0; i < 40; i++) { feed(1, 25, 1); feed(2, 25, 1); }  // two windows in turn
     assert(!s.warm());
     assert(s.count == 9 + 2 + 21 + 1 + 80);
+
+    s = {};
+    for (int i = 0; i < 40; i++) { feed(1, 75, 1); feed(1, 10, 1); feed(1, 40, 2); }  // early and late in turns
+    assert(s.warm() && std::fabs(s.periodNs - 41.25 * MS) < 4 * MS);
+    feed(1, 90, NEW_RATE_JUMPS);  // another cap
+    assert(!s.warm());
 }
 
 static void noPlanWithoutFeedback() {

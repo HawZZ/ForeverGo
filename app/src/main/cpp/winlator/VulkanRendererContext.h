@@ -446,7 +446,7 @@ private:
 
     // Display timing (VulkanRendererSpacing.cpp).
     static constexpr uint32_t SPACING_IMAGES = 64;
-    struct SpacingImage { uint32_t id = 0; bool first = false, original = false; int64_t arrivalNs = 0, shownNs = 0; bool plain = false, fresh = false; };
+    struct SpacingImage { uint32_t id = 0; bool first = false, original = false; int64_t arrivalNs = 0, shownNs = 0; bool plain = false, fresh = false, timed = false; };
     struct SpacingTimes { VkPresentTimeGOOGLE time; VkPresentTimesInfoGOOGLE info; };
     bool              spacingTiming = false;  // the device has VK_GOOGLE_display_timing and this is a Dev build
     bool              spacingFifo = false;
