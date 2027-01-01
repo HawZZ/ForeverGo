@@ -17,7 +17,7 @@ local function boot(upright, char)
 		setup = function(n) n.WindowStrata = function() end CreateFrame("Frame", "EditModeManagerFrame", UIParent) end,
 	})
 end
-local GROUPS = { "controls", "buttons", "shape", "each", "heal", "camera", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }
+local GROUPS = { "controls", "buttons", "shape", "each", "heal", "camera", "camerazoom", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }
 local function row(text)
 	for i = #world.frames, 1, -1 do
 		local f = world.frames[i]
@@ -83,7 +83,8 @@ for _, upright in ipairs({ false, true }) do
 		buttons = { "Size", "Main button", "Same size in both rows", "Spell buttons", "Inner row buttons", "Outer row buttons", "Pages", "Shape", "How many", "Button size", "Gap", "Each button" },
 		heal = { "Where friends show", "Size", "After a cast", "Tap the spell again" },
 		shape = { "Main to inner row", "Between rows", "Arc start", "Arc span", "Reset wheel" }, screen = { "Group frames size", "Show details", "Blizzard Edit Mode" },
-		windows = { "Which windows" }, camera = { "Action camera", "Distance to the side", "Tilt while looking ahead", "Turn to target", "Ignore soft targets" }, game = { "Combat, low health and alerts" }, about = { "What's new", "From the app", "Changes", "Save & reload", "Re-sync" },
+		windows = { "Which windows" }, camera = { "Quick setup", "Action camera", "Distance to the side", "Tilt", "Turn to target", "Ignore soft targets", "Calmer indoors", "Zoom out farther", "Zoom by situation", "Close-up when talking", "Strength" },
+		camerazoom = { "In fights", "Mounted", "In dungeons" }, game = { "Combat, low health and alerts" }, about = { "What's new", "From the app", "Changes", "Save & reload", "Re-sync" },
 		app = { "Mode", "App settings", "Screen", "Beacon", "Touch mode", "Touch-friendly windows and HUD", "UI mode", "Movement stick", "Stick auto-run", "Voice button", "Jump and Use buttons", "Shift, Ctrl and Alt buttons",
 			"Two-finger turn", "Hide controls with a controller", "Vibration", "Controller keyboard", "Controller voice" },
 		each = { "Target enemy", "Target friend", "Clear target", "Menu", "Bags", "Jump", "Pet" },
@@ -181,7 +182,7 @@ end
 for _, upright in ipairs({ false, true }) do
 	boot(upright)
 	local hub
-	for _, page in ipairs({ "list", "controls", "buttons", "shape", "each", "heal", "camera", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
+	for _, page in ipairs({ "list", "controls", "buttons", "shape", "each", "heal", "camera", "camerazoom", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
 		ns.Hub.Open(page)
 		hub = world.named.ForeverGoHub
 		local title = hub.title:GetText()

@@ -5,7 +5,7 @@
 dofile("app/src/test/lua/guard.lua")
 local DIR = "app/src/main/assets/wow/addons/ForeverGo/"
 local PAD = "app/src/main/assets/wow/addons/ForeverGo_Controller/"
-local CORE = { "Core.lua", "Line.lua", "Control.lua", "Camera.lua", "ForeverGo.lua", "Beacon.lua", "Haptics.lua", "Options.lua" }
+local CORE = { "Core.lua", "Line.lua", "Control.lua", "Camera.lua", "CameraZoom.lua", "ForeverGo.lua", "Beacon.lua", "Haptics.lua", "Options.lua" }
 
 -- Our own frames take any call. Blizzard frames log every call but reads (Get*, Is*, Has*).
 local function own(name)

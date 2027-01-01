@@ -731,6 +731,7 @@ function GetCursorPosition() return world.mouse[1], H - world.mouse[2] end
 function IsMouseButtonDown() return world.down end
 function GetMouseFoci() return {} end
 function GetTime() return world.now end
+function IsIndoors() return false end
 function GetCVar() return "1" end
 function time() return 1000 end
 function GetCVarBool() return true end
@@ -852,7 +853,7 @@ function world.boot(spec)
 	GetServerTime = function() return 1000 end
 	ForeverGoAppSettings = { v = 4, stamp = 1, heartbeat = 1000, keysStamp = 3, session = { v = "touch", at = 1000 }, appValues = { touch = true, addonUi = true },
 		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, portrait = spec.portrait, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
-	SlashCmdList, ns = {}, {}
+	SlashCmdList, ns = {}, { Camera = { T = { swap = "Swap camera side" }, Swap = noop } }
 	if spec.frames then spec.frames() end
 	world.ns = ns
 	C_AddOns = { IsAddOnLoaded = function(name) return (world.addons or {})[name] == true end, LoadAddOn = function(name)

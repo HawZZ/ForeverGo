@@ -53,6 +53,8 @@ local function check(size)
 		inside(f, f.label:GetText(), hub)
 		local l, t, r, b = world.rect(f)
 		assert(f.h >= 44 and f.w >= 75, ("%s: %s is %.0f x %.0f dp"):format(size.name, f.label:GetText(), f.w, f.h))
+		-- One left edge for every word that starts a line.
+		if math.abs(l - (world.rect(entries[1]))) < 1e-6 then assert(select(4, f.label:GetPoint()) == select(4, entries[1].label:GetPoint()), size.name .. ": " .. f.label:GetText() .. " starts elsewhere") end
 		for j = 1, i - 1 do
 			local L, T, R, B = world.rect(entries[j])
 			assert(l >= R - 1e-6 or r <= L + 1e-6 or t >= B - 1e-6 or b <= T + 1e-6, size.name .. ": over another")
@@ -61,7 +63,7 @@ local function check(size)
 	for _, f in ipairs(size.wide and {} or links) do assert(f.h >= 44, size.name .. ": a link") end
 	-- Every row of every group is inside the window's width; the page scrolls.
 	local hubLeft, _, hubRight = world.rect(hub)
-	for _, id in ipairs({ "controls", "buttons", "shape", "each", "heal", "camera", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
+	for _, id in ipairs({ "controls", "buttons", "shape", "each", "heal", "camera", "camerazoom", "screen", "windows", "dockwindows", "game", "about", "whatsnew", "app" }) do
 		ns.Hub.Open(id)
 		local rows = 0
 		for _, f in ipairs(world.frames) do
@@ -71,7 +73,7 @@ local function check(size)
 				assert(l >= hubLeft and r <= hubRight and b > t, size.name .. ": a row of " .. id)
 			end
 		end
-		assert(rows > 0 and hub.back:IsShown() == (not size.wide or id == "shape" or id == "each" or id == "dockwindows" or id == "whatsnew" or id == "app"), size.name .. ": " .. id .. " and its way back")
+		assert(rows > 0 and hub.back:IsShown() == (not size.wide or id == "shape" or id == "each" or id == "dockwindows" or id == "camerazoom" or id == "whatsnew" or id == "app"), size.name .. ": " .. id .. " and its way back")
 	end
 	if not size.wide then
 		ns.Hub.Open("shape") ns.Hub.Back()
