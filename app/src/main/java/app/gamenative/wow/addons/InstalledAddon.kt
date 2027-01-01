@@ -41,8 +41,8 @@ data class InstalledAddon(
     val updatesByItself: Boolean get() = linked && !bundled && source?.fileId != null
 }
 
-/** Folders TouchAddonInstaller writes (`TouchSpec.ADDON_FOLDERS`), by exact name: a player's own `ForeverGo_Plugin` is theirs. Compared without case. */
-internal fun isBundledAddonFolder(name: String) = TouchSpec.ADDON_FOLDERS.any { it.equals(name, ignoreCase = true) }
+/** Folders the app writes at every start (`TouchSpec`), by exact name: a player's own `ForeverGo_Plugin` is theirs. Compared without case. */
+internal fun isBundledAddonFolder(name: String) = (TouchSpec.ADDON_FOLDERS + TouchSpec.FISHING_FOLDER).any { it.equals(name, ignoreCase = true) }
 
 /** What a maker puts in an addon's name to say it is made for this app. */
 const val MADE_FOR_NAME = "ForeverGo"

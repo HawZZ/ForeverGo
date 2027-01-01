@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phishing
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -136,6 +137,7 @@ object FwIcons {
     val Tips get() = Icons.Rounded.Lightbulb
     val Touch get() = Icons.Rounded.TouchApp
     val Tune get() = Icons.Rounded.Tune
+    val Fishing get() = Icons.Rounded.Phishing
 
     /** A lying phone being turned upright, and an upright one laid down. */
     val TurnUpright = lines("TurnUpright", "M4.5,3H10.5A2,2 0 0 1 12.5,5V19A2,2 0 0 1 10.5,21H4.5A2,2 0 0 1 2.5,19V5A2,2 0 0 1 4.5,3Z M6.2,17.5H8.8 M21.5,17V12A6,6 0 0 0 15.5,6 M18.2,3.3L15.5,6L18.2,8.7")

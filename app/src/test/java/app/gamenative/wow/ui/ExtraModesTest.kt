@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.gamenative.PrefManager
+import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.touch.TouchSettings
 import app.gamenative.wow.touch.UiMode
@@ -78,6 +79,16 @@ class ExtraModesTest {
         assertTrue(PortraitMode.wanted(context))
         portrait.performClick().assertIsOff()
         assertFalse(PortraitMode.wanted(context))
+    }
+
+    @Test
+    fun fishingIsOffUntilItsSwitchIsUsed() {
+        show()
+        val fishing = rule.onNode(hasText("Fishing") and hasClickAction())
+        fishing.performScrollTo().assertIsOff().performClick().assertIsOn()
+        assertTrue(FishingAddon.wanted(context) && NextPlay.pending)
+        fishing.performClick().assertIsOff()
+        assertFalse(FishingAddon.wanted(context) || PortraitMode.wanted(context))
     }
 
     @Test

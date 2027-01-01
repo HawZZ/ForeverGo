@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="fw_fishing">Fiskeri</string>
-    <string name="fw_fishing_warning">Dette kan være i strid med Blizzards vilkår. Vi er ikke sikre. Du bruger det på eget ansvar.</string>
-    <string name="fw_fishing_ask">Slå fiskeri til?</string>
-    <string name="fw_fishing_understand">Jeg forstår risikoen og tager ansvaret</string>
-    <string name="fw_fishing_turn_on">Slå til</string>
-    <string name="fw_fishing_bite">Vibrer ved bid</string>
-</resources>

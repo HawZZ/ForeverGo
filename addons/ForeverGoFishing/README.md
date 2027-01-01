@@ -1,19 +1,29 @@
 # ForeverGo Fishing
 
-This addon does not run yet. It was part of ForeverGo up to Beta 6 (folder `ForeverGo_Fishing`) and gets rebuilt on `ForeverGoAPI`. Nothing packs it into the app.
+An addon for ForeverGo: while a fishing pole is on, the main button casts and reels in, and a few small buttons are there for the lure, food and changing gear. It was part of ForeverGo up to Beta 6 (folder `ForeverGo_Fishing`, last in commit `df8b5945`). Now it is its own addon with its own version, and the app brings it along, off until the player turns it on.
 
-- `*.lua` and `ForeverGoFishing.toc` are unchanged from commit `df8b5945`, the last one where Fishing worked inside ForeverGo. They still use ForeverGo's own functions, and some of those are gone.
-- `spec/` has its three specs. They need ForeverGo and `grid_world.lua` as in `df8b5945`. `fishing_spec.lua` also tested Portrait mode; that part lives on in `app/src/test/lua/portrait_spec.lua`.
-- `texts/` has the texts the app showed for it, in all 15 languages. The texts in the game are in `Row.lua`.
-- The app's side (the switch, its page with the warning, the second key) is in `df8b5945` too.
+It uses only `ForeverGoAPI` and the game's own functions. The one exception is `fishGear` in `ForeverGoCharDB`: the weapons, hat, gloves and boots an older ForeverGo saved from before the pole. It reads them, offers them once and never writes there.
 
-The folder is not called `ForeverGo_Fishing`, because ForeverGo Beta 6 writes its own files into a folder of that name at every start.
+When Portrait mode goes on and a pole is in the bags, a small window asks "Do you want to fish?". Yes puts on the pole and the fishing hat, boots and gloves, and with the pole come the buttons, the vibration on a bite and the clearer splash. When Portrait mode goes off with the pole on, it asks once about the way back: weapons, clothes and volumes. "Not now" and "Keep pole" last until the phone is turned the next time. "Fishing pole" in ForeverGo's menu does the same both ways without turning.
 
-ForeverGo's saved data may still hold a player's weapons, hat, gloves and boots from before the pole (`fishGear` in `ForeverGoCharDB`). ForeverGo leaves it alone, so the new addon can offer them once.
+While a lure is in the bags and none on the pole, the main button puts it on with one tap and casts with the next. That, the vibration and the sound each have a switch in the addon's window, on at first.
 
-## Two known faults of the fishing row
+Without the app's Interact key (`AddonKey.ON`, off in Beta 6.1) nothing asks about Interact, and the addon's own buttons only cast. ForeverGo's main button is the player's own while the line is out, so it can be Use on the bobber.
 
-Both were seen on the phone with Dev 269 (2026-12-31, landscape) and are still in this code. The causes come from reading `Row.lua` only.
+One tap is one action. Nothing casts, reels in, equips or uses an item without the player's tap on a secure button.
 
-1. The row's first place is where the Loot window opens, and it covers the character. Likely cause: the search for a free place (`EditMode.Free`) does not know the Loot window.
-2. After a reload with a saved place, Reset position in Edit Mode puts the row on the cast bar. After Save and Exit it is at its first place again, so Edit Mode shows another place than the player gets. Likely cause: with a saved place the search is skipped, and Reset uses the plain `default` (bottom centre).
+The folder is not called `ForeverGo_Fishing`, because ForeverGo Beta 6 writes its own files into a folder of that name at every start. When that old addon is loaded, this one only says so in the chat.
+
+## Specs
+
+From the repo root:
+
+    for s in start row place ask; do lua addons/ForeverGoFishing/spec/${s}_spec.lua; done
+
+`start_spec` has the start and what must never run, `row_spec` the buttons, gear, sound and bite, `place_spec` the places on both screens, `ask_spec` the question. `spec/world.lua` loads the addon into ForeverGo's own test client with the real `ForeverGoAPI`.
+
+## Where it is
+
+The game's files are in `app/src/main/assets/wow/addons/ForeverGoFishing`, because the app brings the addon along (`FishingAddon.kt`): installed at every start, and load on demand, so never loaded, until the player turns on Fishing in Settings, Controls, Extra modes. The addon knows nothing of that. To publish it by itself, zip that folder:
+
+    cd app/src/main/assets/wow/addons && zip -rX ForeverGoFishing.zip ForeverGoFishing

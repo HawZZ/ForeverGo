@@ -8,6 +8,7 @@ import android.view.Display
 import android.view.InputDevice
 import app.gamenative.BuildConfig
 import app.gamenative.utils.writeTextSafely
+import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.GameScreen
 import app.gamenative.wow.debug.DevLog
 import app.gamenative.wow.product.WowProduct
@@ -48,6 +49,7 @@ object TouchAddonInstaller {
             }
             if (BuildConfig.DEV) DevLog.session("addon sync: ${product.name} touch=$touch into ${addOns.path}")
             installFolders(context, addOns)
+            runCatching { FishingAddon.install(context, addOns) }.onFailure { Timber.w(it, "ForeverGo Fishing not updated") }
             if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS} copied")
             // Key moves and hub settings saved in game first, so Settings.lua carries them and newer in-game changes win.
             val wtf = File(gameRoot, "${product.flavorDir}/WTF")
@@ -91,7 +93,7 @@ object TouchAddonInstaller {
     }
 
     /**
-     * Fishing was a folder of ours in Beta 6 and Dev 269 and 270, and is no part of ForeverGo any more. The folder goes only as the app wrote
+     * Fishing was this folder in Beta 6 and Dev 269 and 270, before it was an addon of its own ([FishingAddon]). The folder goes only as the app wrote
      * it: with a file changed, added or missing it is the player's and stays. The game never loads it by itself.
      */
     internal fun removeOldFishing(addOns: File, ours: Set<String> = OLD_FISHING_SUMS) {

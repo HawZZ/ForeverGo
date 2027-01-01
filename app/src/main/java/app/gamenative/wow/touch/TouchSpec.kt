@@ -54,6 +54,9 @@ object TouchSpec {
     const val OLD_ADDON_FOLDER = "ForeverywhereTouch"   // the addon's name before ForeverGo
     // The core (ADDON_FOLDER: Settings.lua, heartbeat, SavedVariables) loads Touch or Controller per mode (Core.lua loadMode).
     val ADDON_FOLDERS = listOf(ADDON_FOLDER, "ForeverGo_Touch", "ForeverGo_Controller")
+
+    /** ForeverGo Fishing: an addon of its own that comes with the app ([app.gamenative.wow.FishingAddon]). */
+    const val FISHING_FOLDER = "ForeverGoFishing"
     // key timing
     const val TAP_HOLD_MS = 60L
     const val MOD_LEAD_MS = 0L          // raise to 30 if modified chords misfire on device

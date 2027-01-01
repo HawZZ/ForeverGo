@@ -3,7 +3,7 @@
 -- SecureHandlerStateTemplate's OnAttributeChanged. A Blizzard frame is a global, so that receiver is refused.
 dofile("app/src/test/lua/guard.lua")
 local ADDONS = "app/src/main/assets/wow/addons/"
-local DIRS = { ADDONS .. "ForeverGo/", ADDONS .. "ForeverGo_Touch/", ADDONS .. "ForeverGo_Controller/" }
+local DIRS = { ADDONS .. "ForeverGo/", ADDONS .. "ForeverGo_Touch/", ADDONS .. "ForeverGo_Controller/", ADDONS .. "ForeverGoFishing/" }
 
 local function listLua(dir)
 	local pipe = assert(io.popen('ls "' .. dir .. '"'))
@@ -235,8 +235,12 @@ for d, dir in ipairs(DIRS) do
 		local src = f:read("*a")
 		f:close()
 		local bad = problems(names[i], src)
-		-- ForeverGo_Touch loads in touch mode only.
-		if d ~= 2 then for _, p in ipairs(controllerProblems(names[i], src)) do bad[#bad + 1] = p end end
+		-- ForeverGo_Touch loads in touch mode only. ForeverGoFishing hooks the buttons it made; problems() refuses a Blizzard frame.
+		if d ~= 2 then
+			for _, p in ipairs(controllerProblems(names[i], src)) do
+				if d ~= 4 or not p:find(" HookScript", 1, true) then bad[#bad + 1] = p end
+			end
+		end
 		if #bad > 0 then error(table.concat(bad, "\n")) end
 	end
 end

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="fw_fishing">釣魚</string>
-    <string name="fw_fishing_warning">這可能違反暴雪的條款。我們不確定。使用風險由你自行承擔。</string>
-    <string name="fw_fishing_ask">開啟釣魚？</string>
-    <string name="fw_fishing_understand">我了解風險並自行承擔責任</string>
-    <string name="fw_fishing_turn_on">開啟</string>
-    <string name="fw_fishing_bite">咬鉤時震動</string>
-</resources>

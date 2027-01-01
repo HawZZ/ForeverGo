@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gamenative.R
 import app.gamenative.ui.component.UiModeLabels
+import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.input.ControllerPaddles
 import app.gamenative.wow.input.KeyboardAppTyping
@@ -82,6 +83,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
     var portrait by remember { mutableStateOf(PortraitMode.wanted(context)) }
+    var fishing by remember { mutableStateOf(FishingAddon.wanted(context)) }
     var virtualPad by remember { mutableStateOf(TouchSettings.virtualPad(context)) }
     val gestures = remember { GESTURES.count { TouchSettings.bool(context, it) } }
 
@@ -203,6 +205,19 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
                 { onOpen(SettingsPage.VIRTUAL_PAD) },
                 tall,
                 icon = FwIcons.Phone,
+            )
+
+            FwSwitchRow(
+                stringResource(R.string.fw_fishing),
+                fishing,
+                {
+                    fishing = it
+                    FishingAddon.setWanted(context, it)
+                    // The game reads its addons when it starts.
+                    NextPlay.pending = true
+                },
+                tall,
+                icon = FwIcons.Fishing,
             )
         }
     }

@@ -153,29 +153,28 @@ ns.Fire("FWT_MENU_ORDER")
 tap("Reset menu order")
 assert(ns.char.menuOrder == nil and not row("Reset menu order").button:IsEnabled())
 
--- 4. A page of another addon, as ForeverGo Fishing registers it: under the groups, its own rows and its own frames.
+-- 4. A page that is none of the groups, as another addon's: under them, with its own rows, read again when asked.
 for _, upright in ipairs({ false, true }) do
 	boot(upright)
-	local quiet, other = false, false
-	ns.app.fishing = true
-	ns.FishingQuiet = function(v) if v == nil then return quiet end quiet = v end
-	ns.FishingOther = function() return other end
-	ns.FishRow = { Minutes = function() return 12 end, T = setmetatable({ title = "Fishing", quiet = "Quiet", quietNote = "No sound", minutes = "%d min", casts = "Casts" }, { __index = function(_, k) return k end }),
-		Catches = { casts = 3, away = 1, caught = 2, fish = { { icon = 1, link = "Trout", n = 2 } } } }
-	ForeverGoUI = ns
-	assert(loadfile("addons/ForeverGoFishing/Page.lua"))()
+	local quiet, other, casts = false, false, 3
+	ns.Hub.AddPage("guest", { title = "Guest", icon = 1, order = 65, build = function(_, ui)
+		ui.Toggle("guestQuiet", "Quiet", {
+			desc = "No sound", get = function() return quiet end, set = function(v) quiet = v end, disabled = function() return other and "Another addon" or nil end,
+		})
+		ui.Section("This time")
+		ui.Info("Casts", function() return casts end)
+	end })
 	ns.Hub.Open()
 	local last
 	for _, f in ipairs(world.frames) do if (rawget(f, "active") or f.kind == "link") and f:IsVisible() then last = f end end
-	assert(last.label:GetText() == "Fishing", "the last of the list")
+	assert(last.label:GetText() == "Guest", "the last of the list")
 	world.click(last)
-	assert(row("Casts").value:GetText() == "3" and row("Quiet").desc:GetText() == "No sound" and world.named.ForeverGoHub.title:GetText() == (upright and "Fishing" or "ForeverGo"))
+	assert(row("Casts").value:GetText() == "3" and row("Quiet").desc:GetText() == "No sound" and world.named.ForeverGoHub.title:GetText() == (upright and "Guest" or "ForeverGo"))
 	tap("Quiet")
 	assert(quiet and row("Quiet").check:IsShown(), "its switch")
-	other = true
-	ns.FishRow.Catches.casts = 4
-	ns.Fire("FWT_CATCH")
-	assert(row("Casts").value:GetText() == "4" and not row("Quiet"):IsEnabled() and row("Quiet").desc:GetText() == "Schmendrick Fishing Forever", "read again, and greyed with its reason")
+	other, casts = true, 4
+	ns.Hub.Refresh()
+	assert(row("Casts").value:GetText() == "4" and not row("Quiet"):IsEnabled() and row("Quiet").desc:GetText() == "Another addon", "read again, and greyed with its reason")
 end
 
 -- 5. A fight with each surface open: gone without a blocked call (world.check), nothing opens in it, and it comes back where it was.
