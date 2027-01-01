@@ -18,25 +18,25 @@ local PX = 384 / 738
 
 -- Words, in the client's languages, as in Spellbook.lua.
 local STRINGS = {
-	enUS = { heal = "Heal mode", lock = "Lock", delete = "Delete", where = "Where friends show", default = "Default", spell = "Spell", right = "Right", left = "Left", after = "After a cast", close = "Close", stay = "Stay open",
+	enUS = { heal = "Heal mode", size = "Size", lock = "Lock", delete = "Delete", where = "Where friends show", default = "Default", spell = "Spell", right = "Right", left = "Left", after = "After a cast", close = "Close", stay = "Stay open",
 		again = "Tap the spell again", cancel = "Cancel", me = "Cast on me", every = "For every button set to Default", around = "Around the spell", rightThumb = "Right thumb", leftThumb = "Left thumb", new = "New heal buttons", starts = "What a button starts with" },
-	deDE = { heal = "Heilmodus", lock = "Sperren", delete = "Löschen", where = "Wo Freunde erscheinen", default = "Standard", spell = "Zauber", right = "Rechts", left = "Links", after = "Nach einem Zauber", close = "Schließen", stay = "Offen lassen",
+	deDE = { heal = "Heilmodus", size = "Größe", lock = "Sperren", delete = "Löschen", where = "Wo Freunde erscheinen", default = "Standard", spell = "Zauber", right = "Rechts", left = "Links", after = "Nach einem Zauber", close = "Schließen", stay = "Offen lassen",
 		again = "Zauber erneut antippen", cancel = "Abbrechen", me = "Auf mich wirken", every = "Für alle Tasten auf Standard", around = "Um den Zauber", rightThumb = "Rechter Daumen", leftThumb = "Linker Daumen", new = "Neue Heiltasten", starts = "Womit eine Taste beginnt" },
-	frFR = { heal = "Mode soins", lock = "Verrouiller", delete = "Supprimer", where = "Où les amis s'affichent", default = "Défaut", spell = "Sort", right = "Droite", left = "Gauche", after = "Après un sort", close = "Fermer", stay = "Rester ouvert",
+	frFR = { heal = "Mode soins", size = "Taille", lock = "Verrouiller", delete = "Supprimer", where = "Où les amis s'affichent", default = "Défaut", spell = "Sort", right = "Droite", left = "Gauche", after = "Après un sort", close = "Fermer", stay = "Rester ouvert",
 		again = "Toucher encore le sort", cancel = "Annuler", me = "Lancer sur moi", every = "Pour chaque bouton sur Défaut", around = "Autour du sort", rightThumb = "Pouce droit", leftThumb = "Pouce gauche", new = "Nouveaux boutons de soin", starts = "Réglage de départ d'un bouton" },
-	esES = { heal = "Modo sanar", lock = "Bloquear", delete = "Borrar", where = "Dónde salen los amigos", default = "General", spell = "Hechizo", right = "Derecha", left = "Izquierda", after = "Tras lanzar", close = "Cerrar", stay = "Seguir abierto",
+	esES = { heal = "Modo sanar", size = "Tamaño", lock = "Bloquear", delete = "Borrar", where = "Dónde salen los amigos", default = "General", spell = "Hechizo", right = "Derecha", left = "Izquierda", after = "Tras lanzar", close = "Cerrar", stay = "Seguir abierto",
 		again = "Tocar otra vez el hechizo", cancel = "Cancelar", me = "Lanzar sobre mí", every = "Para cada botón en General", around = "Alrededor del hechizo", rightThumb = "Pulgar derecho", leftThumb = "Pulgar izquierdo", new = "Botones de sanar nuevos", starts = "Con qué empieza un botón" },
-	itIT = { heal = "Modalità cura", lock = "Blocca", delete = "Elimina", where = "Dove appaiono gli amici", default = "Standard", spell = "Magia", right = "Destra", left = "Sinistra", after = "Dopo un lancio", close = "Chiudi", stay = "Resta aperto",
+	itIT = { heal = "Modalità cura", size = "Dimensioni", lock = "Blocca", delete = "Elimina", where = "Dove appaiono gli amici", default = "Standard", spell = "Magia", right = "Destra", left = "Sinistra", after = "Dopo un lancio", close = "Chiudi", stay = "Resta aperto",
 		again = "Tocca ancora la magia", cancel = "Annulla", me = "Lancia su di me", every = "Per ogni pulsante su Standard", around = "Intorno alla magia", rightThumb = "Pollice destro", leftThumb = "Pollice sinistro", new = "Nuovi pulsanti di cura", starts = "Come parte un pulsante" },
-	ptBR = { heal = "Modo de cura", lock = "Travar", delete = "Excluir", where = "Onde os amigos aparecem", default = "Padrão", spell = "Feitiço", right = "Direita", left = "Esquerda", after = "Após lançar", close = "Fechar", stay = "Manter aberto",
+	ptBR = { heal = "Modo de cura", size = "Tamanho", lock = "Travar", delete = "Excluir", where = "Onde os amigos aparecem", default = "Padrão", spell = "Feitiço", right = "Direita", left = "Esquerda", after = "Após lançar", close = "Fechar", stay = "Manter aberto",
 		again = "Tocar de novo no feitiço", cancel = "Cancelar", me = "Lançar em mim", every = "Para cada botão em Padrão", around = "Em volta do feitiço", rightThumb = "Polegar direito", leftThumb = "Polegar esquerdo", new = "Novos botões de cura", starts = "Como um botão começa" },
-	ruRU = { heal = "Лечение", lock = "Закрепить", delete = "Удалить", where = "Где показать друзей", default = "Обычно", spell = "Заклинание", right = "Справа", left = "Слева", after = "После заклинания", close = "Закрыть", stay = "Не закрывать",
+	ruRU = { heal = "Лечение", size = "Размер", lock = "Закрепить", delete = "Удалить", where = "Где показать друзей", default = "Обычно", spell = "Заклинание", right = "Справа", left = "Слева", after = "После заклинания", close = "Закрыть", stay = "Не закрывать",
 		again = "Второе касание заклинания", cancel = "Отмена", me = "На себя", every = "Для всех кнопок с «Обычно»", around = "Вокруг заклинания", rightThumb = "Правый палец", leftThumb = "Левый палец", new = "Новые кнопки лечения", starts = "С чем начинает кнопка" },
-	koKR = { heal = "치유 모드", lock = "고정", delete = "삭제", where = "아군 표시 위치", default = "기본", spell = "주문", right = "오른쪽", left = "왼쪽", after = "시전 후", close = "닫기", stay = "열어 두기",
+	koKR = { heal = "치유 모드", size = "크기", lock = "고정", delete = "삭제", where = "아군 표시 위치", default = "기본", spell = "주문", right = "오른쪽", left = "왼쪽", after = "시전 후", close = "닫기", stay = "열어 두기",
 		again = "주문을 다시 누르면", cancel = "취소", me = "나에게 시전", every = "기본으로 설정된 모든 버튼", around = "주문 주위", rightThumb = "오른손 엄지", leftThumb = "왼손 엄지", new = "새 치유 버튼", starts = "버튼의 처음 설정" },
-	zhCN = { heal = "治疗模式", lock = "锁定", delete = "删除", where = "队友显示位置", default = "默认", spell = "法术", right = "右侧", left = "左侧", after = "施法后", close = "关闭", stay = "保持打开",
+	zhCN = { heal = "治疗模式", size = "大小", lock = "锁定", delete = "删除", where = "队友显示位置", default = "默认", spell = "法术", right = "右侧", left = "左侧", after = "施法后", close = "关闭", stay = "保持打开",
 		again = "再次点击法术", cancel = "取消", me = "对自己施放", every = "用于所有设为默认的按钮", around = "法术周围", rightThumb = "右手拇指", leftThumb = "左手拇指", new = "新治疗按钮", starts = "按钮的初始设置" },
-	zhTW = { heal = "治療模式", lock = "鎖定", delete = "刪除", where = "隊友顯示位置", default = "預設", spell = "法術", right = "右側", left = "左側", after = "施法後", close = "關閉", stay = "保持開啟",
+	zhTW = { heal = "治療模式", size = "大小", lock = "鎖定", delete = "刪除", where = "隊友顯示位置", default = "預設", spell = "法術", right = "右側", left = "左側", after = "施法後", close = "關閉", stay = "保持開啟",
 		again = "再次點擊法術", cancel = "取消", me = "對自己施放", every = "用於所有設為預設的按鈕", around = "法術周圍", rightThumb = "右手拇指", leftThumb = "左手拇指", new = "新治療按鈕", starts = "按鈕的初始設定" },
 }
 local ALIASES = { enGB = "enUS", esMX = "esES" }
@@ -110,39 +110,52 @@ function Heal.New() return { stay = ns.Get("healStay") or nil, again = ns.Get("h
 -- In the drawing's px from the bottom left, angles counter-clockwise from the right. Restricted code runs these texts, and so does the
 -- preview, so neither can differ from the other. No table and no function is allowed in them.
 
--- way: S around the spell at bx, by, R or L for a thumb. Gives the centre, the scale, the radius, the first and last angle and a
--- face's radius. Around the spell the arch opens to the middle of the screen and turns from there only until every face and name is on
--- it, and both pieces of leather: half is half their width with the rim, and the nine steps of 0.092 are the friends' piece (SPOT), the
--- tenth the target's. Near a corner it is wider and shorter. TOP keeps it under the game's top row.
+-- way: S around the spell at bx, by, R or L for a thumb. size: 1 is the drawing's first size, the setting's 100 % is 0.8 (Heal.Size). Gives the
+-- centre, the scale, the radius, the first and last angle and a face's radius. The leather is 10 * size wider than the faces on both sides.
+-- For a thumb the centre and the inner edge of the leather stay, clear of the buttons, and the arc gets shorter or longer around its middle.
+-- Only what would leave the screen at a big size moves the centre in, and then the scale goes down.
+-- Around the spell everything follows the size. The arch opens to the middle of the screen and turns from there only until every face and
+-- name and both pieces of leather are on it. Near a corner it is wider and shorter. top keeps it under the game's top row.
 -- 21 faces do not fit around a spell, so a raid gets the arch of the thumb on that side.
 Heal.SOLVE = [[
-local way, raid, bx, by, W, H, cutL, cutR = ...
+local way, raid, bx, by, W, H, cutL, cutR, size = ...
 if raid == 1 and way == "S" then way = bx > W / 2 and "R" or "L" end
 if way ~= "S" then
 	local cut = way == "R" and cutR or cutL
-	local k = raid == 1 and math.min(1, (W - cut) / 700, H / 704) or math.min(1, (W - cut) / 520, H / 560)
-	local side = math.max(120 * k, cut + 106 * k)
-	return way, way == "R" and W - side or side, 138 * k, k, raid == 1 and 310 or 330, way == "R" and 85 or 95, way == "R" and 190 or -10, raid == 1 and 33 or 45
+	local r, R, wide, high, rows = 45, 330, 520, 560, 0
+	if raid == 1 then r, R, wide, high, rows = 33, 310, 700, 704, 210 end
+	local inner = R - r - 10
+	local now = inner + (r + 10) * size
+	local half = 52.5 * size * R / now
+	local out = now * math.cos(math.rad(137.5 - half)) + r * size + 8
+	local up = math.max(138, (r + 10) * size + 12 - now * math.sin(math.rad(137.5 + half)))
+	local edge = inner + (2 * r + 20 + rows) * size
+	local k = math.min(1, (W - cut) / math.max(wide, out + 25 + edge), H / math.max(high, up + edge + 3))
+	local side = math.max(120 * k, cut + 82 * k, cut + out * k, (out + 10 * size - 5) * k)
+	local mid = way == "R" and 137.5 or 42.5
+	if way == "L" then half = -half end
+	return way, way == "R" and W - side or side, up * k, k, now, mid - half, mid + half, r * size
 end
-local k = math.min(1, (W - cutL - cutR) / 540, H / 640)
+local grow = math.max(1, size)
+local k = math.min(1, (W - cutL - cutR) / (540 * grow), H / (84 + 556 * grow))
 bx, by, W, H, cutL, cutR = bx / k, by / k, W / k, H / k, cutL / k, cutR / k
-local TOP = 95
+local top, low, beside = 49 + 46 * size, 17 + 43 * size, 4 + 48 * size
 local dx, dy = W / 2 - bx, H / 2 - by
 local far = math.sqrt(dx * dx + dy * dy)
 local aim = far < 1 and 90 or math.floor(math.deg(math.acos(dx / far)) * (dy < 0 and -1 or 1) + 0.5)
-local near = math.min(bx, W - bx) < 200 and math.min(by, H - by) < 200
-local R, span, half, mid, first, turned
+local near = math.min(bx, W - bx) < 200 * size and math.min(by, H - by) < 200 * size
+local R, span, mid, first, turned
 for try = 1, 2 do
-	if (try == 1) == near then R, span, half = 255, 122, 54.5 else R, span, half = 215, 148, 60.5 end
+	if (try == 1) == near then R, span = 255 * size, 122 else R, span = 215 * size, 148 end
 	for turn = 0, 360 do
 		local a = (aim + (turn % 2 == 0 and 1 or -1) * math.ceil(turn / 2)) % 360
 		turned = a > 135 and a < 315 and span or -span
 		first = a - turned / 2
 		local fits = true
-		for i = 0, 9 do
-			local t = math.rad(first + turned * (i < 9 and 0.092 * i or 1))
+		for i = 0, 10 do
+			local t = math.rad(first + turned * i / 10)
 			local x, y = bx + R * math.cos(t), by + R * math.sin(t)
-			if x < half + cutL or x > W - half - cutR or y > H - TOP or y < half then
+			if x < beside + cutL or x > W - beside - cutR or y > H - top or y < low then
 				fits = false
 				break
 			end
@@ -155,28 +168,32 @@ for try = 1, 2 do
 	if mid then break end
 end
 if not mid then
-	mid, R, span, half = aim % 360, 215, 148, 60.5
+	mid, R, span = aim % 360, 215 * size, 148
 	turned = mid > 135 and mid < 315 and span or -span
 	first = mid - turned / 2
 	local l, r, b, t = W, 0, H, 0
-	for i = 0, 9 do
-		local a = math.rad(first + turned * (i < 9 and 0.092 * i or 1))
+	for i = 0, 10 do
+		local a = math.rad(first + turned * i / 10)
 		local x, y = bx + R * math.cos(a), by + R * math.sin(a)
 		l, r, b, t = math.min(l, x), math.max(r, x), math.min(b, y), math.max(t, y)
 	end
-	bx = bx + math.max(0, cutL + half - l) - math.max(0, r - (W - cutR - half))
-	by = by + math.max(0, half - b) - math.max(0, t - (H - TOP))
+	bx = bx + math.max(0, cutL + beside - l) - math.max(0, r - (W - cutR - beside))
+	by = by + math.max(0, low - b) - math.max(0, t - (H - top))
 end
-return way, bx * k, by * k, k, R, first, first + turned, 38
+return way, bx * k, by * k, k, R, first, first + turned, 38 * size
 ]]
 
--- The centre of place i on a solved arch, and its angle. The target stands apart: it is at the end of the arch, the own group 0.92 as far
--- from each other as six even places would be (0.736 of the way for the fifth).
+-- The centre of place i on a solved arch, and its angle. Six even places, the target's the last. A raid's outer rows are a step of 105 * size
+-- apart and never longer than at size 1: they have the room between their faces.
 Heal.SPOT = [[
-local i, raid, way, x, y, k, R, from, to = ...
-local part = i == 6 and 1 or 0.184 * (i - 1)
+local i, raid, way, x, y, k, R, from, to, r = ...
+local part = (i - 1) / 5
 if raid == 1 and i > 6 then
-	if i < 14 then part, R, from, to = (i - 7) / 6, 415, 85, 188 else part, R, from, to = (i - 14) / 7, 520, 84, 187 end
+	local size, mid, was = r / 33, 136.5, 415
+	part, R = (i - 7) / 6, R + 105 * size
+	if i > 13 then part, R, mid, was = (i - 14) / 7, R + 105 * size, 135.5, 520 end
+	local half = 51.5 * math.min(1, size * was / R)
+	from, to = mid - half, mid + half
 	if way == "L" then from, to = 180 - from, 180 - to end
 end
 local a = math.rad(from + (to - from) * part)
@@ -188,6 +205,9 @@ local function plain(body) return compile("return function(self, ...)\n" .. body
 local solve, spot = plain(Heal.SOLVE), plain(Heal.SPOT)
 function Heal.Solve(...) return solve(nil, ...) end
 function Heal.Spot(...) return spot(nil, ...) end
+
+-- The setting's 100 % is a fifth smaller than the drawing the numbers are from.
+function Heal.Size() return 0.8 * math.max(80, math.min(150, tonumber(ns.Get("healSize")) or 100)) / 100 end
 
 -- UIParent units in one px of the drawing, and the screen in those px: width, height, cutout left and right.
 function Heal.Px() return ns.Dp(PX) end
@@ -231,9 +251,9 @@ return false
 
 local LAY = [[
 local way, bx, by, d = ...
-local u, raid = self:GetAttribute("u"), self:GetAttribute("raid")
+local u, raid, size = self:GetAttribute("u"), self:GetAttribute("raid"), self:GetAttribute("size")
 local x, y, k, R, from, to, r
-way, x, y, k, R, from, to, r = self:RunAttribute("_solve", way, raid, bx, by, self:GetWidth() / u, self:GetHeight() / u, self:GetAttribute("cutL"), self:GetAttribute("cutR"))
+way, x, y, k, R, from, to, r = self:RunAttribute("_solve", way, raid, bx, by, self:GetWidth() / u, self:GetHeight() / u, self:GetAttribute("cutL"), self:GetAttribute("cutR"), size)
 self:SetAttribute("way", way)
 self:SetAttribute("x", x)
 self:SetAttribute("y", y)
@@ -248,7 +268,7 @@ self:SetAttribute("d", d)
 for i = 1, 21 do
 	local face = self:GetFrameRef("u" .. i)
 	if i <= 6 or raid == 1 then
-		local fx, fy = self:RunAttribute("_spot", i, raid, way, x, y, k, R, from, to)
+		local fx, fy = self:RunAttribute("_spot", i, raid, way, x, y, k, R, from, to, r)
 		face:SetWidth(2 * r * k * u)
 		face:SetHeight(2 * r * k * u)
 		face:ClearAllPoints()
@@ -265,12 +285,12 @@ again:ClearAllPoints()
 again:SetPoint("CENTER", "$parent", "BOTTOMLEFT", bx * u, by * u)
 local pager, a = self:GetFrameRef("pager"), math.rad(way == "R" and 137 or 43)
 local px, py = x + 190 * k * math.cos(a), y + 190 * k * math.sin(a)
-if abs(px - bx) < 90 and abs(py - by) < 90 then
+if abs(px - bx) < 45 + 45 * size and abs(py - by) < 45 + 45 * size then
 	a = math.rad(way == "R" and 100 or 80)
 	px, py = x + 190 * k * math.cos(a), y + 190 * k * math.sin(a)
 end
-pager:SetWidth(84 * k * u)
-pager:SetHeight(58 * k * u)
+pager:SetWidth(84 * size * k * u)
+pager:SetHeight(58 * size * k * u)
 pager:ClearAllPoints()
 pager:SetPoint("CENTER", "$parent", "BOTTOMLEFT", px * u, py * u)
 ]]
@@ -406,6 +426,7 @@ function Heal.Close() ns.AfterCombat("heal:close", function() arch:Hide() end) e
 local function syncRoom()
 	local _, _, cutL, cutR = Heal.Room()
 	arch:SetAttribute("u", Heal.Px())
+	arch:SetAttribute("size", Heal.Size())
 	arch:SetAttribute("cutL", cutL)
 	arch:SetAttribute("cutR", cutR)
 	arch:SetAttribute("place", LETTERS[ns.Get("healPlace")] or "R")
@@ -450,7 +471,7 @@ end
 local function room() ns.AfterCombat("heal:room", syncRoom) end
 local function raid() ns.AfterCombat("heal:raid", syncRaid) end
 ns.Listen("FWT_READY", room)
-ns.Listen("FWT_SETTING", function(key) if key == "healPlace" then room() end end)
+ns.Listen("FWT_SETTING", function(key) if key == "healPlace" or key == "healSize" then room() end end)
 ns.Listen("GROUP_ROSTER_UPDATE", raid)
 ns.Listen("FWT_SCREEN", function() Heal.Close() room() end)
 ns.Listen("PLAYER_ENTERING_WORLD", function() Heal.Close() room() raid() end)

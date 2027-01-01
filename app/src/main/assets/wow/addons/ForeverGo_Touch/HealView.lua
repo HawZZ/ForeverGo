@@ -19,19 +19,18 @@ local DISPEL = { { "Magic", 0, 129, 255 }, { "Curse", 159, 6, 228 }, { "Disease"
 local ROLE_ATLAS = { TANK = "groupfinder-icon-role-micro-tank", HEALER = "groupfinder-icon-role-micro-heal", DAMAGER = "groupfinder-icon-role-micro-dps" }
 -- The raid frames' incoming-heal teal; the tooltip bar's green for a unit without a class.
 local MY_HEAL, NO_CLASS, HOSTILE, HOSTILE_NAME = { 11 / 255, 136 / 255, 105 / 255 }, { r = 0, g = 1, b = 0 }, { r = 1, g = 0, b = 0 }, { r = 0.82, g = 0.42, b = 0.38 }
-local CRITICAL, DIM, DEAD_SHADE, MISSING_ALPHA, PULSE, HEAL_EVERY = 0.3, 0.45, 0.55, 0.5, 0.5, 0.5
+local CRITICAL, DIM, DEAD_SHADE, MISSING_ALPHA, PULSE, HEAL_EVERY = 0.3, 0.45, 0.55, 0.45, 0.5, 0.5
 -- A radial bar fills from the bottom; turned by this much it starts at the top.
 local TOP = -math.pi
 local HEAL_EVENTS = {
 	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_AURA", "UNIT_PORTRAIT_UPDATE", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED",
 	"UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_CONNECTION", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED",
 }
--- The drawing's px: each picture's box around the arch's centre (left, bottom, side), as tools/heal-arch-art.py draws it, and the
--- band's width, which is the target's own piece's too. That one's picture is PIECE times as wide as the leather, for its shadow.
-local BANDS = { [215] = { "heal-spell", -293, -293, 586, 116 }, [255] = { "heal-corner", -327, -327, 654, 104 }, [330] = { "heal-thumb", -415, -143, 558, 130 }, [310] = { "heal-raid", -588, -132, 720, 96 } }
-local PIECE = 160 / 116
--- Names' size and room.
-local SCRIM, NAME_ROOM, LIT_ROOM = 0.3, 88, 170
+-- The leather's picture (tools/heal-arch-art.py) is PICTURE times as wide as the leather, for its rim. STEPS quads make an arc of it.
+local PICTURE, STEPS = 112 / 96, 32
+-- Names, in the drawing's px: the size is the first number and the second times the arch's size, so a small arch keeps its names legible.
+local SCRIM, NAME_ROOM, NAME_GAP, LIT_ROOM = 0.3, 88, 104, 170
+local FONT = { S = { 11, 5 }, thumb = { 8, 10 }, raid = { 5, 10 } }
 -- As ForeverController Tweaks' SlotView.HealerBadge, for a slot of 30.
 local BADGE, BADGE_OUT, SLOT_UNITS = 14, 4, 30
 
@@ -324,6 +323,43 @@ end
 
 -- The whole arch ----------------------------------------------------------------------------------------------------------------------------
 
+-- A piece of leather with round ends, of quads that share their edges: it is see-through, so nothing may lie on it twice. 0 steps make a disc.
+-- The picture is a half disc on its left and a straight piece on its right. The client's corners: 1 top left, 2 bottom left, 3 top right, 4 bottom right.
+local function newLeather(root, steps)
+	local quads = {}
+	for i = 1, steps + 2 do
+		local t = root:CreateTexture(nil, "BORDER")
+		t:SetTexture(ART .. "heal-band.tga")
+		t:SetTexCoord(i == 1 and 0 or i == steps + 2 and 0.5 or 0.7, i == 1 and 0.5 or i == steps + 2 and 0 or 0.8, 0, 1)
+		t:SetSnapToPixelGrid(false)
+		t:SetTexelSnappingBias(0)
+		t:SetSize(2, 2)
+		quads[i] = t
+	end
+
+	-- Around x, y with radius R from angle a to b (a the larger), high: half the picture's width. All in units.
+	function quads.Lay(x, y, R, a, b, high)
+		local function edge(step, push)
+			local angle = a + (b - a) * step / math.max(1, steps)
+			local c, s = math.cos(angle), math.sin(angle)
+			return (R + high) * c - push * s, (R + high) * s + push * c, (R - high) * c - push * s, (R - high) * s + push * c
+		end
+		for i, t in ipairs(quads) do
+			local x1, y1, x2, y2 = edge(math.max(0, i - 2), i == 1 and high or 0)
+			local x3, y3, x4, y4 = edge(math.min(steps, i - 1), i == steps + 2 and -high or 0)
+			t:ClearAllPoints()
+			t:SetPoint("CENTER", root, "BOTTOMLEFT", x, y)
+			t:SetVertexOffset(1, x1 + 1, y1 - 1)
+			t:SetVertexOffset(2, x2 + 1, y2 + 1)
+			t:SetVertexOffset(3, x3 - 1, y3 - 1)
+			t:SetVertexOffset(4, x4 - 1, y4 + 1)
+		end
+	end
+	function quads.SetShown(_, on) for _, t in ipairs(quads) do t:SetShown(on) end end
+
+	return quads
+end
+
 -- On root (the whole screen), with a button per place and one over the spell: the secure ones, or the preview's own.
 function View.New(root, faces, again)
 	-- reach: around every face, for the app.
@@ -331,12 +367,13 @@ function View.New(root, faces, again)
 	local scrim = root:CreateTexture(nil, "BACKGROUND", nil, -8)
 	scrim:SetAllPoints(root)
 	scrim:SetColorTexture(0, 0, 0, SCRIM)
-	local band, beam = root:CreateTexture(nil, "BORDER"), root:CreateTexture(nil, "BACKGROUND", nil, 1)
+	local beam = root:CreateTexture(nil, "BACKGROUND", nil, 1)
 	beam:SetTexture(ART .. "heal-beam.tga")
 	beam:Hide()
-	local piece = root:CreateTexture(nil, "BORDER")
-	piece:SetTexture(ART .. "heal-target.tga")
-	stage.band, stage.piece, stage.beam, stage.again = band, piece, beam, again
+	-- The own group's, the target's, and the two outer rows of a raid: the first and last place on each.
+	local leather = { { 1, 5 }, { 6, 6 }, { 7, 13 }, { 14, 21 } }
+	for _, piece in ipairs(leather) do piece.quads = newLeather(root, piece[1] == piece[2] and 0 or STEPS) end
+	stage.leather, stage.beam, stage.again = leather, beam, again
 	local slot = Slot.Skin(again)
 	stage.badge = View.Badge(again)
 	local font = GameFontNormal and GameFontNormal:GetFont() or STANDARD_TEXT_FONT
@@ -347,29 +384,29 @@ function View.New(root, faces, again)
 		button:HookScript("OnLeave", function() if stage.lit == i then stage.Light() end end)
 	end
 
-	-- g: what Heal.Solve gave, with raid, u (units per px), the spell's place (bx, by) and its size d in px.
+	local function spot(i, g) return Heal.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to, g.r) end
+
+	-- g: what Heal.Solve gave, with raid, size, u (units per px), the spell's place (bx, by) and its size d in px.
 	function stage.Lay(g)
 		stage.g = g
 		stage.Light()
-		local u, k, raid = g.u, g.k, g.raid == 1
+		local u, k, size, raid = g.u, g.k, g.size, g.raid == 1
 		local px = k * u
-		local picture = BANDS[g.R]
-		local left, bottom, side = picture[2], picture[3], picture[4]
-		if g.way == "L" then left = -left - side end
-		band:SetTexture(ART .. picture[1] .. ".tga")
-		band:SetSize(side * px, side * px)
-		band:ClearAllPoints()
-		band:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", g.x * u + left * px, g.y * u + bottom * px)
-		band:SetTexCoord(g.way == "L" and 1 or 0, g.way == "L" and 0 or 1, 0, 1)
-		-- Around the spell the picture's middle is the third friend.
-		band:SetRotation(g.way == "S" and select(3, Heal.Spot(3, g.raid, g.way, g.x, g.y, k, g.R, g.from, g.to)) or 0)
-		local tx, ty = Heal.Spot(6, g.raid, g.way, g.x, g.y, k, g.R, g.from, g.to)
-		piece:SetSize(picture[5] * PIECE * px, picture[5] * PIECE * px)
-		piece:ClearAllPoints()
-		piece:SetPoint("CENTER", root, "BOTTOMLEFT", tx * u, ty * u)
+		for i, piece in ipairs(leather) do
+			piece.quads:SetShown(raid or i < 3)
+			if raid or i < 3 then
+				local x, y, a = spot(piece[1], g)
+				local _, _, b = spot(piece[2], g)
+				local R = math.sqrt((x - g.x) ^ 2 + (y - g.y) ^ 2)
+				if i == 2 then R = 0 else x, y = g.x, g.y end
+				piece.quads.Lay(x * u, y * u, R * u, math.max(a, b), math.min(a, b), (g.r + 10 * size) * PICTURE * px)
+			end
+		end
+		local text, room = FONT[raid and "raid" or g.way == "S" and "S" or "thumb"], math.min(NAME_ROOM * math.max(1, size), NAME_GAP * size)
+		stage.room = room * px
 		local l, b, r, t = math.huge, math.huge, 0, 0
 		for i = 1, raid and #stage.faces or 6 do
-			local x, y = Heal.Spot(i, g.raid, g.way, g.x, g.y, k, g.R, g.from, g.to)
+			local x, y = spot(i, g)
 			l, b, r, t = math.min(l, x), math.min(b, y), math.max(r, x), math.max(t, y)
 		end
 		local half = g.r * k
@@ -379,10 +416,10 @@ function View.New(root, faces, again)
 		for _, h in ipairs(stage.faces) do
 			for _, f in ipairs(h.scaled) do f:SetScale(2 * g.r * px / HEAL.FACE) end
 			Slot.Size(h.slot, 2 * g.r * px)
-			h.name:SetFont(font, (raid and 15 or g.way == "S" and 16 or 18) * px, "OUTLINE")
+			h.name:SetFont(font, (text[1] + text[2] * size) * px, "OUTLINE")
 			h.name:ClearAllPoints()
 			h.name:SetPoint("TOP", h.button, "CENTER", 0, -(g.r + 1) * px)
-			h.name:SetWidth(NAME_ROOM * px)
+			h.name:SetWidth(stage.room)
 		end
 		Slot.Size(again, g.d * u)
 		View.SizeBadge(stage.badge, slot)
@@ -401,20 +438,20 @@ function View.New(root, faces, again)
 		local old, h, g = stage.faces[stage.lit], stage.faces[i], stage.g
 		if old then
 			Slot.Selected(old.slot, false)
-			old.name:SetWidth(NAME_ROOM * g.k * g.u)
+			old.name:SetWidth(stage.room)
 		end
 		stage.lit = i
 		beam:SetShown(h ~= nil and g.way == "S")
 		if not h then return end
 
 		Slot.Selected(h.slot, true)
-		local x, y, angle = Heal.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
+		local x, _, angle = spot(i, g)
 		local room = math.min(x, root:GetWidth() / g.u - x) / g.k
 		if room > LIT_ROOM / 2 and g.raid ~= 1 then h.name:SetWidth(LIT_ROOM * g.k * g.u) end
 		if g.way ~= "S" then return end
 
-		-- The picture is for a radius of 215.
-		local side = 336 * (g.R - 47) / 168 * g.k * g.u
+		-- The picture is for a radius of 215 at size 1.
+		local side = 336 * (g.R - 47 * g.size) / 168 * g.k * g.u
 		beam:SetSize(side, side)
 		beam:ClearAllPoints()
 		beam:SetPoint("CENTER", root, "BOTTOMLEFT", g.x * g.u, g.y * g.u)
@@ -464,7 +501,7 @@ local function lay()
 	if not from then return end
 
 	local function at(name) return arch:GetAttribute(name) end
-	stage.Lay({ way = at("way"), raid = at("raid"), x = at("x"), y = at("y"), k = at("k"), R = at("radius"), from = at("first"), to = at("end"), r = at("r"), bx = at("bx"), by = at("by"), d = at("d"), u = at("u") })
+	stage.Lay({ way = at("way"), raid = at("raid"), x = at("x"), y = at("y"), k = at("k"), R = at("radius"), from = at("first"), to = at("end"), r = at("r"), size = at("size"), bx = at("bx"), by = at("by"), d = at("d"), u = at("u") })
 	stage.Spell(from.fgEntry, (rawget(from, "fwtSlot") or {}).square)
 	pager.label:SetText(at("page") .. "/2")
 	draw()

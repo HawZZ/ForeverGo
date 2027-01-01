@@ -66,7 +66,7 @@ ns.DEFAULTS = {
 	hudHideBars = true, hudUnitFrames = true, hudOneBox = true, winSideFit = true, itemMenu = true, touchStyle = true, padStyle = true,
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
-	healPlace = "right", healStay = false, healAgain = false,
+	healPlace = "right", healSize = 100, healStay = false, healAgain = false,
 }
 
 local app = settings

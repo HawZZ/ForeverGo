@@ -166,11 +166,35 @@ eq(f[6].name:GetText(), "Wolf") eq(f[6].backdrop:IsShown(), false)
 local wolf = world.units.target
 world.units.target = nil world.fire("PLAYER_TARGET_CHANGED") world.tick(1)
 eq(f[6].name:GetText(), "") eq(f[6].backdrop:IsShown(), true)
-local function middleOf(t) local p = t.points[1] return p[4], p[5] end
 local g = stage.g
-local wantX, wantY = H.Spot(6, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
-local pieceX, pieceY = middleOf(stage.piece)
-eq(math.abs(pieceX - wantX * g.u) < 0.01 and math.abs(pieceY - wantY * g.u) < 0.01, true, "its own piece of leather under it")
+local function spot(i) return H.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to, g.r) end
+-- The leather: each piece from half a width before its first place to half a width after its last, its quads edge to edge, none over another.
+local function corner(t, n) local p, c = t.points[1], t.corners[n] return p[4] + c[1] + (n < 3 and -1 or 1), p[5] + c[2] + (n % 2 == 1 and 1 or -1) end
+local function leather(what, raid)
+	local high = (g.r + 10 * g.size) * g.k * g.u * 112 / 96
+	for n, piece in ipairs(stage.leather) do
+		eq(piece.quads[1]:IsShown(), raid or n < 3, what)
+		for i, t in ipairs(raid and piece.quads or n < 3 and piece.quads or {}) do
+			for side = 1, 2 do
+				local x, y = corner(t, side)
+				if i > 1 then local x2, y2 = corner(piece.quads[i - 1], side + 2) assert((x - x2) ^ 2 + (y - y2) ^ 2 < 1e-6, what .. ": a seam in piece " .. n) end
+			end
+			local x1, y1 = corner(t, 1) local x2, y2 = corner(t, 2)
+			assert(math.abs(math.sqrt((x1 - x2) ^ 2 + (y1 - y2) ^ 2) - 2 * high) < 0.01, what .. ": as wide all along")
+		end
+		if raid or n < 3 then
+			local quads, a, b = piece.quads, { spot(piece[1]) }, { spot(piece[2]) }
+			if a[3] < b[3] then a, b = b, a end
+			for _, v in ipairs({ { quads[1], 2, a, 1 }, { quads[#quads], 4, b, -1 } }) do
+				local x, y = corner(v[1], v[2]) local x2, y2 = corner(v[1], v[2] - 1)
+				local cx, cy = (x + x2) / 2, (y + y2) / 2
+				local wx, wy = v[3][1] * g.u - v[4] * high * math.sin(v[3][3]), v[3][2] * g.u + v[4] * high * math.cos(v[3][3])
+				assert((cx - wx) ^ 2 + (cy - wy) ^ 2 < 1e-4, what .. ": the end of piece " .. n)
+			end
+		end
+	end
+end
+leather("around the spell")
 world.units.target = wolf world.fire("PLAYER_TARGET_CHANGED") world.tick(1) eq(f[6].name:GetText(), "Wolf")
 -- The border is the wheel's own, no finger on it, and its shadow is under the health.
 local border, own = rawget(f[2].slot, "fwtSlot"), rawget(wheel[1], "fwtSlot")
@@ -185,7 +209,7 @@ eq(asks[1], "heal") eq(ns.seeThrough == nil or ns.seeThrough[H.outside] == true,
 H.faces[2].scripts.OnEnter(H.faces[2]) eq(border.selected:IsShown(), true) eq(stage.beam:IsShown(), true) eq(rawget(f[1].slot, "fwtSlot").selected:IsShown(), false)
 for _, i in ipairs({ 2, 6 }) do
 	H.faces[i].scripts.OnEnter(H.faces[i])
-	local x, y = H.Spot(i, g.raid, g.way, g.x, g.y, g.k, g.R, g.from, g.to)
+	local x, y = spot(i)
 	eq(math.abs(stage.beam.turn - math.atan(y - g.y, x - g.x)) % (2 * math.pi) < 0.001, true, "the beam points at friend " .. i)
 	H.faces[i].scripts.OnLeave(H.faces[i])
 end
@@ -232,6 +256,16 @@ for _, way in ipairs({ 1, 2, 3 }) do for _, raid in ipairs({ 4, 5 }) do
 	end
 end end
 eq(casts, 0)
+-- Every way and size has its leather under the faces, and a change of the size shows at once.
+local real, smaller, larger = stage, P.keys[6], P.keys[7]
+stage = nil
+for i = 1, 30 do local name, value = debug.getupvalue(P.Settings and P.Open, i) if name == "paint" then for j = 1, 30 do local n2, v2 = debug.getupvalue(value, j) if n2 == "stage" then stage = v2 end end end end
+for _, size in ipairs({ 80, 100, 125, 150 }) do for way = 1, 3 do for _, raid in ipairs({ 4, 5 }) do
+	P.keys[way].scripts.OnClick(P.keys[way]) P.keys[raid].scripts.OnClick(P.keys[raid]) ns.Set("healSize", size)
+	g = stage.g eq(g.size, 0.8 * size / 100) leather(("%d %%, way %d"):format(size, way), raid == 5)
+end end end
+larger.scripts.OnClick(larger) eq(ns.Get("healSize"), 150, "the largest") smaller.scripts.OnClick(smaller) eq(ns.Get("healSize"), 145) eq(math.abs(stage.g.size - 1.16) < 1e-9, true)
+ns.Set("healSize", nil) eq(stage.g.size, 0.8) stage = real
 -- On a small spell button, never on the main one.
 P.keys[1].scripts.OnClick(P.keys[1]) P.keys[4].scripts.OnClick(P.keys[4])
 local x, y = centre(P.again) local bx, by = centre(wheel[1]) eq(x, bx) eq(y, by)

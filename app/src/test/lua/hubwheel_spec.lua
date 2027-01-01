@@ -254,6 +254,13 @@ assert(ns.Get("healPlace") == "spell" and ns.Get("healStay") == true and ns.Get(
 after.buttons[1]:Click()
 assert(ns.Get("healStay") == false)
 
+-- The arch's size: 80 to 150 % in steps of 5, 100 to begin with.
+local healSize = row("size")
+assert(ns.Get("healSize") == 100 and healSize.value.text:find("100") and healSize.minus.enabled and healSize.plus.enabled and healSize.bar, "a slider")
+healSize.plus:Click() assert(ns.Get("healSize") == 105)
+for _ = 1, 20 do healSize.plus:Click() end assert(ns.Get("healSize") == 150 and not healSize.plus.enabled)
+for _ = 1, 20 do healSize.minus:Click() end assert(ns.Get("healSize") == 80 and not healSize.minus.enabled)
+
 -- Reset, after a question now.
 at("shape")
 local resetButton

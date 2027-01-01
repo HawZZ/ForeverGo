@@ -17,7 +17,7 @@ local LOCKED = { Show = true, Hide = true, SetShown = true, SetPoint = true, Cle
 -- in a list of buttons. "n": a number, "s": a text, "*": anything, but it has to be there. The rest is free.
 local ARGS = { SetSize = "nn", SetWidth = "n", SetHeight = "n", SetScale = "n", SetAlpha = "n", SetFrameLevel = "n", SetFrameStrata = "s", SetHitRectInsets = "nnnn", SetID = "n",
 	SetAttribute = "s*", GetAttribute = "s", SetAtlas = "s", SetColorTexture = "nnn", SetTextColor = "nnn", SetVertexColor = "nnn", SetTexCoord = "nnnn", SetVerticalScroll = "n", SetFrameRef = "s*",
-	SetThickness = "n", SetOffset = "nn", SetPoint = "s", SetScript = "s", HookScript = "s*", SetParent = "*", SetMaxLines = "n", SetShown = "*", EnableMouse = "*", SetEnabled = "*",
+	SetVertexOffset = "nnn", SetThickness = "n", SetOffset = "nn", SetPoint = "s", SetScript = "s", HookScript = "s*", SetParent = "*", SetMaxLines = "n", SetShown = "*", EnableMouse = "*", SetEnabled = "*",
 	SetPropagateKeyboardInput = "*", EnableKeyboard = "*", SetDuration = "n", SetFromAlpha = "n", SetToAlpha = "n", AddMaskTexture = "*" }
 local LISTS = { RegisterForDrag = true, RegisterForClicks = true }
 local BUTTONS = { LeftButton = true, RightButton = true, MiddleButton = true }
@@ -313,6 +313,10 @@ function M:GetStringWidth() return #tostring(rawget(self, "text") or "") * 7 end
 function M:GetStringHeight() return 12 end
 function M:SetAtlas(a) self.atlas, self.texture = a, nil end
 function M:GetAtlas() return rawget(self, "atlas") end
+function M:SetVertexOffset(corner, x, y)
+	self.corners = rawget(self, "corners") or {}
+	self.corners[corner] = { x, y }
+end
 function M:SetTexture(t) self.texture, self.atlas = t, nil end
 function M:GetTexture() return rawget(self, "texture") end
 function M:GetTexCoord() return 0, 0, 0, 1, 1, 0, 1, 1 end

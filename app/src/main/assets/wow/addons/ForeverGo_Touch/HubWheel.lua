@@ -118,6 +118,7 @@ Hub.AddPage("heal", { title = T.heal, order = 3, build = function(_, ui)
 	end
 	ui.Section(T.heal)
 	ui.Choice("healPlace", T.where, { "spell", "right", "left" }, { T.around, T.rightThumb, T.leftThumb }, { desc = T.every })
+	ui.Stepper("healSize", T.size, { min = 80, max = 150, step = 5, unit = "%" })
 
 	ui.Section(T.new)
 	pair("healStay", T.after, T.close, T.stay)

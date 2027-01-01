@@ -29,60 +29,71 @@ local function last() return casts[#casts] end
 local function open() return H.arch:IsVisible() end
 
 boot()
--- Around the spell: to the middle of the screen, six places, in the drawing's px.
-local function arc(way, raid, x, y, w, h, cut) return H.Solve(way, raid, x, y, w or 1600, h or 738, cut or 0, cut or 0) end
+-- In the drawing's px. 125 % of the setting is a size of 1: the arch as it was before there was a setting.
+local function arc(size, way, raid, x, y, w, h, cut) return H.Solve(way, raid, x, y, w or 1600, h or 738, cut or 0, cut or 0, size) end
 local function shape(want, ...)
 	local got = { arc(...) }
 	for i, v in ipairs(want) do if type(v) == "number" then near(got[i], v, "value " .. i) else eq(got[i], v) end end
 end
-shape({ "S", 1293, 247, 1, 215, 92, 240, 38 }, "S", 0, 1293, 247)
-shape({ "S", 800, 88, 1, 215, 164, 16, 38 }, "S", 0, 800, 88)
-shape({ "S", 1440, 598, 1, 255, 170, 292, 38 }, "S", 0, 1440, 598)
-shape({ "R", 1480, 138, 1, 330, 85, 190, 45 }, "R", 0, 300, 300)
-shape({ "L", 120, 138, 1, 330, 95, -10, 45 }, "L", 0, 1300, 300)
-shape({ "R", 1480, 138, 1, 310, 85, 190, 33 }, "R", 1, 1300, 300)
-eq((arc("S", 1, 1300, 300)), "R", "a raid around a spell on the right") eq((arc("S", 1, 300, 300)), "L")
+shape({ "S", 1293, 247, 1, 215, 92, 240, 38 }, 1, "S", 0, 1293, 247)
+shape({ "S", 800, 88, 1, 215, 164, 16, 38 }, 1, "S", 0, 800, 88)
+shape({ "S", 1440, 598, 1, 255, 170, 292, 38 }, 1, "S", 0, 1440, 598)
+shape({ "R", 1480, 138, 1, 330, 85, 190, 45 }, 1, "R", 0, 300, 300)
+shape({ "L", 120, 138, 1, 330, 95, -10, 45 }, 1, "L", 0, 1300, 300)
+shape({ "R", 1480, 138, 1, 310, 85, 190, 33 }, 1, "R", 1, 1300, 300)
+eq((arc(1, "S", 1, 1300, 300)), "R", "a raid around a spell on the right") eq((arc(1, "S", 1, 300, 300)), "L")
+local function place(size, i, raid, ...) return H.Spot(i, raid, arc(size, ...)) end
+for i, want in pairs({ [7] = { 415, 85 }, [13] = { 415, 188 }, [14] = { 520, 84 }, [21] = { 520, 187 } }) do
+	local x, y = place(1, i, 1, "R", 1, 1300, 300)
+	near(x, 1480 + want[1] * math.cos(math.rad(want[2]))) near(y, 138 + want[1] * math.sin(math.rad(want[2])))
+end
+-- 100 %: a fifth smaller. Around the spell all of it, for a thumb from the inner edge of the leather, the middle and the centre as they were.
+shape({ "S", 1293, 247, 1, 172, 92, 240, 30.4 }, 0.8, "S", 0, 1293, 247)
+for _, v in ipairs({ { "R", 0, 1480, 275, 45 }, { "L", 0, 120, 275, 45 }, { "R", 1, 1480, 267, 33 }, { "L", 1, 120, 267, 33 } }) do
+	for _, size in ipairs({ 0.64, 0.8, 1 }) do
+		local way, x, y, k, R, from, to, r = arc(size, v[1], v[2], 300, 300)
+		eq(way, v[1]) eq(x, v[3]) eq(y, 138) eq(k, 1) near(r, v[5] * size) near(R - r - 10 * size, v[4], "the inner edge") near((from + to) / 2, v[1] == "R" and 137.5 or 42.5, "the middle")
+		near(math.rad(math.abs(to - from)) * R, math.rad(105) * (v[4] + v[5] + 10) * size, "the length")
+	end
+end
 
--- On every screen, for a spell anywhere on it: every face and name is on the screen, no two faces touch, and the order never changes.
+-- At every size, on every screen, for a spell anywhere on it: every face and name and both pieces of leather are on the screen, no two
+-- faces touch, none is on the spell, a gap is between the pieces, and the order never changes.
 local SCREENS = { { 1600, 738, 0, "phone" }, { 1560, 738, 65, "camera hole" }, { 1200, 738, 0, "short phone" }, { 1000, 840, 0, "foldable, open" }, { 840, 1000, 0, "foldable, upright" }, { 738, 1600, 0, "Portrait mode" }, { 620, 560, 0, "small window" } }
-for _, screen in ipairs(SCREENS) do
+-- Half a small spell button, as the preview's example.
+local SPELL = 32
+for _, screen in ipairs(SCREENS) do for _, size in ipairs({ 0.64, 0.8, 1, 1.2 }) do
 	local w, h, cut, name = unpack(screen)
 	local function check(way, raid, x, y)
-		local got = { arc(way, raid, x, y, w, h, cut) }
+		local got = { arc(size, way, raid, x, y, w, h, cut) }
 		local k, r, at = got[4], got[8], {}
-		local what = ("%s, %s%s, spell at %d %d"):format(name, way, raid == 1 and " raid" or "", x, y)
+		local what = ("%s, %d %%, %s%s, spell at %d %d"):format(name, size * 125, way, raid == 1 and " raid" or "", x, y)
 		for i = 1, raid == 1 and 21 or 6 do
-			local fx, fy = H.Spot(i, raid, unpack(got, 1, 7))
-			assert(fx - r * k >= 0 and fx + r * k <= w and fy + r * k <= h and fy - (r + 16) * k >= -1, what .. ": place " .. i .. (" off the screen at %.0f %.0f"):format(fx, fy))
+			local fx, fy = H.Spot(i, raid, unpack(got))
+			-- At 125 % the top of a raid's outer row is a few px into the cutout's column, as it was.
+			local free = i < 7 and cut - 1 or cut > 0 and cut - 8 or 0
+			assert(fx - r * k >= free and fx + r * k <= w - free and fy + r * k <= h and fy - (r + 6 + 10 * size) * k >= -1, what .. ": place " .. i .. (" off the screen at %.0f %.0f"):format(fx, fy))
 			for j, other in ipairs(at) do assert((other[1] - fx) ^ 2 + (other[2] - fy) ^ 2 > (2 * r * k) ^ 2, what .. ": " .. i .. " touches " .. j) end
+			if got[1] == "S" then assert((x - fx) ^ 2 + (y - fy) ^ 2 > (r * k + SPELL) ^ 2, what .. ": " .. i .. " on the spell") end
 			at[i] = { fx, fy }
 		end
-		-- The own group a little closer, the target where the sixth always was, in a piece of leather of its own: a gap between the rims, every
-		-- part of both on the screen and beside the cutout (only the group's and the target's: the outer arcs of a raid are as before).
-		local x0, y0, R, from, to = got[2], got[3], got[5], got[6], got[7]
-		local half = ({ [215] = 58, [255] = 52, [330] = 65, [310] = 48 })[R] + 2.5 * r / 38
-		local function on(part)
-			local a = math.rad(from + (to - from) * part)
-			return x0 + k * R * math.cos(a), y0 + k * R * math.sin(a)
-		end
-		for i = 1, 5 do
-			local px, py = on(0.92 * (i - 1) / 5)
-			near(at[i][1], px) near(at[i][2], py)
-		end
-		local tx, ty = on(1)
-		near(at[6][1], tx) near(at[6][2], ty)
-		local gap = math.sqrt((at[6][1] - at[5][1]) ^ 2 + (at[6][2] - at[5][2]) ^ 2) / k - 2 * half
-		assert(gap > 20, what .. (": a gap of %.1f beside the target"):format(gap))
-		for i = 0, 41 do
-			local px, py = on(i == 41 and 1 or 0.736 * i / 40)
-			assert(px - half * k >= cut - 1 and px + half * k <= w - cut + 1 and py - half * k >= -1 and py + half * k <= h + 1, what .. (": leather off the screen at %.0f %.0f"):format(px, py))
+		-- Half the leather with its rim, which grows with it.
+		local wide = (r + 10 * size) * 1.052
+		local function apart(i) return math.sqrt((at[i + 1][1] - at[i][1]) ^ 2 + (at[i + 1][2] - at[i][2]) ^ 2) / k end
+		for i = 1, 4 do near(apart(i), apart(5), what .. ": even places") end
+		assert(apart(5) - 2 * wide > 4 * size, what .. (": a gap of %.1f beside the target"):format(apart(5) - 2 * wide))
+		for i = 1, 6 do
+			local px, py = unpack(at[i])
+			assert(px - wide * k >= -1 and px + wide * k <= w + 1 and py - wide * k >= -1 and py + wide * k <= h + 1, what .. (": leather off the screen at %.0f %.0f"):format(px, py))
 		end
 		-- The page button of a raid (Heal.lua, LAY) and the target's piece.
 		if raid == 1 then
 			for _, a in ipairs(got[1] == "R" and { 137, 100 } or { 43, 80 }) do
-				local px, py = x0 + 190 * k * math.cos(math.rad(a)), y0 + 190 * k * math.sin(math.rad(a))
-				local dx, dy = math.max(0, math.abs(px - tx) - 42 * k), math.max(0, math.abs(py - ty) - 29 * k)
-				assert(math.sqrt(dx * dx + dy * dy) > half * k + 10 * k, what .. ": the page button on the target's piece")
+				local px, py = got[2] + 190 * k * math.cos(math.rad(a)), got[3] + 190 * k * math.sin(math.rad(a))
+				for i = 1, 6 do
+					local dx, dy = math.max(0, math.abs(px - at[i][1]) - 42 * size * k), math.max(0, math.abs(py - at[i][2]) - 29 * size * k)
+					assert(math.sqrt(dx * dx + dy * dy) > wide * k, what .. ": the page button on the leather")
+				end
 			end
 		end
 		-- From the top, or from the left where the arch opens upwards.
@@ -90,7 +101,7 @@ for _, screen in ipairs(SCREENS) do
 	end
 	for x = 30 + cut, w - 30 - cut, 45 do for y = 30, h - 30, 45 do check("S", 0, x, y) end end
 	for _, way in ipairs({ "R", "L" }) do check(way, 0, 300, 300) check(way, 1, 300, 300) end
-end
+end end
 
 -- What can be a heal button -------------------------------------------------------------------------------------------------------------
 for body, want in pairs({ ["#showtooltip\n/cast Spell 7"] = "Spell 7", ["/cast [@mouseover,help][] Spell 7"] = "Spell 7", ["/use Spell 7"] = "Spell 7",
@@ -191,6 +202,15 @@ for _, place in ipairs({ "spell", "right", "left" }) do
 	tap(H.again) eq(last(), "spell 101 on player", "Cast on me") eq(#casts, n + 1) eq(open(), false)
 end
 give({}) ns.Set("healPlace", "left") tap(wheel[1]) eq(H.arch.attrs.way, "L", "Default follows the setting") tap(H.outside) ns.Set("healPlace", nil)
+-- The setting Size: 100 % without one, and no saved value is out of its range. The secure code gets it ahead of the tap, so a change in a
+-- fight waits for its end.
+local function size(v) ns.Set("healSize", v) tap(wheel[1]) local w = H.faces[1].w tap(H.outside) return w end
+local full = size(125)
+near(size(nil) / full, 0.8) eq(ns.Get("healSize"), 100) eq(H.Size(), 0.8) eq(size(150) > full, true)
+eq(size(500), size(150)) eq(size(1), size(80)) eq(size("x"), size(100))
+assert(math.abs(size(100) / full - 0.8) < 0.001 and math.abs(size(80) / full - 0.64) < 0.001, "the faces follow the setting")
+ns.Set("healSize", nil) world.fight(true) assert(math.abs(size(150) / full - 0.8) < 0.001, "not in a fight") eq(ns.Get("healSize"), 150)
+world.fight(false) assert(size(150) > full, "after it") eq(H.arch.attrs.size, 1.2) ns.Set("healSize", nil)
 -- Saved values of an older version: no heal, nothing changes. Nobody's entry is changed in place.
 local entry = spell(9)
 local with = H.With(entry, { stay = true })

@@ -32,7 +32,7 @@ local function tap(text)
 	world.click(f.button or f)
 end
 
--- 1. A control for every key of the addon, which writes that key. Without one: what the app owns, the signal line, and what Edit Mode sets. Heal mode's three are
+-- 1. A control for every key of the addon, which writes that key. Without one: what the app owns, the signal line, and what Edit Mode sets. Heal mode's four are
 -- choices: hubwheel_spec.lua taps them.
 local ELSEWHERE = { touch = true, addonUi = true, beacon = true, questBg = true, questBgFade = true }
 local AT = {
@@ -81,7 +81,7 @@ for _, upright in ipairs({ false, true }) do
 	for page, labels in pairs({
 		controls = { "Layout", "Edit Mode", "Assign spells", "Undo", "Copy from bars", "Reset menu order", "Reset layout" },
 		buttons = { "Size", "Main button", "Same size in both rows", "Spell buttons", "Inner row buttons", "Outer row buttons", "Pages", "Shape", "How many", "Button size", "Gap", "Each button" },
-		heal = { "Where friends show", "After a cast", "Tap the spell again" },
+		heal = { "Where friends show", "Size", "After a cast", "Tap the spell again" },
 		shape = { "Main to inner row", "Between rows", "Arc start", "Arc span", "Reset wheel" }, screen = { "Group frames size", "Show details", "Blizzard Edit Mode" },
 		windows = { "Which windows" }, game = { "Combat, low health and alerts" }, about = { "What's new", "From the app", "Changes", "Save & reload", "Re-sync" },
 		app = { "Mode", "App settings", "Screen", "Beacon", "Touch mode", "Touch-friendly windows and HUD", "UI mode", "Movement stick", "Stick auto-run", "Voice button", "Jump and Use buttons", "Shift, Ctrl and Alt buttons",

@@ -46,12 +46,12 @@ local function paint()
 	local x, y, d, entry, square = example()
 	local w, h, cutL, cutR = Heal.Room()
 	local u = Heal.Px()
-	local way, cx, cy, k, R, from, to, r = Heal.Solve(({ spell = "S", right = "R", left = "L" })[Preview.way], raid, x, y, w, h, cutL, cutR)
+	local way, cx, cy, k, R, from, to, r = Heal.Solve(({ spell = "S", right = "R", left = "L" })[Preview.way], raid, x, y, w, h, cutL, cutR, Heal.Size())
 	local friends = Preview.raid and RAID or PARTY
 	for i, face in ipairs(Preview.faces) do
 		face:SetShown(friends[i] ~= nil)
 		if friends[i] then
-			local fx, fy = Heal.Spot(i, raid, way, cx, cy, k, R, from, to)
+			local fx, fy = Heal.Spot(i, raid, way, cx, cy, k, R, from, to, r)
 			face:SetSize(2 * r * k * u, 2 * r * k * u)
 			face:ClearAllPoints()
 			face:SetPoint("CENTER", root, "BOTTOMLEFT", fx * u, fy * u)
@@ -61,7 +61,7 @@ local function paint()
 	Preview.again:SetSize(d * u, d * u)
 	Preview.again:ClearAllPoints()
 	Preview.again:SetPoint("CENTER", root, "BOTTOMLEFT", x * u, y * u)
-	stage.Lay({ way = way, raid = raid, x = cx, y = cy, k = k, R = R, from = from, to = to, r = r, d = d, u = u })
+	stage.Lay({ way = way, raid = raid, x = cx, y = cy, k = k, R = R, from = from, to = to, r = r, size = Heal.Size(), d = d, u = u })
 	stage.Spell(entry, square)
 	for _, key in ipairs(keys) do key:Set(key.on()) end
 end
@@ -97,6 +97,10 @@ local function build()
 	for _, way in ipairs({ "spell", "right", "left" }) do key(T[way], function() return Preview.way == way end, function() Preview.way = way end) end
 	key("Party", function() return not Preview.raid end, function() Preview.raid = false end)
 	key("Raid of 20", function() return Preview.raid end, function() Preview.raid = true end)
+	-- The settings are closed while this is open, so their Size is here too.
+	local function size(by) return function() ns.Set("healSize", math.max(80, math.min(150, ns.Get("healSize") + by))) end end
+	key("-", function() return false end, size(-5))
+	key("+", function() return false end, size(5))
 	row:SetSize(x, ns.Dp(look.ROW))
 	Preview.keys = keys
 end
@@ -121,4 +125,5 @@ end
 -- In the Heal mode settings (HubWheel.lua, page heal).
 function Preview.Settings(ui) ui.Button("Preview", Preview.Open) end
 
+ns.Listen("FWT_SETTING", function(key) if key == "healSize" and root and root:IsShown() then paint() end end)
 for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "FWT_SCREEN", "FWT_EDIT", "FWT_ENABLED", "PLAYER_LEAVING_WORLD" }) do ns.Listen(event, Preview.Close) end
