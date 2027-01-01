@@ -551,6 +551,7 @@ function S.Update(button)
 		local flash = flashOn(entry, spell)
 		if flash ~= nil then ns.Slot.Flash(button, flash) end
 	end
+	if ns.Heal and ns.Heal.Badge then ns.Heal.Badge(button) end
 	if button.fgAfter then button.fgAfter(button) end
 end
 
@@ -714,7 +715,7 @@ function S.Make(name, parent, onSet, action)
 		if InCombatLockdown() then return end
 		if GetCursorInfo() then
 			if not receive(self) then return end
-		elseif not (mouse == "LeftButton" and self.fwtIndex and ns.Book and ns.Book.ChooseSlot(self)) then
+		elseif not (mouse == "LeftButton" and (self.fwtIndex and ns.Book and ns.Book.ChooseSlot(self) or self.fgQuick and ns.HealEdit and ns.HealEdit.Tap(self))) then
 			return
 		end
 
@@ -727,6 +728,7 @@ function S.Make(name, parent, onSet, action)
 
 		-- For the Debug Log: this click ran nothing.
 		self.fgDropped, self.fgIdleAt = nil, GetTime()
+		if self.fwtIndex and ns.HealEdit then ns.HealEdit.Chosen(self) end
 		if not InCombatLockdown() then self:SetAttribute("type", S.Attributes(self.fgEntry).type) end
 	end)
 	-- Our own enter and leave, replacing ActionButtonTemplate's (Blizzard's tooltip at touch-down): the press look only.
@@ -886,6 +888,8 @@ for event, how in pairs(CASTS) do
 		if secret(unit) or unit ~= "player" then return end
 
 		eachWithSpell(spell, function(button) if button.fgAction then how[1](button, how[2], how[3]) end end)
+		-- The friend healed last shows the cast too (HealView.lua).
+		if S.follower and S.follower.fgEntry and S.follower:IsVisible() and spellName(spellOf(S.follower.fgEntry)) == spellName(spell) then how[1](S.follower, how[2], how[3]) end
 	end)
 end
 

@@ -26,7 +26,7 @@ local function strict(k, ...)
 	assert(n >= #kinds, "Usage: " .. k)
 	for i = 1, #kinds do
 		local want, v = kinds:sub(i, i), (select(i, ...))
-		assert(want == "*" or want == "n" and type(v) == "number" and v == v or want == "s" and type(v) == "string", ("bad argument #%d to '%s'"):format(i, k))
+		assert(want == "*" or want == "n" and (type(v) == "number" and v == v or issecretvalue and issecretvalue(v)) or want == "s" and type(v) == "string", ("bad argument #%d to '%s'"):format(i, k))
 	end
 	for i = 1, LISTS[k] and n or 0 do
 		local v = select(i, ...)
@@ -591,8 +591,14 @@ function IsInRaid() return world.group == "raid" end
 function IsInGroup() return not not world.group end
 function GetNumGroupMembers() return world.roster and #world.roster or 0 end
 function GetRaidRosterInfo(i) local m = (world.roster or {})[i] if m then return m.name, 0, m.group end end
-function UnitClass() return "Warrior", world.class or "WARRIOR" end
-function UnitName() return world.player or "Me" end
+function UnitClass(unit) local u = world.units[unit] if u and u.class then return u.class, u.class end return "Warrior", world.class or "WARRIOR" end
+function UnitName(unit) local u = world.units[unit] return unit ~= "player" and u and u.name or world.player or "Me" end
+function UnitIsDeadOrGhost(unit) return (world.units[unit] or {}).dead == true end
+function UnitGroupRolesAssigned(unit) return (world.units[unit] or {}).role or "NONE" end
+function UnitHealth(unit) return (world.units[unit] or {}).health or 100 end
+function UnitHealthMax() return 100 end
+function UnitGetTotalAbsorbs(unit) return (world.units[unit] or {}).shield or 0 end
+function UnitGetTotalHealAbsorbs() return 0 end
 function UnitLevel() return 60 end
 function GetRealmName() return "Realm" end
 function HasPetUI() return world.pet end
@@ -667,7 +673,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "Elements", "GridEdit", "GridChoose", "Hud" }
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "HealView", "EditMode", "Elements", "GridEdit", "GridChoose", "HealEdit", "Hud" }
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).

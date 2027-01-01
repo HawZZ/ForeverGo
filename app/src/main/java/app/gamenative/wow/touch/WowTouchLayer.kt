@@ -112,6 +112,7 @@ object WowTouchLayer {
         layer.addView(OpenerButton(context, menu = true) { quickOptions() })
         // The wheel already partitions the space around Use. A second shield here swallows neighbouring taps.
         layer.shielded = controls.filter { (id) -> id != "mic" && id != "key:USE" }.map { (_, view) -> view }
+        layer.aside = controls.filter { (id) -> stepsAside(id) }.map { (_, view) -> view }
 
         TouchSession.attach(context, sink)
         BeaconReader.arm(xServer.screenInfo.width.toInt())
@@ -213,6 +214,12 @@ object WowTouchLayer {
 
     /** Whether a finger landing at (x, y) falls in a shield: near a control but outside every control. Pure, unit tested. */
     fun inShield(x: Float, y: Float, rects: List<FloatArray>, shield: Float) = owner(x, y, rects, shield)?.let { gap(x, y, rects[it]) > 0f } == true
+
+    /** Whether a control gives a finger to the game where [Asks.over] is. Not the stick: it hands still taps on by itself. Pure, unit tested. */
+    fun stepsAside(id: String) = id != "stick"
+
+    /** Whether a point, in fractions of the game's picture, is on one of [boxes]. Pure, unit tested. */
+    fun under(x: Float, y: Float, boxes: List<BeaconUi.Box>) = boxes.any { x in it.left..it.right && y in it.top..it.bottom }
 
     private fun gap(x: Float, y: Float, r: FloatArray) = hypot(maxOf(r[0] - x, 0f, x - r[2]), maxOf(r[1] - y, 0f, y - r[3]))
 
@@ -492,6 +499,7 @@ object WowTouchLayer {
             }
         var shield: View? = null
         var shielded: List<View> = emptyList()
+        var aside: List<View> = emptyList()
         var xWidth = 0
         var xHeight = 0
 
@@ -570,10 +578,20 @@ object WowTouchLayer {
             if (virtualPadActive || shield == null || (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_POINTER_DOWN)) return super.dispatchTouchEvent(ev)
 
             val i = ev.actionIndex
+            val game = cursorView
+            if (game != null && game.width > 0 && game.height > 0 && under((ev.getX(i) - game.left) / game.width, (ev.getY(i) - game.top) / game.height, TouchSession.asks.over)) return dispatchAside(ev)
+
             val rects = shielded.filter { it.visibility == VISIBLE }.map { floatArrayOf(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
             shield.visibility = if (inShield(ev.getX(i), ev.getY(i), rects, margin)) VISIBLE else INVISIBLE
 
             return super.dispatchTouchEvent(ev).also { shield.visibility = INVISIBLE }
+        }
+
+        // Gone from the hit test for this finger only, as the swallow view above: nothing on the screen changes, and a control already held
+        // keeps its own finger.
+        private fun dispatchAside(ev: MotionEvent): Boolean {
+            val hidden = aside.filter { it.visibility == VISIBLE }.onEach { it.visibility = INVISIBLE }
+            return super.dispatchTouchEvent(ev).also { hidden.forEach { it.visibility = VISIBLE } }
         }
 
         private fun placed(child: View, w: Int, h: Int) = (child.tag as? Placed)?.let { if (PortraitMode.on && h > w) TouchLayoutStore.upright(it) else it }

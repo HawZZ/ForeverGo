@@ -41,6 +41,21 @@ local function onGrid() return ns.GridEdit ~= nil and ns.Grid.On() end
 
 local function switch(ui) ui.Toggle("wheel", "Action bars", { desc = "The spellwheel or the grid. Also in the quick menu." }) end
 
+-- Heal mode (Heal.lua): where friends show for every button on Default, and what a button starts with.
+local function buildHeal(ui)
+	if not ns.Heal then return end
+
+	local T = ns.Heal.T
+	local function pair(key, label, desc, off, on)
+		ui.Choice(key, label, { "off", "on" }, { off, on }, { desc = desc, get = function() return ns.Get(key) and "on" or "off" end, set = function(v) ns.Set(key, v == "on") end })
+	end
+	ui.Section(T.heal)
+	ui.Choice("healPlace", T.where, { "spell", "right", "left" }, { T.around, T.rightThumb, T.leftThumb }, { desc = T.every })
+	pair("healStay", T.new, T.starts, T.close, T.stay)
+	pair("healAgain", nil, nil, T.cancel, T.me)
+	if ns.HealPreview then ns.HealPreview.Settings(ui) end
+end
+
 -- What the grid shares with the wheel; the rest of this page shapes the wheel only.
 local function buildGrid(ui)
 	ui.Section("Button grid")
@@ -50,6 +65,7 @@ local function buildGrid(ui)
 	ui.Button("Edit Mode", function() ns.EditMode.Enter() end)
 	ui.Toggle("wheelHoldMove", "Hold to move spells", { desc = "Hold for the tooltip, then drag. Turn off for drags up or down." })
 	ui.Toggle("lockButtons", "Lock spell and quick buttons", { desc = "Blocks moving actions even after a hold. Shift overrides the lock." })
+	buildHeal(ui)
 end
 
 local function build(_, ui)
@@ -77,6 +93,8 @@ local function build(_, ui)
 	stepper(ui, "outerN", "Outer row buttons", { desc = "0 turns the row off" })
 	ui.Toggle("wheelHoldMove", "Hold to move wheel spells", { desc = "Hold for the tooltip, then drag. Turn off for outward drags." })
 	ui.Toggle("lockButtons", "Lock wheel and quick buttons", { desc = "Blocks moving actions even after a hold. Shift overrides the lock." })
+
+	buildHeal(ui)
 
 	ui.Section("Shape")
 	dp(ui, "innerGap", "Main to inner row", "Gap, edge to edge")

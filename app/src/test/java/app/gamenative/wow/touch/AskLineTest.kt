@@ -118,6 +118,18 @@ class AskLineTest {
         }
     }
 
+    /** The friends of Heal mode over the app's buttons: a finger there is the game's, but no drag of a window. */
+    @Test fun ourOwnButtonsAreApartFromTheAreasOfOtherAddons() {
+        val beacon = message(1)
+        val areas = intArrayOf(0xa0, 0x3f, 0xfc, 0x00, 0x05, 0x3f)
+        frame(beacon, cells(beacon, 0x41, 16, 1, 0, *areas), 0)
+        val over = listOf(BeaconUi.Box(40 / 63f, 3 / 63f, 1f, 60 / 63f), BeaconUi.Box(0f, 0f, 20 / 63f, 1f))
+        assertEquals(Asks(renewals = 1, over = over), asks)
+        assertEquals("not renewed", Asks(renewals = 1), liveAsks(asks!!, 1000, 3001))
+        assertEquals(WowTouchLayer.shown("key:JUMP", SessionMode.TOUCH, BeaconState(1), true), WowTouchLayer.shown("key:JUMP", SessionMode.TOUCH, BeaconState(1), true, asks = asks!!))
+        assertTrue(AskLine.setting(false).contains("over = true"))
+    }
+
     @Test fun aHoldThatIsNotRenewedEnds() {
         val held = Asks(hideStick = true, hideButtons = true, numbers = true, voice = true, renewals = 4, areas = listOf(BeaconUi.Box(0f, 0f, 1f, 1f)))
         assertEquals(held, liveAsks(held, 1000, 3000))

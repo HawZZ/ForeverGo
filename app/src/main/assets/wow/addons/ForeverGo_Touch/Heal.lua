@@ -16,6 +16,36 @@ local LETTERS = { spell = "S", right = "R", left = "L" }
 -- The agreed drawing is 738 px high on a phone 384 dp high.
 local PX = 384 / 738
 
+-- Words, in the client's languages, as in Spellbook.lua.
+local STRINGS = {
+	enUS = { heal = "Heal mode", lock = "Lock", delete = "Delete", where = "Where friends show", default = "Default", spell = "Spell", right = "Right", left = "Left", after = "After a cast", close = "Close", stay = "Stay open",
+		again = "Tap the spell again", cancel = "Cancel", me = "Cast on me", every = "For every button set to Default", around = "Around the spell", rightThumb = "Right thumb", leftThumb = "Left thumb", new = "New heal buttons", starts = "What a button starts with" },
+	deDE = { heal = "Heilmodus", lock = "Sperren", delete = "Löschen", where = "Wo Freunde erscheinen", default = "Standard", spell = "Zauber", right = "Rechts", left = "Links", after = "Nach einem Zauber", close = "Schließen", stay = "Offen lassen",
+		again = "Zauber erneut antippen", cancel = "Abbrechen", me = "Auf mich wirken", every = "Für alle Tasten auf Standard", around = "Um den Zauber", rightThumb = "Rechter Daumen", leftThumb = "Linker Daumen", new = "Neue Heiltasten", starts = "Womit eine Taste beginnt" },
+	frFR = { heal = "Mode soins", lock = "Verrouiller", delete = "Supprimer", where = "Où les amis s'affichent", default = "Défaut", spell = "Sort", right = "Droite", left = "Gauche", after = "Après un sort", close = "Fermer", stay = "Rester ouvert",
+		again = "Toucher encore le sort", cancel = "Annuler", me = "Lancer sur moi", every = "Pour chaque bouton sur Défaut", around = "Autour du sort", rightThumb = "Pouce droit", leftThumb = "Pouce gauche", new = "Nouveaux boutons de soin", starts = "Réglage de départ d'un bouton" },
+	esES = { heal = "Modo sanar", lock = "Bloquear", delete = "Borrar", where = "Dónde salen los amigos", default = "General", spell = "Hechizo", right = "Derecha", left = "Izquierda", after = "Tras lanzar", close = "Cerrar", stay = "Seguir abierto",
+		again = "Tocar otra vez el hechizo", cancel = "Cancelar", me = "Lanzar sobre mí", every = "Para cada botón en General", around = "Alrededor del hechizo", rightThumb = "Pulgar derecho", leftThumb = "Pulgar izquierdo", new = "Botones de sanar nuevos", starts = "Con qué empieza un botón" },
+	itIT = { heal = "Modalità cura", lock = "Blocca", delete = "Elimina", where = "Dove appaiono gli amici", default = "Standard", spell = "Magia", right = "Destra", left = "Sinistra", after = "Dopo un lancio", close = "Chiudi", stay = "Resta aperto",
+		again = "Tocca ancora la magia", cancel = "Annulla", me = "Lancia su di me", every = "Per ogni pulsante su Standard", around = "Intorno alla magia", rightThumb = "Pollice destro", leftThumb = "Pollice sinistro", new = "Nuovi pulsanti di cura", starts = "Come parte un pulsante" },
+	ptBR = { heal = "Modo de cura", lock = "Travar", delete = "Excluir", where = "Onde os amigos aparecem", default = "Padrão", spell = "Feitiço", right = "Direita", left = "Esquerda", after = "Após lançar", close = "Fechar", stay = "Manter aberto",
+		again = "Tocar de novo no feitiço", cancel = "Cancelar", me = "Lançar em mim", every = "Para cada botão em Padrão", around = "Em volta do feitiço", rightThumb = "Polegar direito", leftThumb = "Polegar esquerdo", new = "Novos botões de cura", starts = "Como um botão começa" },
+	ruRU = { heal = "Лечение", lock = "Закрепить", delete = "Удалить", where = "Где показать друзей", default = "Обычно", spell = "Заклинание", right = "Справа", left = "Слева", after = "После заклинания", close = "Закрыть", stay = "Не закрывать",
+		again = "Второе касание заклинания", cancel = "Отмена", me = "На себя", every = "Для всех кнопок с «Обычно»", around = "Вокруг заклинания", rightThumb = "Правый палец", leftThumb = "Левый палец", new = "Новые кнопки лечения", starts = "С чем начинает кнопка" },
+	koKR = { heal = "치유 모드", lock = "고정", delete = "삭제", where = "아군 표시 위치", default = "기본", spell = "주문", right = "오른쪽", left = "왼쪽", after = "시전 후", close = "닫기", stay = "열어 두기",
+		again = "주문을 다시 누르면", cancel = "취소", me = "나에게 시전", every = "기본으로 설정된 모든 버튼", around = "주문 주위", rightThumb = "오른손 엄지", leftThumb = "왼손 엄지", new = "새 치유 버튼", starts = "버튼의 처음 설정" },
+	zhCN = { heal = "治疗模式", lock = "锁定", delete = "删除", where = "队友显示位置", default = "默认", spell = "法术", right = "右侧", left = "左侧", after = "施法后", close = "关闭", stay = "保持打开",
+		again = "再次点击法术", cancel = "取消", me = "对自己施放", every = "用于所有设为默认的按钮", around = "法术周围", rightThumb = "右手拇指", leftThumb = "左手拇指", new = "新治疗按钮", starts = "按钮的初始设置" },
+	zhTW = { heal = "治療模式", lock = "鎖定", delete = "刪除", where = "隊友顯示位置", default = "預設", spell = "法術", right = "右側", left = "左側", after = "施法後", close = "關閉", stay = "保持開啟",
+		again = "再次點擊法術", cancel = "取消", me = "對自己施放", every = "用於所有設為預設的按鈕", around = "法術周圍", rightThumb = "右手拇指", leftThumb = "左手拇指", new = "新治療按鈕", starts = "按鈕的初始設定" },
+}
+local ALIASES = { enGB = "enUS", esMX = "esES" }
+function Heal.Strings(locale)
+	local code = locale or (GetLocale and GetLocale()) or "enUS"
+	return STRINGS[ALIASES[code] or code] or STRINGS.enUS
+end
+Heal.STRINGS, Heal.T = STRINGS, Heal.Strings()
+
 -- Entries --------------------------------------------------------------------------------------------------------------------------
 
 -- The one spell a macro casts, by name, or nil. Any other command in it would not run from a friend's place, so that macro has none.
@@ -309,6 +339,7 @@ local function stopTurn()
 	MouselookStop()
 end
 local function turns(button)
+	if ns.seeThrough then ns.seeThrough[button] = true end
 	button:RegisterForDrag("LeftButton", "RightButton")
 	button:SetScript("OnDragStart", function()
 		turning = true

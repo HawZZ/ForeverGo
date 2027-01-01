@@ -225,4 +225,4 @@ W.header:SetAttribute("state-page", 1) eq(W.buttons[1].attrs.spell, 601)
 -- The first grid takes it along.
 ns.Grid.SetMode("grid") eq(ns.Grid.Bar.Home(1), 6) eq(ns.Grid.Data().sets[1][1].id, 101)
 boot({ lock = { [2] = 1 } }) ns.Wheel.header:SetAttribute("state-page", 2) eq(ns.Wheel.buttons[2].attrs.spell, 102, "after a login")
-print("heal_spec ok")
+io.write("heal_spec ok\n")

@@ -49,7 +49,7 @@ class TouchSettingsLuaTest {
             	heartbeat = 0,
             	session = { v = "touch", at = 0 },
             	touch = true,
-            	signal = { asks = 1, controls = true, digits = true, voice = true, areas = true },
+            	signal = { asks = 1, controls = true, digits = true, voice = true, areas = true, over = true },
             	keysStamp = 3,
             	appValues = {
             		touch = true,
@@ -105,7 +105,7 @@ class TouchSettingsLuaTest {
     @Test fun theInteractKeyIsToldOnlyWhenTheAppSendsIt() {
         val file = AppSettingsFile(7, true, screen)
         assertFalse(TouchSettingsLua.render(file).contains("interact ="))
-        assertTrue(TouchSettingsLua.render(file.copy(interact = true)).contains("areas = true, interact = true },"))
+        assertTrue(TouchSettingsLua.render(file.copy(interact = true)).contains("areas = true, over = true, interact = true },"))
     }
 
     @Test fun noImportOnceTheAddonTookIt() {

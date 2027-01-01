@@ -545,6 +545,30 @@ API.RemoveScrollArea(lists[1]) API.RemoveScrollArea(lists[2]) API.RemoveScrollAr
 assert(asked()[10] == 0 and asked()[7] == 0)
 told()
 
+-- Our own buttons over the app's controls (ns.SetOverlay: heal mode's arch and its toolbar): flag 16 and two areas, in a fight too, before
+-- the areas of other addons. Nothing for an app that can't read the flag.
+boot({ signal = { asks = 1, controls = true, digits = true, voice = true, areas = true, over = 1 } })
+local function at(n) return frame(W / 63 * 10, H / 63 * 20, W / 63 * (10 * n), H / 63 * 7) end
+local arch, second, list = at(1), at(2), at(3)
+assert(API.AddScrollArea("TestAddon", list)) ticks(0.2)
+assert(area(1) == 30 and flags() == 0)
+world.fight(true)
+ns.SetOverlay("heal", arch, second)
+assert(flags() == 16 and area(1) == 10 and area(2) == 20, "at once, in a fight")
+ns.SetOverlay("edit")
+assert(flags() == 16, "only its owner takes it away")
+local told16 = asked()[3] ticks(1)
+assert(asked()[3] ~= told16, "renewed while it is open")
+ns.SetOverlay("heal")
+assert(flags() == 0 and asked()[7] == 0 and asked()[10] == 0, "gone at once, and the list stays away in the fight")
+world.fight(false) ticks(0.2)
+assert(area(1) == 30, "the addon's list is back")
+ns.SetOverlay("edit", second) ns.SetOverlay("heal", arch) ns.SetOverlay("edit")
+assert(flags() == 16 and area(1) == 10 and area(2) == 0, "the newer one stays")
+boot()
+ns.SetOverlay("heal", at(1))
+assert(flags() == 0 and asked()[7] == 0, "an older app")
+
 -- Edit boxes --------------------------------------------------------------------------------------------------------------------------
 boot()
 box = frame(200, 40, 700, 200, nil, "EditBox")

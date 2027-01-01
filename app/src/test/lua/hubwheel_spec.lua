@@ -105,6 +105,8 @@ ns.Wheel = {
 		return true
 	end,
 }
+-- Heal mode's words are Heal.lua's; its section is in this page.
+ns.Heal = { T = setmetatable({}, { __index = function(_, key) return key end }) }
 load("HubWheel.lua")
 ForeverGoDB, ForeverGoCharDB = nil, nil
 ns.Fire("ADDON_LOADED", "ForeverGo")
@@ -219,6 +221,17 @@ assert(ns.Get("wheelHoldMove") == false, "outward drag available")
 assert(ns.Get("lockButtons") == false, "lock off by default")
 row("Lock wheel and quick buttons"):Click()
 assert(ns.Get("lockButtons") == true, "lockButtons on")
+
+-- Heal mode: where friends show, and the two choices a new heal button starts with.
+local where, new = row("where"), row("new")
+local again
+for i, f in ipairs(made) do if f == new then for j = i + 1, #made do if made[j].buttons then again = made[j] break end end end end
+assert(ns.Get("healPlace") == "right" and ns.Get("healStay") == false and ns.Get("healAgain") == false, "as the brief's defaults")
+assert(where.buttons[2].lit and new.buttons[1].lit and again.buttons[1].lit and where.desc.text == "every" and new.desc.text == "starts")
+where.buttons[1]:Click() new.buttons[2]:Click() again.buttons[2]:Click()
+assert(ns.Get("healPlace") == "spell" and ns.Get("healStay") == true and ns.Get("healAgain") == true and where.buttons[1].lit and not where.buttons[2].lit)
+new.buttons[1]:Click()
+assert(ns.Get("healStay") == false)
 
 -- Sync: asks first, copies on accept only, says how it went (combat may have started under the dialog).
 CANCEL = "Cancel"

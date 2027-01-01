@@ -307,8 +307,8 @@ local function choice(page, key, label, ids, names, opts)
 			if ids[i] == value then button:LockHighlight() else button:UnlockHighlight() end
 		end
 		row.label:SetFontObject(reason and "GameFontDisable" or "GameFontNormal")
-		row.desc:SetFontObject("GameFontRed")
-		row.desc:SetText(reason or "")
+		row.desc:SetFontObject(reason and "GameFontRed" or "GameFontDisableSmall")
+		row.desc:SetText(reason or opts.desc or "")
 	end
 
 	return row

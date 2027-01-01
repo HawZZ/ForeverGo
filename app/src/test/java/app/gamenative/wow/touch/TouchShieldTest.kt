@@ -48,5 +48,12 @@ class TouchShieldTest {
 
     @Test fun equalDistanceGoesToTheUpperControl() = assertEquals(1, WowTouchLayer.owner(105f, 170f, rects, shield))
 
+    @Test fun everyControlButTheStickGivesWayToTheGamesButtons() {
+        val boxes = listOf(BeaconUi.Box(0.5f, 0.2f, 0.9f, 1f), BeaconUi.Box(0.1f, 0.1f, 0.2f, 0.2f))
+        assertTrue(WowTouchLayer.under(0.6f, 0.5f, boxes) && WowTouchLayer.under(0.15f, 0.15f, boxes))
+        assertFalse(WowTouchLayer.under(0.4f, 0.5f, boxes) || WowTouchLayer.under(0.6f, 0.1f, boxes) || WowTouchLayer.under(0.6f, 0.5f, emptyList()))
+        assertEquals(listOf("mic", "key:CHAT", "key:JUMP", "latch", "key:USE"), listOf("stick", "mic", "key:CHAT", "key:JUMP", "latch", "key:USE").filter(WowTouchLayer::stepsAside))
+    }
+
     @Test fun noControlsNoShield() = assertNull(WowTouchLayer.owner(10f, 10f, emptyList(), shield))
 }
