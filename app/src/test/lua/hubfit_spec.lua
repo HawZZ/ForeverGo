@@ -12,11 +12,11 @@ local flat = { w = 3120, h = 1440, density = 3.75, heightIn = 2.7, cutout = 37 }
 local up = { w = 1440, h = 3120, density = 3.75, heightIn = 5.9, cutout = 0, top = 37, middle = true, rects = {} }
 local SIZES = {
 	{ name = "upright", w = 816, h = 1766, height = 1200, screen = up },
-	{ name = "landscape", w = 1766, h = 816, height = 725, screen = flat, wide = true },
+	{ name = "landscape", w = 1766, h = 816, height = 725, screen = flat, wide = true, scrolls = true },
 	{ name = "pad", w = 1342, h = 1074, height = 820, screen = flat },
 	-- A phone 360 dp high, and one lower still.
-	{ name = "small", w = 1600, h = 720, height = 725, screen = { w = 1600, h = 720, density = 2, heightIn = 2.5, cutout = 0 }, wide = true },
-	{ name = "low", w = 1600, h = 640, height = 725, screen = { w = 1600, h = 640, density = 2, heightIn = 2.2, cutout = 0 }, wide = true },
+	{ name = "small", w = 1600, h = 720, height = 725, screen = { w = 1600, h = 720, density = 2, heightIn = 2.5, cutout = 0 }, wide = true, scrolls = true },
+	{ name = "low", w = 1600, h = 640, height = 725, screen = { w = 1600, h = 640, density = 2, heightIn = 2.2, cutout = 0 }, wide = true, scrolls = true },
 	{ name = "fold", w = 2184, h = 1968, height = 1000, screen = { w = 2184, h = 1968, density = 2.6, heightIn = 5, cutout = 0 }, wide = true },
 }
 
@@ -48,17 +48,53 @@ local function check(size)
 	end
 	assert(#entries == (size.wide and 8 or 0), size.name .. ": the list beside the page: " .. #entries)
 	assert(size.wide or #links == 8 and not hub.back:IsShown(), size.name .. ": else the list first: " .. #links)
-	-- None lower than a finger needs and none over another.
+	-- One under the other, all the same.
 	for i, f in ipairs(entries) do
-		inside(f, f.label:GetText(), hub)
-		local l, t, r, b = world.rect(f)
-		assert(f.h >= 44 and f.w >= 75, ("%s: %s is %.0f x %.0f dp"):format(size.name, f.label:GetText(), f.w, f.h))
-		-- One left edge for every word that starts a line.
-		if math.abs(l - (world.rect(entries[1]))) < 1e-6 then assert(select(4, f.label:GetPoint()) == select(4, entries[1].label:GetPoint()), size.name .. ": " .. f.label:GetText() .. " starts elsewhere") end
-		for j = 1, i - 1 do
-			local L, T, R, B = world.rect(entries[j])
-			assert(l >= R - 1e-6 or r <= L + 1e-6 or t >= B - 1e-6 or b <= T + 1e-6, size.name .. ": over another")
+		local l, t, r = world.rect(f)
+		local L, _, R, B = world.rect(entries[i - 1] or f)
+		assert(f.h == 44 and f.w == 150 and l == L and r == R and (i == 1 or math.abs(t - B) < 1e-6) and select(4, f.label:GetPoint()) == 16, size.name .. ": " .. f.label:GetText() .. " stands apart")
+	end
+	if size.wide then
+		local list = entries[1]:GetParent():GetParent()
+		local page
+		for _, f in ipairs(world.frames) do if f ~= list and rawget(f, "strip") and f:IsVisible() then page = f end end
+		inside(list, "the list", hub)
+		local room = list:GetHeight()
+		assert(list.strip:IsShown() == (#entries * 44 > room) and list.strip:IsShown() == not not size.scrolls, size.name .. ": a bar where there is more")
+		local function seen(f) local _, t, _, b = world.rect(f) local _, T, _, B = world.rect(list) return t >= T - 1e-6 and b <= B + 1e-6 end
+		local function open() for _, f in ipairs(entries) do if f.active:IsShown() then return f end end end
+		local u = world.rect(hub) and hub:GetScale()
+		-- A finger on the list, dp: down, to there, up, and the click the client sends for it.
+		local function drag(f, by, steps)
+			ns.Hub.Track(true, true, 500, 50, true)
+			for i = 1, steps or 2 do ns.Hub.Track(true, true, 500 + by * u * i / (steps or 2), 50, true) end
+			ns.Hub.Track(false, false, 500, 50, true)
+			f.scripts.OnClick(f)
+			ns.Hub.Track(false, false, 500, 50, true)
 		end
+		-- Every page opened from elsewhere has its entry in view, and a page below its group's.
+		for _, id in ipairs({ "about", "controls", "whatsnew", "shape", "game", "dockwindows", "buttons", "camerazoom" }) do ns.Hub.Open(id) assert(seen(open()), size.name .. ": " .. id .. " is out of view") end
+		ns.Hub.Open("controls")
+		assert(list:GetVerticalScroll() == 0, size.name .. ": at the top")
+		page:SetVerticalScroll(7)
+		drag(entries[2], 1000)
+		local max = math.max(0, #entries * 44 - room)
+		assert(math.abs(list:GetVerticalScroll() - max) < 1e-6 and page:GetVerticalScroll() == 7, size.name .. ": the list alone, to its end")
+		assert(open().label:GetText() == "Controls" and (max == 0 or seen(entries[#entries])), size.name .. ": a drag opens nothing")
+		ns.Hub.Refresh() ns.Set("autoLoot", false)
+		assert(math.abs(list:GetVerticalScroll() - max) < 1e-6, size.name .. ": stays where it was left")
+		ns.Hub.Close() ns.Hub.Open()
+		assert(open().label:GetText() == "Controls" and seen(open()), size.name .. ": in view when the settings open")
+		drag(entries[2], 1000)
+		drag(entries[#entries], 3, 1)
+		assert(open() == entries[#entries] and math.abs(list:GetVerticalScroll() - max) < 1e-6, size.name .. ": a tap opens, and the list stays")
+		-- On the page the finger moves the page.
+		local was = list:GetVerticalScroll()
+		ns.Hub.Open("controls") was = list:GetVerticalScroll()
+		ns.Hub.Track(true, true, 500, 300, false) ns.Hub.Track(true, true, 600, 300, false) ns.Hub.Track(false, false, 600, 300, false) ns.Hub.Track(false, false, 600, 300, false)
+		assert(list:GetVerticalScroll() == was and page:GetVerticalScroll() > 0, size.name .. ": the page alone")
+		list.scripts.OnMouseWheel(list, -1)
+		assert(math.abs(list:GetVerticalScroll() - math.min(max, 44)) < 1e-6, size.name .. ": the wheel")
 	end
 	for _, f in ipairs(size.wide and {} or links) do assert(f.h >= 44, size.name .. ": a link") end
 	-- Every row of every group is inside the window's width; the page scrolls.

@@ -487,29 +487,33 @@ local function newUi(page)
 	}
 end
 
--- Page scroll ------------------------------------------------------------------------------------------------------------
+-- Scroll -----------------------------------------------------------------------------------------------------------------
+-- The page, and the list beside it where it does not fit.
 
-local function maxScroll() return math.max(0, (current and current.content:GetHeight() or 0) - (scroll:GetHeight() or 0)) end
+local function maxScroll(pane)
+	local content = pane == list and list.body or pane == scroll and current and current.content
+	return math.max(0, (content and content:GetHeight() or 0) - (pane:GetHeight() or 0))
+end
 
-local function paintBar()
-	local room, max = scroll:GetHeight() or 0, maxScroll()
-	scroll.strip:SetShown(max > 0)
+local function paintBar(pane)
+	local room, max = pane:GetHeight() or 0, maxScroll(pane)
+	pane.strip:SetShown(max > 0)
 	if max <= 0 then return end
 
 	local size = math.min(room, math.max(MIN_THUMB, room * room / (room + max)))
-	scroll.thumb:SetHeight(size)
-	scroll.thumb:SetPoint("TOP", 0, -(scroll:GetVerticalScroll() or 0) / max * (room - size))
+	pane.thumb:SetHeight(size)
+	pane.thumb:SetPoint("TOP", 0, -(pane:GetVerticalScroll() or 0) / max * (room - size))
 end
 
-local function scrollTo(y)
-	scroll:SetVerticalScroll(math.max(0, math.min(y, maxScroll())))
-	paintBar()
+local function scrollTo(pane, y)
+	pane:SetVerticalScroll(math.max(0, math.min(y, maxScroll(pane))))
+	paintBar(pane)
 end
 
 -- A tap leaves the rows alone; past SLOP dp the page follows the finger and rows ignore taps until one frame after it lifts
 -- (the lift's click can arrive before this poll sees the button up). A finger that went down on a slider and leaves it sideways
--- moves its thumb instead.
-function Hub.Track(down, over, y, x)
+-- moves its thumb instead. beside: it is on the list.
+function Hub.Track(down, over, y, x, beside)
 	if not hub then return end
 	if not (down and (hub.drag or over)) then
 		hub.moved = hub.moved == true and "lift" or false
@@ -517,7 +521,8 @@ function Hub.Track(down, over, y, x)
 		return
 	end
 	if not hub.drag then
-		hub.drag = { y = y, x = x, from = scroll:GetVerticalScroll() or 0 }
+		local pane = beside and list or scroll
+		hub.drag = { y = y, x = x, pane = pane, from = pane:GetVerticalScroll() or 0 }
 		return
 	end
 	local across, along = math.abs((x or 0) - (hub.drag.x or 0)), math.abs(y - hub.drag.y)
@@ -528,17 +533,17 @@ function Hub.Track(down, over, y, x)
 	end
 	if hub.sliding then return hub.slide.Slide(x) end
 
-	scrollTo(hub.drag.from + (y - hub.drag.y) / hub.unit)
+	scrollTo(hub.drag.pane, hub.drag.from + (y - hub.drag.y) / hub.unit)
 end
 
 -- Frame ------------------------------------------------------------------------------------------------------------------
 
--- Visual only: the finger scrolls the page itself.
-local function newStrip()
-	local strip = CreateFrame("Frame", nil, hub)
+-- Visual only: the finger scrolls the pane itself.
+local function newStrip(pane, parent, x, from, to)
+	local strip = CreateFrame("Frame", nil, parent)
 	strip:SetWidth(6)
-	strip:SetPoint("TOPRIGHT", -8, -PAGE_Y - 8)
-	strip:SetPoint("BOTTOMRIGHT", -8, BOTTOM + 4)
+	strip:SetPoint("TOPRIGHT", x, from)
+	strip:SetPoint("BOTTOMRIGHT", x, to)
 	local track = strip:CreateTexture(nil, "BACKGROUND")
 	track:SetColorTexture(0, 0, 0, 0.4)
 	track:SetAllPoints()
@@ -552,7 +557,7 @@ local function newStrip()
 	middle:SetAtlas("minimal-scrollbar-small-thumb-middle")
 	middle:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
 	middle:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT")
-	scroll.strip, scroll.thumb = strip, thumb
+	pane.strip, pane.thumb = strip, thumb
 end
 
 local function build()
@@ -582,8 +587,15 @@ local function build()
 	hub.back:SetFrameLevel(close:GetFrameLevel() + 1)
 	hub.back:SetScript("OnClick", function() Hub.Back() end)
 
-	list = CreateFrame("Frame", nil, hub)
+	list = CreateFrame("ScrollFrame", nil, hub)
 	list:SetPoint("TOPLEFT", LIST_X, -LIST_Y)
+	list:EnableMouse(true)
+	list:EnableMouseWheel(true)
+	list:SetScript("OnMouseWheel", function(_, delta) scrollTo(list, (list:GetVerticalScroll() or 0) - delta * ROW) end)
+	list.body = CreateFrame("Frame", nil, list)
+	list:SetScrollChild(list.body)
+	newStrip(list, list, 0, 0, 0)
+	list.strip:SetFrameLevel(list:GetFrameLevel() + 5)
 	list.entries = {}
 	hub.line = hub:CreateTexture(nil, "ARTWORK")
 	hub.line:SetColorTexture(0.42, 0.32, 0.21, 0.8)
@@ -594,14 +606,15 @@ local function build()
 	scroll = CreateFrame("ScrollFrame", nil, hub)
 	scroll:EnableMouse(true)
 	scroll:EnableMouseWheel(true)
-	scroll:SetScript("OnMouseWheel", function(_, delta) scrollTo((scroll:GetVerticalScroll() or 0) - delta * ROW) end)
+	scroll:SetScript("OnMouseWheel", function(_, delta) scrollTo(scroll, (scroll:GetVerticalScroll() or 0) - delta * ROW) end)
 	scroll:SetScript("OnUpdate", function()
 		layer.settle()
 		local x, y = GetCursorPosition()
 		local unit = UIParent:GetEffectiveScale()
-		Hub.Track(IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false, scroll:IsMouseOver() and layer.touched(), y / unit, x / unit)
+		local beside = wide and list:IsMouseOver()
+		Hub.Track(IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false, (beside or scroll:IsMouseOver()) and layer.touched(), y / unit, x / unit, beside)
 	end)
-	newStrip()
+	newStrip(scroll, hub, -8, -PAGE_Y - 8, BOTTOM + 4)
 
 	-- Escape through a binding: with the keyboard enabled here, the app's Reload key did nothing while the hub was open.
 	CreateFrame("Button", "ForeverGoHubEscape", hub):SetScript("OnClick", Hub.Close)
@@ -610,7 +623,7 @@ local function build()
 end
 
 local function newEntry()
-	local entry = CreateFrame("Button", nil, list)
+	local entry = CreateFrame("Button", nil, list.body)
 	entry.active = entry:CreateTexture(nil, "BACKGROUND")
 	entry.active:SetAtlas("Options_List_Active")
 	entry.active:SetAllPoints()
@@ -618,12 +631,13 @@ local function newEntry()
 	entry.label = font(entry, "GameFontNormalMed2")
 	entry.label:SetPoint("LEFT", PAD * 2, 0)
 	entry.badge = newDot(entry, entry.label)
-	entry:SetScript("OnClick", function() Hub.Open(entry.id) end)
+	entry:SetScript("OnClick", function() if not swiping() then Hub.Open(entry.id) end end)
 
 	return entry
 end
 
--- The list beside the page. Where the window is too low for one under the other, the last ones stand two in a row: no entry gets lower.
+-- The list beside the page, every entry as high as a finger needs. Where they do not fit it scrolls, apart from the page. The open one comes
+-- into view when it opens; after that the list stays where the finger left it.
 local function paintList()
 	list:SetShown(wide)
 	hub.line:SetShown(wide)
@@ -631,18 +645,16 @@ local function paintList()
 
 	local groups, open = sorted(), group(current)
 	local room = (hub:GetHeight() or 0) - LIST_Y - BOTTOM
-	local lines = math.max(math.ceil(#groups / 2), math.min(#groups, math.floor(room / ROW)))
-	local single, pitch = 2 * lines - #groups, math.min(ROW, math.floor(room / math.max(1, lines)))
-	list:SetSize(LIST_W, pitch * lines)
+	list:SetSize(LIST_W, math.min(room, ROW * #groups))
+	list.body:SetSize(LIST_W, ROW * #groups)
+	local at = list:GetVerticalScroll() or 0
 	for i, page in ipairs(groups) do
 		local entry = list.entries[i] or newEntry()
 		local badge, on = page.spec.badge, page == open
 		list.entries[i], entry.id = entry, page.id
-		local past = math.max(0, i - single - 1)
-		local half = i > single
-		entry:SetSize(half and LIST_W / 2 or LIST_W, pitch)
-		entry:SetPoint("TOPLEFT", half and past % 2 * LIST_W / 2 or 0, -(half and single + math.floor(past / 2) or i - 1) * pitch)
-		entry.label:SetPoint("LEFT", half and past % 2 == 1 and PAD or PAD * 2, 0)
+		if on and (list.open ~= page.id or list.room ~= room) then at = math.max(i * ROW - room, math.min(at, (i - 1) * ROW)) end
+		entry:SetSize(LIST_W, ROW)
+		entry:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
 		entry.label:SetText(page.spec.title)
 		entry.label:SetFontObject(on and "GameFontHighlightMed2" or "GameFontNormalMed2")
 		entry.active:SetShown(on)
@@ -650,6 +662,8 @@ local function paintList()
 		entry:Show()
 	end
 	for i = #groups + 1, #list.entries do list.entries[i]:Hide() end
+	list.open, list.room = open and open.id, room
+	scrollTo(list, at)
 end
 
 local function place()
@@ -695,7 +709,7 @@ local function showPage(page, back)
 	page.content:Show()
 	hub.title:SetText((page.spec.parent or not wide) and page.spec.title or "ForeverGo")
 	hub.back:SetShown(page.id ~= "list" and (page.spec.parent ~= nil or not wide))
-	scrollTo(back and page.at or 0)
+	scrollTo(scroll, back and page.at or 0)
 	Hub.Refresh()
 end
 
@@ -725,6 +739,7 @@ function Hub.Open(id)
 	build()
 	resume = nil
 	if offer then offer:Hide() end
+	if not Hub.IsOpen() then list.open = nil end
 	hub:Show()
 	layer.front()
 	place()
@@ -750,7 +765,7 @@ function Hub.Refresh()
 
 	for _, row in ipairs(current.rows) do row.refresh() end
 	paintList()
-	paintBar()
+	paintBar(scroll)
 end
 
 Hub.AddPage("list", { title = "ForeverGo", hidden = true,
