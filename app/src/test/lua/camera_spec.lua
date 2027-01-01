@@ -258,7 +258,10 @@ world.addons = { DynamicCam = true }
 boot()
 ns.Hub.Open("game")
 action, distance, tilt, focus = rows()
-assert(not action.buttons[1]:IsEnabled() and not action.buttons[3]:IsEnabled() and action.desc:GetText() == T.other, "DynamicCam: said once")
+assert(not action.buttons[1]:IsEnabled() and not action.buttons[3]:IsEnabled() and action.desc:GetText() == "", "DynamicCam: off")
+local title
+for _, f in ipairs(world.frames) do if f.kind == "section" and f:IsVisible() and not title then title = f end end
+assert(title.note:GetText() == T.other, "said once, beside the title")
 assert(not distance.plus:IsEnabled() and not tilt:IsEnabled() and not focus:IsEnabled() and distance.desc:GetText() == "", "and dimmed")
 
 -- 11. Ten languages, each with every text.
