@@ -67,6 +67,7 @@ ns.DEFAULTS = {
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
 	healPlace = "right", healSize = 100, healStay = false, healAgain = false,
+	cameraSide = "off", cameraDistance = 100, cameraTilt = true, cameraFocus = false,
 }
 
 local app = settings

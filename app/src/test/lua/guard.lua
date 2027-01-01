@@ -22,11 +22,13 @@ end
 
 local ANY = {}
 local CVAR = { files = { ["Control.lua"] = true } }
+-- Never saved by the client.
+local TEMP = { files = { ["Control.lua"] = true, ["Camera.lua"] = true } }
 local OVERRIDE = { files = { ["Control.lua"] = true, ["ForeverGo.lua"] = true } }
 
 -- Global functions. Persistent bindings (SetBinding*, SaveBindings) are allowed nowhere; override bindings die with their owner.
 local FUNCTIONS = {
-	SetCVar = CVAR, SetTempCVar = CVAR, SetCVarBitfield = CVAR,
+	SetCVar = CVAR, SetTempCVar = TEMP, SetCVarBitfield = CVAR,
 	SetBinding = ANY, SetBindingClick = ANY, SetBindingSpell = ANY, SetBindingItem = ANY, SetBindingMacro = ANY, SaveBindings = ANY, LoadBindings = ANY,
 	SetOverrideBinding = OVERRIDE, SetOverrideBindingClick = OVERRIDE, SetOverrideBindingSpell = OVERRIDE, SetOverrideBindingItem = OVERRIDE,
 	SetOverrideBindingMacro = OVERRIDE, ClearOverrideBindings = OVERRIDE,
@@ -35,7 +37,7 @@ local FUNCTIONS = {
 -- API tables: an explicit rule, else any key matching a write prefix is allowed nowhere. Convert* and Get* are pure reads.
 local APIS = {
 	C_EditMode = { rules = {}, write = { "^Set", "^Save", "^Delete", "^Rename", "^Reset", "^Add", "^Remove", "^Import", "^OnLayout" } },
-	C_CVar = { rules = { SetCVar = CVAR, SetTempCVar = CVAR, SetCVarBitfield = CVAR }, write = { "^Set", "^Reset" } },
+	C_CVar = { rules = { SetCVar = CVAR, SetTempCVar = TEMP, SetCVarBitfield = CVAR }, write = { "^Set", "^Reset" } },
 }
 
 -- Blizzard tables: the addon never writes them, except new SlashCmdList keys for its own commands.
