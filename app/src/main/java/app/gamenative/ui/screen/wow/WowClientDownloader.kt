@@ -1,13 +1,13 @@
 package app.gamenative.ui.screen.wow
 
 import android.content.Context
+import app.gamenative.BuildConfig
 import app.gamenative.R
 import app.gamenative.utils.Net
 import app.gamenative.wow.install.InstallRequest
 import app.gamenative.wow.install.keepingInstallRegion
 import app.gamenative.wow.install.selectFiles
 import app.gamenative.wow.product.BuildInfo
-import app.gamenative.wow.product.GameRegion
 import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.WowProduct
 import app.gamenative.wow.product.detectProduct
@@ -34,9 +34,9 @@ object WowClientDownloader {
     private const val EXCLUDED_ARCH = "x86_64"
     // Blizzard's HTTPS version service; it lists every region's build like the plain-HTTP patch server on port 1119.
     // China runs its own service under battlenet.com.cn and uses NetEase's CDN.
-    private fun patchUrl(product: WowProduct, region: String = "us") =
-        if (region.equals(GameRegion.CN.code, ignoreCase = true)) "https://cn.version.battlenet.com.cn/v2/products/${product.code}"
-        else "https://us.version.battle.net/v2/products/${product.code}"
+    val PATCH_BASE = if (BuildConfig.CHINA) "https://cn.version.battlenet.com.cn/v2/products" else "https://us.version.battle.net/v2/products"
+
+    private fun patchUrl(product: WowProduct) = "$PATCH_BASE/${product.code}"
     private const val DEFAULT_CDN_PATH = "tpr/wow"
     private val DEFAULT_CDN_HOSTS = listOf("level3.blizzard.com", "us.cdn.blizzard.com")
 
@@ -59,8 +59,8 @@ object WowClientDownloader {
     )
 
     /** True when the patch service lists a build of [product]. */
-    fun isProductLive(product: WowProduct, region: String = "us"): Boolean {
-        val versions = runCatching { fetchText("${patchUrl(product, region)}/versions") }.getOrNull() ?: return false
+    fun isProductLive(product: WowProduct): Boolean {
+        val versions = runCatching { fetchText("${patchUrl(product)}/versions") }.getOrNull() ?: return false
         return Psv.parse(versions).any { !it["BuildConfig"].isNullOrBlank() }
     }
 
@@ -91,7 +91,7 @@ object WowClientDownloader {
 
         // Regions patch on different days, so compare with the region the player logs into, not the first (US) row (#36).
         val region = GameRegions.effective(row["Branch"]).code
-        val versions = runCatching { fetchText("${patchUrl(product, region)}/versions") }.getOrElse {
+        val versions = runCatching { fetchText("${patchUrl(product)}/versions") }.getOrElse {
             Timber.w(it, "checkVersion: http call failed")
             return null
         } ?: run {
@@ -110,7 +110,7 @@ object WowClientDownloader {
             }
         val remoteBuildKey = remoteRow["BuildConfig"].orEmpty()
 
-        val cdns = runCatching { fetchText("${patchUrl(product, region)}/cdns") }.getOrNull()?.let(Psv::parse).orEmpty()
+        val cdns = runCatching { fetchText("${patchUrl(product)}/cdns") }.getOrNull()?.let(Psv::parse).orEmpty()
         val cdnsRow = regionRow(cdns, "Name", region)
         if (region.equals("cn", true) && runCatching { validateHosts(region, cdnsRow?.get("Hosts")) }.isFailure) return null
 
@@ -128,7 +128,7 @@ object WowClientDownloader {
     }
 
     internal fun validateHosts(region: String, raw: String?) {
-        if (!region.equals("cn", true)) return
+        if (!BuildConfig.CHINA || !region.equals("cn", true)) return
         val hosts = raw.orEmpty().split(" ").filter { it.isNotBlank() }
         if (hosts.isEmpty() || hosts.any { !it.endsWith(".netease.com", true) && !it.endsWith(".battlenet.com.cn", true) })
             throw IOException("Missing or unexpected CN CDN host")

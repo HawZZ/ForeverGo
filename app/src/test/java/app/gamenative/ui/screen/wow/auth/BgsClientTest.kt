@@ -1,5 +1,6 @@
 package app.gamenative.ui.screen.wow.auth
 
+import app.gamenative.BuildConfig
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -13,17 +14,12 @@ import org.junit.Test
 
 class BgsClientTest {
     @Test fun onlyAcceptsHttpsBattleNetSignInUrls() {
-        listOf("https://eu.battle.net/login/en/?x=1", "https://battle.net:443/login").forEach {
-            assertTrue(BgsClient.isTrustedSignInUrl(it))
-        }
-        // China's page only from China's server, and nothing else from there.
-        val china = BgsClient.signInDomain("cn.actual.battlenet.com.cn")
-        val global = BgsClient.signInDomain("eu.actual.battle.net")
-        val chinaPage = "https://account.battlenet.com.cn/login/?externalChallenge=login&app=wow"
-        assertTrue(BgsClient.isTrustedSignInUrl(chinaPage, china))
-        assertFalse(BgsClient.isTrustedSignInUrl(chinaPage, global))
-        assertFalse(BgsClient.isTrustedSignInUrl("https://eu.battle.net/login", china))
-        assertFalse(BgsClient.isTrustedSignInUrl("https://battlenet.com.cn.evil.example/login", china))
+        val china = listOf("https://account.battlenet.com.cn/login/?externalChallenge=login&app=wow", "https://battlenet.com.cn:443/login")
+        val world = listOf("https://eu.battle.net/login/en/?x=1", "https://battle.net:443/login")
+        // Each edition takes its own server's page only.
+        china.forEach { assertEquals(it, BuildConfig.CHINA, BgsClient.isTrustedSignInUrl(it)) }
+        world.forEach { assertEquals(it, !BuildConfig.CHINA, BgsClient.isTrustedSignInUrl(it)) }
+        assertFalse(BgsClient.isTrustedSignInUrl("https://battlenet.com.cn.evil.example/login"))
         listOf("http://eu.battle.net/login", "https://battle.net.evil.example/login",
             "https://evilbattle.net/", "https://battle.net@evil.example/", "https://user@battle.net/",
             "https://battle.net:444/", "https://battle.net/#secret", "file:///battle.net",
@@ -222,7 +218,7 @@ class BgsClientTest {
     }
 
     companion object {
-        private const val URL = "https://eu.battle.net/login/en/"
+        private val URL = "https://eu.${BgsClient.SIGN_IN_DOMAIN}/login/en/"
         private const val BUILD = 70938
         private val DEVICE = "{\"RGKY\":123}".toByteArray()
         private val TICKET = "EU-test-ticket".toByteArray()

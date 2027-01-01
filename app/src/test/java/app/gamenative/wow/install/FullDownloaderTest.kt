@@ -119,10 +119,13 @@ class FullDownloaderTest {
         writeBuildInfo("enUS", cdnKey)
     }
 
+    private val home = app.gamenative.wow.product.GameRegion.available.first().code
+    private val tag = home.uppercase()
+
     private fun writeBuildInfo(
         locale: String,
         cdnKey: String = BuildInfo.read(root)!!.active(WowProduct.FOREVER)!!.getValue("CDN Key"),
-        branch: String = "us",
+        branch: String = home,
     ) {
         val info = BuildInfo(
             GameInstaller.BUILD_INFO_HEADER,
@@ -130,7 +133,7 @@ class FullDownloaderTest {
                 mapOf(
                     "Branch" to branch, "Active" to "1", "Build Key" to buildKey, "CDN Key" to cdnKey, "CDN Path" to "tpr/wow",
                     "CDN Hosts" to "${server.hostName}:${server.port}",
-                    "Tags" to "Windows arm64 US? $locale speech?:Windows arm64 US? $locale text?",
+                    "Tags" to "Windows arm64 $tag? $locale speech?:Windows arm64 $tag? $locale text?",
                     "Version" to "1.60.1.70707", "Product" to WowProduct.FOREVER.code,
                 ),
             ),
@@ -297,8 +300,11 @@ class FullDownloaderTest {
         assertTrue(FullDownloader.isComplete(root, WowProduct.FOREVER))
         writeBuildInfo("deDE")
         assertFalse("language", FullDownloader.isComplete(root, WowProduct.FOREVER))
-        writeBuildInfo("enUS", branch = "eu")
-        assertFalse("region", FullDownloader.isComplete(root, WowProduct.FOREVER))
+        // China has one region.
+        if (!app.gamenative.BuildConfig.CHINA) {
+            writeBuildInfo("enUS", branch = "eu")
+            assertFalse("region", FullDownloader.isComplete(root, WowProduct.FOREVER))
+        }
         writeBuildInfo("enUS")
         assertTrue(FullDownloader.isComplete(root, WowProduct.FOREVER))
     }

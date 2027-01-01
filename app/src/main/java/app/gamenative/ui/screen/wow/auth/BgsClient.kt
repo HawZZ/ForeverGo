@@ -1,5 +1,6 @@
 package app.gamenative.ui.screen.wow.auth
 
+import app.gamenative.BuildConfig
 import app.gamenative.R
 import java.io.Closeable
 import java.io.IOException
@@ -26,9 +27,8 @@ class BgsClient internal constructor(
     private val transport: BgsTransport,
     private val platform: String = "Wn64",
     private val nanoTime: () -> Long = System::nanoTime,
-    private val signInDomain: String = GLOBAL_DOMAIN,
 ) : Closeable {
-    constructor(host: String, platform: String = "Wn64") : this(TlsBgsTransport(host), platform, signInDomain = signInDomain(host))
+    constructor(host: String, platform: String = "Wn64") : this(TlsBgsTransport(host), platform)
 
     private enum class State { NEW, CONNECTED, CHALLENGE, AUTHENTICATED, FINISHED, CLOSED }
     @Volatile private var state = State.NEW
@@ -77,7 +77,7 @@ class BgsClient internal constructor(
                     val raw = packet.body.bytes(3) ?: protocolError()
                     if (raw.size > 8192) protocolError()
                     val url = raw.toString(Charsets.UTF_8)
-                    if (!isTrustedSignInUrl(url, signInDomain)) throw BgsException("Battle.net returned an unsupported sign-in address.", messageRes = R.string.fw_browser_login_bad_address)
+                    if (!isTrustedSignInUrl(url)) throw BgsException("Battle.net returned an unsupported sign-in address.", messageRes = R.string.fw_browser_login_bad_address)
                     state = State.CHALLENGE
                     return@safe url
                 }
@@ -260,17 +260,14 @@ class BgsClient internal constructor(
         internal const val WOW_TITLE = 0x576f57L
         private const val MAX_NOTIFICATIONS = 4096
 
-        private const val GLOBAL_DOMAIN = "battle.net"
-        private const val CHINA_DOMAIN = "battlenet.com.cn"
+        /** Each edition has one login service. China's login server hands out pages on China's domain only, every other on battle.net. */
+        internal val SIGN_IN_DOMAIN = if (BuildConfig.CHINA) "battlenet.com.cn" else "battle.net"
 
-        /** Only China's login server may hand out a sign-in page on China's domain, and only that one. */
-        internal fun signInDomain(host: String) = if (host.endsWith(".$CHINA_DOMAIN")) CHINA_DOMAIN else GLOBAL_DOMAIN
-
-        fun isTrustedSignInUrl(url: String, domain: String = GLOBAL_DOMAIN): Boolean = try {
+        fun isTrustedSignInUrl(url: String): Boolean = try {
             val parsed = URI(url)
             val host = parsed.host?.lowercase(Locale.ROOT)
             parsed.scheme == "https" && parsed.rawUserInfo == null && parsed.port in listOf(-1, 443) &&
-                host != null && (host == domain || host.endsWith(".$domain")) &&
+                host != null && (host == SIGN_IN_DOMAIN || host.endsWith(".$SIGN_IN_DOMAIN")) &&
                 parsed.rawFragment == null
         } catch (_: Exception) {
             false
@@ -290,7 +287,7 @@ private class TlsBgsTransport(private val host: String) : BgsTransport {
     @Volatile private var closed = false
 
     init {
-        require(Regex("[A-Za-z0-9.-]+\\.(?:battle\\.net|battlenet\\.com\\.cn)").matches(host)) { "Unsupported Battle.net endpoint." }
+        require(Regex("[A-Za-z0-9.-]+\\.${Regex.escape(BgsClient.SIGN_IN_DOMAIN)}").matches(host)) { "Unsupported Battle.net endpoint." }
     }
 
     override fun connect() {

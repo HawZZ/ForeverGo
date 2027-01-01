@@ -57,7 +57,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.wowforeverytouch"
+        // -Pedition=world (every region but mainland China, the default) or china (mainland China only). tools/build_editions.sh builds both.
+        val edition = providers.gradleProperty("edition").orNull ?: "world"
+        require(edition in listOf("world", "china")) { "-Pedition is world or china, not '$edition'" }
+        val china = edition == "china"
+        buildConfigField("boolean", "CHINA", "$china")
+        // China installs beside World: another app to Android, with its own settings and storage.
+        applicationId = if (china) "app.forevergo.cn" else "app.wowforeverytouch"
 
         minSdk = 26
 
@@ -77,18 +83,20 @@ android {
         // -Pdev: the dev build, installed next to the normal app with its own package and logcat logging.
         val dev = providers.gradleProperty("dev").isPresent
         buildConfigField("boolean", "DEV", "$dev")
-        // Package of the renamed app allowed to import these settings. -Pdev installs beside it.
-        val newPackage = if (dev) "app.forevergo.dev" else "app.forevergo"
+        // Package of the renamed app allowed to import these settings. -Pdev installs beside it. China has its final name, so none.
+        val newPackage = if (china) "" else if (dev) "app.forevergo.dev" else "app.forevergo"
         buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
-        manifestPlaceholders["appLabel"] = if (dev) "ForeverGo Dev" else "@string/app_name"
+        val suffix = if (dev) " Dev" else ""
+        manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)$suffix" else if (dev) "ForeverGo Dev" else "@string/app_name"
         if (dev) {
             applicationIdSuffix = ".dev"
-            versionCode = 291
+            versionCode = 293
             versionName = "0.0.1-beta.6"
             versionNameSuffix = "-test.24-dev"
         }
-        val iconValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"
-        val iconRoundValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher_round"
+        val iconName = listOfNotNull("ic_launcher", "cn".takeIf { china }, "dev".takeIf { dev }).joinToString("_")
+        val iconValue = "@mipmap/$iconName"
+        val iconRoundValue = if (china || dev) iconValue else "@mipmap/ic_launcher_round"
         manifestPlaceholders.putAll(
             mapOf(
                 "icon" to iconValue,

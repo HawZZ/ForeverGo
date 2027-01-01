@@ -1,7 +1,7 @@
 name: Release
 
-# Builds the signed ForeverGo APK and the addon zip for a version tag (v0.0.1-beta.1) and publishes them
-# as a GitHub release, which is also where the app's built-in updater looks.
+# Builds the signed APKs of both editions (World and China, see tools/build_editions.sh) and the addon zip for a version tag
+# (v0.0.1-beta.1) and publishes them as a GitHub release, which is also where the app's built-in updater looks.
 # Betas publish as normal (latest) releases: releases/latest, which the updater and the site's Download button use, skips
 # pre-releases.
 # A published release is final (immutable releases lock its files and tag), so this only ever fills a draft and publishes
@@ -30,7 +30,7 @@ jobs:
   build:
     environment: release
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
@@ -133,22 +133,17 @@ jobs:
           } > local.properties
 
       # The CurseForge proxy URL is not secret (every APK carries it); without it the addon browser is GitHub only.
-      - name: Build
+      - name: Build both editions
         env:
           CURSEFORGE_PROXY: ${{ vars.CURSEFORGE_PROXY }}
         run: |
           [ -n "$CURSEFORGE_PROXY" ] || { echo "::error::Repository variable CURSEFORGE_PROXY is not set"; exit 1; }
-          ./gradlew --no-daemon -PCURSEFORGE_PROXY="$CURSEFORGE_PROXY" assembleModernRelease
+          tools/build_editions.sh "$TAG" dist -PCURSEFORGE_PROXY="$CURSEFORGE_PROXY"
 
-      - name: Prepare the APK and the addon zip
+      - name: Prepare the other downloads
         run: |
-          mkdir -p dist
-          APK="ForeverGo-$TAG.apk"
-          cp app/build/outputs/apk/modern/release/app-modern-release.apk "dist/$APK"
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "dist/$APK" | grep -i "SHA-256" | head -1
-          (cd dist && sha256sum "$APK" > "$APK.sha256")
           # Beta 1's updater falls back to this fixed name when the GitHub API is rate limited.
-          cp "dist/$APK" dist/WoW-Foreverywhere.apk
+          cp "dist/ForeverGo-$TAG.apk" dist/WoW-Foreverywhere.apk
           (cd app/src/main/assets/wow/addons && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller)
 
       - name: Attest the downloads
@@ -156,6 +151,7 @@ jobs:
         with:
           subject-path: |
             dist/ForeverGo-${{ env.TAG }}.apk
+            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk
             dist/WoW-Foreverywhere.apk
             dist/ForeverGo-addon-${{ env.TAG }}.zip
 
@@ -167,20 +163,34 @@ jobs:
             printf '\nPlease report your test results in the [ForeverGo Discord](https://discord.gg/CZVhmYg8qa). Include your phone model, GPU and Android version.\n' >> "$notes"
           fi
 
-      # Creates a draft, uploads every file, then publishes. Setting prerelease: true would publish before the upload.
-      - name: Publish the release
+      - name: Fill the draft
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           name: ForeverGo ${{ env.TAG }}
           body_path: .github/release-notes.md
-          make_latest: true
+          draft: true
           fail_on_unmatched_files: true
           files: |
             dist/ForeverGo-${{ env.TAG }}.apk
             dist/ForeverGo-${{ env.TAG }}.apk.sha256
+            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk
+            dist/Mainland-China-ForeverGo-${{ env.TAG }}.apk.sha256
             dist/ForeverGo-addon-${{ env.TAG }}.zip
             dist/WoW-Foreverywhere.apk
+
+      # Apps from before the two editions install the first .apk listed here, so it has to be World's. Nothing can be changed after this.
+      - name: Check the draft and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id")
+          [[ "$ID" =~ ^[0-9]+$ ]] || { echo "::error::Expected one draft for $TAG, found: $ID"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" --jq '.assets[] | select(.state == "uploaded") | .name' > "$RUNNER_TEMP/files"
+          diff <(ls dist | sort) <(sort "$RUNNER_TEMP/files") || { echo "::error::The draft does not hold exactly the files built here"; exit 1; }
+          FIRST=$(grep -m1 '\.apk$' "$RUNNER_TEMP/files")
+          [ "$FIRST" = "ForeverGo-$TAG.apk" ] || { echo "::error::Older apps would install $FIRST"; exit 1; }
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -f make_latest=true --jq .html_url
 
       - name: Remove signing material
         if: always()

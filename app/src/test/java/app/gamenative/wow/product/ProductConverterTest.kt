@@ -15,7 +15,7 @@ class ProductConverterTest {
     fun setUp() {
         root = Files.createTempDirectory("wow").toFile()
         File(root, ".build.info").writeText(
-            "Branch!STRING:0|Active!DEC:1|Build Key!HEX:16|Version!STRING:0|Product!STRING:0\nus|1|abcd|1.60.1.70450|wow_classic_beta\n",
+            "Branch!STRING:0|Active!DEC:1|Build Key!HEX:16|Version!STRING:0|Product!STRING:0\n${GameRegion.available.first().code}|1|abcd|1.60.1.70450|wow_classic_beta\n",
         )
         File(root, "_classic_beta_/WTF/Config.wtf").apply { parentFile!!.mkdirs() }.writeText("SET portal \"test\"\n")
         File(root, "_classic_beta_/Interface/AddOns/Questie/Questie.toc").apply { parentFile!!.mkdirs() }.writeText("old")

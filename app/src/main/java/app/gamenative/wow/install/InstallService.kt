@@ -19,6 +19,7 @@ import app.gamenative.PrefManager
 import app.gamenative.R
 import app.gamenative.utils.LocaleHelper
 import app.gamenative.wow.product.GameInstall
+import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.InstallRegistry
 import app.gamenative.wow.product.WowProduct
 import java.io.File
@@ -127,7 +128,7 @@ class InstallService : Service() {
                     return START_NOT_STICKY
                 }
                 val locale = intent.getStringExtra(EXTRA_LOCALE) ?: "enUS"
-                val region = intent.getStringExtra(EXTRA_REGION) ?: "us"
+                val region = intent.getStringExtra(EXTRA_REGION) ?: GameRegions.effective(null).code
                 startInstall(
                     InstallRequest(
                         File(root), product, locale, region = region,

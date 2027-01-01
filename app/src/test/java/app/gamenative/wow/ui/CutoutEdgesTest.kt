@@ -84,6 +84,7 @@ class CutoutEdgesTest {
     fun settingsKeepsItsRailAtTheEdgeAndItsControlsClear() {
         installFakeGame(RuntimeEnvironment.getApplication())
         TouchTourState.setDone(RuntimeEnvironment.getApplication(), true)
+        ChinaNotice.accept(rule.activity)
         rule.setContent { ForeverGoApp(onPreparation = { _, _ -> }, onLaunch = {}) }
         rule.onAllNodes((hasText("Settings") or hasContentDescription("Settings")) and hasClickAction()).onFirst().performClick()
         fun check(left: Int, right: Int) {
@@ -115,6 +116,7 @@ class CutoutEdgesTest {
     @Config(shadows = [AllFilesAccess::class])
     fun settingsOpenedFromSetupHasNoRailAndGoesBackToSetup() {
         ShadowEnvironment.setExternalStorageState(rule.activity.getExternalFilesDir(null), Environment.MEDIA_MOUNTED)
+        ChinaNotice.accept(rule.activity)
         rule.setContent { ForeverGoApp(onPreparation = { _, _ -> }, onLaunch = {}) }
         val link = rule.onNodeWithText("another version", substring = true, ignoreCase = true)
         link.performClick()

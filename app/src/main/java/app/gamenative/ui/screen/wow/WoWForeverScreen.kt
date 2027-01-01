@@ -48,7 +48,7 @@ import app.gamenative.wow.product.RenderSizes
 import app.gamenative.wow.product.TouchModes
 import app.gamenative.wow.touch.TouchAddonInstaller
 import app.gamenative.wow.touch.TouchGesturePreset
-import app.gamenative.wow.product.GameVersion
+import app.gamenative.wow.product.Edition
 import app.gamenative.wow.product.detectProduct
 import app.gamenative.wow.ui.GameMicrophone
 import com.winlator.container.Container
@@ -91,7 +91,7 @@ object GamePath {
     private const val PREFS = "wow_forever"
     private const val KEY_GAME_PATH = "game_path"
 
-    private val defaultPath get() = File(Environment.getExternalStorageDirectory(), GameVersion.FOREVER.defaultFolder)
+    private val defaultPath get() = Edition.gameFolder(Environment.getExternalStorageDirectory())
 
     data class Status(
         val exeExists: Boolean = false,
@@ -119,7 +119,7 @@ object GamePath {
     }
 
     fun load(context: Context): String {
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAME_PATH, null)?.let(::File)
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAME_PATH, null)?.let(::File)?.takeUnless(Edition::isForeign)
         val usable = listOfNotNull(saved, defaultPath).firstOrNull { detectProduct(it) != null }
         return (usable ?: saved ?: defaultPath).absolutePath
     }
@@ -784,8 +784,10 @@ internal fun buildConfigWtf(
     val missingPortal = existing.none { it.startsWith("SET portal ", ignoreCase = true) }
     // A "TW" portal is a login server that doesn't exist (Taiwan uses KR), so it's replaced even if hand-edited.
     val deadPortal = existing.any { it.trim().equals(DEAD_PORTAL_LINE, ignoreCase = true) }
-    val newPortalLine = if (forcePortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
-    val wrongPortal = (forcePortal || deadPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
+    // China's belongs to the other edition.
+    val chinaPortal = !BuildConfig.CHINA && configPortal(existing).equals(GameRegion.CN.portal, ignoreCase = true)
+    val newPortalLine = if (forcePortal || chinaPortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
+    val wrongPortal = (forcePortal || deadPortal || chinaPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
     val agentLine = "SET agentUID \"${product.code}\""
     val wrongAgent = existing.any { it.startsWith("SET agentUID ", ignoreCase = true) && it != agentLine }
     val missingNarrator = NARRATOR_KEYS.filter { key -> existing.none { it.startsWith("SET $key ", ignoreCase = true) } }
@@ -848,7 +850,7 @@ internal fun installLocale(root: File, product: WowProduct): String =
 internal fun installPortal(root: File, product: WowProduct): String {
     if (product == WowProduct.BETA) return product.portal
     val branch = app.gamenative.wow.product.BuildInfo.read(root)?.active(product)?.get("Branch")
-    return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 }?.uppercase() ?: product.portal
+    return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 && !it.equals(GameRegion.CN.code, ignoreCase = true) }?.uppercase() ?: product.portal
 }
 
 private const val GX_MAXIMIZE_LINE = "SET gxMaximize \"1\""

@@ -17,7 +17,7 @@ class InstallRegistryTest {
 
     private fun install(product: String = "wowf"): File {
         val root = Files.createTempDirectory("wow").toFile()
-        File(root, ".build.info").writeText("Active!DEC:1|Version!STRING:0|Product!STRING:0\n1|1.60.1.1|$product\n")
+        File(root, ".build.info").writeText("Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\n${GameRegion.available.first().code}|1|1.60.1.1|$product\n")
         File(root, "Data/config").mkdirs()
         return root
     }

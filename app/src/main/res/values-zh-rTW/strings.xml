@@ -851,4 +851,10 @@
     <string name="fw_crash_share">分享</string>
     <string name="fw_vpad_auto_on_fold">半摺疊時自動切換</string>
     <string name="fw_vpad_auto_on_fold_sub">在自動模式下，摺疊成懸停或桌面姿態時自動切換為 Virtual pad</string>
+    <string name="fw_other_edition">此資料夾中是另一版 ForeverGo 的遊戲（中國大陸與其他地區使用不同的應用程式）。請選擇其他資料夾。</string>
+    <string name="fw_cn_notice_title">開始之前</string>
+    <string name="fw_cn_notice_lead">你的帳號可能會被停權。</string>
+    <string name="fw_cn_notice">ForeverGo 是非官方應用程式，未經網易核准。《魔獸世界》在中國大陸由網易營運。\n\n國服用戶端帶有網易自己的反作弊系統，網易的協議禁止使用未經核准的工具。沒有人能保證這種玩法是安全的。你可能會失去帳號和已付費的遊戲時間。\n\n請只使用可以承受損失的帳號。如果看到有關安全、作弊或帳號的提示，請立即停止，不要再試。</string>
+    <string name="fw_cn_notice_accept">我了解風險</string>
+    <string name="fw_cn_notice_close">關閉應用程式</string>
 </resources>

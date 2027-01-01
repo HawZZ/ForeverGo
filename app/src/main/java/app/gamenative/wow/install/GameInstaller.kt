@@ -6,7 +6,9 @@ import app.gamenative.R
 import app.gamenative.ui.screen.wow.WowClientDownloader
 import app.gamenative.utils.Net
 import app.gamenative.wow.product.BuildInfo
+import app.gamenative.wow.product.Edition
 import app.gamenative.wow.product.GameLanguages
+import app.gamenative.wow.product.GameRegion
 import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.WowProduct
 import app.gamenative.wow.tact.ArchiveIndex
@@ -38,7 +40,7 @@ data class InstallRequest(
     val product: WowProduct,
     val locale: String = "enUS",
     val arch: String = "arm64",
-    val region: String = GameRegions.chosen?.code ?: "us",
+    val region: String = GameRegions.effective(null).code,
     /** Download every file the game would otherwise stream, into its own storage, instead of installing. */
     val full: Boolean = false,
 )
@@ -127,20 +129,17 @@ data class InstallPlan(
  * mistaken for a complete one.
  */
 class GameInstaller(
-    // Blizzard's HTTPS version service; it lists every region's build like the plain-HTTP patch server on port 1119.
-    private val patchBase: String = "https://us.version.battle.net/v2/products",
+    private val patchBase: String = WowClientDownloader.PATCH_BASE,
     private val http: OkHttpClient = Net.http,
     private val cdnScheme: String = "https",
     private val usableSpace: (File) -> Long = { generateSequence(it) { f -> f.parentFile }.first { f -> f.exists() }.usableSpace },
 ) {
     suspend fun plan(request: InstallRequest): InstallPlan = withContext(Dispatchers.IO) {
-        val req = request.keepingInstallRegion()
-        // China runs its own version service under battlenet.com.cn.
-        val base = if (req.region.equals("cn", ignoreCase = true)) "https://cn.version.battlenet.com.cn/v2/products" else patchBase
-        val versions = Psv.parse(fetchText("$base/${req.product.code}/versions"))
+        val req = request.keepingInstallRegion().ofThisEdition()
+        val versions = Psv.parse(fetchText("$patchBase/${req.product.code}/versions"))
         val row = WowClientDownloader.regionRow(versions, "Region", req.region)
             ?: throw IOException("Blizzard's patch service has no build for ${req.product.code}")
-        val cdns = Psv.parse(fetchText("$base/${req.product.code}/cdns"))
+        val cdns = Psv.parse(fetchText("$patchBase/${req.product.code}/cdns"))
         val cdnRow = WowClientDownloader.regionRow(cdns, "Name", req.region) ?: throw IOException("No CDN listed")
         WowClientDownloader.validateHosts(req.region, cdnRow["Hosts"])
         val cdn = Cdn(cdnRow.getValue("Hosts").split(" ").filter { it.isNotBlank() }, cdnRow.getValue("Path"), http, cdnScheme)
@@ -198,7 +197,7 @@ class GameInstaller(
     }
 
     suspend fun run(request: InstallRequest, plan: InstallPlan? = null, onProgress: (InstallProgress) -> Unit) = withContext(Dispatchers.IO) {
-        val req = request.keepingInstallRegion()
+        val req = request.keepingInstallRegion().ofThisEdition()
         onProgress(InstallProgress(InstallProgress.Phase.RESOLVING, 0, 0, null))
         val p = plan ?: plan(req)
         req.root.mkdirs()
@@ -207,6 +206,8 @@ class GameInstaller(
         val done = readState(stateFile).toMutableSet()
         val marker = File(req.root, CHINA_MARKER)
         val china = req.product == WowProduct.FOREVER && (req.region.equals("cn", true) || needsClientSync(req.root, req.product, req.region))
+        // From the first file on: a download that stops here must not look like the other edition's (Edition.isForeign).
+        if (china && !marker.isFile) marker.writeText("mixed")
         val archives = ArchiveSource(p, req.root)
         var doneBytes = 0L
         var fetched = 0L
@@ -439,7 +440,7 @@ class GameInstaller(
     }
 }
 
-private const val CHINA_MARKER = ".fg-cn-client"
+internal const val CHINA_MARKER = ".fg-cn-client"
 
 /**
  * China has a client of its own under the same file names as the one all other regions share. True when [root] doesn't
@@ -468,6 +469,14 @@ internal fun InstallRequest.keepingInstallRegion(): InstallRequest {
     val locale = GameLanguages.chosen?.code ?: tags.firstOrNull { Regex("[a-z]{2}[A-Z]{2}").matches(it) } ?: locale
     val region = GameRegions.chosen?.code ?: row["Branch"]?.takeIf { it.length == 2 } ?: region
     return copy(locale = locale, region = region)
+}
+
+/** Throws for the other [Edition]'s region, and for a folder with its game: writing there would mix two clients. */
+internal fun InstallRequest.ofThisEdition(): InstallRequest {
+    if (GameRegion.fromCode(region) == null) throw IOException("ForeverGo ${Edition.label} doesn't install the region $region")
+    if (Edition.isForeign(root)) throw IOException("$root holds the game of the other ForeverGo edition")
+
+    return this
 }
 
 /**

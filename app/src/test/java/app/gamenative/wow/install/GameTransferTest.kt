@@ -42,7 +42,7 @@ class GameTransferTest {
         source = File(base, "shared/WoW Forever")
         destination = File(base, "app/WoW Forever")
         destination.parentFile!!.mkdirs()
-        write(".build.info", "Active!DEC:1|Version!STRING:0|Product!STRING:0\n1|1.60.1.1|wowf\n")
+        write(".build.info", "Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\n${app.gamenative.wow.product.GameRegion.available.first().code}|1|1.60.1.1|wowf\n")
         write("Data/data/data.000", "x".repeat(3_000_000))
         write("Data/config/ab/abcd", "config")
         write("_forever_/WTF/Config.wtf", "SET portal \"EU\"")

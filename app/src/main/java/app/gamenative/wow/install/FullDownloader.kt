@@ -53,7 +53,7 @@ class FullDownloader(
     private val gamePollMs: Long = 5_000,
 ) {
     suspend fun run(request: InstallRequest, onProgress: (InstallProgress) -> Unit) = withContext(Dispatchers.IO) {
-        val req = request.keepingInstallRegion()
+        val req = request.keepingInstallRegion().ofThisEdition()
         onProgress(InstallProgress(InstallProgress.Phase.RESOLVING, 0, 0, null))
         val data = File(req.root, "Data")
         recoverSwap(data)

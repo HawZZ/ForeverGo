@@ -11,17 +11,24 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import timber.log.Timber
 
 object AppUpdater {
     private const val REPO = BuildConfig.GITHUB_REPO
-    private const val RELEASES_URL = "https://api.github.com/repos/$REPO/releases/latest"
+    // World reads the release marked latest, as every app from before the two editions does. A release for China alone is never marked
+    // latest, and the latest can lack China's file, so China looks through the list.
+    private const val RELEASES = "https://api.github.com/repos/$REPO/releases"
+    private val RELEASES_URL = if (BuildConfig.CHINA) "$RELEASES?per_page=100" else "$RELEASES/latest"
     private const val USER_AGENT = "ForeverGo"
+    private const val HTTP_NOT_FOUND = 404
 
     // github.com redirects this to the latest tag without counting against the API's 60 requests an hour per
     // address, which phones sharing one mobile data address can run out of.
-    private const val LATEST_PAGE_URL = "https://github.com/$REPO/releases/latest"
+    private const val SITE = "https://github.com/$REPO"
+    private const val RAW = "https://raw.githubusercontent.com/$REPO"
 
     /** True when the last [check] couldn't reach GitHub, as opposed to finding no newer version. */
     @Volatile
@@ -68,28 +75,27 @@ object AppUpdater {
         return false
     }
 
-    fun parseRelease(jsonString: String, currentVersion: String = BuildConfig.VERSION_NAME): Release? = runCatching {
-        val json = JSONObject(jsonString)
-        val tag = json.optString("tag_name")
-        if (!isNewer(tag, currentVersion)) return null
+    /**
+     * The name of an edition's file in the release [tag], as release.yml attaches it. Only this exact name counts. Apps from before the
+     * two editions take the first .apk of the latest release, and GitHub lists files by name, so China's must sort after World's.
+     */
+    fun apkName(tag: String, china: Boolean = BuildConfig.CHINA) = (if (china) "Mainland-China-ForeverGo-" else "ForeverGo-") + "$tag.apk"
 
-        val assets = json.optJSONArray("assets") ?: return null
-        for (i in 0 until assets.length()) {
-            val asset = assets.optJSONObject(i) ?: continue
-            val name = asset.optString("name")
-            val url = asset.optString("browser_download_url")
-            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
-                return Release(
-                    version = tag.trimStart('v', 'V').substringBefore('+'),
-                    name = json.optString("name", tag),
-                    notes = json.optString("body"),
-                    downloadUrl = url,
-                    sizeBytes = asset.optLong("size", 0L),
-                )
-            }
+    /** The newest release in [jsonString], one release or a list of them, that is newer than [currentVersion] and has the edition's file. */
+    fun parseRelease(jsonString: String, currentVersion: String = BuildConfig.VERSION_NAME, china: Boolean = BuildConfig.CHINA): Release? = runCatching {
+        val json = JSONTokener(jsonString).nextValue()
+        val releases = (json as? JSONArray)?.objects() ?: listOf(json as JSONObject)
+        releases.filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }.fold(null as Release?) { best, release ->
+            val tag = release.optString("tag_name")
+            val asset = release.optJSONArray("assets")?.objects().orEmpty().firstOrNull { it.optString("name") == apkName(tag, china) }
+            val url = asset?.optString("browser_download_url").orEmpty()
+            if (url.isBlank() || !isNewer(tag, best?.version ?: currentVersion)) return@fold best
+
+            Release(tag.trimStart('v', 'V').substringBefore('+'), release.optString("name", tag), release.optString("body"), url, asset!!.optLong("size", 0L))
         }
-        null
     }.getOrNull()
+
+    private fun JSONArray.objects() = (0 until length()).mapNotNull(::optJSONObject)
 
     suspend fun check(currentVersion: String = BuildConfig.VERSION_NAME): Release? = withContext(Dispatchers.IO) {
         val api = fetchFromApi(currentVersion)
@@ -118,32 +124,41 @@ object AppUpdater {
 
     private val noRedirectHttp by lazy { Net.http.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
-    private fun fetchFromReleasesPage(currentVersion: String): Result<Release?> = runCatching {
-        val request = Request.Builder().url(LATEST_PAGE_URL).header("User-Agent", USER_AGENT).build()
+    /** Only the latest release, which is all this page leads to. Null when it has no file for the edition. */
+    internal fun fetchFromReleasesPage(
+        currentVersion: String,
+        china: Boolean = BuildConfig.CHINA,
+        site: String = SITE,
+        raw: String = RAW,
+    ): Result<Release?> = runCatching {
+        val request = Request.Builder().url("$site/releases/latest").header("User-Agent", USER_AGENT).build()
         val location = noRedirectHttp.newCall(request).execute().use { response ->
             if (!response.isRedirect) error("HTTP ${response.code}")
             response.header("Location")
         }
         val tag = tagFromLatestRedirect(location) ?: error("No tag in redirect: $location")
         if (!isNewer(tag, currentVersion)) return@runCatching null
+
+        val url = "$site/releases/download/$tag/${apkName(tag, china)}"
+        // A file that is there answers with a redirect to the download.
+        val head = Request.Builder().url(url).header("User-Agent", USER_AGENT).head().build()
+        if (noRedirectHttp.newCall(head).execute().use { it.code } == HTTP_NOT_FOUND) return@runCatching null
+
         Release(
             version = tag.trimStart('v', 'V').substringBefore('+'),
             name = tag,
-            notes = fetchReleaseNotes(tag),
-            downloadUrl = "https://github.com/$REPO/releases/download/$tag/${fallbackApkName(tag)}",
+            notes = fetchReleaseNotes(tag, raw),
+            downloadUrl = url,
             sizeBytes = 0L,
         )
     }
 
-    // release.yml publishes ForeverGo-<tag>.apk, so the releases-page fallback cannot use a fixed name.
-    fun fallbackApkName(tag: String) = "ForeverGo-$tag.apk"
-
     fun tagFromLatestRedirect(location: String?): String? =
         location?.substringAfter("/releases/tag/", "")?.substringBefore('?')?.trimEnd('/')?.takeIf { it.isNotBlank() && '/' !in it }
 
-    private fun fetchReleaseNotes(tag: String): String = runCatching {
+    private fun fetchReleaseNotes(tag: String, raw: String): String = runCatching {
         val request = Request.Builder()
-            .url("https://raw.githubusercontent.com/$REPO/$tag/.github/release-notes.md")
+            .url("$raw/$tag/.github/release-notes.md")
             .header("User-Agent", USER_AGENT)
             .build()
         Net.http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }

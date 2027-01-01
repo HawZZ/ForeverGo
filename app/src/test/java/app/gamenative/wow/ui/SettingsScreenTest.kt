@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Density
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gamenative.BuildConfig
 import app.gamenative.PrefManager
 import app.gamenative.wow.GraphicsTuning
 import app.gamenative.wow.GraphicsWrapper
@@ -79,6 +80,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -178,7 +181,7 @@ open class SettingsScreenTest {
         category("Graphics").assertIsSelected()
         val rows = mapOf(
             "Controls" to listOf("Auto", "Touch", "Desktop", "Touch controls", "Gestures", "Keyboard", "Voice chat", "Vibration"),
-            "Game" to listOf("Americas", "Europe", "Korea", "Taiwan", "Game language", "Start WoW when ForeverGo opens", "Layout backups"),
+            "Game" to (if (BuildConfig.CHINA) emptyList() else listOf("Americas", "Europe", "Korea", "Taiwan")) + listOf("Game language", "Start WoW when ForeverGo opens", "Layout backups"),
             "Storage" to listOf("Copy the game", "Other copies"),
             "Fix a problem" to listOf("Test controller", "Restore layout", "Reset graphics", "Debug a problem", "Share the report", "Device report"),
             "App" to listOf("Check for updates", "App language", "Show the touch tour", "Made by HouseLegend", "Credits and licenses"),
@@ -314,7 +317,7 @@ open class SettingsScreenTest {
     fun tipsMoveNoRow() {
         val rows = mapOf(
             "Controls" to listOf("Touch controls", "Gestures", "Voice chat", "Vibration"),
-            "Game" to listOf("Americas", "Game language", "Start WoW when ForeverGo opens", "Layout backups"),
+            "Game" to listOfNotNull("Americas".takeUnless { BuildConfig.CHINA }, "Game language", "Start WoW when ForeverGo opens", "Layout backups"),
             "Storage" to listOf("Copy the game", "Other copies"),
             "Fix a problem" to listOf("Test controller", "Device report"),
             "App" to listOf("App language", "Credits and licenses"),
@@ -342,6 +345,7 @@ open class SettingsScreenTest {
         assertFalse(TouchSettings.bool(context, TouchOption.HAPTICS))
         pill.assertDoesNotExist()
 
+        if (BuildConfig.CHINA) return
         open("Game")
         row("Korea").performClick().assertIsSelected()
         assertEquals(GameRegion.KR, GameRegions.chosen)
@@ -371,7 +375,24 @@ open class SettingsScreenTest {
     }
 
     @Test
+    fun chinaHasNoRegionToPick() {
+        assumeTrue(BuildConfig.CHINA)
+        open("Game")
+        row("Game language").assertExists()
+        listOf("Region", "Americas", "Europe", "China").forEach { rule.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    @Test
+    fun worldNeverOffersChina() {
+        assumeFalse(BuildConfig.CHINA)
+        open("Game")
+        row("Europe").assertExists()
+        rule.onNodeWithText("China", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun theFirstPickSavesTheRegionAlreadyShown() {
+        assumeFalse(BuildConfig.CHINA)
         open("Game")
         row("Americas").performClick()
         assertEquals(GameRegion.US, GameRegions.chosen)

@@ -55,6 +55,7 @@ import app.gamenative.wow.install.installError
 import app.gamenative.wow.product.DeviceClock
 import app.gamenative.wow.product.DeviceMemory
 import app.gamenative.wow.product.GameInstall
+import app.gamenative.wow.product.Edition
 import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.GameVersion
 import app.gamenative.wow.product.InstallRegistry
@@ -286,6 +287,10 @@ class LauncherController(
 
     /** Points the launcher at a game root picked by the user (folder picker or scan). */
     fun useGameRoot(root: String) {
+        if (Edition.isForeign(File(root))) {
+            errorMessage = context.getString(R.string.fw_other_edition)
+            return
+        }
         errorMessage = null
         gamePath = root
         GamePath.save(context, root)
@@ -322,7 +327,7 @@ class LauncherController(
         if (region != GameRegions.chosen) return
         versionStatus = status
         canConvertToLaunch = product == WowProduct.BETA &&
-            withContext(Dispatchers.IO) { runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER, region?.code ?: "us") }.getOrDefault(false) }
+            withContext(Dispatchers.IO) { runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER) }.getOrDefault(false) }
         isCheckingVersion = false
         versionChecked = true
     }
@@ -802,6 +807,7 @@ class LauncherController(
         "Graphics driver: ${GraphicsDrivers.chosen(context) ?: "automatic (${GraphicsDrivers.applyTo(GraphicsDrivers.driversDir(context), gpu, null).driver})"}",
         "GPU renderer: ${runCatching { com.winlator.core.GPUInformation.getRenderer(context) }.getOrNull() ?: "unknown"}",
         "Game version: ${files.product?.displayName ?: version.displayName}",
+        "Edition: ${Edition.label}",
         "Region: ${GameRegions.chosen?.label ?: "not chosen (default)"}",
         "Resolution: ${RenderSizes.selected.label}",
         "Frame generation: ${FrameGeneration.summary(context, gpu, gameFolder())}",
