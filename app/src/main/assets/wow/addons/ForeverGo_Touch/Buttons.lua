@@ -1167,6 +1167,16 @@ cover:SetAttribute("useOnKeyDown", false)
 cover:SetAttribute("type", "click")
 cover:SetAttribute("clickbutton", menu)
 
+-- The client takes the keyboard from an edit box at every left press beside it, but for a press on a frame it is given here. The gear and
+-- Quick Options are the way to the app's Paste, so the box keeps it. Only for a press on one of them: a frame of ours taints the rest of that
+-- handler, which then has nothing left to do. Any other press must clear the focus untainted.
+if EventRegistry then
+	EventRegistry:RegisterCallback("UI.QueryStickyFocusFrames", function(_, request)
+		local pressed = (GetMouseFoci() or {})[1]
+		if pressed and (pressed == menu or pressed == cover or pressed == railEntries.quickoptions) then request:AddFrame(pressed) end
+	end, "ForeverGo")
+end
+
 ns.Listen("FWT_MENU", function(open)
 	if open ~= true and open ~= false then return end
 
