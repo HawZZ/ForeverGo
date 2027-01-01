@@ -61,18 +61,20 @@ for what, char in pairs(CHARS) do
 	world.turn(true)
 	nothing("not before the turn is over")
 	wait()
-	assert(asked() == "pole" and f(BOX).text.text == "Equip fishing pole?" and f(NO).text == "Not now" and #did == 0, what .. ": asked")
+	assert(asked() == "pole" and f(BOX).text.text == "Do you want to fish?" and f(FOR_POLE).text == "Yes" and f(NO).text == "Not now" and #did == 0 and not world.ours(), what .. ": asked")
 	assert(f(BOX):GetWidth() == 248 and f(BOX):GetHeight() == 104)
 	wait(60)
 	assert(#did == 0 and inHand() == 10, "nothing without the tap")
 	assert(tap(FOR_POLE) == "Fishing Pole, Lucky Hat" and not asked() and mine.Fishing() and shown("ForeverGoFishingSwitch") and shown("ForeverGoFishingInfo"), what .. ": the pole and the buttons")
-	assert(ForeverGoFishingCharDB.gear.main == SWORD and ForeverGoFishingCharDB.gear.off == SHIELD)
+	local gear = ForeverGoFishingCharDB.gear
+	assert(gear.main == SWORD and gear.off == SHIELD and gear.armor[1].old == HELM)
+	assert(world.temp.Sound_SFXVolume == "1.000" and mine.Loud() == 1 and ForeverGoFishingDB.bite ~= false, "the sound and the vibration with it")
 	wait(60)
 	did = {}
 	nothing("once")
 	turn(false)
 	assert(asked() == "weapons" and f(BOX).text.text == "Back to your weapons?" and f(NO).text == "Keep pole" and inHand() == 20, what .. ": asked on the way back")
-	assert(tap(FOR_WEAPONS) == "Sword, Shield, Helm" and not asked() and not mine.Fishing() and not ForeverGoFishingCharDB.gear, what .. ": the weapons")
+	assert(tap(FOR_WEAPONS) == "Sword, Shield, Helm" and not asked() and not mine.Fishing() and not ForeverGoFishingCharDB.gear and not world.ours(), what .. ": the weapons, and the player's own sound")
 	wait(60)
 	assert(not asked() and #did == 3)
 	world.fine()
@@ -153,6 +155,56 @@ assert(asked() == "weapons" and tap(FOR_WEAPONS) == "Sword, Helm")
 start({ off = SHIELD, size = 1 })
 turn(true)
 assert(asked() == "pole" and tap(FOR_POLE) == "" and world.red == "Bags are full" and inHand() == 10)
+
+-- The same from ForeverGo's menu, in landscape and both ways.
+start({ off = SHIELD, armor = { [1] = HELM }, bag = { POLE, HAT } })
+world.click(f("ForeverywhereTouchMenu"))
+local entry = ns.Buttons.railEntries["addon:forevergofishing:pole"]
+world.tap(entry)
+assert(table.concat(did, ", ") == "Fishing Pole, Lucky Hat" and mine.Fishing() and world.temp.Sound_SFXVolume and shown("ForeverGoFishingSwitch"))
+did = {}
+world.click(f("ForeverywhereTouchMenu"))
+world.tap(entry)
+assert(table.concat(did, ", ") == "Sword, Shield, Helm" and not mine.Fishing() and not world.ours() and not ForeverGoFishingCharDB.gear)
+-- Some of the fishing gear is on already, some in the bags, some with nothing worn before: each piece as far as it can come back.
+local GLOVES, ANGLER, BOOTS = item(33, "Gloves"), item(34, "Angler Gloves"), item(19969, "Fishing Boots")
+world.items[33], world.items[19969] = { class = 4, sub = 1, loc = "INVTYPE_HAND" }, { class = 4, sub = 1, loc = "INVTYPE_FEET" }
+world.items[34] = { class = 4, sub = 1, loc = "INVTYPE_HAND", lines = { { leftText = "+5 " .. world.FISHING } } }
+start({ armor = { [1] = HAT, [10] = GLOVES }, bag = { POLE, ANGLER, BOOTS } })
+turn(true)
+assert(tap(FOR_POLE) == "Fishing Pole, Fishing Boots, Angler Gloves" and world.worn[1] == HAT)
+did = {}
+turn(false)
+assert(tap(FOR_WEAPONS) == "Sword, Gloves" and world.worn[1] == HAT and world.worn[8] == BOOTS, "a macro can take nothing off")
+-- Full bags on the way back: each piece takes the place of the one that comes on.
+start({ armor = { [1] = HELM }, bag = { POLE, HAT, GLOVES }, size = 3 })
+turn(true)
+tap(FOR_POLE)
+assert(world.bags[0][1] and world.bags[0][2] and world.bags[0][3], "full")
+did = {}
+turn(false)
+assert(tap(FOR_WEAPONS) == "Sword, Helm" and inHand() == 10 and world.worn[1] == HELM and not ForeverGoFishingCharDB.gear and not world.red)
+-- A fight starts while the gear goes on: the game takes the pole and refuses the hat. What is not on is not taken back later.
+start({ armor = { [1] = HELM }, bag = { POLE, HAT } })
+turn(true)
+local macro = world.macro
+function world.macro(line)
+	if world.combat then return end
+
+	macro(line)
+	world.fight(true)
+end
+tap(FOR_POLE)
+assert(table.concat(did, ", ") == "Fishing Pole" and world.worn[1] == HELM and not asked())
+world.macro = macro
+world.fine()
+world.fight(false)
+wait()
+assert(mine.Fishing() and shown("ForeverGoFishingSwitch") and not asked(), "the buttons after the fight")
+did = {}
+turn(false)
+assert(tap(FOR_WEAPONS) == "Sword" and world.worn[1] == HELM and not ForeverGoFishingCharDB.gear)
+world.fine()
 
 -- A fight: not in it, after it only if still upright; one that starts puts the question away, and nothing is blocked.
 start({})

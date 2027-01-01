@@ -1,9 +1,9 @@
 local addon, ns = ...
--- Our window, from the entry in ForeverGo's menu and from the info line: the way to the pole, the two switches and what this time brought.
+-- Our window, from the entry in ForeverGo's menu and from the info line: the way to the pole, the three switches and what this time brought.
 -- Once the same window asks about the gear ForeverGo had saved. It holds a secure button, which the
 -- game would not let us close in a fight, so it closes as one begins.
 local T, Row = ns.T, ns.Row
-local WIDTH, HEIGHT, PAD, TALL, LINE, ICON = 340, 440, 16, 44, 30, 24
+local WIDTH, HEIGHT, PAD, TALL, LINE, ICON = 340, 476, 16, 44, 30, 24
 local INSIDE = WIDTH - 2 * PAD
 local window, open
 local fighting = false
@@ -119,19 +119,21 @@ function builders.main(page)
 	label:SetPoint("LEFT", pole, "RIGHT", 12, 0)
 	label:SetText(T.pole)
 
-	local bite = check(page, 104, T.bite, function(on) ns.db.bite = on or nil end)
-	local quiet = check(page, 140, T.quiet, ns.Quiet)
-	local note = text(page, "GameFontDisableSmall", 172, ns.Other() and "Schmendrick Fishing Forever" or T.quietNote)
-	note:SetPoint("TOPLEFT", PAD + 36, -172)
+	local lure = check(page, 104, T.lureFirst, ns.LureFirst)
+	local bite = check(page, 140, T.bite, function(on) ns.db.bite = on end)
+	local quiet = check(page, 176, T.quiet, ns.Quiet)
+	local note = text(page, "GameFontDisableSmall", 208, ns.Other() and "Schmendrick Fishing Forever" or T.quietNote)
+	note:SetPoint("TOPLEFT", PAD + 36, -208)
 	note:SetWidth(INSIDE - 36)
 	quiet:SetEnabled(not ns.Other())
 
-	text(page, "GameFontNormal", 196, T.thisTime)
-	local counts = text(page, "GameFontHighlight", 216, "")
-	local refreshList = catches(page, 256)
+	text(page, "GameFontNormal", 232, T.thisTime)
+	local counts = text(page, "GameFontHighlight", 252, "")
+	local refreshList = catches(page, 292)
 	function page.refresh()
 		local C = Row.Catches
-		bite:SetChecked(ns.db.bite == true)
+		lure:SetChecked(ns.LureFirst())
+		bite:SetChecked(ns.db.bite ~= false)
 		quiet:SetChecked(ns.Quiet())
 		counts:SetText(("%s: %s · %s: %d\n%s: %d · %s: %d"):format(T.time, T.minutes:format(Row.Minutes()), T.casts, C.casts, T.caught, C.caught, T.away, C.away))
 		refreshList()

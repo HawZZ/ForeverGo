@@ -113,10 +113,14 @@ local function weapons(main, off, used)
 	return #lines > 0 and table.concat(lines, "\n") or nil
 end
 
--- The lines for the armour: which = "piece" puts the found ones on, "old" the player's own ones back.
+-- The lines for the armour: which = "piece" puts the found ones on, "old" the player's own ones back, where a piece
+-- did go on: a fight that starts in between refuses it.
 local function armor(list, which, used)
 	local lines = {}
-	for _, slot in ipairs(ARMOR) do lines[#lines + 1] = list[slot] and equip(slot, list[slot][which], used) end
+	for _, slot in ipairs(ARMOR) do
+		local entry = list[slot]
+		lines[#lines + 1] = entry and (which == "piece" or entry.on) and equip(slot, entry[which], used) or nil
+	end
 	return #lines > 0 and table.concat(lines, "\n") or nil
 end
 local function join(a, b) return a and b and a .. "\n" .. b or a or b end
@@ -424,4 +428,7 @@ ns.Listen("START", function()
 	tidy()
 	later()
 end)
-ns.Listen("POLE", later)
+ns.Listen("POLE", function()
+	if not ns.Fishing() then tidy() end
+	later()
+end)

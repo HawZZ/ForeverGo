@@ -1,7 +1,7 @@
 local addon, ns = ...
 -- Fishing on the player's main button while a pole is on, or on a button of the row when there is none (the grid, a hidden wheel).
 --
--- Without a target and out of a fight a tap casts once. While Fishing is being channelled a tap is the game's own Interact, which reels in; only
+-- Without a target and out of a fight a tap casts once, or puts a lure on first where one is missing (Lure.lua): its picture and word tell which. While Fishing is being channelled a tap is the game's own Interact, which reels in; only
 -- ForeverGo can do that, and only when the player allowed it. Without that yes the main button is the player's own again while the line is out.
 -- A tap is one action of the player's, and nothing here casts, reels in, repeats or runs on a timer.
 local ICON = [[Interface\Icons\Trade_Fishing]]
@@ -19,7 +19,10 @@ local function offer()
 	local reel = ("[@target,noexists,channeling:%s]"):format(spell)
 	if not available then return button and Go.SetInteractKey(addon, button, reel) end
 
-	local fish = { when = ("[@target,noexists,nocombat,novehicleui,nochanneling:%s]"):format(spell), spell = not putting and spell or nil, none = putting or nil, icon = ICON, caption = T.fish }
+	local macro, icon = ns.LureDue()
+	local lure = putting or macro
+	local fish = { when = ("[@target,noexists,nocombat,novehicleui,nochanneling:%s]"):format(spell), icon = lure and icon or ICON, caption = lure and T.lure or T.fish }
+	if putting then fish.none = true elseif macro then fish.macro = macro else fish.spell = spell end
 	-- Without the player's yes the list is refused as a whole.
 	return Go.SetMainAction(addon, { { when = reel, interact = true, icon = ICON, caption = T.reel }, fish }) or Go.SetMainAction(addon, { fish })
 end
@@ -64,9 +67,11 @@ end
 
 local function sync()
 	local spell = ns.Spell()
+	local macro, icon = ns.LureDue()
 	if button then
+		button.icon:SetTexture((putting or macro) and icon or ICON)
 		button:SetAttribute("type", not putting and "macro" or nil)
-		button:SetAttribute("macrotext", spell and ("/stopmacro [@target,exists][combat][channeling:%s]\n/cast %s"):format(spell, spell) or nil)
+		button:SetAttribute("macrotext", spell and ("/stopmacro [@target,exists][combat][channeling:%s]\n%s"):format(spell, macro or "/cast " .. spell) or nil)
 	end
 	RegisterStateDriver(line, "line", spell and ns.Fishing() and ("[@target,noexists,channeling:%s] reel; [@target,noexists,nocombat] fish; none"):format(spell) or "none")
 	feel(line:GetAttribute("state-line"))
@@ -88,7 +93,7 @@ ns.Listen("START", function()
 		if what == "SetMainAction" and state == "revoked" and (reason == "setting" or reason == "asked") then later() end
 	end)
 end)
-for _, event in ipairs({ "POLE", "PLAYER_REGEN_ENABLED", "SKILL_LINES_CHANGED", "SPELLS_CHANGED" }) do ns.Listen(event, later) end
+for _, event in ipairs({ "POLE", "LURE", "PLAYER_REGEN_ENABLED", "SKILL_LINES_CHANGED", "SPELLS_CHANGED" }) do ns.Listen(event, later) end
 ns.Listen("PUTTING", function(now)
 	putting = now
 	later()

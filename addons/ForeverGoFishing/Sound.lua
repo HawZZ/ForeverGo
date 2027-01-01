@@ -1,5 +1,5 @@
 local _, ns = ...
--- Quieter music and a clearer splash while a fishing pole is on: the player's switch in our window, off at first (ns.db.quiet).
+-- Quieter music and a clearer splash while a fishing pole is on: the player's switch in our window, on at first (ns.db.quiet).
 -- Temp values only, which the client never saves: without them the player's own volumes are back, after a crash too. The master volume and
 -- what the player turned off are left alone, and with the switch off nothing here is read or set. Schmendrick Fishing Forever sets the
 -- volumes itself and writes back what it found, so beside it this does nothing.
@@ -35,15 +35,15 @@ local function set(want)
 	end
 end
 
-local function sync() set(ns.db.quiet == true and ns.Fishing() and not ns.Other()) end
+local function sync() set(ns.Quiet() and ns.Fishing() and not ns.Other()) end
 
 -- The splash's volume in use, for what listens to it (Bite.lua); nil when it is the player's own.
 function ns.Loud() return held[SPLASH] and held[SPLASH].set or nil end
 
 function ns.Quiet(want)
-	if want == nil then return ns.db.quiet == true end
+	if want == nil then return ns.db.quiet ~= false end
 
-	ns.db.quiet = want or nil
+	ns.db.quiet = want
 	sync()
 end
 
@@ -57,7 +57,7 @@ end)
 
 -- After a UI load ours can still be there with nobody holding them.
 ns.Listen("START", function()
-	if not ns.db.quiet then return end
+	if not ns.Quiet() then return end
 
 	for _, name in ipairs({ SPLASH, unpack(QUIET) }) do if not held[name] then release(name) end end
 end)

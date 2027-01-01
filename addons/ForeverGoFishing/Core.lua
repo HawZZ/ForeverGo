@@ -2,7 +2,7 @@ local addon, ns = ...
 -- ForeverGo Fishing uses ForeverGo only through ForeverGoAPI, here ns.Go. This file has the start, the events and what waits for the end of a
 -- fight.
 -- Own signals: LOGIN the world is there (isInitialLogin, isReloadingUi), START everything may begin, FIGHT one begins (before the lockdown), POLE ns.Fishing() changed (Pole.lua),
--- LINE fish, reel or none (Main.lua), PUTTING a lure is being put on (Lure.lua), CATCH the counts changed (Catches.lua),
+-- LINE fish, reel or none (Main.lua), PUTTING a lure is being put on, LURE whether one is due changed (Lure.lua), CATCH the counts changed (Catches.lua),
 -- MODE ForeverGo's mode changed and the UI load is still to come (Pole.lua).
 local T, OLD = ns.T, "ForeverGo_Fishing"
 local heard, waiting = {}, {}

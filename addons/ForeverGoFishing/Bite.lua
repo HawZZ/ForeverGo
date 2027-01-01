@@ -1,6 +1,6 @@
 local addon, ns = ...
 -- A bite on the player's own line: the app vibrates once, and that is all. Nothing here casts, reels in or presses anything.
--- Once a line, through ForeverGo and never in a fight. With the player's switch off (ns.db.bite, in our window, off at first) nothing runs.
+-- Once a line, through ForeverGo and never in a fight. With the player's switch off (ns.db.bite, in our window, on at first) nothing runs.
 --
 -- The game tells addons nothing about a bite, but how loud each sound it plays is. In 14 logged casts the splash was 0.75 to 0.83 of full
 -- volume, a throw 1.0, and nothing else came over 0.36 (2026-12-28). Sounds are numbered in the order they start: one of ours at
@@ -14,7 +14,7 @@ ear:Hide()
 local began, waited, first, full = 0, 0, nil, 1
 
 local function bite()
-	if not (out and ns.db.bite and ns.Fishing()) then return end
+	if not (out and ns.db.bite ~= false and ns.Fishing()) then return end
 
 	ear:Hide()
 	ns.Go.Vibrate(addon, "strong")
@@ -54,7 +54,7 @@ local function share(name) return tonumber(GetCVar(name)) or 1 end
 local function throw()
 	began, waited, first = GetTime(), 0, nil
 	full = math.max(share("Sound_MasterVolume") * (ns.Loud() or share("Sound_SFXVolume")), 0.01)
-	ear:SetShown(not not ns.db.bite)
+	ear:SetShown(ns.db.bite ~= false)
 end
 
 ns.Listen("LINE", function(line)

@@ -1,7 +1,7 @@
 local addon, ns = ...
 -- The question as the phone is turned: to the pole when Portrait mode goes on, back to the weapons when it goes off with the pole in the hand.
 -- Once for each change, and once after a login in Portrait mode. Yes is a secure button with the switch's macro (Gear.lua): nothing is put on
--- without that tap.
+-- without that tap. The buttons, the sound and the vibration follow the pole, whatever way it went on.
 --
 -- It waits for the end of a fight, for the player's typing and for any other question on the screen, and a fight that starts sends it back to
 -- waiting. ns.char.upright: how the screen was, so that a UI load alone is no change.
@@ -41,7 +41,7 @@ local function build()
 	box.text:SetWidth(BOX.w - 2 * BOX.pad)
 	yes = { pole = choice("ForeverGoFishingAskPole", "BOTTOMLEFT", BOX.pad), weapons = choice("ForeverGoFishingAskWeapons", "BOTTOMLEFT", BOX.pad) }
 	no = choice("ForeverGoFishingAskNo", "BOTTOMRIGHT", -BOX.pad)
-	yes.pole:SetText(T.equip)
+	yes.pole:SetText(YES)
 	yes.weapons:SetText(T.back)
 	for want, button in pairs(yes) do ns.AnswerButton(button, want) end
 	for _, button in ipairs({ yes.pole, yes.weapons, no }) do button:HookScript("PostClick", function() if not InCombatLockdown() then box:Hide() end end) end
@@ -60,7 +60,7 @@ local function show(want)
 
 	local pole, screen = want == "pole", ns.Go.GetScreen()
 	box.want = want
-	box.text:SetText(pole and T.equipAsk or T.backAsk)
+	box.text:SetText(pole and T.fishAsk or T.backAsk)
 	no:SetText(pole and T.later or T.keep)
 	for which, button in pairs(yes) do button:SetShown(which == want) end
 	box:SetScale(screen.dp)

@@ -229,7 +229,7 @@ local LURE = "ForeverGoFishingLure"
 local function fish() return ns.Wheel.main.attrs.type == "spell" and ns.Wheel.main.attrs.spell or ns.Wheel.main.attrs.type end
 local function grey() return f(LURE).attrs.type == nil end
 local function swipe() local cd for _, one in ipairs(world.frames) do if one.kind == "Cooldown" and one.parent == f(LURE) then cd = one end end return cd end
-boot({ main = SWORD, bag = { GOOD }, counts = { [6533] = 1, [291005] = 2, [6530] = 3, [268880] = 1 } })
+boot({ main = SWORD, bag = { GOOD }, counts = { [6533] = 1, [291005] = 2, [6530] = 3, [268880] = 1 }, fishingDb = { lure = false } })
 C_Item.GetItemSpell = function(id) return "Lure", id * 10 end
 local drawn
 swipe().SetCooldown = function(_, from, lasts) drawn = { from, lasts } end
@@ -274,6 +274,91 @@ assert(tap(LURE) == "use item:6529 on 16")
 world.worn[1] = item(259846, "Wide-Brimmed Fishing Hat")
 world.fire("PLAYER_EQUIPMENT_CHANGED", 1)
 assert(tap(LURE) == "use 1 on 16")
+
+-- The lure first: while one is missing and there is one, the main button's tap puts it on, and says so. The next one casts.
+local LURE_LINES = "use item:6530, use 16"
+local function main()
+	local a = ns.Wheel.main.attrs
+	local shown, caption = ns.MainOffer.Shown(), ""
+	if shown then caption = shown.caption .. " " .. tostring(shown.icon) end
+	return (a.type == "macro" and a.macrotext and a.macrotext:gsub("/", ""):gsub("\n", ", ") or a.type == "spell" and "cast " .. a.spell or a.type), caption
+end
+local function says(does, caption, what)
+	local now, words = main()
+	assert(now == does and words == caption, ("%s: %s (%s)"):format(what, now, words))
+end
+local ROD = [[Interface\Icons\Trade_Fishing]]
+local function enchanted(on)
+	world.enchant = on and { enchantID = 263, remainingTimeMs = 600000, hasExpirationTime = true } or nil
+	world.fire("WEAPON_ENCHANT_CHANGED")
+end
+boot({ main = SWORD, bag = { GOOD }, counts = { [6530] = 2 } })
+assert(ns.MainOffer.Shown() == nil)
+menu()
+says(LURE_LINES, "Lure item6530", "the first tap")
+minutes()
+says(LURE_LINES, "Lure item6530", "nothing by itself")
+assert(#did == 1 and did[1]:find("equip 16"), "and nothing used")
+world.fire("UNIT_SPELLCAST_START", "player", "guid", 65300)
+says("none", "Lure item6530", "while it is being put on")
+world.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 65300)
+world.fire("UNIT_SPELLCAST_STOP", "player")
+says("cast " .. FISHING, "Fish " .. ROD, "on, and the game has not told yet: no second lure")
+world.counts = { [6530] = 1 }
+enchanted(true)
+says("cast " .. FISHING, "Fish " .. ROD, "with the lure on")
+-- It runs out while the line is out: the reel-in stays, and the next tap after it is the lure's.
+world.channel(FISHING)
+says("none", "Reel in " .. ROD, "the line out")
+enchanted(false)
+says("none", "Reel in " .. ROD, "the lure ran out meanwhile")
+assert(world.bindings["CTRL-SHIFT-F2"] == "INTERACTTARGET")
+world.channel(false)
+says(LURE_LINES, "Lure item6530", "then the lure")
+-- Broken off by a step: the same tap again.
+world.fire("UNIT_SPELLCAST_START", "player", "guid", 65300)
+world.fire("UNIT_SPELLCAST_STOP", "player")
+says(LURE_LINES, "Lure item6530", "broken off")
+-- A fight that starts while it is being put on: the player's own button, and after it the lure again.
+world.fire("UNIT_SPELLCAST_START", "player", "guid", 65300)
+world.fight(true)
+assert(ns.MainOffer.Shown() == nil and (main()) ~= "none" and (main()) ~= LURE_LINES, "the own button in a fight")
+world.fire("UNIT_SPELLCAST_STOP", "player")
+enchanted(false)
+assert(ns.MainOffer.Shown() == nil)
+world.fight(false)
+says(LURE_LINES, "Lure item6530", "after the fight")
+-- The last one used, none left: it just casts. The switch turns it off and on.
+world.counts = {}
+world.fire("BAG_UPDATE_DELAYED")
+says("cast " .. FISHING, "Fish " .. ROD, "no lure")
+world.counts = { [6530] = 1 }
+world.fire("BAG_UPDATE_DELAYED")
+says(LURE_LINES, "Lure item6530", "one again")
+mine.LureFirst(false)
+says("cast " .. FISHING, "Fish " .. ROD, "switched off")
+assert(ForeverGoFishingDB.lure == false and tap(LURE) == "use item:6530 on 16", "its own button still works")
+mine.LureFirst(true)
+says(LURE_LINES, "Lure item6530", "and on")
+world.setTarget(true)
+assert(ns.MainOffer.Shown() == nil, "not with a target")
+world.setTarget(false)
+-- The hat's own, from the head.
+world.counts = {}
+world.worn[1] = item(259846, "Wide-Brimmed Fishing Hat")
+world.fire("PLAYER_EQUIPMENT_CHANGED", 1)
+says("use 1, use 16", "Lure item259846", "the hat")
+world.worn[1] = nil
+world.fire("PLAYER_EQUIPMENT_CHANGED", 1)
+-- Without the main button the row's Fish does the same.
+boot({ main = GOOD, counts = { [6530] = 1 }, go = { char = world.grid() } })
+local FISH = f("ForeverGoFishingFish")
+local GUARD = ("/stopmacro [@target,exists][combat][channeling:%s]\n"):format(FISHING)
+assert(FISH.attrs.macrotext == GUARD .. "/use item:6530\n/use 16" and FISH.icon:GetTexture() == "item6530")
+enchanted(true)
+assert(FISH.attrs.macrotext == GUARD .. "/cast " .. FISHING and FISH.icon:GetTexture() == ROD)
+enchanted(false)
+world.fine()
 
 -- Throw again: there while the line is out, in a fight too, and one tap throws once.
 local AGAIN = "ForeverGoFishingAgain"
@@ -554,11 +639,15 @@ world.cvars = { [MUSIC] = "0.4", Sound_AmbienceVolume = "0.6", Sound_DialogVolum
 player = world.cvars
 local volumesSaved = "0.4 0.6 0 0.5 0.8"
 local function own() return ("%s %s %s %s %s"):format(player[MUSIC], player.Sound_AmbienceVolume, player.Sound_DialogVolume, player[SFX], player[MASTER]) end
-boot({ main = SWORD })
+for name in pairs(temp) do temp[name] = nil end
+boot({ main = SWORD, fishingDb = { quiet = false } })
 world.reads = 0
 world.wield(GOOD)
-assert(volumes() == "" and world.reads == 0 and not mine.Quiet(), "off at first, and then nothing is even read")
-mine.Quiet(true)
+assert(volumes() == "" and world.reads == 0 and not mine.Quiet(), "a No: nothing is even read")
+world.wield(SWORD)
+boot({ main = SWORD })
+assert(volumes() == "", "on at first, but not before the pole")
+world.wield(GOOD)
 assert(volumes() == "Ambience=0.150 Music=0.100 SFX=1.000" and mine.Loud() == 1 and own() == volumesSaved, volumes())
 world.wield(SWORD)
 assert(volumes() == "" and not mine.Loud() and own() == volumesSaved, "back with the weapons")
@@ -630,12 +719,13 @@ for _, up in ipairs({ false, true }) do
 		player["Sound_MasterVolume"], player[SFX], muted, played = "1", "1", false, 0
 		boot({ main = GOOD, upright = up })
 		mine.Open()
-		assert(not box(mine.T.bite):GetChecked() and not box(mine.T.quiet):GetChecked(), "both off at first")
-		if on then
+		assert(box(mine.T.bite):GetChecked() and box(mine.T.quiet):GetChecked() and mine.Loud() == 1, "both on at first")
+		mine.Quiet(false)
+		if not on then
 			local one = box(mine.T.bite)
-			one:SetChecked(true)
+			one:SetChecked(false)
 			world.click(one)
-			assert(ForeverGoFishingDB.bite)
+			assert(ForeverGoFishingDB.bite == false)
 		end
 		mine.Open()
 		local bites = on and 1 or 0
@@ -681,16 +771,19 @@ for _, up in ipairs({ false, true }) do
 	end
 end
 
--- The two switches keep what the player chose, and ForeverGo's menu shows that the pole is on.
-boot({ main = GOOD, fishingDb = { bite = true, quiet = true } })
+-- The switches keep what the player chose, a No over a UI load too, and ForeverGo's menu shows that the pole is on.
+boot({ main = GOOD, fishingDb = { bite = true } })
 mine.Open()
-assert(box(mine.T.bite):GetChecked() and box(mine.T.quiet):GetChecked())
-for _, words in ipairs({ mine.T.bite, mine.T.quiet }) do
+assert(box(mine.T.bite):GetChecked() and box(mine.T.quiet):GetChecked() and box(mine.T.lureFirst):GetChecked())
+for _, words in ipairs({ mine.T.bite, mine.T.quiet, mine.T.lureFirst }) do
 	local one = box(words)
 	one:SetChecked(false)
 	world.click(one)
 end
-assert(not ForeverGoFishingDB.bite and not ForeverGoFishingDB.quiet and volumes() == "")
+assert(volumes() == "")
+boot({ main = GOOD, fishingDb = ForeverGoFishingDB, reload = true })
+mine.Open()
+assert(not box(mine.T.bite):GetChecked() and not box(mine.T.quiet):GetChecked() and not box(mine.T.lureFirst):GetChecked() and volumes() == "")
 local ring
 ns.Slot.Selected = function(button, on) if button == ns.Buttons.railEntries["addon:forevergofishing"] then ring = not not on end end
 world.wield(SWORD)

@@ -23,6 +23,12 @@ local function pick()
 	return nil
 end
 
+-- The main button's first tap is the lure's while one is missing and there is one (Main.lua), by the player's switch in our window (ns.db.lure, on at
+-- first). due: the macro for that tap, which like the button here uses the item and then names the main hand.
+-- applied: one was put on and the game has not told of it yet. A tap then casts, and can't use up a second one.
+local due, icon, applied = nil, ICON, false
+function ns.LureDue() return due, icon end
+
 local picked, on, ends
 local function refresh()
 	if not (button and ns.Fishing()) then return end
@@ -38,6 +44,18 @@ local function refresh()
 	local lasts = on and math.max(SHORT[info.enchantID] or LASTS, left) or 0
 	if left > 0 then ends = GetTime() + left end
 	Row.SetCooldown(button.cooldown, GetTime() + left - lasts, left > 0 and lasts or 0)
+
+	local now = ready and not applied and ns.LureFirst() and ("/use %s\n/use %d"):format(picked == HAT and HEAD or "item:" .. picked, MAIN) or nil
+	if now == due then return end
+
+	due, icon = now, picked and C_Item.GetItemIconByID(picked) or ICON
+	ns.Fire("LURE")
+end
+function ns.LureFirst(want)
+	if want == nil then return ns.db.lure ~= false end
+
+	ns.db.lure = want
+	ns.AfterCombat("lure", refresh)
 end
 
 local secure = CreateFrame("Frame", nil, nil, "SecureHandlerBaseTemplate")
@@ -72,13 +90,20 @@ local function hold(now)
 	putting = now
 	ns.Fire("PUTTING", now)
 end
+local function isLure(spell)
+	for _, id in ipairs(LURES) do if select(2, C_Item.GetItemSpell(id)) == spell then return true end end
+	return false
+end
 ns.Listen("UNIT_SPELLCAST_START", function(unit, _, spell)
-	if unit ~= "player" or not ns.Fishing() or InCombatLockdown() then return end
-
-	for _, id in ipairs(LURES) do
-		if select(2, C_Item.GetItemSpell(id)) == spell then return hold(true) end
-	end
+	if unit == "player" and ns.Fishing() and not InCombatLockdown() and isLure(spell) then hold(true) end
 end)
+ns.Listen("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
+	if unit ~= "player" or not ns.Fishing() or InCombatLockdown() or enchant() or not isLure(spell) then return end
+
+	applied = true
+	ns.AfterCombat("lure", refresh)
+end)
+for _, event in ipairs({ "WEAPON_ENCHANT_CHANGED", "POLE" }) do ns.Listen(event, function() applied = false end) end
 local function free() hold(false) end
 ns.Listen("UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then free() end end)
 -- Before the fight locks the button, and on every way out.

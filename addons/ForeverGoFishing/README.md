@@ -4,7 +4,9 @@ An addon for ForeverGo: while a fishing pole is on, the main button casts and re
 
 It uses only `ForeverGoAPI` and the game's own functions. The one exception is `fishGear` in `ForeverGoCharDB`: the weapons, hat, gloves and boots an older ForeverGo saved from before the pole. It reads them, offers them once and never writes there.
 
-When Portrait mode goes on and a pole is in the bags, a small window asks whether to equip it. When Portrait mode goes off with the pole on, it asks once about the way back. "Not now" and "Keep pole" last until the phone is turned the next time.
+When Portrait mode goes on and a pole is in the bags, a small window asks "Do you want to fish?". Yes puts on the pole and the fishing hat, boots and gloves, and with the pole come the buttons, the vibration on a bite and the clearer splash. When Portrait mode goes off with the pole on, it asks once about the way back: weapons, clothes and volumes. "Not now" and "Keep pole" last until the phone is turned the next time. "Fishing pole" in ForeverGo's menu does the same both ways without turning.
+
+While a lure is in the bags and none on the pole, the main button puts it on with one tap and casts with the next. That, the vibration and the sound each have a switch in the addon's window, on at first.
 
 One tap is one action. Nothing casts, reels in, equips or uses an item without the player's tap on a secure button.
 
