@@ -81,7 +81,7 @@ local function settle() clock.run(4.5) assert(#clock.movers() == 0, "still movin
 -- it is the player's own.
 local function is(want, what)
 	settle()
-	local ours = ns.Camera.Allowed() and ns.SessionKind() == "touch" and ns.Get("cameraSide") ~= "off" and (ns.Get("cameraFocus") ~= "off" or ns.Get("cameraSoft") ~= "off")
+	local ours = ns.Camera.Allowed() and ns.SessionKind() == "touch" and ns.Get("cameraSide") ~= "off" and ns.Camera.Turns()
 	want = { want[1], want[2], want[3], want[4], want[5], want[6] or ours and (want[3] == 1 and 0.2 or 0) or 0.5, want[7] or ours and 0 or 0.4 }
 	for i, name in ipairs(CAMERA) do
 		assert(GetCVar(name) == nil and want[i] == nil or tonumber(GetCVar(name)) == want[i], ("%s: %s is %s, not %s"):format(what, name, tostring(GetCVar(name)), tostring(want[i])))
@@ -114,7 +114,7 @@ end
 
 -- 1. Off, as it comes: nothing is set, whatever happens.
 fresh()
-assert(ns.Get("cameraSide") == "off" and ns.Get("cameraDistance") == 100 and ns.Get("cameraTilt") == "light" and ns.Get("cameraIndoors") == true and ns.Get("cameraFar") == false and ns.Get("cameraHead") == "off" and ns.Get("cameraFocus") == "off" and ns.Get("cameraSoft") == "off", "the defaults")
+assert(ns.Get("cameraSide") == "off" and ns.Get("cameraDistance") == 100 and ns.Get("cameraTilt") == "light" and ns.Get("cameraIndoors") == true and ns.Get("cameraFar") == false and ns.Get("cameraHead") == "off" and ns.Get("cameraFocus") == "off" and ns.Get("cameraSoft") == "off" and ns.Get("cameraCast") == "off", "the defaults")
 ns.Set("cameraDistance", 200) ns.Set("cameraFocus", "lock")
 target({ enemy = true }) target(nil)
 drag("LeftButton") lift("LeftButton")
@@ -369,13 +369,14 @@ end
 local T
 target(MOB)
 local function drags() return row(T.drag) end
-local function rows() return row(T.action), row(T.distance), row(T.tilt), row(T.focus), row(T.soft) end
+local function rows() return row(T.action), row(T.distance), row(T.tilt), row(T.focus), row(T.soft), row(T.cast) end
 fresh()
 T = ns.Camera.T
 ns.Hub.Open("game")
 assert(not row(T.action) and row("Auto loot"), "no longer on the Game page")
 ns.Hub.Open("camera")
-local action, distance, tilt, focus, soft = rows()
+local action, distance, tilt, focus, soft, cast = rows()
+assert(focus.y < cast.y and cast.y < soft.y and not cast.buttons[2]:IsEnabled() and cast.buttons[1].lit, "between the two")
 assert(action.y < distance.y and distance.y < tilt.y and tilt.y < focus.y and focus.y < soft.y, "in order")
 assert(action.buttons[1].lit and not distance.plus:IsEnabled() and not tilt.buttons[2]:IsEnabled() and not focus.buttons[3]:IsEnabled() and not soft.buttons[3]:IsEnabled() and not row(T.indoors):IsEnabled(), "off: dimmed")
 assert(not drags().buttons[1]:IsEnabled() and drags().buttons[1].lit and drags().y > soft.y and drags().y < row(T.indoors).y, "what a drag does, below the turns")
@@ -393,7 +394,8 @@ world.click(focus.buttons[3])
 is({ -1.5, 0, 1, 0, 0, 0.3 }, "Strong")
 world.click(soft.buttons[2])
 world.click(drags().buttons[2]) assert(ns.Get("cameraDrag") == "nudge" and drags().buttons[2].lit) assert(not drags().buttons[3], "two choices")
-world.click(focus.buttons[1]) assert(drags().buttons[2]:IsEnabled(), "the other turn is enough") world.click(focus.buttons[3])
+world.click(focus.buttons[1]) assert(drags().buttons[2]:IsEnabled(), "the other turn is enough")
+world.click(soft.buttons[1]) settle() assert(not drags().buttons[2]:IsEnabled()) world.click(cast.buttons[3]) settle() assert(ns.Get("cameraCast") == "lock" and drags().buttons[2]:IsEnabled(), "or the third") world.click(cast.buttons[1]) world.click(soft.buttons[2]) world.click(focus.buttons[3])
 world.click(drags().buttons[1])
 assert(ns.Get("cameraSoft") == "gentle")
 world.addons = { DynamicCam = true }
@@ -489,7 +491,7 @@ world.click(setup.buttons[3])
 assert(ns.Get("cameraSide") == "left" and ns.Get("cameraHead") == "light" and ns.Get("cameraFocus") == "gentle" and ns.Get("cameraTalk") and ns.Camera.Preset() == "cinema", "Cinematic, still to the left")
 for _, id in ipairs({ "calm", "act", "cinema" }) do
 	ns.Camera.Use(id)
-	assert(ns.Get("cameraSoft") == "off" and ns.Get("cameraDrag") == "letgo", id .. ": soft targets and drags")
+	assert(ns.Get("cameraCast") == ({ calm = "off", act = "lock", cinema = "gentle" })[id] and ns.Get("cameraSoft") == "off" and ns.Get("cameraDrag") == "letgo", id .. ": soft targets and drags")
 	assert(ns.Camera.Preset() == id and not ns.Get("cameraFar") and ns.Get("cameraFight") == "off" and ns.Get("cameraMount") == "off" and ns.Get("cameraDungeon") == "off", id .. ": nothing that costs frames")
 end
 
@@ -516,6 +518,17 @@ for was, now in pairs({ keep = "letgo", nudge = "nudge", letgo = "letgo" }) do
 	boot()
 	assert(ns.Get("cameraDrag") == now, was)
 end
+
+-- The row for an enemy the player attacks begins once where the one for a target is, and then it is the player's.
+for was, now in pairs({ lock = "lock", gentle = "gentle", off = "off", none = "off" }) do
+	fresh()
+	local settings = ForeverGoDB.settings
+	settings.castRow, settings.values.cameraCast, settings.values.cameraFocus = nil, nil, was ~= "none" and was or nil
+	db = ForeverGoDB
+	boot() assert(ns.Get("cameraCast") == now, was)
+	ns.Set("cameraCast", "off") ns.Set("cameraFocus", "lock") boot() assert(ns.Get("cameraCast") == "off", "stays")
+end
+fresh() ns.Set("cameraFocus", "lock") boot() assert(ns.Get("cameraCast") == "off", "a new player's stays off")
 
 -- 19. Ten languages, each with every text.
 local n = 0

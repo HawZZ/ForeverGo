@@ -23,6 +23,11 @@ local SHEET_ALPHA, DIM_ALPHA = 0.25, 0.45
 local LOOT_ROW_DP, LOOT_ROW_FALLBACK = 46, 41
 -- Of the height: its rows end over the move stick.
 local LOOT_END = 0.58
+-- It opens by itself in play and is gone in a moment, so it is no window for the app and the HUD: the move stick stays, and so does everything
+-- else. A list that would lie under the app's controls there, which take the finger first, gets lower rows, down to LOOT_LEAST_DP each. A longer
+-- one opens beside them.
+local PASSING = { LootFrame = true }
+local LOOT_ROW, LOOT_LEAST_DP, CONTROLS = 46, 36, { "STICK", "MIC", "CHAT" }
 -- dp. Keys that start within KEYS_NEAR_DP of a window's left edge are on it; KEYS_GAP_DP is the ring around them the app keeps for
 -- itself (TouchSpec.SHIELD_DP). Window scale stops where a frame unit gets smaller than UNIT_DP, so 10 unit text stays 5 dp.
 local KEYS_NEAR_DP, KEYS_GAP_DP, UNIT_DP = 44, 6, 0.5
@@ -424,6 +429,25 @@ function ns.LootRect()
 	return left, top, left + w * ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK), H * LOOT_END
 end
 
+-- Left edge and scale of a w x h loot list, clear of the app's controls.
+local function lootPlace(left, top, w, h, s)
+	if ns.Upright() then return left, s end
+
+	local W, H = ns.Screen()
+	local low, beside = H, left
+	for _, id in ipairs(CONTROLS) do
+		local frame = _G["ForeverywhereTouchKey" .. id]
+		local l, t, r, b
+		if frame and frame:IsShown() then l, t, r, b = ns.Rect("key:" .. id) end
+		if l and l < left + w * s and r > left and t < top + h * s and b > top then low, beside = math.min(low, t), math.max(beside, r + ns.Dp(KEYS_GAP_DP)) end
+	end
+	if beside == left then return left, s end
+
+	local fit = math.min(s, (low - ns.Dp(KEYS_GAP_DP) - top) / h)
+	if fit >= ns.Dp(LOOT_LEAST_DP) / LOOT_ROW then return left, fit end
+	return math.max(left, math.min(beside, W - w * s)), s
+end
+
 local function dockPanel(name)
 	local entry = info[name]
 	local frame = entry.frame
@@ -438,10 +462,10 @@ local function dockPanel(name)
 	local s = math.max(FLOOR_SCALE, math.min((H - top - bottom) / unionHeight(name, h), (ns.Upright() and 1 or 0.6) * W / union))
 	-- The window, its open letter and its open popup have to end on the screen, even if that takes them under the floor.
 	s = math.min(s, (W - left) / math.max(union, letterWidth(name) or 0, popupWidth(name) or 0))
-	-- Same top-left dock: a short list there stays above the move stick zone (bottom-left 42% of the height). Its rows are sized for
-	-- a finger, so Window scale leaves it alone.
+	-- Same top-left dock. Its rows are sized for a finger, so Window scale leaves it alone.
 	if name == "LootFrame" then
 		s = math.min(s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))
+		left, s = lootPlace(left, top, w, h, s)
 	else
 		s, entry.share = shareOf(s)
 	end
@@ -631,12 +655,12 @@ end
 function refresh()
 	local right
 	for name, r in pairs(rights) do
-		if info[name].frame:IsShown() and (not right or r > right) then right = r end
+		if not PASSING[name] and info[name].frame:IsShown() and (not right or r > right) then right = r end
 	end
-	if current and not (info[current].frame:IsShown() and rights[current]) then current = nil end
+	if current and (PASSING[current] or not (info[current].frame:IsShown() and rights[current])) then current = nil end
 	if not current then
 		for name in pairs(rights) do
-			if info[name].frame:IsShown() then current = name break end
+			if not PASSING[name] and info[name].frame:IsShown() then current = name break end
 		end
 	end
 	ns.SetPanelRight(right)

@@ -268,8 +268,40 @@ blizzShow(loot)
 s = leftSheet(250, 300)
 assert(math.abs(loot.scale - ns.Dp(46) / 41) < 1e-9 and loot.scale < s, "loot row is 46 dp " .. loot.scale)
 assert(loot.point[1] == "TOPLEFT" and math.abs(loot.point[5] + ns.Dp(10) / loot.scale) < 1e-9, "loot stays on the top-left dock")
+-- It is no window for the app and the HUD: no docked edge (Beacon.lua hides the move stick for one), nothing fades, no dim.
+assert(panelRight == nil and sheetArg == false and hudEl.alpha == 1 and wheelEl.alpha == 1 and not dimmer().shown, "the stick stays while looting")
+-- With a window of the player's beside it, that one counts as before.
 blizzHide(loot)
+slots.doublewide = nil blizzShow(char) assert(panelRight and sheetArg == true) local edge = panelRight
+loot.shown = true tick() assert(panelRight == edge, "only the other window's edge") loot.shown = false blizzHide(char) assert(panelRight == nil)
+-- Its rows never lie under the app's controls, which take the finger first. H 768, so a dp is 2: the zone's top is at 445.
+local zones = { ["key:STICK"] = { 0, 445, 632, 768 }, ["key:MIC"] = { 420, 660, 500, 740 } }
+ns.Rect = function(id) return unpack(zones[id] or {}) end
+_G.ForeverywhereTouchKeySTICK, _G.ForeverywhereTouchKeyMIC = newFrame("stick"), newFrame("mic")
+ForeverywhereTouchKeySTICK.shown, ForeverywhereTouchKeyMIC.shown = true, true
+local function lies(h)
+	loot.h = h blizzShow(loot)
+	local l, t = loot.point[4] * loot.scale, -loot.point[5] * loot.scale
+	local r, b, row = l + loot.w * loot.scale, t + h * loot.scale, loot.scale * 46
+	for id, zone in pairs(zones) do assert(r <= zone[1] or l >= zone[3] or b <= zone[2], h .. " under " .. id) end
+	assert(r <= 1664 and b <= 768 and row >= ns.Dp(36) and panelRight == nil, "on the screen, rows for a finger")
+	blizzHide(loot)
+	return l, loot.scale
+end
+local full = ns.Dp(46) / 41
+for _, h in ipairs({ 92, 140, 188 }) do local l, k = lies(h) assert(l == ns.Dp(10) and math.abs(k - full) < 1e-9, "a short list as before") end
+local l, k = lies(236) assert(l == ns.Dp(10) and k < full, "four rows: lower ones")
+l, k = lies(290) assert(l > 632 and math.abs(k - full) < 1e-9, "a long list: beside the stick")
+zones["key:STICK"] = { 0, 0, 632, 323 } lies(92) lies(290) zones["key:STICK"] = { 1000, 445, 1632, 768 } zones["key:MIC"] = nil
+assert(lies(290) == ns.Dp(10), "the stick is somewhere else")
+zones["key:STICK"] = { 0, 445, 632, 768 } ForeverywhereTouchKeySTICK.shown = false blizzShow(loot) assert(math.abs(loot.point[4] * loot.scale - ns.Dp(10)) < 1e-6, "no stick there") blizzHide(loot)
+_G.ForeverywhereTouchKeySTICK, _G.ForeverywhereTouchKeyMIC, loot.h = nil, nil, 300
 _G.LootFrame, _G.LootButton1, _G.UIPanelWindows.LootFrame = nil, nil, nil
+-- The other small windows that open by themselves are not the panel manager's, so none of them is ever a window here.
+for _, name in ipairs({ "GroupLootFrame1", "BonusRollFrame", "GroupLootHistoryFrame" }) do
+	_G[name] = newFrame(name, 286, 76) fire("ADDON_LOADED") _G[name]:Show() tick()
+	assert(panelRight == nil and _G[name].scale == 1, name) _G[name]:Hide() _G[name] = nil tick()
+end
 
 -- Talents hosted as a PlayerSpellsFrame page docks like the map; the Spellbook page keeps the sheet
 local talents = newFrame("TalentsFrame", 1600, 1100)
