@@ -578,7 +578,9 @@ end
 
 -- CARRY: how long after an attack the client may take it on to the next enemy by itself. offeredAt: when the enemy offered now came.
 -- pick: how the player picks a target in this very moment. pickedHow: how the one there now was picked.
-local CARRY = 1.5
+-- RUN: presses no farther apart than this are one run. A player taps a spell on through a kill, and the next of those taps casts at whoever is
+-- offered then. Recorded on a phone: mostly 0.17 s apart, 0.37 s at most around a kill; and a frame at 20 a second, as presses come with frames.
+local CARRY, RUN = 1.5, 0.42
 local handed, offeredAt, offeredId, foughtAt, pick, pickedHow = nil, -math.huge, nil, -math.huge, nil, nil
 -- Whether the target is one the player picked. The same one again stays what it was.
 local function pickedBy()
@@ -598,12 +600,15 @@ local function pickedBy()
 	end)
 end
 
+-- meant: the presses that go on now began after this enemy was offered (a key of a keyboard is heard by nobody). waiting: spells started at it
+-- by older presses.
+local meant, waiting = false, {}
 local function offer()
 	local unit = offered()
 	local id = unit and identity(unit)
 	if unit and id and id == offeredId then return end
 
-	offeredAt, offeredId = GetTime(), id
+	offeredAt, offeredId, meant, waiting = GetTime(), id, false, {}
 end
 
 -- For the log: what makes the turn go to this enemy.
@@ -656,9 +661,9 @@ local function attacks(why, seconds)
 	keep(TUNE.castKeep + (seconds or 0))
 	sync()
 end
--- An attack that goes on by itself begins again at the next enemy, without the player: after one, it takes a press since that enemy is offered.
+-- An attack that goes on by itself begins again at the next enemy, without the player.
 local function begins()
-	if GetTime() <= foughtAt + CARRY and pressedAt < offeredAt then
+	if GetTime() <= foughtAt + CARRY and not meant then
 		if ns.debugOn and offered() then ns.Debug("cam", "the attack went on by itself: no act", "I", InCombatLockdown()) end
 		return
 	end
@@ -669,7 +674,9 @@ ns.Listen("PLAYER_ENTER_COMBAT", begins)
 ns.Listen("START_AUTOREPEAT_SPELL", begins)
 ns.Listen("PLAYER_LEAVE_COMBAT", fought)
 ns.Listen("STOP_AUTOREPEAT_SPELL", fought)
-ns.Listen("UNIT_SPELLCAST_SENT", function(unit, _, _, spell)
+-- A spell from presses that began before this enemy was offered counts only once it is done: the taps may be left over
+-- from the one before, and then the player walks away from it.
+ns.Listen("UNIT_SPELLCAST_SENT", function(unit, _, guid, spell)
 	if unit ~= "player" or not offered() then return end
 
 	-- Of a spell the client keeps to itself nothing is known.
@@ -678,7 +685,14 @@ ns.Listen("UNIT_SPELLCAST_SENT", function(unit, _, _, spell)
 		if issecretvalue and issecretvalue(spell) or C_Spell.IsAutoRepeatSpell(spell) then return false end
 		return C_Spell.IsSpellHarmful(spell), ((C_Spell.GetSpellInfo(spell) or {}).castTime or 0) / 1000
 	end)
-	if ok and not (issecretvalue and issecretvalue(harmful)) and harmful then attacks("spell", seconds) end
+	if not ok or issecretvalue and issecretvalue(harmful) or not harmful then return end
+	if meant then return attacks("spell", seconds) end
+
+	if not (issecretvalue and issecretvalue(guid)) then waiting[guid] = true end
+	if ns.debugOn then ns.Debug("cam", "a spell from presses older than this enemy: counts when it is done", "I", InCombatLockdown()) end
+end)
+ns.Listen("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid)
+	if unit == "player" and not (issecretvalue and issecretvalue(guid)) and waiting[guid] then attacks("spell done") end
 end)
 ns.Listen("PLAYER_REGEN_ENABLED", function() if cast then keep(TUNE.castKeep) end end)
 
@@ -805,6 +819,7 @@ end
 -- tap: a button that went down on the world or on a nameplate, until it is a drag. The app's own clicks last 40 ms (TouchSpec.CLICK_MS).
 local tap
 ns.Listen("GLOBAL_MOUSE_DOWN", function(button)
+	if GetTime() > pressedAt + RUN then meant = true end
 	pressedAt, tap = GetTime(), nil
 	if button ~= "LeftButton" and button ~= "RightButton" then return end
 
