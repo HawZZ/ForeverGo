@@ -264,9 +264,25 @@ do
 	n, all = lines()
 	assert(n == 3 and all:find("item 929 ran", 1, true) and all:find("spell 772 ran", 1, true) and not all:find("Elmer", 1, true), "by number, never by name")
 
+	-- A tap on a form that is on: how it was cast, and whether it ended.
+	local aura = 1238640
+	C_Spell = { GetSpellInfo = function(name) return name == "Elmer" and { spellID = 1238640 } or nil end, GetOverrideSpell = function(id) return id == 2645 and 1238640 or id end }
+	C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return id == aura and {} or nil end }
+	press("spell", 2645) n, all = lines()
+	assert(all:find("runs spell 2645, combat", 1, true) and all:find("ForeverTest: spell 2645 was on and still is", 1, true), "still in the form")
+	press("spell", "Elmer") aura = nil n, all = lines()
+	assert(all:find("runs spell 1238640 by name, combat", 1, true) and all:find("spell 1238640 was on, now off", 1, true) and not all:find("Elmer", 1, true), "left it")
+	press("spell", "Elmer") assert(#timers == 1, "nothing was on: no second line")
+	aura = 1238640 press("spell", "Elmer")
+	C_UnitAuras.GetPlayerAuraBySpellID = function() return SECRET end
+	press("spell", "Elmer") assert(#timers == 4, "secret: no line") n, all = lines()
+	assert(all:find("spell 1238640 was on, now unknown", 1, true), "secret after the tap")
+	C_Spell, C_UnitAuras = nil, nil
+	local before = lines()
+
 	press("spell", 1) ns.SetDebug(false) timers[1]() timers = {}
 	press("spell", 1) assert(#timers == 0, "nothing while it is off")
-	ns.SetDebug(true) assert(lines() == 3, "off before the second was over")
+	ns.SetDebug(true) assert(lines() == before, "off before the second was over")
 end
 
 -- ---- the log itself fails ----

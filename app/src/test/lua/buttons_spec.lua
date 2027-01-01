@@ -322,7 +322,7 @@ do
 	ForeverGoUI = real
 	assert(loadfile(TOUCH .. "Slotless.lua"))("ForeverGo", real)
 	ns.Slotless.FromSlot, ns.Slotless.BarsLoaded, ns.Slotless.Release, ns.Slotless.HoldTip = real.Slotless.FromSlot, real.Slotless.BarsLoaded, real.Slotless.Release, real.Slotless.HoldTip
-	ns.Slotless.TellGone = real.Slotless.TellGone
+	ns.Slotless.TellGone, ns.Slotless.ByName = real.Slotless.TellGone, real.Slotless.ByName
 	ns.Slotless.Macro, ns.Slotless.MacroEntry, ns.Slotless.Castable = real.Slotless.Macro, real.Slotless.MacroEntry, real.Slotless.Castable
 end
 local chunk = assert(loadfile(TOUCH .. "Buttons.lua"))
@@ -1165,6 +1165,14 @@ eq(api.stance[1].points[1][4], -2 * (ns.Dp(30) + ns.Dp(8)))
 local rootPt = stanceRoot.points[#stanceRoot.points]
 eq(rootPt[1], "BOTTOMRIGHT") eq(rootPt[2], UIParent) eq(rootPt[3], "TOPLEFT")
 near(rootPt[4], 1664 - ns.Dp(246)) near(rootPt[5], -(768 - ns.Dp(66)), "row's corner where it was, linked to the wheel")
+-- By name, so that a second tap leaves the form (#54); the hold tooltip still finds it by number.
+do
+	local old = C_Spell
+	C_Spell = setmetatable({ GetSpellInfo = function(name) return { spellID = tonumber(name:match("%d+")) } end }, { __index = old })
+	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, "spell5487") eq(api.stance[4].attrs.spell, nil)
+	C_Spell = old
+	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, 5487)
+end
 -- Vertical: a column up from the same corner, first form on top; a change in combat waits for its end.
 do
 	eq(stanceDef.option.place, "vertical") eq(stancePlace.vertical, nil, "a row by default")
