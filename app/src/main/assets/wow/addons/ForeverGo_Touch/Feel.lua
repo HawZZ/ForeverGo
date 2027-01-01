@@ -26,3 +26,19 @@ hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tooltip)
 
 	tooltip:SetPoint("TOP", UIParent, "TOP", 0, -ns.Dp(64))
 end)
+
+-- Every way to pick a target but a tap on the world ends in one of these: Blizzard's key bindings, slash commands and macros, its secure
+-- buttons (unit frames, our party and heal circles) and its menus. The camera turns to what the player picked and not to what the game did.
+-- "softenemy" is what the game's own controller code asks for with a spell: no pick.
+local function commanded(unit)
+	if unit ~= nil and not (issecretvalue and issecretvalue(unit)) and unit == "softenemy" then return end
+
+	ns.Camera.Pick("a command", true)
+end
+local COMMANDS = {
+	"TargetUnit", "AssistUnit", "TargetNearest", "TargetNearestEnemy", "TargetNearestEnemyPlayer", "TargetNearestFriend", "TargetNearestFriendPlayer",
+	"TargetNearestPartyMember", "TargetNearestRaidMember", "TargetLastTarget", "TargetLastEnemy", "TargetLastFriend", "TargetDirectionEnemy", "TargetDirectionFriend",
+}
+for _, name in ipairs(COMMANDS) do if _G[name] then hooksecurefunc(name, commanded) end end
+-- The key that was held over several enemies goes up: only if that changed the target.
+if TargetPriorityHighlightEnd then hooksecurefunc("TargetPriorityHighlightEnd", function() ns.Camera.Pick("a command") end) end
