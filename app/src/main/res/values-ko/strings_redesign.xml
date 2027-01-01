@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">패치 버전은 Pixel 10과 11의 검은 화면을 고치며, 자동은 이미 이 버전을 사용합니다. DXVK는 게임 그래픽을 휴대폰이 이해하는 형태로 바꿔 줍니다.</string>
     <string name="fw_tuning_dxvk_patched">Pixel용 패치</string>
     <string name="fw_tuning_dxvk_failed">패치된 DXVK의 압축을 풀 수 없습니다. 저장 공간을 확보한 뒤 플레이를 다시 누르세요.</string>
+    <string name="fw_tuning_share_copies">복사한 버퍼 공유</string>
+    <string name="fw_tuning_share_copies_detail">게임이 복사하는 그래픽 데이터가 줄어 휴대폰의 부담이 줄어듭니다. 자동은 테스트한 휴대폰에서만 사용합니다. 물체가 깜빡이거나 보이지 않으면 끄세요.</string>
     <string name="fw_device_test_hint">해당하는 항목을 고르고 몇 마디 덧붙인 다음 보고서를 복사하세요. 앱은 아무것도 전송하지 않습니다.</string>
     <string name="fw_device_test_result">결과</string>
     <string name="fw_device_test_works">작동함</string>

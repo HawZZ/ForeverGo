@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">修补版可修复 Pixel 10 和 11 的黑屏问题，自动模式已经在使用它。DXVK 会把游戏画面转换成手机能理解的形式。</string>
     <string name="fw_tuning_dxvk_patched">Pixel 修补版</string>
     <string name="fw_tuning_dxvk_failed">无法解压修补版 DXVK。请释放一些存储空间，然后再次点击“开始游戏”。</string>
+    <string name="fw_tuning_share_copies">共享复制的缓冲区</string>
+    <string name="fw_tuning_share_copies_detail">游戏复制的图形数据更少，手机负担更轻。自动模式只在测试过的手机上使用它。如果物体闪烁或缺失，请将其关闭。</string>
     <string name="fw_device_test_hint">选择符合的选项，写几句说明，然后复制报告。应用不会发送任何内容。</string>
     <string name="fw_device_test_result">结果</string>
     <string name="fw_device_test_works">可以运行</string>

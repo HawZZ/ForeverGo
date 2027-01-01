@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">Исправленная версия убирает чёрный экран на Pixel 10 и 11, и режим «Автоматически» уже использует её. DXVK переводит графику игры в то, что понимает ваш телефон.</string>
     <string name="fw_tuning_dxvk_patched">Патч для Pixel</string>
     <string name="fw_tuning_dxvk_failed">Не удалось распаковать исправленный DXVK. Освободите немного места и снова нажмите «Играть».</string>
+    <string name="fw_tuning_share_copies">Общие буферы при копировании</string>
+    <string name="fw_tuning_share_copies_detail">Игра копирует меньше графических данных, поэтому нагрузка на телефон ниже. Режим «Автоматически» использует это только на проверенных телефонах. Отключите, если объекты мерцают или пропадают.</string>
     <string name="fw_device_test_hint">Выберите подходящее, добавьте пару слов и скопируйте отчёт. Приложение ничего не отправляет.</string>
     <string name="fw_device_test_result">Результат</string>
     <string name="fw_device_test_works">Работает</string>

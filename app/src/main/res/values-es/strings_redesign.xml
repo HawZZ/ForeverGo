@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">La versión parcheada arregla una pantalla negra en Pixel 10 y 11, y Automático ya la usa. DXVK convierte los gráficos del juego en algo que tu teléfono entiende.</string>
     <string name="fw_tuning_dxvk_patched">Parcheado para Pixel</string>
     <string name="fw_tuning_dxvk_failed">No se pudo descomprimir el DXVK parcheado. Libera espacio y pulsa Jugar otra vez.</string>
+    <string name="fw_tuning_share_copies">Compartir búferes copiados</string>
+    <string name="fw_tuning_share_copies_detail">El juego copia menos datos gráficos, así que el teléfono trabaja menos. Automático solo lo usa en teléfonos en los que se ha probado. Desactívalo si los objetos parpadean o faltan.</string>
     <string name="fw_device_test_hint">Elige lo que corresponda, añade unas palabras y copia el informe. La app no envía nada.</string>
     <string name="fw_device_test_result">Resultado</string>
     <string name="fw_device_test_works">Funciona</string>

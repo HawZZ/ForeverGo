@@ -99,7 +99,7 @@ android {
         manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)" else if (dev) "ForeverGo Dev" else "@string/app_name"
         if (dev) applicationIdSuffix = ".dev"
         if (testBuild) {
-            versionCode = 298
+            versionCode = 299
             versionName = "0.0.1-beta.6"
             versionNameSuffix = "-test.26-dev"
         }

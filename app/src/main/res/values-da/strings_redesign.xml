@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">Den rettede version løser en sort skærm på Pixel 10 og 11, og Automatisk bruger den allerede. DXVK oversætter spillets grafik til noget, din telefon forstår.</string>
     <string name="fw_tuning_dxvk_patched">Rettet til Pixel</string>
     <string name="fw_tuning_dxvk_failed">Kunne ikke pakke den rettede DXVK ud. Frigør noget plads, og tryk på Spil igen.</string>
+    <string name="fw_tuning_share_copies">Del kopierede buffere</string>
+    <string name="fw_tuning_share_copies_detail">Spillet kopierer færre grafikdata, så telefonen har mindre at lave. Automatisk bruger det kun på telefoner, hvor det er testet. Slå det fra, hvis objekter flimrer eller mangler.</string>
     <string name="fw_device_test_hint">Vælg det, der passer, skriv et par ord, og kopiér rapporten. Appen sender ikke noget.</string>
     <string name="fw_device_test_result">Resultat</string>
     <string name="fw_device_test_works">Virker</string>

@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">パッチ版は Pixel 10 と 11 の黒い画面を直します。「自動」ではすでにパッチ版を使っています。DXVK はゲームのグラフィックスを端末が理解できる形に変換します。</string>
     <string name="fw_tuning_dxvk_patched">Pixel 向けパッチ版</string>
     <string name="fw_tuning_dxvk_failed">パッチ版 DXVK を展開できませんでした。空き容量を増やして、もう一度「プレイ」を押してください。</string>
+    <string name="fw_tuning_share_copies">コピーしたバッファを共有</string>
+    <string name="fw_tuning_share_copies_detail">ゲームがコピーするグラフィックスデータが減り、端末の負担が軽くなります。「自動」では、テスト済みの端末でのみ使います。オブジェクトがちらついたり表示されなかったりする場合はオフにしてください。</string>
     <string name="fw_device_test_hint">当てはまるものを選び、ひとこと添えてレポートをコピーしてください。アプリは何も送信しません。</string>
     <string name="fw_device_test_result">結果</string>
     <string name="fw_device_test_works">動く</string>

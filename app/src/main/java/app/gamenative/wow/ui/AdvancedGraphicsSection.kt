@@ -116,7 +116,7 @@ private val GraphicsOption.icon: ImageVector
         GraphicsOption.BCN -> FwIcons.Picture
         GraphicsOption.TEXTURE_CACHE, GraphicsOption.SHADER_CACHE -> FwIcons.Storage
         GraphicsOption.MEMORY, GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.SHARE_COPIES -> FwIcons.Chip
-        GraphicsOption.SHADER_HUD, GraphicsOption.MEMORY_HUD, GraphicsOption.ASYNC_READBACK -> FwIcons.Stats
+        GraphicsOption.SHADER_HUD, GraphicsOption.MEMORY_HUD -> FwIcons.Stats
         GraphicsOption.ADAPTIVE_SCHED -> FwIcons.Detailed
         GraphicsOption.MAIN_THREAD -> FwIcons.Chip
         GraphicsOption.DXVK -> FwIcons.Addons
@@ -139,7 +139,6 @@ private val GraphicsOption.title: Int
         GraphicsOption.MAIN_THREAD -> R.string.fw_tuning_main_thread
         GraphicsOption.ADAPTIVE_SCHED -> R.string.fw_tuning_adaptive_sched
         GraphicsOption.SHARE_COPIES -> R.string.fw_tuning_share_copies
-        GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback
     }
 
 private val GraphicsOption.detail: Int
@@ -159,12 +158,11 @@ private val GraphicsOption.detail: Int
         GraphicsOption.MAIN_THREAD -> R.string.fw_tuning_main_thread_detail
         GraphicsOption.ADAPTIVE_SCHED -> R.string.fw_tuning_adaptive_sched_detail
         GraphicsOption.SHARE_COPIES -> R.string.fw_tuning_share_copies_detail
-        GraphicsOption.ASYNC_READBACK -> R.string.fw_tuning_async_readback_detail
     }
 
 @StringRes
 private fun valueLabel(option: GraphicsOption, value: String?): Int = when (value) {
-    null -> if ("on" in option.overrides) R.string.fw_off else R.string.fw_wrapper_automatic
+    null -> if (option.overrides == listOf("on")) R.string.fw_off else R.string.fw_wrapper_automatic
     "on" -> R.string.fw_on
     "sysmem" -> R.string.fw_tuning_sysmem
     "gmem" -> R.string.fw_tuning_gmem
