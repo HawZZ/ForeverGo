@@ -146,23 +146,20 @@ internal const val ADRENO_8XX_DRIVER = "Turnip-V32-kgsl-RP6sched"
 
 private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
 
-/** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. tools/dxvk/build.sh lists its patches. */
-internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-mem1"
+/** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
+internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
 
 /** The same version with tools/dxvk/vk-pipeline-cache.patch, for every driver that isn't Mesa's. */
-internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache2"
+internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
 
 /** A newer DXVK with the same patch and tools/dxvk/powervr-bgra8-memcap.patch, for PowerVR only. */
 internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"
 
 /**
- * Dev builds: 2.4.1 without the memory patches, to tell what they changed. The first two are what [DXVK_STANDARD] and [DXVK_CACHED]
- * were up to Beta 5.5. The last is built by tools/dxvk/build.sh without any patch, to tell what our toolchain changed.
- * The archives are in src/dev/assets, see tools/dxvk/dev-archives.sha256.
+ * Dev builds: 2.4.1 from tools/dxvk/build.sh with every patch that is only there to be measured. Each has its own switch in Fine
+ * tuning and is off without it. The archive is in src/dev/assets, see tools/dxvk/dev-archives.sha256.
  */
-internal const val DXVK_RELEASED = "2.4.1-wow-aarch64-test"
-internal const val DXVK_RELEASED_CACHED = "2.4.1-wow-aarch64-vkcache1"
-internal const val DXVK_PLAIN = "2.4.1-wow-aarch64-plain1"
+internal const val DXVK_LAB = "2.4.1-wow-aarch64-lab1"
 
 internal data class GpuProfile(
     val driver: String,

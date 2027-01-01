@@ -1,9 +1,8 @@
 package app.gamenative.wow
 
 import app.gamenative.ui.screen.wow.DXVK_CACHED
+import app.gamenative.ui.screen.wow.DXVK_LAB
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
-import app.gamenative.ui.screen.wow.DXVK_PLAIN
-import app.gamenative.ui.screen.wow.DXVK_RELEASED
 import app.gamenative.ui.screen.wow.DXVK_STANDARD
 import app.gamenative.ui.screen.wow.GpuProfile
 import app.gamenative.ui.screen.wow.dxwrapperConfig
@@ -481,27 +480,30 @@ class GraphicsPolicyTest {
         assertEquals("compiler,memory", plan(powerVr, saved = saved + (GraphicsOption.SHADER_HUD to "on"), dev = true).env("DXVK_HUD"))
     }
 
-    @Test fun memoryPatchesAreDevChoicesForThePatched241() {
-        val on = mapOf(GraphicsOption.SHARE_UPLOADS to "on", GraphicsOption.SMALL_CHUNKS to "on")
+    private val lab = mapOf(GraphicsOption.DXVK to "lab")
+    private val labSwitches = listOf(GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS).associateWith { "on" }
+
+    /** What is only there to be measured never reaches a player, and a Dev build without a choice launches like a release. */
+    @Test fun labChoicesDoNothingUnlessADevBuildPicksThem() {
         for (gpu in all) {
-            val automatic = dxwrapperConfig(plan(gpu))
-            assertEquals(gpu.label, automatic, dxwrapperConfig(plan(gpu, dev = true)))
-            assertEquals(gpu.label, automatic, dxwrapperConfig(plan(gpu, saved = on)))
-            assertEquals(gpu.label, automatic + if (gpu.isPowerVr) "" else ",shareUploads=1,smallChunks=1", dxwrapperConfig(plan(gpu, saved = on, dev = true)))
+            val automatic = plan(gpu)
+            for (p in listOf(plan(gpu, dev = true), plan(gpu, saved = lab + labSwitches), plan(gpu, saved = labSwitches, dev = true))) {
+                assertEquals(gpu.label, automatic.env, p.env)
+                assertEquals(gpu.label, automatic.config, p.config)
+                assertEquals(gpu.label, dxwrapperConfig(automatic), dxwrapperConfig(p))
+            }
+            val offered = automaticKind(gpu) != DriverKind.OTHER && !gpu.isPowerVr
+            val picked = plan(gpu, saved = lab, dev = true)
+            assertEquals(gpu.label, if (offered) DXVK_LAB else automatic.dxvk, picked.dxvk)
+            assertEquals(gpu.label, automatic.env, picked.env)
         }
-        val chunksOnly = plan(GpuProfile.ADRENO_840, saved = on - GraphicsOption.SHARE_UPLOADS, dev = true)
-        assertEquals("version=$DXVK_STANDARD-1,smallChunks=1", dxwrapperConfig(chunksOnly))
-        val released = plan(GpuProfile.ADRENO_840, saved = on + (GraphicsOption.DXVK to "released"), dev = true)
-        assertEquals("version=$DXVK_RELEASED-1", dxwrapperConfig(released))
     }
 
-    @Test fun onlyDevBuildsOfferTheUnpatchedDxvkAndOnlyToMesaDrivers() {
-        val saved = mapOf(GraphicsOption.DXVK to "plain")
-        for (gpu in all) {
-            assertEquals(gpu.label, plan(gpu).dxvk, plan(gpu, saved = saved).dxvk)
-            assertEquals(gpu.label, plan(gpu).dxvk, plan(gpu, dev = true).dxvk)
-            assertEquals(gpu.label, if (automaticKind(gpu) == DriverKind.OTHER) plan(gpu).dxvk else DXVK_PLAIN, plan(gpu, saved = saved, dev = true).dxvk)
-        }
+    @Test fun memoryPatchesAreSwitchesOfTheLabDxvk() {
+        fun config(saved: Map<GraphicsOption, String>) = dxwrapperConfig(plan(GpuProfile.ADRENO_840, saved = lab + saved, dev = true))
+        assertEquals("version=$DXVK_LAB-1", config(emptyMap()))
+        assertEquals("version=$DXVK_LAB-1,shareUploads=1,smallChunks=1", config(labSwitches))
+        assertEquals("version=$DXVK_LAB-1,smallChunks=1", config(labSwitches - GraphicsOption.SHARE_UPLOADS))
     }
 
     @Test fun otherGpusNeverGetThePatchedDxvkOrTheTilerFlag() {
@@ -520,13 +522,13 @@ class GraphicsPolicyTest {
         assertFalse("WRAPPER_DXVK_IMAGINATION_TILER" in plan(powerVr, saved = mapOf(GraphicsOption.DXVK to "standard")).env)
     }
 
-    /** The literals are what 0.0.1-beta.3 launched with. DXVK is still 2.4.1 but has our patches, and a driver that isn't Mesa's keeps its pipelines now. */
+    /** The literals are what 0.0.1-beta.3 launched with. Only a driver that isn't Mesa's has changed since: it keeps its pipelines now. */
     @Test fun automaticLaunchIsUnchangedFromBeta3() {
         val common = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu MESA_SHADER_CACHE_DISABLE=false " +
             "MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=0"
         val end = " VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144"
         val settings = "adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=auto,quality=high"
-        fun check(gpu: GpuProfile, env: String, config: String, dxvk: String = DXVK_STANDARD) = plan(gpu, manufacturer = "nubia").let {
+        fun check(gpu: GpuProfile, env: String, config: String, dxvk: String = "2.4.1-wow-aarch64-test") = plan(gpu, manufacturer = "nubia").let {
             assertEquals(gpu.label, common + env + end, it.env)
             assertEquals(gpu.label, config, it.config)
             assertEquals(gpu.label, "version=$dxvk-1", dxwrapperConfig(it))

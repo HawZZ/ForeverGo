@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Builds ForeverGo's DXVKs for plain Windows ARM64, each from a DXVK tag and the patches next to this script:
 #   2.4.1-wow-aarch64-plain1    DXVK v2.4.1 without a patch that changes what it does, to compare others with
-#   2.4.1-wow-aarch64-vkcache1  DXVK v2.4.1 with vk-pipeline-cache.patch, the last one before the memory patches
-#   2.4.1-wow-aarch64-mem1      DXVK v2.4.1 with the memory patches, for Turnip and PanVK
-#   2.4.1-wow-aarch64-vkcache2  DXVK v2.4.1 with those and vk-pipeline-cache.patch, for drivers that aren't Mesa's
+#   2.4.1-wow-aarch64-vkcache1  DXVK v2.4.1 with vk-pipeline-cache.patch, for drivers that aren't Mesa's
+#   2.4.1-wow-aarch64-mem1      DXVK v2.4.1 with the memory patches, in no build
+#   2.4.1-wow-aarch64-vkcache2  DXVK v2.4.1 with those and vk-pipeline-cache.patch, in no build
+#   2.4.1-wow-aarch64-lab1      mem1, with patches that are only there to be measured, for Dev builds
 #   2.6.2-wow-aarch64-powervr2  DXVK v2.6.2 with that and powervr-bgra8-memcap.patch, for PowerVR
 # Usage: tools/dxvk/build.sh [output directory [version...]]. Without a version it builds all of them.
 # Needs Docker; everything else is installed in the container.
@@ -115,6 +116,8 @@ build 2.4.1-wow-aarch64-mem1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64 with less memory use." $MEMORY
 build 2.4.1-wow-aarch64-vkcache2 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64 with less memory use and a persistent Vulkan pipeline cache." $MEMORY vk-pipeline-cache.patch
+build 2.4.1-wow-aarch64-lab1 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
+    "DXVK 2.4.1 for Windows ARM64 with speed and memory switches to measure." $MEMORY
 build 2.6.2-wow-aarch64-powervr2 v2.6.2 9d6f54a1ade20d1d27dd421024717a636f3d8c68 \
     "DXVK 2.6.2 for Windows ARM64, patched for PowerVR GPUs." powervr-bgra8-memcap.patch vk-pipeline-cache.patch
 CONTAINER

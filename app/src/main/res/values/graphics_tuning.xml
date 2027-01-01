@@ -37,8 +37,7 @@
     <string name="fw_tuning_dxvk_failed">Couldn\'t unpack the patched DXVK. Free up some storage, then press Play again.</string>
 
     <!-- Only Dev builds show these. -->
-    <string name="fw_tuning_dxvk_plain" translatable="false">Unpatched</string>
-    <string name="fw_tuning_dxvk_released" translatable="false">Beta 5.5</string>
+    <string name="fw_tuning_dxvk_lab" translatable="false">2.4.1 lab</string>
     <string name="fw_tuning_share_uploads" translatable="false">Share upload memory</string>
     <string name="fw_tuning_share_uploads_detail" translatable="false">d3d11.evictIdleDynamicBuffers. Uses less memory in crowds. Look for missing or flickering objects.</string>
     <string name="fw_tuning_small_chunks" translatable="false">Smaller memory reserve</string>

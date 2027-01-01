@@ -2,10 +2,8 @@ package app.gamenative.wow
 
 import app.gamenative.BuildConfig
 import app.gamenative.ui.screen.wow.DXVK_CACHED
+import app.gamenative.ui.screen.wow.DXVK_LAB
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
-import app.gamenative.ui.screen.wow.DXVK_PLAIN
-import app.gamenative.ui.screen.wow.DXVK_RELEASED
-import app.gamenative.ui.screen.wow.DXVK_RELEASED_CACHED
 import app.gamenative.ui.screen.wow.DXVK_STANDARD
 import app.gamenative.ui.screen.wow.GpuProfile
 import app.gamenative.ui.screen.wow.graphicsDriverConfig
@@ -46,22 +44,20 @@ internal fun resolveWrapper(gpu: GpuProfile, choice: GraphicsWrapper): String = 
 /**
  * PowerVR (Pixel 10 and 11) can't show the world on the standard DXVK. [choice] is a saved [GraphicsOption.DXVK] value; null is
  * Automatic. Turnip and PanVK keep compiled shaders themselves, so only the other drivers get the DXVK that does it for them.
- * Only Dev builds offer the rest, see [dxvkChoices].
+ * Only Dev builds offer the lab build, see [dxvkChoices].
  */
 internal fun resolveDxvk(gpu: GpuProfile, choice: String?, kind: DriverKind): String {
     if (choice == "patched" || (choice != "standard" && gpu.isPowerVr)) return DXVK_PATCHED
-    if (choice == "plain") return DXVK_PLAIN
-    if (choice == "released") return if (kind == DriverKind.OTHER) DXVK_RELEASED_CACHED else DXVK_RELEASED
+    if (choice == "lab") return DXVK_LAB
 
     return if (kind == DriverKind.OTHER) DXVK_CACHED else DXVK_STANDARD
 }
 
-/** The [GraphicsOption.DXVK] values for this GPU and driver. The patched build has only run on PowerVR. */
+/** The [GraphicsOption.DXVK] values for this GPU and driver. The patched build has only run on PowerVR, and the lab build keeps no pipelines. */
 private fun dxvkChoices(gpu: GpuProfile, kind: DriverKind, dev: Boolean): List<String> = when {
     gpu.isPowerVr -> listOf("standard", "patched")
-    !dev -> emptyList()
-    kind == DriverKind.OTHER -> listOf("released")
-    else -> listOf("released", "plain")
+    dev && kind != DriverKind.OTHER -> listOf("lab")
+    else -> emptyList()
 }
 
 /** PanVK only for the Mali models [PanVk.profile] marked supported on Android 12+. */
@@ -121,7 +117,7 @@ internal enum class GraphicsOption(val key: String, vararg values: String) {
     MEMORY("memory", "1024", "1536", "2048", "3072", "4096"),
     SHADER_CACHE("shader_cache", "off"),
     SHADER_HUD("shader_hud", "on"),
-    DXVK("dxvk", "standard", "patched", "released", "plain"),
+    DXVK("dxvk", "standard", "patched", "lab"),
     SHARE_UPLOADS("share_uploads", "on"),
     SMALL_CHUNKS("small_chunks", "on"),
     MEMORY_HUD("memory_hud", "on");
@@ -158,7 +154,7 @@ internal fun supportedOverrides(
             // Mesa's own cache, or DXVK's for the other drivers.
             GraphicsOption.SHADER_CACHE, GraphicsOption.SHADER_HUD -> true
             GraphicsOption.DXVK -> value in dxvkChoices(gpu, kind, dev)
-            GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> dev && (dxvk == DXVK_STANDARD || dxvk == DXVK_CACHED)
+            GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> dev && dxvk == DXVK_LAB
             GraphicsOption.MEMORY_HUD -> dev
         }
     }
