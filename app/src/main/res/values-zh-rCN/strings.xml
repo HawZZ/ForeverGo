@@ -874,7 +874,6 @@
     <string name="fw_other_edition">此文件夹中是另一版 ForeverGo 的游戏（中国大陆与其他地区使用不同的应用）。请选择其他文件夹。</string>
     <string name="fw_cn_notice_title">开始之前</string>
     <string name="fw_cn_notice_lead">你的账号可能会被封禁。</string>
-    <string name="fw_cn_notice">ForeverGo 是非官方应用，未经网易批准。《魔兽世界》在中国大陆由网易运营。\n\n国服客户端带有网易自己的反作弊系统，网易的协议禁止使用未经批准的工具。没有人能保证这种玩法是安全的。你可能会失去账号和已付费的游戏时间。\n\n请只使用可以承受损失的账号。如果看到有关安全、作弊或账号的提示，请立即停止，不要再试。</string>
     <string name="fw_cn_notice_accept">我了解风险</string>
     <string name="fw_cn_notice_close">关闭应用</string>
 </resources>

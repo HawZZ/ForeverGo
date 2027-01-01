@@ -866,7 +866,6 @@
     <string name="fw_other_edition">This folder holds the game of the other ForeverGo edition (mainland China and the rest of the world each have their own app). Pick another folder.</string>
     <string name="fw_cn_notice_title">Before you start</string>
     <string name="fw_cn_notice_lead">Your account can be banned.</string>
-    <string name="fw_cn_notice">ForeverGo is an unofficial app. NetEase, who runs World of Warcraft in mainland China, has not approved it.\n\nChina\'s game client contains NetEase\'s own anti-cheat, and NetEase\'s agreement forbids tools it has not approved. Nobody can tell you that playing this way is safe. You could lose your account and the game time you have paid for.\n\nOnly continue with an account you can afford to lose. If you see a message about security, cheating or your account, stop and don\'t try again.</string>
     <string name="fw_cn_notice_accept">I understand the risk</string>
     <string name="fw_cn_notice_close">Close the app</string>
 </resources>

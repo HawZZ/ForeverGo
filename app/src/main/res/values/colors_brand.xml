@@ -2,4 +2,5 @@
 <resources>
     <color name="fg_icon_background">#101C25</color>
     <color name="fg_icon_background_dev">#3A1D5C</color>
+    <color name="fg_icon_background_cn">#8E1B1B</color>
 </resources>

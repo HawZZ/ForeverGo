@@ -45,11 +45,8 @@ internal fun ChinaNoticeScreen(onAccept: () -> Unit) {
             onDismiss = {},
             dismiss = stringResource(R.string.fw_cn_notice_close),
             onDismissButton = { activity?.finish() },
-            wide = true,
         ) {
             Text(stringResource(R.string.fw_cn_notice_lead), style = Fw.Secondary.copy(color = Fw.Warn))
-
-            Text(stringResource(R.string.fw_cn_notice), style = Fw.Secondary)
         }
     }
 }

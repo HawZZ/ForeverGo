@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- China edition: the crest shrunk and lifted so the CN strip fits inside the launcher mask, as on the Dev icon. -->
+<!-- China edition: the crest with a CN badge, inside the round launcher mask. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:width="81dp" android:height="81dp" android:top="5dp" android:gravity="center_horizontal|top" android:drawable="@drawable/fg_launcher_foreground" />
-    <item android:drawable="@drawable/fg_launcher_cn_strip" />
+    <item android:drawable="@drawable/fg_launcher_foreground" />
+    <item android:drawable="@drawable/fg_launcher_cn_badge" />
 </layer-list>

@@ -38,6 +38,15 @@ secrets {
         .forEach { ignoreList.add(it) }
 }
 
+// -Pedition=world (every region but mainland China, the default) or china (mainland China only). tools/build_editions.sh builds both.
+val edition = providers.gradleProperty("edition").orNull ?: "world"
+require(edition in listOf("world", "china")) { "-Pedition is world or china, not '$edition'" }
+val china = edition == "china"
+// -Pdev: a test build with its own number. World's is the dev build, installed next to the normal app with its own package and logcat logging.
+// China has no dev app: its test build is the normal app, without any of that.
+val testBuild = providers.gradleProperty("dev").isPresent
+val dev = testBuild && !china
+
 android {
     namespace = "app.gamenative"
     compileSdk = 36
@@ -57,10 +66,6 @@ android {
     }
 
     defaultConfig {
-        // -Pedition=world (every region but mainland China, the default) or china (mainland China only). tools/build_editions.sh builds both.
-        val edition = providers.gradleProperty("edition").orNull ?: "world"
-        require(edition in listOf("world", "china")) { "-Pedition is world or china, not '$edition'" }
-        val china = edition == "china"
         buildConfigField("boolean", "CHINA", "$china")
         // China installs beside World: another app to Android, with its own settings and storage.
         applicationId = if (china) "app.forevergo.cn" else "app.wowforeverytouch"
@@ -80,22 +85,18 @@ android {
         buildConfigField("String", "CURSEFORGE_API_KEY", "\"${javaString(curseForgeKey)}\"")
         val curseForgeProxy = apiKey("CURSEFORGE_PROXY").trim().trimEnd('/')
         buildConfigField("String", "CURSEFORGE_PROXY", "\"${javaString(curseForgeProxy)}\"")
-        // -Pdev: the dev build, installed next to the normal app with its own package and logcat logging.
-        val dev = providers.gradleProperty("dev").isPresent
         buildConfigField("boolean", "DEV", "$dev")
         // Package of the renamed app allowed to import these settings. -Pdev installs beside it. China has its final name, so none.
         val newPackage = if (china) "" else if (dev) "app.forevergo.dev" else "app.forevergo"
         buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
-        val suffix = if (dev) " Dev" else ""
-        manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)$suffix" else if (dev) "ForeverGo Dev" else "@string/app_name"
-        if (dev) {
-            applicationIdSuffix = ".dev"
+        manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)" else if (dev) "ForeverGo Dev" else "@string/app_name"
+        if (dev) applicationIdSuffix = ".dev"
+        if (testBuild) {
             versionCode = 295
             versionName = "0.0.1-beta.6"
             versionNameSuffix = "-test.26-dev"
         }
-        val iconName = listOfNotNull("ic_launcher", "cn".takeIf { china }, "dev".takeIf { dev }).joinToString("_")
-        val iconValue = "@mipmap/$iconName"
+        val iconValue = if (china) "@mipmap/ic_launcher_cn" else if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"
         val iconRoundValue = if (china || dev) iconValue else "@mipmap/ic_launcher_round"
         manifestPlaceholders.putAll(
             mapOf(
@@ -212,7 +213,7 @@ android {
 
     // Configure Assets to be used in different variants
     sourceSets {
-        if (providers.gradleProperty("dev").isPresent) {
+        if (dev) {
             getByName("main").java.srcDir("src/dev/java")
             getByName("main").assets.srcDir("src/dev/assets")
             getByName("test").java.srcDir("src/testDev/java")
