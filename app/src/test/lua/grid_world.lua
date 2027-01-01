@@ -89,7 +89,26 @@ local function attributes()
 		__newindex = function(_, k, v) rawset(values, type(k) == "string" and k:lower() or k, v) end })
 end
 
+-- ActionButtonTemplate's cast frame with the scripts it comes with (Blizzard_ActionBar, ActionButton.lua): they call methods of the button
+-- above them, which the template itself does not bring.
 local newFrame
+local function castFrame(button)
+	local function parents(method) assert(rawget(button, method), "attempt to call a nil value (" .. method .. ")") end
+	local anim, interrupt = newFrame("Frame", nil, button), newFrame("Frame", nil, button)
+	local fill, burst = newFrame("Frame", nil, anim), newFrame("Frame", nil, anim)
+	button.SpellCastAnimFrame, button.InterruptDisplay, button.TargetReticleAnimFrame = anim, interrupt, newFrame("Frame", nil, button)
+	anim.Fill, anim.EndBurst, fill.CastingAnim, burst.FinishCastAnim = fill, burst, region("AnimationGroup", fill), region("AnimationGroup", burst)
+	local reticle = button.TargetReticleAnimFrame
+	interrupt.Base, interrupt.Highlight, reticle.Base, reticle.Highlight, reticle.Mask = newFrame("Frame", nil, interrupt), newFrame("Frame", nil, interrupt), region("Texture", reticle), region("Texture", reticle), region("MaskTexture", reticle)
+	interrupt.Base.Base, interrupt.Highlight.HighlightTexture, interrupt.Highlight.Mask, interrupt.Highlight.AnimIn = region("Texture"), region("Texture"), region("MaskTexture"), region("AnimationGroup")
+	interrupt.Highlight.AnimIn.Translation = region("Animation")
+	fill.CastingAnim.IsPlaying = function(self) return rawget(self, "on") == true end
+	anim.shown, interrupt.shown, burst.shown, reticle.shown = false, false, false, false
+	anim.scripts.OnHide = function() parents("ClearReticle") parents("action") end
+	burst.FinishCastAnim.scripts.OnFinished = function() anim:Hide() parents("StopSpellCastAnim") end
+	rawset(anim, "Setup", function() burst:Hide() fill.CastingAnim.on = true anim:Show() end)
+	rawset(anim, "FinishAnimAndPlayBurst", function() fill.CastingAnim.on = false burst:Show() end)
+end
 function newFrame(kind, name, parent, template)
 	local f = region(kind, parent)
 	f.name, f.template, f.attrs, f.refs, f.scripts, f.wraps, f.isFrame = name, template or "", attributes(), {}, {}, {}, true
@@ -99,6 +118,7 @@ function newFrame(kind, name, parent, template)
 	if f.template:find("Secure") then protect(f) end
 	if f.template:find("ActionButtonTemplate") or f.template:find("PetActionButtonTemplate") then
 		for _, key in ipairs({ "icon", "cooldown", "NormalTexture", "Name", "Count", "HotKey", "Border", "CheckedTexture", "Flash" }) do rawset(f, key, region(key, f)) end
+		castFrame(f)
 	end
 	if f.template:find("ButtonFrameTemplate") or f.template:find("PortraitFrame") then
 		f.TitleContainer, f.CloseButton = { TitleText = region("title", f) }, newFrame("Button", nil, f)
@@ -273,6 +293,10 @@ function M:HookScript(s, fn)
 	self.scripts[s] = old and function(...) old(...) fn(...) end or fn
 end
 function M:RegisterForClicks(...) self.clicks = { ... } end
+function M:SetPassThroughButtons(...)
+	self.through = {}
+	for _, button in ipairs({ ... }) do self.through[button] = true end
+end
 function M:RegisterForDrag(...)
 	self.drags = {}
 	for _, button in ipairs({ ... }) do self.drags[button] = true end
@@ -474,10 +498,11 @@ end
 
 -- What a finger at x, y (UIParent units from the top left) reaches: the topmost shown frame with its mouse on, nil for the world.
 local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
-function world.at(x, y)
+-- mouse: a button that goes through the frames that let it (SetPassThroughButtons).
+function world.at(x, y, mouse)
 	local best, top
 	for i, f in ipairs(frames) do
-		if f.mouse and f ~= UIParent and f:IsVisible() and world.rect(f) then
+		if f.mouse and f ~= UIParent and not (mouse and (rawget(f, "through") or {})[mouse]) and f:IsVisible() and world.rect(f) then
 			local l, t, r, b = world.touch(f)
 			if x >= l and x < r and y >= t and y < b then
 				local order = (STRATA[f:GetFrameStrata()] or 3) * 1e6 + f:GetFrameLevel() * 1e4 + i
@@ -645,6 +670,30 @@ function finger.tap(x, y)
 	finger.up()
 end
 
+-- A camera drag: what the button meets decides. The world turns by itself and lets go by itself. A frame gets its drag scripts, and between
+-- may happen during it. True when the camera turned.
+-- Only pretended, from what was measured on a phone: a mouselook begun by an addon and stopped before the button is up leaves the client
+-- without its pointer (world.stuck), and no tap reaches anything then. Why the client does that is not known.
+local look, held = false, false
+function MouselookStart() look = true end
+function MouselookStop()
+	if look and held then world.stuck = true end
+	look = false
+end
+function world.turn(mouse, x, y, between)
+	local f = world.at(x, y, mouse)
+	held = true
+	local drags = f and (rawget(f, "drags") or {})[mouse]
+	if f then handle(f, "OnMouseDown", mouse) end
+	if drags then handle(f, "OnDragStart", mouse) end
+	local turned = not f or look
+	if between then between() end
+	if drags then handle(f, "OnDragStop", mouse) end
+	held = false
+	world.check()
+	return turned
+end
+
 function world.check()
 	assert(#world.blocked == 0, "blocked: " .. table.concat(world.blocked, "; "))
 	assert(#world.tainted == 0, "SetCooldown refuses secret values, tainted by our code: " .. table.concat(world.tainted, "; "))
@@ -713,7 +762,7 @@ function IsControlKeyDown() return false end
 function GetInventoryItemTexture() return "weapon" end
 function SetPortraitTexture() end
 function ReloadUI() end
-for _, name in ipairs({ "MouselookStart", "MouselookStop", "JumpOrAscendStart", "AscendStop", "SetOverrideBindingClick", "ClearOverrideBindings", "CloseAllWindows" }) do _G[name] = noop end
+for _, name in ipairs({ "JumpOrAscendStart", "AscendStop", "SetOverrideBindingClick", "ClearOverrideBindings", "CloseAllWindows" }) do _G[name] = noop end
 CANCEL, SAVE, UNDO = "Cancel", "Save", "Undo"
 SlashCmdList = {}
 -- At once, or in world.timers when a spec wants to stand in between (world.later).

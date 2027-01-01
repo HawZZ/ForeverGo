@@ -141,6 +141,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 		end
 	end
 	assert(seen >= 15, what .. ": the whole wheel, " .. seen)
+	assert(world.at(W / 2, H / 2, "RightButton") == nil, what .. ": the middle is the world, for a camera drag on heal mode's arch")
 	for i = 1, 3 do
 		local l, t, r, b = world.rect(world.named["ForeverywhereTouchStance" .. i])
 		assert(l > ns.Dp(80) and r <= W and b <= corner.t and t > H - ns.Dp(ns.UPRIGHT_DP.controls), "the stances over it")

@@ -11,7 +11,7 @@ world.cast = function() casts = casts + 1 end
 -- What the faces need of the client.
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, MAGE = { r = 0.2, g = 0.8, b = 0.9 } }
 CLASS_ICON_TCOORDS = { MAGE = { 0, 0.25, 0, 0.25 } }
-YOU, TARGET = "You", "Target"
+YOU = "You"
 Enum = { StatusBarRenderMode = { Radial = 1 }, LuaCurveType = { Linear = 1, Step = 2 }, UnitIncomingHealClampMode = { MissingHealth = 1 } }
 -- A secret: it can only be handed on. Arithmetic or a comparison is an error in the client and here.
 local secrets = setmetatable({}, { __mode = "k" })
@@ -161,6 +161,12 @@ eq(f[2].health.bar[2], 0.8, "class colour") eq(f[2].role:GetAtlas(), "groupfinde
 eq(f[3].skull:IsShown(), true) eq(f[3].health.max, 100) eq(f[3].pulse:IsShown(), false)
 eq(f[4].backdrop:IsShown(), true, "nobody: the empty place") eq(f[4].mid:IsShown(), false) eq(f[2].backdrop:IsShown(), false)
 eq(f[6].portrait.alpha, 0.45, "an enemy for a heal: greyed out") eq(f[6].slot.alpha, 0.45)
+-- With no target the place is empty like any other, without a word. With one it has their name.
+eq(f[6].name:GetText(), "Wolf") eq(f[6].backdrop:IsShown(), false)
+local wolf = world.units.target
+world.units.target = nil world.fire("PLAYER_TARGET_CHANGED") world.tick(1)
+eq(f[6].name:GetText(), "") eq(f[6].backdrop:IsShown(), true)
+world.units.target = wolf world.fire("PLAYER_TARGET_CHANGED") world.tick(1) eq(f[6].name:GetText(), "Wolf")
 -- The border is the wheel's own, no finger on it, and its shadow is under the health.
 local border, own = rawget(f[2].slot, "fwtSlot"), rawget(wheel[1], "fwtSlot")
 eq(border.border:GetAtlas(), own.border:GetAtlas()) eq(border.selected:GetAtlas(), own.selected:GetAtlas()) eq(border.shadow:GetParent(), f[2].shade) eq(border.backdrop:IsShown(), false)

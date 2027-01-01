@@ -243,7 +243,7 @@ local function classColor(class) return class and (RAID_CLASS_COLORS or {})[clas
 
 -- harm: the spell can be cast on an enemy.
 local function drawUnit(h, unit, harm)
-	if not (unit and plain(UnitExists(unit))) then return paint(h, { exists = false, name = unit == "target" and TARGET or "" }) end
+	if not (unit and plain(UnitExists(unit))) then return paint(h, { exists = false, name = "" }) end
 
 	local _, class = UnitClass(unit)
 	local friend = not not plain(UnitCanAssist("player", unit))
@@ -436,6 +436,7 @@ Slot.SkinAction(cast)
 cast:EnableMouse(false)
 cast:SetFrameLevel(arch:GetFrameLevel() + 18)
 cast.fgAction = true
+ns.Slotless.WireCast(cast)
 for _, part in ipairs({ "shadow", "backdrop", "icon", "border", "hover" }) do rawget(cast, "fwtSlot")[part]:SetAlpha(0) end
 ns.Slotless.follower = cast
 
@@ -498,4 +499,7 @@ arch:HookScript("OnHide", function()
 	eyes:UnregisterAllEvents()
 	if ns.SetOverlay then ns.SetOverlay("heal") end
 	stage.Light()
+	-- Hidden, it hears no end of the cast, and would show the old one on the next friend.
+	for _, part in ipairs({ "SpellCastAnimFrame", "InterruptDisplay" }) do if cast[part] then cast[part]:Hide() end end
+	cast.fgCast = nil
 end)

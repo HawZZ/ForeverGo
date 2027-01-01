@@ -329,24 +329,13 @@ arch:SetFrameStrata("HIGH")
 arch:Hide()
 Heal.arch, Heal.faces = arch, {}
 
--- The app sends one finger on the world as a left press that moves, and the arch lies between it and the world: a drag from anywhere on it
--- turns the camera as it always does and never counts as a tap.
-local turning = false
-local function stopTurn()
-	if not turning then return end
-
-	turning = false
-	MouselookStop()
-end
+-- A camera drag goes through the arch: while it is open the app turns the camera with the right button (GestureReducer.kt), and that one
+-- belongs to the world here, so the client begins and ends the turn itself. Never MouselookStart for it: stopped while the finger still
+-- held the left button, it left the client without its pointer, and no tap reached anything. A left drag does nothing, and is no tap.
 local function turns(button)
 	if ns.seeThrough then ns.seeThrough[button] = true end
-	button:RegisterForDrag("LeftButton", "RightButton")
-	button:SetScript("OnDragStart", function()
-		turning = true
-		MouselookStart()
-	end)
-	button:SetScript("OnDragStop", stopTurn)
-	button:SetScript("OnHide", stopTurn)
+	button:RegisterForDrag("LeftButton")
+	ns.AfterCombat("heal:through:" .. button:GetName(), function() button:SetPassThroughButtons("RightButton") end)
 end
 
 -- Anywhere else on the screen: closes, and does nothing but that.

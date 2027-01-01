@@ -173,7 +173,7 @@ local function message(values)
 
 	local state = {}
 	for n = 0, 25 do state[n + 1] = math.floor(bytes[3 + math.floor(n / 8)] / 2 ^ (n % 8)) % 2 end
-	return { state = table.concat(state, "", 1, 25):gsub("%.0", ""), up = state[26] == 1, payload = { unpack(bytes, 7, 17) } }
+	return { state = table.concat(state, "", 1, 25):gsub("%.0", ""), last = bytes[6], up = state[26] == 1, payload = { unpack(bytes, 7, 17) } }
 end
 local function decode() return message().state end
 
@@ -256,6 +256,22 @@ local through = {}
 ns.seeThrough[through] = true
 reset({ foci = { through } })
 check("heal mode's layer around the friends", { 0 })
+
+-- Bits 26 and 27, in the byte that says the interface is on the screen: the arch is open, the pointer is on the pet portrait.
+do
+	local open, seen, over = false, true, false
+	ns.Heal = { IsOpen = function() return open end }
+	ns.petHold = { IsVisible = function() return seen end, IsMouseOver = function() return over end }
+	for _, case in ipairs({ { false, true, false, 2 }, { true, true, false, 6 }, { true, true, true, 14 }, { false, true, true, 10 }, { false, false, true, 2 } }) do
+		open, seen, over = case[1], case[2], case[3]
+		sampler.scripts.OnUpdate(nil, 0.03)
+		assert(message().last == case[4], "bits 26 and 27: " .. message().last .. " want " .. case[4])
+	end
+	over, seen, live.session = true, true, false
+	fire("FWT_ENABLED", false)
+	assert(message().last == 2, "nothing in a controller session")
+	ns.Heal, ns.petHold = nil, nil
+end
 
 -- Session off stops the sampler and clears UIHOVER.
 reset({ session = false })

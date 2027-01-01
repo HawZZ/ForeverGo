@@ -1090,13 +1090,12 @@ do
 	ns.Fire("FWT_EDIT", false)
 	eq(petSeen(1), false, "saved state back") eq(ns.char.petCollapsed, true) eq(visible(hold), true)
 
-	-- A right-button camera drag (auto-run) turns the camera; the engine sends no click after a drag.
-	local look = {}
-	MouselookStart = function() look[#look + 1] = "start" end
-	MouselookStop = function() look[#look + 1] = "stop" end
-	hold.scripts.OnHide(hold) eq(#look, 0, "hiding leaves the player's own mouselook alone")
-	eq(hold.drags[1], "RightButton") hold.scripts.OnDragStart(hold) hold.scripts.OnDragStop(hold) hold.scripts.OnHide(hold)
-	eq(table.concat(look, " "), "start stop") eq(ns.char.petCollapsed, true, "a drag is not a hold")
+	-- A right-button camera drag that lands here all the same is no hold, and never an addon's mouselook (Heal.lua).
+	local look = 0
+	MouselookStart, MouselookStop = function() look = look + 1 end, function() look = look + 1 end
+	eq(hold.drags[1], "RightButton")
+	for _, script in ipairs({ "OnDragStart", "OnDragStop", "OnHide" }) do if hold.scripts[script] then hold.scripts[script](hold) end end
+	eq(look, 0) eq(ns.petHold, hold, "the app is told when the pointer is here")
 
 	assert(petHoldOnce())
 	GetPetActionInfo = function(i) if i <= 6 then return "act" .. i end end

@@ -665,8 +665,9 @@ function S.HoldTip(button, fill)
 	button:HookScript("OnDragStart", hideTip)
 end
 
--- LibActionButton's cast frame wiring: a hidden cast clears the reticle, the end burst's finish hides the cast frame.
-local function wireCast(button)
+-- LibActionButton's cast frame wiring: a hidden cast clears the reticle, the end burst's finish hides the cast frame. Every button made from
+-- ActionButtonTemplate needs it: the template's own scripts call methods that only Blizzard's action buttons have.
+function S.WireCast(button)
 	local anim = button.SpellCastAnimFrame
 	if not anim then return end
 
@@ -696,7 +697,7 @@ function S.Make(name, parent, onSet, action)
 		local overlay = button.TextOverlayContainer
 		button.fgCooldown, button.fgCount = button.cooldown, button.Count or (overlay and overlay.Count)
 		button.fgName, button.fgAction = button.Name, true
-		wireCast(button)
+		S.WireCast(button)
 	else
 		button = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
 		local s = Slot.Skin(button)

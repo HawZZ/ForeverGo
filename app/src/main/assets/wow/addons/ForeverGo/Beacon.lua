@@ -2,7 +2,7 @@ local _, ns = ...
 if not ns.app then return end
 -- What the app has to know, painted on the line at the bottom of the picture (Line.lua) and read back by the app's BeaconReader. 21 bytes,
 -- most significant bit first, three bits a pixel: 'G', version 3, four bytes of state (bit n of encode() is bit n % 8 of byte n / 8, bit 25
--- says that the interface is on screen), the 11 bytes of payload(), and sums() of all that.
+-- says that the interface is on screen, 26 and 27 are throughNow()), the 11 bytes of payload(), and sums() of all that.
 -- The client runs Lua 5.1: no bit operators, so bits are plain arithmetic.
 local PAYLOAD, UI, FIRST, CELLS = 25, 11, 2, 56
 local MAGIC, VERSION = 0x47, 3
@@ -17,6 +17,7 @@ local ALERT_KIND = {
 local show = ns.LineCells(FIRST, CELLS)
 
 local hover, bagsOpen, bookOpen = false, false, false
+local arch, portrait = false, false
 -- What the client says has the keyboard, as it was at the last refresh.
 local keyFocus, typingIn
 -- Counts every change of the edit box that has the focus.
@@ -36,6 +37,13 @@ ns.seeThrough = {}
 local function hoverNow()
 	local focus = (GetMouseFoci() or {})[1] or (GetMouseFocus and GetMouseFocus())
 	return focus ~= nil and focus ~= WorldFrame and not ns.seeThrough[focus]
+end
+
+-- Two places where a camera drag needs another press than usual (GestureReducer.kt): heal mode's arch is open, and the pointer is on the pet
+-- portrait. The portrait has no mouse motion, so GetMouseFoci never names it.
+local function throughNow()
+	local hold = ns.petHold
+	return not not (ns.Heal and ns.Heal.IsOpen()), not not (hold and hold:IsVisible() and hold:IsMouseOver())
 end
 
 local function editOpen()
@@ -138,6 +146,8 @@ local function encode()
 	put(23, errorFlip)
 	-- The mode changed since this UI load, or the voice button's Edit Mode saved: the app sends RELOAD (Core ns.reloadWanted).
 	put(24, ns.reloadWanted)
+	put(26, arch)
+	put(27, portrait)
 
 	return bits
 end
@@ -179,6 +189,7 @@ local function lineCells(bits, up, ui)
 		local at = 3 + math.floor(n / 8)
 		bytes[at] = bytes[at] + bits[n] * 2 ^ (n % 8)
 	end
+	bytes[6] = bytes[6] + (bits[26] or 0) * 4 + (bits[27] or 0) * 8
 	for n = 1, UI do bytes[6 + n] = ui[n] or 0 end
 	bytes[18], bytes[19], bytes[20], bytes[21] = sums(bytes)
 
@@ -295,6 +306,7 @@ end
 
 local function refresh()
 	hover, keyFocus = ns.Session() and hoverNow() or false, GetCurrentKeyBoardFocus()
+	if ns.Session() then arch, portrait = throughNow() else arch, portrait = false, false end
 	local box = focused()
 	local moved = box ~= typingIn
 	typingIn, ns.focusCount = box, ns.focusCount + (moved and 1 or 0)
@@ -317,7 +329,8 @@ sampler:SetScript("OnUpdate", function(_, dt)
 	if elapsed < HOVER_TICK then return end
 
 	elapsed = 0
-	if hoverNow() ~= hover or GetCurrentKeyBoardFocus() ~= keyFocus or bagShown() ~= bagsOpen or (bookRight() > 0) ~= bookOpen then refresh() end
+	local archIs, portraitIs = throughNow()
+	if archIs ~= arch or portraitIs ~= portrait or hoverNow() ~= hover or GetCurrentKeyBoardFocus() ~= keyFocus or bagShown() ~= bagsOpen or (bookRight() > 0) ~= bookOpen then refresh() end
 end)
 
 local function raise(kind)

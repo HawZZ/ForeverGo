@@ -8,14 +8,13 @@ local function near(a, b, msg) if math.abs(a - b) > 1 then error((msg or "") .. 
 local function spell(id, heal) return { kind = "spell", id = id, name = "Spell " .. id, heal = heal } end
 
 -- The places of the agreed drawing -------------------------------------------------------------------------------------------------------
-local casts, looks
-local function tap(f) assert(f:IsVisible(), f.name .. " is not on the screen") world.click(f) end
+local casts
+local function tap(f) assert(not world.stuck, "the client holds the pointer: no tap reaches anything") assert(f:IsVisible(), f.name .. " is not on the screen") world.click(f) end
 world.cast = function(kind, what, unit) casts[#casts + 1] = ("%s %s on %s"):format(kind, tostring(what), tostring(unit)) end
-MouselookStart, MouselookStop = function() looks = looks + 1 end, function() looks = looks - 1 end
 local ns, H
 local function boot(spec)
 	spec = spec or {}
-	casts, looks = {}, 0
+	casts, world.stuck = {}, false
 	local list = spec.quick or {}
 	local _, max = 0, 0
 	for i in pairs(list) do max = math.max(max, i) end
@@ -108,9 +107,48 @@ world.harmful, world.units.target = nil, nil
 tap(wheel[1])
 for i = 1, 6 do local l, t, r, b = world.rect(H.faces[i]) eq(world.at((l + r) / 2, (t + b) / 2), H.faces[i]) end
 eq(world.at(400, 300), H.outside)
--- A drag turns the camera and is no tap.
-H.faces[2].scripts.OnDragStart(H.faces[2]) eq(looks, 1) H.faces[2].scripts.OnDragStop(H.faces[2]) eq(looks, 0) eq(open(), true)
-H.outside.scripts.OnDragStart(H.outside) eq(looks, 1) tap(H.outside) eq(looks, 0, "closing gives the camera back")
+-- A camera drag. Once the app knows of the arch it is the right button in the middle of the screen (GestureReducerTest.kt), before that the
+-- left one under the finger, which does nothing. Neither is a tap, and the pointer comes back from both.
+local function middle(f) local l, t, r, b = world.rect(f) return (l + r) / 2, (t + b) / 2 end
+local function turns(what, between)
+	local _, _, w, h = world.rect(UIParent)
+	eq(world.turn("RightButton", w / 2, h / 2, between), true, what .. ": the camera turns") eq(world.stuck, false, what .. ": the pointer comes back")
+end
+local ours = { [H.outside] = true, [H.again] = true, [H.pager] = true }
+for _, f in ipairs(H.faces) do ours[f] = true end
+for _, f in ipairs({ H.faces[1], H.faces[6], H.again, H.outside }) do
+	local x, y = 400, 300
+	if f ~= H.outside then x, y = middle(f) end
+	eq(world.at(x, y), f)
+	local turned = world.turn("LeftButton", x, y)
+	eq(world.stuck, false, "the pointer comes back") eq(turned, false) eq(open(), true, "no tap")
+	eq(ours[world.at(x, y, "RightButton") or 0], nil, "the right button goes through the arch")
+end
+local ax, ay = middle(H.again)
+eq(world.at(ax, ay, "RightButton"), wheel[1], "and meets the button under the spell, which is why it goes down in the middle")
+turns("open") eq(open(), true) tap(H.outside) eq(open(), false)
+-- Whatever closes the arch under the finger, in a fight too.
+for _, fight in ipairs({ false, true }) do
+	world.fight(fight)
+	for what, change in pairs({ cast = function() world.click(H.faces[2]) end, ["a tap beside"] = function() world.click(H.outside) end,
+		death = function() world.units.player.dead = true world.update() end, ["the group"] = function() world.group = nil world.update() end }) do
+		friends(4) world.units.player.dead = nil world.update()
+		tap(wheel[1]) turns(what, change) eq(open(), false, what)
+		world.units.player.dead, world.group = nil, "party" world.update()
+		tap(wheel[1]) world.turn("LeftButton", 400, 300, change) eq(open(), false, what) eq(world.stuck, false, what .. ": the pointer comes back")
+		world.units.player.dead, world.group = nil, "party" world.update()
+		tap(wheel[1]) eq(open(), true, "the next tap works") tap(H.outside)
+	end
+end
+tap(wheel[1]) turns("a fight ends", function() world.fight(false) end) turns("Edit Mode", function() ns.Fire("FWT_EDIT", true) end) eq(open(), false) ns.Fire("FWT_EDIT", false)
+tap(wheel[1]) turns("a fight begins", function() world.fight(true) end) eq(open(), true) tap(H.outside) world.fight(false)
+casts = { "-", "-", "-", "-" }
+
+-- The middle is the world on every screen (Portrait mode's: portrait_spec.lua).
+for _, spec in ipairs({ { screen = { w = 2400, h = 1440, density = 3.75, cutout = 0 } }, { screen = { w = 2184, h = 1968, density = 2.6, cutout = 0 } } }) do
+	boot(spec) friends(4) tap(ns.Wheel.buttons[1]) eq(open(), true) turns("screen " .. spec.screen.w)
+end
+boot() friends(4) wheel = ns.Wheel.buttons casts = { "-", "-", "-", "-" }
 
 -- The choices of a button ------------------------------------------------------------------------------------------------------------------
 local function give(heal) ns.Wheel.SetEntry(1, 1, spell(101, heal)) end
@@ -198,7 +236,8 @@ eq(H.faces[21].attrs.unit, "raid20") eq(H.pager:IsVisible(), false, "20 have no 
 tap(H.faces[21]) eq(last(), "spell 101 on raid20") eq(open(), true)
 -- The 21st joins in the fight.
 world.units.raid21 = { name = "Late" }
-tap(H.again) tap(wheel[1]) eq(H.pager:IsVisible(), true) tap(H.pager) eq(H.faces[1].attrs.unit, "raid21") tap(H.faces[1]) eq(last(), "spell 101 on raid21")
+tap(H.again) tap(wheel[1]) eq(H.pager:IsVisible(), true) local px, py = middle(H.pager) eq(world.at(px, py), H.pager) turns("a raid of two pages") eq(world.turn("LeftButton", px, py), false) eq(world.stuck, false)
+tap(H.pager) eq(H.faces[1].attrs.unit, "raid21") tap(H.faces[1]) eq(last(), "spell 101 on raid21")
 tap(H.outside) world.fight(false)
 raid({ 5, 5, 5, 5, 5, 5, 5, 5 })
 world.fight(true) tap(wheel[1]) tap(H.pager)
@@ -209,6 +248,27 @@ raid({ 5, 3, 5 })
 local seen, others = {}, H.Others()
 for _, i in ipairs(others) do assert(not seen[i], "raid" .. i .. " twice") seen[i] = true end
 eq(#others, 35) eq(others[1], 6) eq(others[3], 8) assert(others[4] > 13 and others[5] > 13) eq(others[6], 9)
+
+-- The game's cast animation on the friend healed last: its frames come with scripts that call the button's own methods -----------------------------
+boot() friends(4)
+give = function(heal) ns.Wheel.SetEntry(1, 1, spell(101, heal)) end
+wheel = ns.Wheel.buttons
+local follower = ns.Slotless.follower
+local anim = follower.SpellCastAnimFrame
+local function casting(event) ns.Fire("UNIT_SPELLCAST_" .. event, "player", "guid", 101) end
+local function begin()
+	tap(wheel[1]) tap(H.faces[2]) casting("START")
+	eq(anim:IsVisible(), true, "the cast shows on the friend")
+end
+-- Closed by the tap: nobody shows it, and the next friend has no old one.
+give({}) tap(wheel[1]) tap(H.faces[2]) eq(open(), false) casting("START") eq(anim:IsShown(), false) tap(wheel[1]) casting("SUCCEEDED") eq(anim:IsVisible(), false) tap(H.outside)
+give({ stay = true })
+begin() casting("SUCCEEDED") eq(anim.EndBurst:IsShown(), true)
+local finish = anim.EndBurst.FinishCastAnim
+finish.scripts.OnFinished(finish) eq(anim:IsShown(), false, "finished") eq(follower.fgCast, nil) eq(open(), true) tap(H.outside)
+begin() casting("INTERRUPTED") eq(anim:IsShown(), false) eq(follower.InterruptDisplay:IsVisible(), true, "interrupted") tap(H.outside)
+begin() tap(H.outside) eq(open(), false)
+tap(wheel[1]) eq(anim:IsVisible(), false, "the arch closed during the cast: no old one on the next friend") eq(follower.InterruptDisplay:IsVisible(), false) tap(H.outside)
 
 -- The wheel's Lock: one spell on every page, in a fight too, and the spells under it are kept ---------------------------------------------------------------
 boot()

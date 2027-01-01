@@ -422,22 +422,11 @@ petHold:HookScript("PostClick", function()
 end)
 ns.AfterCombat("pet:hold", function() petHold:SetPassThroughButtons("LeftButton") end)
 
--- A camera drag during auto-run, and a two-finger turn, hold the right button down: the drag cancels the click, and the
--- mouselook this button kept from the world starts here.
-local petTurning = false
-local function stopTurn()
-	if not petTurning then return end
-
-	petTurning = false
-	MouselookStop()
-end
+-- A camera drag during auto-run, and a two-finger turn, hold the right button down, which this button keeps from the world: the app is told
+-- that the pointer is here (Beacon.lua) and presses in the middle of the screen instead. Should one land here all the same, the drag cancels
+-- the click. No MouselookStart: see Heal.lua.
 petHold:RegisterForDrag("RightButton")
-petHold:SetScript("OnDragStart", function()
-	petTurning = true
-	MouselookStart()
-end)
-petHold:SetScript("OnDragStop", stopTurn)
-petHold:SetScript("OnHide", stopTurn)
+ns.petHold = petHold
 
 -- Pet action buttons are protected: an empty slot goes by alpha at once (allowed in combat) and is hidden after combat.
 local function showPetSlots()

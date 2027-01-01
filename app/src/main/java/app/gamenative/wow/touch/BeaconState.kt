@@ -1,6 +1,6 @@
 package app.gamenative.wow.touch
 
-/** The addon's state, bits 0 to 24 (Beacon.lua, encode). */
+/** The addon's state, bits 0 to 24, 26 and 27 (Beacon.lua, encode). */
 @JvmInline
 value class BeaconState(val bits: Int) {
     private fun bit(i: Int) = bits shr i and 1 == 1
@@ -27,6 +27,9 @@ value class BeaconState(val bits: Int) {
     val error get() = bit(23)
     /** The addon's mode changed since its UI load (ForeverGo_Touch vs ForeverGo_Controller), or its voice button Edit Mode saved: reload. */
     val reload get() = bit(24)
+    /** Heal mode's arch is open, and the pointer is on the pet portrait: see [GestureReducer.Beacon]. */
+    val healArch get() = bit(26)
+    val petPortrait get() = bit(27)
 }
 
 /** The rest of the message. One rect: keyboard focus takes precedence over the live Use button. */
@@ -80,7 +83,7 @@ object BeaconLine {
         if (bytes[0] != MAGIC || bytes[1] != VERSION || sums != sums(bytes)) return null
 
         val state = (3 downTo 0).fold(0) { acc, n -> acc shl 8 or bytes[STATE + n] }
-        return Message((state and SHOWN - 1).takeIf { state and SHOWN != 0 }, ByteArray(UI_BYTES) { bytes[UI + it].toByte() }, sums, swapped)
+        return Message((state and SHOWN.inv()).takeIf { state and SHOWN != 0 }, ByteArray(UI_BYTES) { bytes[UI + it].toByte() }, sums, swapped)
     }
 
     /** The sum of the running sums, then the sum, two bytes each. */

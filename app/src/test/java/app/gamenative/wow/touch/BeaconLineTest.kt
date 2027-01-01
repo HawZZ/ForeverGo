@@ -121,6 +121,8 @@ class BeaconLineTest {
         assertTrue(reload.reload)
         assertFalse(reload.dirty || reload.error || reload.session)
         assertFalse(state(1 shl 23).reload)
+        assertTrue(state(1 shl 26).healArch && !state(1 shl 26).petPortrait && state(1 shl 27).petPortrait && !state(1 shl 24).healArch)
+        assertEquals(1 or (1 shl 26) or (1 shl 27), BeaconLine.decode(LinePicture.message(1 or (1 shl 26) or (1 shl 27)))?.bits)
     }
 
     @Test fun uiPayload() {

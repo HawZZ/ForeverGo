@@ -592,4 +592,137 @@ class GestureReducerTest {
             assertFalse("$mode, upright", holdsMouse(mode, moved = true, typing = false, upright = true))
         }
     }
+
+    // Heal mode's arch lies between every finger and the world, and only the right button goes through it. It goes down in the middle, where
+    // nothing else of ours is under it.
+    private val centre = MoveTo(500f, 250f)
+
+    private fun archAt(at: Long, arch: Boolean = true, portrait: Boolean = false) {
+        r.viewWidth = 1000f
+        r.viewHeight = 500f
+        r.beacon = Beacon(uiHover = false, window = false, at = at, arch = arch, portrait = portrait)
+    }
+
+    @Test fun aCameraDragOnTheOpenArchIsTheRightButtonInTheMiddle() {
+        for (autoRun in listOf(false, true)) {
+            r.steer = { autoRun }
+            archAt(50)
+            down(0, 800f, 400f, 10)
+            assertEquals(listOf(centre, right(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 60))
+            assertEquals(listOf<Out>(MoveBy(10f, 0f)), move(0, 840f, 400f, 70))
+            assertEquals(listOf<Out>(right(false)), up(0, 840f, 400f, 80))
+        }
+        assertFalse(log.contains(left(true)))
+    }
+
+    @Test fun autoRunMayBeginAndEndDuringADragOnTheArch() {
+        var steering = false
+        r.steer = { steering }
+        archAt(50)
+        down(0, 800f, 400f, 10)
+        move(0, 830f, 400f, 60)
+        steering = true
+        assertEquals(listOf<Out>(MoveBy(5f, 0f)), move(0, 835f, 400f, 70))
+        steering = false
+        assertEquals(listOf<Out>(MoveBy(5f, 0f)), move(0, 840f, 400f, 80))
+    }
+
+    @Test fun theArchClosesUnderADragAndTheLeftButtonGoesOn() {
+        archAt(50)
+        down(0, 800f, 400f, 10)
+        move(0, 830f, 400f, 60)
+        archAt(70, arch = false)
+        assertEquals(listOf<Out>(right(false), left(true), MoveBy(5f, 0f)), move(0, 835f, 400f, 80))
+        assertEquals(listOf<Out>(left(false)), up(0, 835f, 400f, 90))
+    }
+
+    @Test fun aDragThatWasFasterThanTheArchChangesOverAndIsNoTapBesideIt() {
+        archAt(50, arch = false)
+        down(0, 800f, 400f, 10)
+        assertTrue(move(0, 830f, 400f, 60).contains(left(true)))
+        archAt(70)
+        assertEquals(listOf(centre, left(false), centre, right(true), MoveBy(5f, 0f)), move(0, 835f, 400f, 80))
+        assertEquals(listOf<Out>(right(false)), up(0, 835f, 400f, 90))
+
+        archAt(150, arch = false)
+        down(0, 800f, 400f, 110)
+        move(0, 830f, 400f, 160)
+        archAt(170)
+        assertEquals("lifted before it moved again", listOf(centre, left(false)), up(0, 830f, 400f, 180))
+    }
+
+    @Test fun aSecondFingerTapsAFriendDuringADragOnTheArch() {
+        archAt(50)
+        down(0, 200f, 100f, 10)
+        move(0, 230f, 100f, 60)
+        down(1, 800f, 400f, 100)
+        assertEquals(listOf(right(false), MoveTo(800f, 400f), left(true)), up(1, 800f, 400f, 150))
+        assertEquals("no right click on the world from a finger that rests", listOf<Out>(left(false), AfterClick, MoveTo(230f, 100f)), tick(150 + TouchSpec.CLICK_MS))
+        assertTrue(move(0, 235f, 100f, 200).isEmpty())
+        assertEquals(listOf(centre, right(true), MoveBy(20f, 0f)), move(0, 250f, 100f, 210))
+        assertEquals(listOf<Out>(right(false)), up(0, 250f, 100f, 220))
+    }
+
+    @Test fun aFingerThatRestsAfterTheTapLiftsWithNothingPressed() {
+        archAt(50)
+        down(0, 200f, 100f, 10)
+        move(0, 230f, 100f, 60)
+        down(1, 800f, 400f, 100)
+        up(1, 800f, 400f, 150)
+        tick(150 + TouchSpec.CLICK_MS)
+        assertEquals(emptyList<Out>(), up(0, 230f, 100f, 300))
+    }
+
+    @Test fun theTapThatOpensTheArchDuringADrag() {
+        archAt(50, arch = false)
+        down(0, 200f, 100f, 10)
+        move(0, 230f, 100f, 60)
+        down(1, 800f, 400f, 100)
+        up(1, 800f, 400f, 150)
+        assertTrue("the app does not know of it yet", tick(150 + TouchSpec.CLICK_MS).contains(left(true)))
+        archAt(220)
+        assertEquals(listOf(centre, left(false), centre, right(true), MoveBy(5f, 0f)), move(0, 235f, 100f, 230))
+    }
+
+    @Test fun aHoldOnTheArchIsNoRightClickOnTheWorldBehindIt() {
+        archAt(50)
+        down(0, 800f, 400f, 10)
+        assertEquals(emptyList<Out>(), tick(10L + TouchSpec.HOLD_RIGHT_CLICK_MS))
+        up(0, 800f, 400f, 700)
+        assertTrue(log.none { it is Button || it == Out.Haptic })
+
+        archAt(1100)
+        down(0, 800f, 400f, 1000)
+        tick(1000L + TouchSpec.HOLD_RIGHT_CLICK_MS)
+        assertEquals("a drag after it turns the camera", listOf(centre, right(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 1500))
+        assertEquals(listOf<Out>(right(false)), up(0, 830f, 400f, 1600))
+    }
+
+    @Test fun twoFingersTurnTheCameraThroughTheArchAndFromThePetPortrait() {
+        for (portrait in listOf(false, true)) {
+            log.clear()
+            archAt(50, arch = !portrait, portrait = portrait)
+            down(0, 100f, 100f, 0)
+            down(1, 200f, 100f, 10)
+            for (x in listOf(10f, 20f, 30f)) { move(0, 100f + x, 100f, 60); move(1, 200f + x, 100f, 60) }
+            assertEquals(listOf(centre, right(true)), log.filter { it is Button || it == centre })
+            up(0, 130f, 100f, 90)
+            up(1, 230f, 100f, 90)
+            assertEquals(right(false), log.filterIsInstance<Button>().last())
+        }
+    }
+
+    @Test fun onThePetPortraitOnlyTheRightButtonGoesToTheMiddle() {
+        archAt(50, arch = false, portrait = true)
+        down(0, 800f, 400f, 10)
+        assertEquals(listOf(left(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 60))
+        up(0, 830f, 400f, 70)
+        r.steer = { true }
+        archAt(150, arch = false, portrait = true)
+        down(0, 800f, 400f, 110)
+        assertEquals(listOf(centre, right(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 160))
+        up(0, 830f, 400f, 170)
+        down(0, 800f, 400f, 200)
+        assertEquals("a hold still folds the ring", listOf(right(true), Out.Haptic), tick(200L + TouchSpec.HOLD_RIGHT_CLICK_MS))
+    }
 }
