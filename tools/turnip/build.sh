@@ -18,6 +18,8 @@ JOBS=$(($(awk '/MemAvailable/ { print $2 }' /proc/meminfo) / 1000000))
 JOBS=$((JOBS < 1 ? 1 : JOBS > $(nproc) ? $(nproc) : JOBS))
 
 export DEBIAN_FRONTEND=noninteractive
+# Mesa's generators go through Python sets, whose order is random otherwise.
+export PYTHONHASHSEED=0
 apt-get update -qq
 apt-get install -qq -y --no-install-recommends ca-certificates curl git unzip zip bison flex glslang-tools g++ libc6-dev \
     ninja-build pkg-config python3-venv >/dev/null
