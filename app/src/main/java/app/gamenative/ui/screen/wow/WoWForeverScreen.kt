@@ -160,7 +160,7 @@ internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"
  * Dev builds: 2.4.1 from tools/dxvk/build.sh with every patch that is only there to be measured. Each has its own switch in Fine
  * tuning and is off without it. The archive is in src/dev/assets, see tools/dxvk/dev-archives.sha256.
  */
-internal const val DXVK_LAB = "2.4.1-wow-aarch64-lab1"
+internal const val DXVK_LAB = "2.4.1-wow-aarch64-lab2"
 
 internal data class GpuProfile(
     val driver: String,
