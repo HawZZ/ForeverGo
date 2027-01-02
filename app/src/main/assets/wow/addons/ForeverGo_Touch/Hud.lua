@@ -1221,10 +1221,13 @@ local function placeAura(frame, rect, W)
 	local x = rect.r - W
 	local point = rect.growRight and "TOPLEFT" or "TOPRIGHT"
 	local scale = (rect.frameScale or 1) * (rect.scale or 1)
+	local was = auraShown[frame]
 	auraShown[frame] = nil
 	if rect.growRight then
 		local n = firstRow(frame, rect.limit)
-		x = rect.r - n * rect.w / rect.limit
+		-- The same row in the same box stays where it was measured: placed by the count again it would jump until the next poll.
+		local same = was and was.n == n and was.limit == rect.limit and was.scale == scale and was.rect.r == rect.r and was.rect.w == rect.w
+		x = same and was.x or rect.r - n * rect.w / rect.limit
 		auraShown[frame] = { n = n, limit = rect.limit, x = x, rect = rect, scale = scale }
 	end
 	placed[frame] = ns.MoveBlizz(frame, point, x, -rect.t, scale)

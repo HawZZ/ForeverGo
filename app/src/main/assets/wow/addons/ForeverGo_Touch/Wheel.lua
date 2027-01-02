@@ -1669,7 +1669,8 @@ ns.Listen("FWT_SETTING", function(key)
 	if key == "wheelShadow" then paintShade() end
 end)
 ns.Listen("FWT_ENABLED", queueDrivers)
-ns.Listen("CVAR_UPDATE", queueDrivers)
+-- Only the one setting syncDrivers reads: the action camera writes others with every frame of a zoom, and each run here places the HUD again.
+ns.Listen("CVAR_UPDATE", function(name) if name == "lockActionBars" then queueDrivers() end end)
 ns.Listen("FWT_EDIT", function(on) editing = not not on; queueDrivers() end)
 
 local function setGrid(on)
