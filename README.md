@@ -4,7 +4,7 @@
 
 # Forever Go (CN)
 
-**[最新正式版](https://github.com/HawZZ/ForeverGo/releases/latest)** · [更新说明](.github/release-notes.md) · [原作者仓库](https://github.com/racha/ForeverGo)
+**[最新正式版](https://github.com/HawZZ/ForeverGo/releases/latest)** · [实测与预期机型](#鸿蒙与-maleoon-gpu) · [更新说明](.github/release-notes.md) · [原作者仓库](https://github.com/racha/ForeverGo)
 
 </div>
 
@@ -22,7 +22,36 @@
 
 ## 鸿蒙与 Maleoon GPU
 
-启动器先识别 GPU 和宿主环境。部分安卓兼容环境不公开宿主系统名，此时以华为厂商或品牌、Android 16 或更新版本和 Maleoon 渲染器共同判断。配置不依赖手机型号。
+### 已实测机型
+
+以下两台手机使用同一份国服正式版 APK（`1.0.0-cn`，版本码 26819），均已到达**角色选择或创建界面**。
+
+| 华为机型 | 型号 | 实测 GPU | 启动时的提示 |
+| --- | --- | --- | --- |
+| Pura 70 北斗卫星消息版 | `ADY-AL10` | Maleoon 910 | 图形驱动过旧 |
+| Mate 80 标准版 | `VYG-AL00` | Maleoon 920 | 未验证的 GPU |
+
+两机均使用 HarmonyOS 7.0.0.130 和卓易通 1.0.11.2（应用内显示 Android 16）。本次覆盖升级沿用了已有游戏数据和战网网页登录环境，遇到表中提示后选择了「仍然尝试」。未验证全新安装、进入世界后的长时间游玩、帧率或发热。
+
+系统声明的 Vulkan 版本可能低于驱动实际支持的版本。例如，实测的 Pura 70 北斗卫星消息版在安卓环境中显示 Vulkan 1.1，直接查询系统驱动得到 1.2.309。
+
+### 预期机型范围（理论适配，未实测）
+
+以下国行机型可作为参考，同系列不同版本的芯片和驱动可能不同。要使用这套图形配置，鸿蒙安卓兼容环境需能运行 ARM64 APK，启动器需识别到鸿蒙环境和 **Maleoon** 具体型号，系统驱动需实际支持 **Vulkan 1.2 或更高版本**。满足条件也不保证能进入游戏。
+
+- **Mate**　Mate 60、Mate 70 系列，Mate 80 Pro、Mate 80 Pro Max、Mate 80 RS 非凡大师，以及 Mate 90 系列。
+- **Pura**　Pura 70 标准版、Pura 70 Pro、Pura 70 Pro+、Pura 70 Ultra，以及 Pura 80、Pura 90 系列。
+- **折叠屏**　Mate X5、Mate X6、Mate X7、Mate X8，Mate XT、Mate XTs、Mate XT2，Pura X、Pura X Max、Pocket 2。
+- **nova**　nova 12 Ultra、nova 14 Pro、nova 14 Ultra，以及 nova 15、nova 16 系列。
+- **平板**　MatePad Pro 12.2 英寸（2025 款）、MatePad Pro 13.2 英寸（2025 款）。
+
+**如何确认已启用适配**　选择「手机自带驱动」和「自动」封装层，打开「设置 → 解决问题 → 设备报告」。若 `Wrapper and driver` 一行包含 `wrapper-gamenative-maleoon`，说明启动器已选用这套图形配置。报告中显示 `Mali` 的设备不走这套配置。
+
+[华为机型与型号对照](https://consumer.huawei.com/cn/support/content/zh-cn16102077/) · [HarmonyOS 7 升级机型](https://consumer.huawei.com/cn/support/harmonyos/models-7/) · [芯片与 GPU 资料（第三方）](https://jia.je/kb/hardware/huawei.html)
+
+### 自动配置
+
+启动器按运行环境自动匹配。若兼容环境未提供鸿蒙系统标识，启动器会结合华为厂商或品牌、兼容环境报告的 Android 16 或更高版本以及 Maleoon 型号进行判断。
 
 | 条件 | 自动配置 |
 | --- | --- |
@@ -31,7 +60,7 @@
 | 系统驱动实测 Vulkan 1.3 或更高的 1.x 版本 | 直接使用驱动能力，配合原有 DXVK 2.6.2 和封装层纹理转换。 |
 | 无法确认驱动版本 | 保留原有图形选择，不开启 Vulkan 1.2 转换。 |
 
-手动指定封装仍然生效。保留上游的 GPU 和驱动提示。自动匹配不代表已经验证所有设备或长时间游玩表现。
+手动指定封装层仍然生效。启动器保留上游的 GPU 和驱动提示。
 
 ## 从源码构建
 
