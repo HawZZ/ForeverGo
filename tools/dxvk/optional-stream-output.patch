@@ -1,0 +1,42 @@
+diff --git a/src/d3d11/d3d11_device.cpp b/src/d3d11/d3d11_device.cpp
+--- a/src/d3d11/d3d11_device.cpp
++++ b/src/d3d11/d3d11_device.cpp
+@@ -89,2 +89,6 @@
++    if ((pDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT)
++     && !m_dxvkDevice->features().extTransformFeedback.transformFeedback)
++      return DXGI_ERROR_UNSUPPORTED;
++
+     D3D11_BUFFER_DESC desc = *pDesc;
+     HRESULT hr = D3D11Buffer::NormalizeBufferProperties(&desc);
+@@ -1279,2 +1283,7 @@
+           ID3D11Query1**              ppQuery) {
++    if (pQueryDesc->Query >= D3D11_QUERY_SO_STATISTICS
++     && pQueryDesc->Query <= D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM3
++     && !m_dxvkDevice->features().extTransformFeedback.transformFeedback)
++      return DXGI_ERROR_UNSUPPORTED;
++
+     HRESULT hr = D3D11Query::ValidateDesc(pQueryDesc);
+@@ -1966,4 +1975,10 @@
+
+-    enabled.extTransformFeedback.transformFeedback                = VK_TRUE;
+-    enabled.extTransformFeedback.geometryStreams                  = VK_TRUE;
++    // This separate DXVK component supports ordinary rendering on drivers
++    // without stream output. Never enable an unavailable Vulkan feature.
++    const auto& xfb = supported.extTransformFeedback;
++    const bool useXfb = xfb.transformFeedback && xfb.geometryStreams;
++    enabled.extTransformFeedback.transformFeedback                = useXfb;
++    enabled.extTransformFeedback.geometryStreams                  = useXfb;
++    if (!useXfb)
++      Logger::warn("D3D11: Stream output unavailable on this adapter");
+
+diff --git a/src/dxvk/dxvk_unbound.cpp b/src/dxvk/dxvk_unbound.cpp
+--- a/src/dxvk/dxvk_unbound.cpp
++++ b/src/dxvk/dxvk_unbound.cpp
+@@ -78,4 +78,5 @@
+                     | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT
+-                    | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT
+-                    | VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT;
++                    | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT;
++    if (m_device->features().extTransformFeedback.transformFeedback)
++      info.usage |= VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT;
+     info.stages     = VK_PIPELINE_STAGE_TRANSFER_BIT

@@ -6,6 +6,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DXVKHelperTest {
+    @Test
+    fun synchronousSwapChainUsesFifoFromTheStart() {
+        assertEquals("dxgi.maxFrameLatency = 1; dxgi.syncInterval = 1; dxvk.tearFree = True;",
+            DXVKHelper.buildConfig(KeyValueSet("syncFrame=1")))
+        assertEquals("dxgi.maxFrameLatency = 1;", DXVKHelper.buildConfig(KeyValueSet("syncFrame=0")))
+    }
+
 
     @Test
     fun emptyOrZeroOptionsOnlyLimitTheFrameQueue() {

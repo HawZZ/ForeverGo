@@ -762,3 +762,21 @@ From jaredgei's wow-forever-android, https://github.com/jaredgei/wow-forever-and
 
 From YoruDev-Ryland's WoWForeverywhere, https://github.com/YoruDev-Ryland/WoWForeverywhere: pull request 120 by grutamu (fdsan no longer closes the
 game, `gamenative_dns_v4mapped.c`).
+
+## China edition, Maleoon compatibility components
+
+The separate files under app/src/china/assets are used with the bundled runtime.
+The original Proton archive and the standard Vulkan and DXVK components are unchanged.
+
+- wine-maleoon is the Wine loader with a bounded shared-address reservation retry.
+  Source and LGPL notices are in https://github.com/HawZZ/ForeverGo/tree/75f2d8ed2e56385273c175b46a94964eefdc8fca/tools/m80-wine
+  based on https://github.com/GameNative/proton-wine/tree/proton-11.0-3-20261221/loader .
+  With ANDROID_NDK_ROOT pointing at NDK r27d, run bash tools/m80-wine/build.sh /path/to/wine-maleoon there.
+- wrapper-maleoon.tzst is GameNative 20261227.1 with libvulkan_wrapper.so rebuilt from
+  https://github.com/GameNative/mesa/tree/30b241259c12d70b31ca97fb75ebc605c8e2531e
+  with https://github.com/HawZZ/ForeverGo/releases/download/cn-268-m80-11/M80-Mesa-11.patch .
+  Build the Vulkan wrapper for Android arm64, API 24, with its X11 dependencies. The other libraries and ICD are unchanged.
+- dxvk-2.6.2-wow-aarch64-maleoon1.wcp derives from DXVK 2.6.2, zlib license,
+  https://github.com/doitsujin/dxvk/tree/9d6f54a1ade20d1d27dd421024717a636f3d8c68 .
+  The patches under tools/dxvk make stream output optional and retain the BGRA, memory cap and pipeline cache fixes.
+  Build with bash tools/dxvk/build.sh /path/to/output 2.6.2-wow-aarch64-maleoon1 .

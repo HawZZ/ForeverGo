@@ -102,7 +102,8 @@ internal fun VersionCard(launcher: LauncherController, testBuild: Boolean = AppU
             Image(painterResource(R.drawable.fg_emblem), contentDescription = null, modifier = Modifier.size(44.dp))
 
             Column(Modifier.weight(1f)) {
-                Text("ForeverGo", style = Fw.Title.copy(fontSize = 18.sp, lineHeight = 24.sp))
+                val title = if (BuildConfig.CHINA) context.applicationInfo.loadLabel(context.packageManager).toString() else "ForeverGo"
+                Text(title, style = Fw.Title.copy(fontSize = 18.sp, lineHeight = 24.sp))
 
                 if (update == null && !launcher.appUpdateCheckFailed) {
                     Text(listOfNotNull(version, state).joinToString(" · "), style = Fw.Data)
@@ -195,7 +196,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-private const val SOURCE_URL = "https://github.com/racha/ForeverGo"
+private const val SOURCE_URL = "https://github.com/${BuildConfig.GITHUB_REPO}"
 
 // Shown in Credits and licenses; URLs mirror THIRD_PARTY_NOTICES.
 private val AUTHOR_LINKS = listOf(

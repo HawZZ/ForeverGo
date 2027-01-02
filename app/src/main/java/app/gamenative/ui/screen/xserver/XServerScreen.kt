@@ -30,6 +30,9 @@ import app.gamenative.wow.GameCloser
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsRecovery
 import app.gamenative.wow.MainThreadCores
+import app.gamenative.wow.Maleoon
+import app.gamenative.wow.MaleoonRegistry
+import app.gamenative.wow.MaleoonWine
 import app.gamenative.wow.WrapperArchive
 import app.gamenative.wow.isGameNativeWrapper
 import androidx.compose.foundation.background
@@ -2804,6 +2807,8 @@ private fun setupXEnvironment(
             envVars.remove("FD_DEV_FEATURES")
         }
         if (mali) envVars.remove("MESA_VK_WSI_PRESENT_MODE")
+        if (BuildConfig.CHINA && graphicsDriverConfig.getBoolean("maleoonWine", false)) MaleoonWine.apply(context, envVars)
+        if (container.graphicsDriver == Maleoon.WRAPPER) envVars.put("M80_WINDOW_MODE", "safe")
 
         // Timber.d("3 Container drives: ${container.drives}")
         val bindingPaths = mutableListOf<String>()
@@ -3196,6 +3201,9 @@ private suspend fun setupWineSystemFiles(
         )
     }
 
+    if (BuildConfig.CHINA && KeyValueSet(container.getGraphicsDriverConfig()).getBoolean("maleoonWine", false)) {
+        MaleoonRegistry.prepare(context, container.rootDir)
+    }
     // Before anything below edits the registry: an edit could make a file that was cut short look whole.
     repairRegistry(context, container, contentsManager, xServerState.value.wineInfo)
 
@@ -4035,7 +4043,7 @@ private suspend fun extractGraphicsDriverFiles(
         // Let the Mali driver expose its real version instead of overriding it with the host patch.
         // An unset vulkanVersion gives a malformed ".<patch>". Only PowerVR skips it: the other GPUs are known to run with it.
         val vulkanVersion = graphicsDriverConfig.get("vulkanVersion") ?: "1.0"
-        if (!graphicsDriverConfig.getBoolean("mali", false) && !(isPowerVr && vulkanVersion.isEmpty())) {
+        if (graphicsDriver != Maleoon.WRAPPER && !graphicsDriverConfig.getBoolean("mali", false) && !(isPowerVr && vulkanVersion.isEmpty())) {
             envVars.put("WRAPPER_VK_VERSION", "$vulkanVersion.${GPUHelper.vkVersionPatch()}")
         }
 

@@ -71,19 +71,22 @@ android {
     defaultConfig {
         buildConfigField("boolean", "CHINA", "$china")
         // China installs beside World: another app to Android, with its own settings and storage.
-        applicationId = if (china) "app.forevergo.cn" else "app.wowforeverytouch"
+        applicationId = if (china) "app.wowforeverytouch.m80" else "app.wowforeverytouch"
 
         minSdk = 26
 
         manifestPlaceholders["screenOrientation"] = "sensorLandscape"
         buildConfigField("boolean", "XR_BUILD", "false")
-        val githubRepo = providers.gradleProperty("foreverGoRepo").orNull ?: "racha/ForeverGo"
+        val githubRepo = providers.gradleProperty("foreverGoRepo").orNull ?: if (china) "HawZZ/ForeverGo" else "racha/ForeverGo"
         buildConfigField("String", "GITHUB_REPO", "\"${javaString(githubRepo)}\"")
 
         versionCode = 135
         versionName = "0.0.1-beta.6.1"
-        // China has the same version and code as World, and its name says "cn". AppUpdater and tools/release_checks.sh go by that.
-        if (china) versionName += "-cn"
+        // Keep this fork's China install identity, signing key and monotonically increasing update channel.
+        if (china) {
+            versionCode = 26819
+            versionName = "1.0.0-cn"
+        }
         if (chinaTest != null) {
             versionName = chinaTest[0]
             versionCode = chinaTest[1].toInt()
@@ -98,7 +101,7 @@ android {
         // Package of the renamed app allowed to import these settings. -Pdev installs beside it. China has its final name, so none.
         val newPackage = if (china) "" else if (dev) "app.forevergo.dev" else "app.forevergo"
         buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
-        manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)" else if (dev) "ForeverGo Dev" else "@string/app_name"
+        manifestPlaceholders["appLabel"] = if (china) "Forever Go (CN)" else if (dev) "ForeverGo Dev" else "@string/app_name"
         if (dev) applicationIdSuffix = ".dev"
         if (testBuild) {
             versionCode = 306
@@ -222,6 +225,7 @@ android {
 
     // Configure Assets to be used in different variants
     sourceSets {
+        if (china) getByName("main").assets.srcDir("src/china/assets")
         if (dev) {
             getByName("main").java.srcDir("src/dev/java")
             getByName("main").assets.srcDir("src/dev/assets")

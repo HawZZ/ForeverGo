@@ -28,8 +28,8 @@ internal const val STANDARD_WRAPPER = "Wrapper"
 internal const val GAMENATIVE_WRAPPER = "wrapper-gamenative"
 internal const val GAMENATIVE_NEXT_WRAPPER = "wrapper-gamenative-20261227.1"
 
-/** Both GameNative builds take the same settings. */
-internal fun isGameNativeWrapper(id: String) = id.equals(GAMENATIVE_WRAPPER, true) || id.equals(GAMENATIVE_NEXT_WRAPPER, true)
+/** GameNative builds take the same settings. */
+internal fun isGameNativeWrapper(id: String) = id.equals(GAMENATIVE_WRAPPER, true) || id.equals(GAMENATIVE_NEXT_WRAPPER, true) || id.equals(Maleoon.WRAPPER, true)
 
 // Labels of non-Adreno, non-Mali profiles are the GL renderer string, see GpuProfile.forRenderer.
 private val GAMENATIVE_VENDORS = Regex("""\b(Xclipse|PowerVR)\b""", RegexOption.IGNORE_CASE)
@@ -39,7 +39,11 @@ internal fun resolveWrapper(gpu: GpuProfile, choice: GraphicsWrapper): String = 
     GraphicsWrapper.STANDARD -> STANDARD_WRAPPER
     GraphicsWrapper.GAMENATIVE -> GAMENATIVE_WRAPPER
     GraphicsWrapper.GAMENATIVE_NEXT -> GAMENATIVE_NEXT_WRAPPER
-    GraphicsWrapper.AUTO -> if (!gpu.isAdreno && (gpu.isMali || gpu.isPowerVr || GAMENATIVE_VENDORS.containsMatchIn(gpu.label))) GAMENATIVE_WRAPPER else STANDARD_WRAPPER
+    GraphicsWrapper.AUTO -> when {
+        gpu.driver == GraphicsDrivers.SYSTEM && gpu.maleoon != null && gpu.maleoon != Maleoon.WINE_ONLY -> Maleoon.WRAPPER
+        !gpu.isAdreno && (gpu.isMali || gpu.isPowerVr || GAMENATIVE_VENDORS.containsMatchIn(gpu.label)) -> GAMENATIVE_WRAPPER
+        else -> STANDARD_WRAPPER
+    }
 }
 
 /**
@@ -250,7 +254,11 @@ internal fun planGraphics(
         "on" -> sharesByDefault || labPicked
         else -> sharesByDefault
     }
-    val dxvk = resolveDxvk(selected, dxvkPick, kind, sharesCopies)
+    val dxvk = when {
+        wrapperId != Maleoon.WRAPPER -> resolveDxvk(selected, dxvkPick, kind, sharesCopies)
+        selected.maleoon == Maleoon.VULKAN_12 -> Maleoon.DXVK
+        else -> DXVK_PATCHED
+    }
     val choices = GraphicsOption.entries.associateWith {
         supportedOverrides(driversDir, it, gpu, selected.driver, kind, wrapperId, manufacturer, dev, labPicked, sharesByDefault)
     }
@@ -262,7 +270,7 @@ internal fun planGraphics(
         driver = selected.driver,
         wrapper = wrapperId,
         dxvk = dxvk,
-        env = graphicsEnvironment(selected, manufacturer, if (sharesCopies) overrides + (GraphicsOption.SHARE_COPIES to "on") else overrides, kind),
+        env = graphicsEnvironment(selected, manufacturer, if (sharesCopies) overrides + (GraphicsOption.SHARE_COPIES to "on") else overrides, kind, dxvk == Maleoon.DXVK),
         config = graphicsDriverConfig(selected, wrapper, overrides, ramCapMb),
         summary = "driver=${selected.driver} kind=$kind wrapper=$wrapperId dxvk=$dxvk overrides=${label(used)} unused=${label(unused)}",
         choices = choices,

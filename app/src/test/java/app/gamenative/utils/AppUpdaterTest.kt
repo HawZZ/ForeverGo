@@ -337,6 +337,14 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun aStableChinaOnlyReleaseUpdatesByItsOwnCode() {
+        val file = release("cn-1.0.0", "v1.0.0-cn+26819", files = emptyList())
+        assertEquals("1.0.0-cn", toChina(26818, file)?.version)
+        assertNull(toChina(26819, file))
+        assertNull(toChina(26820, file))
+    }
+
+    @Test
     fun devBuildsAreOfferedNothingInEitherEdition() {
         assertNull(toWorld(release("v0.0.9", null), "0.0.1-beta.6-test.24-dev"))
         assertNull(AppUpdater.parseChinaRelease("[${release("v0.0.9", "v0.0.9-cn+900")}]", 299, "0.0.1-beta.6-cn-test.26-dev"))

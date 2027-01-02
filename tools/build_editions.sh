@@ -81,7 +81,7 @@ china=Mainland-China-ForeverGo-$NAME.apk
 case " $* " in *" -PchinaTest="*)
   # Signed with any other key it would look like a test for testers and could never be updated.
   [ -f app/keystores/keystore.properties ] || fail "a China test needs the release key, so only release.yml builds it"
-  build china app.forevergo.cn "$china" "$@"
+  build china app.wowforeverytouch.m80 "$china" "$@"
   [ "$china" = "Mainland-China-ForeverGo-$NAME.apk" ] || fail "the tag $NAME is not the version in $china"
   echo "Signed with $(signer "$OUT/$china")"
   cat "$OUT/$china.sha256"
@@ -89,7 +89,7 @@ case " $* " in *" -PchinaTest="*)
 esac
 
 build world "$world_id" "$world" "$@"
-build china app.forevergo.cn "$china" "$@"
+build china app.wowforeverytouch.m80 "$china" "$@"
 
 [ "$(signer "$OUT/$world")" = "$(signer "$OUT/$china")" ] || fail "the editions are signed with different keys"
 [ "$(china_hosts "$OUT/$world")" = 0 ] || fail "World names a server in China"

@@ -37,10 +37,17 @@ class WrapperArchiveTest {
         }
     }
 
-    @Test fun everyArchiveIsFetchedAndHasAChecksum() {
+    @Test fun chinaArchiveIsBundledAndVerified() {
+        assertEquals(WrapperArchive.MALEOON, WrapperArchive.forSelection(Maleoon.WRAPPER))
+        val asset = File("src/china/assets/bundled_components", WrapperArchive.MALEOON.asset)
+        assertTrue(TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, asset, temp.root))
+        assertTrue(WrapperArchive.MALEOON.installed(temp.root))
+    }
+
+    @Test fun everyFetchedArchiveHasAChecksum() {
         fun checksums(file: String) = File("../tools/$file").readLines().map { it.substringAfter("  ") }
         val fetched = File("../tools/fetch_components.sh").readLines().map { it.trim() }
-        for (archive in WrapperArchive.entries - WrapperArchive.GAMENATIVE_NEXT) {
+        for (archive in WrapperArchive.entries - WrapperArchive.GAMENATIVE_NEXT - WrapperArchive.MALEOON) {
             assertTrue(archive.asset, archive.asset in checksums("components.sha256") && archive.asset in fetched)
         }
         // Public builds pack everything the first list fetches, so the Dev archive must not be on it.

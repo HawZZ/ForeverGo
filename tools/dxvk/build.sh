@@ -124,4 +124,9 @@ build 2.4.1-wow-aarch64-lab3 v2.4.1 0cf05780abd7250c2cd713b7749cf32180157cf5 \
     "DXVK 2.4.1 for Windows ARM64 that shares copied buffers." $MEMORY share-copies.patch
 build 2.6.2-wow-aarch64-powervr2 v2.6.2 9d6f54a1ade20d1d27dd421024717a636f3d8c68 \
     "DXVK 2.6.2 for Windows ARM64, patched for PowerVR GPUs." powervr-bgra8-memcap.patch vk-pipeline-cache.patch
+# This optional component belongs only in the China source set, never in the common output by default.
+if [[ "$WANTED" == *" 2.6.2-wow-aarch64-maleoon1 "* ]]; then
+    build 2.6.2-wow-aarch64-maleoon1 v2.6.2 9d6f54a1ade20d1d27dd421024717a636f3d8c68 \
+        "DXVK 2.6.2 for Windows ARM64 with optional stream output for Maleoon." powervr-bgra8-memcap.patch vk-pipeline-cache.patch optional-stream-output.patch
+fi
 CONTAINER

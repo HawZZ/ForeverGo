@@ -93,7 +93,11 @@ class GameSessionService : Service() {
         if (!closing) builder.addAction(Notification.Action.Builder(null, getString(R.string.fw_game_session_exit), exit).build())
         return builder
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(if (closing) R.string.fw_closing_notification_title else R.string.app_name))
+            .setContentTitle(when {
+                closing -> getString(R.string.fw_closing_notification_title)
+                BuildConfig.CHINA -> applicationInfo.loadLabel(packageManager)
+                else -> getString(R.string.app_name)
+            })
             .setContentText(getString(if (closing) R.string.fw_closing_notification_text else R.string.fw_game_session_text))
             .setContentIntent(openApp)
             .setOngoing(true)

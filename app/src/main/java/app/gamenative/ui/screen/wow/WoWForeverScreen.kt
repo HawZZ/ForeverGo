@@ -16,6 +16,8 @@ import app.gamenative.utils.StorageUtils
 import app.gamenative.utils.writeTextSafely
 import app.gamenative.wow.product.WowProduct
 import app.gamenative.utils.LsfgVkManager
+import app.gamenative.wow.Maleoon
+import app.gamenative.wow.MaleoonWine
 import app.gamenative.wow.FrameGenEngine
 import app.gamenative.wow.FrameGenReport
 import app.gamenative.wow.FrameGeneration
@@ -177,6 +179,7 @@ internal data class GpuProfile(
     val isMali: Boolean = false,
     val isPowerVr: Boolean = false,
     val supported: Boolean = true,
+    val maleoon: Maleoon? = null,
 ) {
     /** Every supported non-Mali profile is a Snapdragon one; unknown GPUs come back unsupported. */
     val isAdreno get() = !isMali && supported
@@ -281,7 +284,7 @@ internal data class GpuProfile(
             val renderer = if (gl.contains("adreno", true)) gl else {
                 cachedVulkanRenderer(context).ifBlank { gl }
             }
-            return forRenderer(renderer, Build.VERSION.SDK_INT, soc, Build.HARDWARE)
+            return Maleoon.detect(context, forRenderer(renderer, Build.VERSION.SDK_INT, soc, Build.HARDWARE))
         }
 
         fun forRenderer(renderer: String, api: Int, soc: String = "", hardware: String = ""): GpuProfile {
@@ -331,13 +334,17 @@ internal fun graphicsDriverConfig(
 ): String {
     val memory = options[GraphicsOption.MEMORY]?.toIntOrNull()?.let { if (gpu.maxDeviceMemory > 0) minOf(it, gpu.maxDeviceMemory) else it }
         ?: listOf(gpu.maxDeviceMemory, ramCapMb).filter { it > 0 }.minOrNull() ?: 0
+    val id = resolveWrapper(gpu, wrapper)
     return "version=${gpu.driver},adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=${options[GraphicsOption.BCN] ?: "auto"},quality=high" +
-        (if (isGameNativeWrapper(resolveWrapper(gpu, wrapper))) {
+        (if (isGameNativeWrapper(id)) {
             // The renderer applies the vendor exclusions before enabling the external compute layer.
-            ",bcnEmulationType=compute,bcnEmulationCache=${if (options[GraphicsOption.TEXTURE_CACHE] == "off") 0 else 1},gpuName=Device"
+            (if (id == Maleoon.WRAPPER) "" else ",bcnEmulationType=compute") +
+                ",bcnEmulationCache=${if (options[GraphicsOption.TEXTURE_CACHE] == "off") 0 else 1},gpuName=Device"
         } else "") +
+        (if (gpu.maleoon != null && gpu.driver == GraphicsDrivers.SYSTEM) ",maleoonWine=1" else "") +
+        (if (id == Maleoon.WRAPPER && gpu.maleoon == Maleoon.VULKAN_12) ",syncFrame=1,presentMode=fifo,disablePresentWait=1" else "") +
         (if (gpu.isMali) ",mali=1" else "") +
-        (if (gpu.isMali && resolveWrapper(gpu, wrapper) == STANDARD_WRAPPER) ",gpuName=Device" else "") +
+        (if (gpu.isMali && id == STANDARD_WRAPPER) ",gpuName=Device" else "") +
         (if (memory > 0) ",maxDeviceMemory=$memory" else "")
 }
 
@@ -499,6 +506,10 @@ internal suspend fun prepareLaunch(
         log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$PROTON_VERSION dxvk=${plan.dxvk}")
     }
     val config = containerConfig(gameRoot, product, plan, screenSize, GameMicrophone.opensAtLaunch(context))
+    if (gpu.maleoon != null) {
+        if (plan.driver == GraphicsDrivers.SYSTEM) MaleoonWine.prepare(context)
+        config.put("disableLibredirect", plan.wrapper == Maleoon.WRAPPER && gpu.maleoon == Maleoon.VULKAN_13_PLUS)
+    }
     val graphicsSummary = "profile=${gpu.label} chosenWrapper=$wrapper chosenDriver=${selectedDriver ?: "Automatic"} requested=${requested.driver} " +
         "archive=${app.gamenative.wow.WrapperArchive.forSelection(plan.wrapper)?.asset} ${plan.summary} config=${plan.config} env=[${plan.env}]"
     app.gamenative.wow.debug.DebugReport.recordGraphics(context, graphicsSummary)
@@ -582,12 +593,17 @@ internal fun graphicsEnvironment(
     manufacturer: String,
     options: Map<GraphicsOption, String> = emptyMap(),
     kind: DriverKind = driverKind(gpu),
+    maleoon12: Boolean = false,
 ): String {
     val noShaderCache = options[GraphicsOption.SHADER_CACHE] == "off"
     val common = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu " +
         "MESA_SHADER_CACHE_DISABLE=${noShaderCache && kind != DriverKind.OTHER} MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=0"
     val flags = buildString {
-        if (!gpu.isMali) append(" MESA_VK_WSI_PRESENT_MODE=mailbox")
+        if (maleoon12) {
+            // Only DXVK negotiates the wrapper's Vulkan 1.3 translations. Keep the system API for other engines.
+            append(" WRAPPER_ENGINE_NAME=DXVK WRAPPER_ENGINE_VK_VERSION=1.3.0")
+            append(" MESA_VK_WSI_PRESENT_MODE=fifo MESA_VK_WSI_DEBUG=forcesync")
+        } else if (!gpu.isMali) append(" MESA_VK_WSI_PRESENT_MODE=mailbox")
         // Proprietary/System Mali drivers lack implicit cross-process sync on AHB swapchain buffers,
         // so VulkanRenderer can sample an AHB before Mali finishes rendering it (1–2 frame rollbacks).
         if (gpu.isMali && kind == DriverKind.OTHER) append(" MESA_VK_WSI_DEBUG=forcesync")
@@ -617,8 +633,9 @@ internal fun graphicsEnvironment(
  * DXVKHelper turns the rest into DXVK options.
  */
 internal fun dxwrapperConfig(plan: GraphicsPlan): String {
-    val memory = if (plan.dxvk == DXVK_PATCHED) KeyValueSet(plan.config).get("maxDeviceMemory") else ""
+    val memory = if (plan.dxvk == DXVK_PATCHED || plan.dxvk == Maleoon.DXVK) KeyValueSet(plan.config).get("maxDeviceMemory") else ""
     return "version=${plan.dxvk}-1" + (if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory") +
+        (if (plan.dxvk == Maleoon.DXVK) ",syncFrame=1" else "") +
         (if (GraphicsOption.SHARE_UPLOADS in plan.overrides) ",shareUploads=1" else "") +
         (if (GraphicsOption.SMALL_CHUNKS in plan.overrides) ",smallChunks=1" else "")
 }
