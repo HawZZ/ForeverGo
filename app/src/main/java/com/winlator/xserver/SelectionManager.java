@@ -18,6 +18,16 @@ public class SelectionManager implements XResourceManager.OnResourceLifecycleLis
     private final SparseArray<Selection> selections = new SparseArray<>();
     private String serverText;
     private int serverTextVersion;
+    /** Whether Wine has looked at the text since it was offered, when it last looked at a new one, and whether a program owned CLIPBOARD before it. */
+    private volatile boolean seen;
+    private volatile long seenAt;
+    private volatile boolean fromProgram;
+
+    /**
+     * When a program in Wine asks for the clipboard, Wine first looks whether the X one changed, but not within 2 seconds of the last change
+     * (SELECTION_UPDATE_DELAY in winex11.drv/clipboard.c). With a margin.
+     */
+    public static final long UPDATE_DELAY_MS = 2_100;
 
     public SelectionManager(WindowManager windowManager) {
         windowManager.addOnResourceLifecycleListener(this);
@@ -58,9 +68,22 @@ public class SelectionManager implements XResourceManager.OnResourceLifecycleLis
     /** Makes the server own CLIPBOARD with [text], owned through [root]. A client that owned it gets SelectionClear. */
     public void offerClipboardText(String text, Window root) {
         if (text == null || text.isEmpty()) return;
+        Selection owned = getSelection(clipboardAtom());
+        if (owned.ownedByServer() && text.equals(serverText)) return;
+        fromProgram = owned.client != null;
+        seen = false;
         serverText = text;
         serverTextVersion++;
         setSelection(clipboardAtom(), root, null, (int)System.currentTimeMillis());
+    }
+
+    /**
+     * Whether Ctrl+V at now pastes the offered text and not what was there before. now and pastedAt are System.nanoTime() in ms; pastedAt is the
+     * last Ctrl+V, after which a program does not ask Wine again for as long. Text a program had copied goes only once Wine has looked: until then
+     * that program's own is there.
+     */
+    public boolean pasteReady(long now, long pastedAt) {
+        return seen || !fromProgram && now - Math.max(seenAt, pastedAt) > UPDATE_DELAY_MS;
     }
 
     /**
@@ -90,6 +113,8 @@ public class SelectionManager implements XResourceManager.OnResourceLifecycleLis
                 ByteBuffer buffer = ByteBuffer.allocate(targets.length * 4).order(ByteOrder.LITTLE_ENDIAN);
                 for (int atom : targets) buffer.putInt(atom);
                 data = buffer.array();
+                if (!seen) seenAt = System.nanoTime() / 1_000_000;
+                seen = true;
                 break;
             }
             case "UTF8_STRING":

@@ -546,7 +546,6 @@
     <string name="fw_password">パスワード</string>
     <string name="fw_paste">貼り付け</string>
     <string name="fw_paste_nothing">貼り付けるテキストがクリップボードにありません。</string>
-    <string name="fw_paste_pasting">まもなくゲームに貼り付けます。テキストボックスを選択したままにしてください。</string>
     <string name="fw_pause">一時停止</string>
     <string name="fw_play">プレイ</string>
     <string name="fw_play_anyway">そのままプレイ</string>

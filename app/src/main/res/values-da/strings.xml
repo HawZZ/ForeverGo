@@ -498,7 +498,6 @@
     <string name="fw_password">Adgangskode</string>
     <string name="fw_paste">Indsæt</string>
     <string name="fw_paste_nothing">Der er ingen tekst på udklipsholderen at indsætte.</string>
-    <string name="fw_paste_pasting">Indsætter i spillet om et øjeblik. Hold tekstfeltet markeret.</string>
     <string name="fw_pause">Pause</string>
     <string name="fw_play">Spil</string>
     <string name="fw_play_anyway">Spil alligevel</string>

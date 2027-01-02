@@ -673,7 +673,6 @@
     <string name="fw_in_the_game">游戏内</string>
     <string name="fw_paste">粘贴</string>
     <string name="fw_paste_nothing">剪贴板中没有可粘贴的文本。</string>
-    <string name="fw_paste_pasting">即将粘贴到游戏中，请保持文本框处于选中状态。</string>
     <string name="fw_press">按</string>
     <string name="fw_qm_end">结束</string>
     <string name="fw_qm_pad_keyboard">屏幕键盘</string>

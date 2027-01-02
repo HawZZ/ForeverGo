@@ -550,7 +550,6 @@
     <string name="fw_password">Contraseña</string>
     <string name="fw_paste">Pegar</string>
     <string name="fw_paste_nothing">No hay texto en el portapapeles para pegar.</string>
-    <string name="fw_paste_pasting">Pegando en el juego en un momento. Mantén seleccionado el cuadro de texto.</string>
     <string name="fw_pause">Pausar</string>
     <string name="fw_play">Jugar</string>
     <string name="fw_play_anyway">Jugar de todos modos</string>

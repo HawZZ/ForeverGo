@@ -549,7 +549,6 @@
     <string name="fw_password">Пароль</string>
     <string name="fw_paste">Вставити</string>
     <string name="fw_paste_nothing">У буфері обміну немає тексту для вставлення.</string>
-    <string name="fw_paste_pasting">Зараз текст буде вставлено в гру. Не знімайте виділення з текстового поля.</string>
     <string name="fw_pause">Пауза</string>
     <string name="fw_play">Грати</string>
     <string name="fw_play_anyway">Усе одно грати</string>

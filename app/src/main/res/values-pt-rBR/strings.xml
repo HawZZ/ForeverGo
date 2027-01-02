@@ -498,7 +498,6 @@
     <string name="fw_password">Senha</string>
     <string name="fw_paste">Colar</string>
     <string name="fw_paste_nothing">Não há texto na área de transferência para colar.</string>
-    <string name="fw_paste_pasting">Colando no jogo em instantes. Mantenha a caixa de texto selecionada.</string>
     <string name="fw_pause">Pausar</string>
     <string name="fw_play">Jogar</string>
     <string name="fw_play_anyway">Jogar mesmo assim</string>

@@ -497,7 +497,6 @@
     <string name="fw_password">Passwort</string>
     <string name="fw_paste">Einfügen</string>
     <string name="fw_paste_nothing">In der Zwischenablage ist kein Text zum Einfügen.</string>
-    <string name="fw_paste_pasting">Text wird gleich ins Spiel eingefügt. Lass das Textfeld ausgewählt.</string>
     <string name="fw_pause">Pause</string>
     <string name="fw_play">Spielen</string>
     <string name="fw_play_anyway">Trotzdem spielen</string>

@@ -549,7 +549,6 @@
     <string name="fw_password">비밀번호</string>
     <string name="fw_paste">붙여넣기</string>
     <string name="fw_paste_nothing">클립보드에 붙여넣을 텍스트가 없습니다.</string>
-    <string name="fw_paste_pasting">잠시 후 게임에 붙여넣습니다. 텍스트 상자를 선택한 상태로 두세요.</string>
     <string name="fw_pause">일시 중지</string>
     <string name="fw_play">플레이</string>
     <string name="fw_play_anyway">그래도 플레이</string>

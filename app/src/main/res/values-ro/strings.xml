@@ -548,7 +548,6 @@
     <string name="fw_password">Parolă</string>
     <string name="fw_paste">Lipește</string>
     <string name="fw_paste_nothing">Nu există text în clipboard de lipit.</string>
-    <string name="fw_paste_pasting">Se lipește în joc într-o clipă. Ține caseta de text selectată.</string>
     <string name="fw_pause">Pauză</string>
     <string name="fw_play">Joacă</string>
     <string name="fw_play_anyway">Joacă oricum</string>

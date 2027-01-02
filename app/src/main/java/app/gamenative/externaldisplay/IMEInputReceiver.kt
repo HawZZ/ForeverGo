@@ -61,11 +61,11 @@ class IMEInputReceiver(
          */
         const val PASTE_LENGTH = 200
 
-        /**
-         * Wine checks the X clipboard every 2 seconds while a Windows program hasn't copied anything itself, and only
-         * then knows there's new text. Ctrl+V waits that long, with a margin.
-         */
-        const val PASTE_DELAY_MS = 2_600L
+        /** The longest Ctrl+V waits for Wine, which looks at the clipboard by itself every 2 seconds. */
+        const val PASTE_WAIT_MS = 2_600L
+
+        /** From Wine's look at the clipboard to the text being there for the game. */
+        const val PASTE_SETTLE_MS = 30L
     }
 
     /** Touch mode: sending chat (Enter) closes the keyboard so later taps don't type into the game. */
@@ -80,6 +80,11 @@ class IMEInputReceiver(
     private val typing = Executors.newSingleThreadExecutor { r -> Thread(r, "ime-typing").apply { isDaemon = true } }
     private val unicodeKeys = UnicodeKeys()
     private val composing = ComposingText()
+
+    /** The last Ctrl+V of ours. Only on [typing]. */
+    private var pastedAt = 0L
+
+    private fun nowMs() = System.nanoTime() / 1_000_000
 
     init {
         isFocusable = false
@@ -196,9 +201,9 @@ class IMEInputReceiver(
     }
 
     /**
-     * Pastes [text] into the game the way Ctrl+V does on a PC: it becomes the X clipboard, and once Wine has had time
-     * to see it, Ctrl+V goes to the game, which then gets the whole text at once. [wanted] is asked right before those keys, on another
-     * thread: false drops the text.
+     * Pastes [text] into the game the way Ctrl+V does on a PC: it becomes the X clipboard, and Ctrl+V goes to the game, which then gets the
+     * whole text at once. No wait, but for another text within 2 seconds ([SelectionManager.pasteReady][com.winlator.xserver.SelectionManager.pasteReady]).
+     * [wanted] is asked right before those keys, on another thread: false drops the text.
      */
     fun pasteText(text: String, wanted: () -> Boolean = { true }) {
         if (text.isEmpty()) return
@@ -208,8 +213,11 @@ class IMEInputReceiver(
             xServer.lock(XServer.Lockable.WINDOW_MANAGER).use {
                 xServer.selectionManager.offerClipboardText(text, xServer.windowManager.rootWindow)
             }
-            Thread.sleep(PASTE_DELAY_MS)
+            val end = nowMs() + PASTE_WAIT_MS
+            while (!xServer.selectionManager.pasteReady(nowMs(), pastedAt) && nowMs() < end) Thread.sleep(10)
+            Thread.sleep(PASTE_SETTLE_MS)
             if (!wanted()) return@execute
+            pastedAt = nowMs()
             xServer.injectKeyPress(XKeycode.KEY_CTRL_L, 0)
             xServer.injectKeyPress(XKeycode.KEY_V, 0)
             xServer.injectKeyRelease(XKeycode.KEY_V)

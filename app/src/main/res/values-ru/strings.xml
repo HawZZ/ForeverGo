@@ -420,7 +420,6 @@
     <string name="fw_password">Пароль</string>
     <string name="fw_paste">Вставить</string>
     <string name="fw_paste_nothing">В буфере обмена нет текста для вставки.</string>
-    <string name="fw_paste_pasting">Сейчас текст будет вставлен в игру. Не снимайте выделение с текстового поля.</string>
     <string name="fw_pause">Пауза</string>
     <string name="fw_play">Играть</string>
     <string name="fw_play_anyway">Всё равно играть</string>

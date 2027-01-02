@@ -1171,8 +1171,7 @@ fun XServerScreen(
         when {
             !hasBox() -> tell(R.string.fw_paste_no_box)
             // Asked again right before the keys: a box left in between gets nothing, and the player hears of it.
-            imeInputReceiver?.pasteFromClipboard { hasBox().also { if (!it) tell(R.string.fw_paste_no_box) } } == true -> tell(R.string.fw_paste_pasting)
-            else -> tell(R.string.fw_paste_nothing)
+            imeInputReceiver?.pasteFromClipboard { hasBox().also { if (!it) tell(R.string.fw_paste_no_box) } } != true -> tell(R.string.fw_paste_nothing)
         }
     }
 

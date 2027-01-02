@@ -549,7 +549,6 @@
     <string name="fw_password">Mot de passe</string>
     <string name="fw_paste">Coller</string>
     <string name="fw_paste_nothing">Il n\'y a aucun texte à coller dans le presse-papiers.</string>
-    <string name="fw_paste_pasting">Collage dans le jeu dans un instant. Gardez la zone de texte sélectionnée.</string>
     <string name="fw_pause">Pause</string>
     <string name="fw_play">Jouer</string>
     <string name="fw_play_anyway">Jouer quand même</string>

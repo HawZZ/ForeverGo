@@ -549,7 +549,6 @@
     <string name="fw_password">Hasło</string>
     <string name="fw_paste">Wklej</string>
     <string name="fw_paste_nothing">W schowku nie ma tekstu do wklejenia.</string>
-    <string name="fw_paste_pasting">Za chwilę nastąpi wklejenie do gry. Zostaw zaznaczone pole tekstowe.</string>
     <string name="fw_pause">Wstrzymaj</string>
     <string name="fw_play">Graj</string>
     <string name="fw_play_anyway">Graj mimo to</string>

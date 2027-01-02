@@ -549,7 +549,6 @@
     <string name="fw_password">Password</string>
     <string name="fw_paste">Incolla</string>
     <string name="fw_paste_nothing">Non c\'è testo negli appunti da incollare.</string>
-    <string name="fw_paste_pasting">Incolla nel gioco tra un attimo. Tieni selezionata la casella di testo.</string>
     <string name="fw_pause">Pausa</string>
     <string name="fw_play">Gioca</string>
     <string name="fw_play_anyway">Gioca comunque</string>

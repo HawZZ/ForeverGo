@@ -106,6 +106,22 @@ class IMEInputReceiverTest {
         assertFalse("$log", log.any { "Line one" in it })
     }
 
+    @Test fun aPasteIsAtOnceAndOnlyAnotherTextRightAfterItWaits() {
+        // The game asks for the clipboard at Ctrl+V, and Wine then looks.
+        every { xServer.injectKeyRelease(XKeycode.KEY_V) } answers {
+            xServer.selectionManager.convertServerSelection(Atom.internAtom("CLIPBOARD"), Atom.internAtom("TARGETS"), 1, mockk { every { modifyProperty(any(), any(), any(), any(), any()) } returns mockk() })
+            keys.add("-KEY_V")
+        }
+        fun timed(text: String): Long {
+            val (start, count) = System.nanoTime() to keys.size
+            receiver.pasteText(text)
+            waitForKeys(count + 4)
+            return (System.nanoTime() - start) / 1_000_000
+        }
+        val times = listOf("x".repeat(20), "x".repeat(20), "x".repeat(255)).map(::timed)
+        assertTrue("$times", times[0] < 1_000 && times[1] < 1_000 && times[2] in 1_500..4_000)
+    }
+
     /** Asked after the wait, right before the keys: the focus may have gone in between. */
     @Test fun aPasteThatIsNoLongerWantedPressesNothing() {
         var asked = 0
