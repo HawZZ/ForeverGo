@@ -22,5 +22,11 @@ class GameProcessLibrariesTest {
         }
     }
 
+    // Android closes the game for a descriptor Wine closes, unless this library lowers the level as it loads.
+    @Test fun dnsLibraryLowersTheFdsanLevel() {
+        val dns = read("libgamenative_dns_v4mapped.so")
+        listOf("android_fdsan_get_error_level", "android_fdsan_set_error_level").forEach { assertTrue(it, dns.contains("\u0000$it\u0000")) }
+    }
+
     private fun read(name: String) = File(libraries, name).readText(Charsets.ISO_8859_1)
 }

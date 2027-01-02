@@ -38,6 +38,18 @@ secrets {
         .forEach { ignoreList.add(it) }
 }
 
+// -Pedition=world (every region but mainland China, the default) or china (mainland China only). tools/build_editions.sh builds both.
+val edition = providers.gradleProperty("edition").orNull ?: "world"
+require(edition in listOf("world", "china")) { "-Pedition is world or china, not '$edition'" }
+val china = edition == "china"
+// -Pdev: a test build with its own number. World's is the dev build, installed next to the normal app with its own package and logcat logging.
+// China has no dev app: its test build is the normal app, without any of that.
+val testBuild = providers.gradleProperty("dev").isPresent
+val dev = testBuild && !china
+// -PchinaTest=0.0.1-beta.6-cn.1+135: a China test for testers, with its version and version code. Only the release workflow builds it.
+val chinaTest = providers.gradleProperty("chinaTest").orNull?.split('+')
+require(chinaTest == null || china && !testBuild && chinaTest.size == 2 && "-cn." in chinaTest[0]) { "-PchinaTest=VERSION-cn.N+CODE goes with -Pedition=china and without -Pdev" }
+
 android {
     namespace = "app.gamenative"
     compileSdk = 36
@@ -57,7 +69,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.wowforeverytouch"
+        buildConfigField("boolean", "CHINA", "$china")
+        // China installs beside World: another app to Android, with its own settings and storage.
+        applicationId = if (china) "app.forevergo.cn" else "app.wowforeverytouch"
 
         minSdk = 26
 
@@ -66,29 +80,33 @@ android {
         val githubRepo = providers.gradleProperty("foreverGoRepo").orNull ?: "racha/ForeverGo"
         buildConfigField("String", "GITHUB_REPO", "\"${javaString(githubRepo)}\"")
 
-        versionCode = 134
-        versionName = "0.0.1-beta.6"
+        versionCode = 135
+        versionName = "0.0.1-beta.6.1"
+        // China has the same version and code as World, and its name says "cn". AppUpdater and tools/release_checks.sh go by that.
+        if (china) versionName += "-cn"
+        if (chinaTest != null) {
+            versionName = chinaTest[0]
+            versionCode = chinaTest[1].toInt()
+        }
 
         // Key wins (direct), else proxy, else GitHub only.
         val curseForgeKey = apiKey("CURSEFORGE_API_KEY")
         buildConfigField("String", "CURSEFORGE_API_KEY", "\"${javaString(curseForgeKey)}\"")
         val curseForgeProxy = apiKey("CURSEFORGE_PROXY").trim().trimEnd('/')
         buildConfigField("String", "CURSEFORGE_PROXY", "\"${javaString(curseForgeProxy)}\"")
-        // -Pdev: the dev build, installed next to the normal app with its own package and logcat logging.
-        val dev = providers.gradleProperty("dev").isPresent
         buildConfigField("boolean", "DEV", "$dev")
-        // Package of the renamed app allowed to import these settings. -Pdev installs beside it.
-        val newPackage = if (dev) "app.forevergo.dev" else "app.forevergo"
+        // Package of the renamed app allowed to import these settings. -Pdev installs beside it. China has its final name, so none.
+        val newPackage = if (china) "" else if (dev) "app.forevergo.dev" else "app.forevergo"
         buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
-        manifestPlaceholders["appLabel"] = if (dev) "ForeverGo Dev" else "@string/app_name"
-        if (dev) {
-            applicationIdSuffix = ".dev"
-            versionCode = 266
-            versionName = "0.0.1-beta.6"
-            versionNameSuffix = "-test.1-dev"
+        manifestPlaceholders["appLabel"] = if (china) "ForeverGo (CN)" else if (dev) "ForeverGo Dev" else "@string/app_name"
+        if (dev) applicationIdSuffix = ".dev"
+        if (testBuild) {
+            versionCode = 306
+            versionName = if (china) "0.0.1-beta.6-cn" else "0.0.1-beta.6"
+            versionNameSuffix = "-test.26-dev"
         }
-        val iconValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"
-        val iconRoundValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher_round"
+        val iconValue = if (china) "@mipmap/ic_launcher_cn" else if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"
+        val iconRoundValue = if (china || dev) iconValue else "@mipmap/ic_launcher_round"
         manifestPlaceholders.putAll(
             mapOf(
                 "icon" to iconValue,
@@ -204,7 +222,7 @@ android {
 
     // Configure Assets to be used in different variants
     sourceSets {
-        if (providers.gradleProperty("dev").isPresent) {
+        if (dev) {
             getByName("main").java.srcDir("src/dev/java")
             getByName("main").assets.srcDir("src/dev/assets")
             getByName("test").java.srcDir("src/testDev/java")

@@ -1,6 +1,8 @@
 package app.gamenative.wow
 
+import app.gamenative.BuildConfig
 import app.gamenative.ui.screen.wow.DXVK_CACHED
+import app.gamenative.ui.screen.wow.DXVK_LAB
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
 import app.gamenative.ui.screen.wow.DXVK_STANDARD
 import app.gamenative.ui.screen.wow.GpuProfile
@@ -155,7 +157,8 @@ class GraphicsPolicyTest {
         saved: Map<GraphicsOption, String> = emptyMap(),
         wrapper: GraphicsWrapper = GraphicsWrapper.AUTO,
         manufacturer: String = "samsung",
-    ) = planGraphics(temp.root, gpu, driver, wrapper, saved, manufacturer)
+        dev: Boolean = false,
+    ) = planGraphics(temp.root, gpu, driver, wrapper, saved, manufacturer, dev = dev)
 
     private fun GraphicsPlan.env(name: String) = EnvVars(env).get(name)
 
@@ -166,9 +169,10 @@ class GraphicsPolicyTest {
         description: String = "",
         declared: String = id,
         bytes: ByteArray = fakeLibrary(),
+        vendor: String = "",
     ) {
         val folder = File(temp.root, id).apply { mkdirs() }
-        File(folder, "meta.json").writeText("""{"name":"$declared","libraryName":"$library","description":"$description"}""")
+        File(folder, "meta.json").writeText("""{"name":"$declared","libraryName":"$library","description":"$description","vendor":"$vendor"}""")
         File(folder, library).writeBytes(bytes)
     }
 
@@ -187,7 +191,7 @@ class GraphicsPolicyTest {
             assertEquals(gpu.label, selected.driver, plan.driver)
             assertEquals(gpu.label, resolveWrapper(gpu, GraphicsWrapper.AUTO), plan.wrapper)
             assertEquals(gpu.label, graphicsDriverConfig(selected), plan.config)
-            assertEquals(gpu.label, graphicsEnvironment(selected, "samsung"), plan.env)
+            assertEquals(gpu.label, graphicsEnvironment(selected, "samsung", if (gpu in sharing) sharedCopies else emptyMap()), plan.env)
             assertEquals(gpu.label, "false", plan.env("MESA_SHADER_CACHE_DISABLE"))
             assertFalse(gpu.label, plan.env.contains("DXVK_HUD"))
             assertTrue(gpu.label, plan.overrides.isEmpty())
@@ -321,25 +325,25 @@ class GraphicsPolicyTest {
         (all - gpu).forEach { assertFalse(it.label, plan(it, build).env.contains("flushall")) }
     }
 
-    @Test fun theMsaaBuildIsOfferedAndFlushedOnTheAdreno850Only() {
-        val build = "Mesa Turnip v27.0.0-20261229-A8xx"
+    @Test fun theMsaaBuildsAreFlushedOnTheAdreno850Only() {
+        // The first is the download. The others were downloads before it. Players keep it, picked or not.
+        val builds = listOf("Mesa Turnip v27.0.0-20270102-r2-A8xx", "Mesa Turnip v27.0.0-20261231-r2-A8xx", "Mesa Turnip v27.0.0-20261229-A8xx")
         val automatic = all.associateWith { plan(it) }
-        val second = "$build-0123456789ab"
-        listOf(build, second).forEach { addDriver(it, declared = build) }
+        val ids = builds.flatMap { build -> listOf(build, "$build-0123456789ab").onEach { addDriver(it, declared = build) } }
         val gpu = GpuProfile.ADRENO_85X
-        listOf(build, second).forEach {
+        ids.forEach {
             assertEquals(it, plan(gpu, it).driver)
             assertEquals(it, "noconform,flushall", plan(gpu, it).env("TU_DEBUG"))
         }
         assertEquals(GraphicsDrivers.SYSTEM, plan(gpu).driver)
         automatic.forEach { (profile, before) -> assertEquals(profile.label, before, plan(profile)) }
-        (all - gpu).forEach {
-            assertFalse(it.label, TurnipCatalog.options(it, 4096).any { offered -> offered.name == build })
-            assertFalse(it.label, plan(it, build).env.contains("flushall"))
+        assertEquals(builds.take(1), TurnipCatalog.options(gpu, 4096).map { it.name }.filter { it in builds })
+        (all - gpu).forEach { profile ->
+            assertFalse(profile.label, TurnipCatalog.options(profile, 4096).any { it.name in builds })
+            ids.forEach { assertFalse(profile.label, plan(profile, it).env.contains("flushall")) }
         }
-        // Added by hand on another 8xx, it runs with that profile's flags.
-        for (profile in listOf(GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) for (id in listOf(build, second)) {
-            assertTrue(profile.label, TurnipCatalog.matchesProfile(build, profile))
+        // Added by hand on another 8xx, they run with that profile's flags.
+        for (profile in listOf(GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) for (id in ids) {
             assertEquals(profile.label, id, plan(profile, id).driver)
             assertEquals(profile.label, "noconform,sysmem", plan(profile, id).env("TU_DEBUG"))
         }
@@ -433,7 +437,7 @@ class GraphicsPolicyTest {
         val profiles = listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_840, GpuProfile.ADRENO_85X, panVkMali)
         for (gpu in profiles) {
             val normal = plan(gpu, saved = everything - GraphicsOption.MEMORY)
-            val lowRam = planGraphics(temp.root, gpu, null, GraphicsWrapper.AUTO, everything - GraphicsOption.MEMORY, "samsung", 2048)
+            val lowRam = planGraphics(temp.root, gpu, null, GraphicsWrapper.AUTO, everything - GraphicsOption.MEMORY, "samsung", 2048, dev = false)
             assertEquals(gpu.label, normal.copy(config = "${normal.config},maxDeviceMemory=2048"), lowRam)
         }
     }
@@ -455,7 +459,11 @@ class GraphicsPolicyTest {
     private fun automaticKind(gpu: GpuProfile) = driverKind(gpu.copy(driver = plan(gpu).driver))
 
     /** 2.4.1 in both cases, but a driver that isn't Mesa's needs the build that keeps compiled pipelines. */
-    private fun standardDxvk(gpu: GpuProfile) = if (automaticKind(gpu) == DriverKind.OTHER) DXVK_CACHED else DXVK_STANDARD
+    private fun standardDxvk(gpu: GpuProfile) = when {
+        gpu in sharing -> DXVK_LAB
+        automaticKind(gpu) == DriverKind.OTHER -> DXVK_CACHED
+        else -> DXVK_STANDARD
+    }
 
     @Test fun automaticDxvkIsPatchedOnlyOnPowerVr() {
         val pixel11 = GpuProfile.forRenderer("PowerVR C-Series CXTP-48-1536 MC1", 37)
@@ -465,10 +473,151 @@ class GraphicsPolicyTest {
         for (gpu in all + pixel11) {
             assertEquals(gpu.label, if (gpu.isPowerVr) listOf("standard", "patched") else emptyList(), plan(gpu).choices[GraphicsOption.DXVK])
             assertEquals(gpu.label, standardDxvk(gpu), plan(gpu, saved = mapOf(GraphicsOption.DXVK to "standard")).dxvk)
-            assertEquals(gpu.label, plan(gpu).dxvk, resolveDxvk(gpu, "2.7.1", automaticKind(gpu)))
+            assertEquals(gpu.label, plan(gpu).dxvk, resolveDxvk(gpu, "2.7.1", automaticKind(gpu), gpu in sharing))
             assertTrue(gpu.label, "dxvk=${plan(gpu).dxvk} " in plan(gpu).summary)
         }
         assertTrue(GraphicsTuning.decode("dxvk=2.7.1").isEmpty())
+    }
+
+    @Test fun graphicsMemoryIsShownOnlyInDevBuilds() {
+        val saved = mapOf(GraphicsOption.MEMORY_HUD to "on")
+        assertEquals("", plan(GpuProfile.ADRENO_840, saved = saved).env("DXVK_HUD"))
+        assertEquals("memory", plan(GpuProfile.ADRENO_840, saved = saved, dev = true).env("DXVK_HUD"))
+        assertEquals("compiler,memory", plan(powerVr, saved = saved + (GraphicsOption.SHADER_HUD to "on"), dev = true).env("DXVK_HUD"))
+    }
+
+    private val lab = mapOf(GraphicsOption.DXVK to "lab")
+    private val labSwitches = listOf(GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS, GraphicsOption.SHARE_COPIES).associateWith { "on" }
+
+    /** What is only there to be measured never reaches a player, and a Dev build without a choice launches like a release. */
+    @Test fun labChoicesDoNothingUnlessADevBuildPicksThem() {
+        for (gpu in all) {
+            val automatic = plan(gpu)
+            for (p in listOf(plan(gpu, dev = true), plan(gpu, saved = lab + labSwitches), plan(gpu, saved = labSwitches, dev = true))) {
+                assertEquals(gpu.label, automatic.env, p.env)
+                assertEquals(gpu.label, automatic.config, p.config)
+                assertEquals(gpu.label, dxwrapperConfig(automatic), dxwrapperConfig(p))
+            }
+            val offered = automaticKind(gpu) != DriverKind.OTHER && !gpu.isPowerVr
+            val picked = plan(gpu, saved = lab, dev = true)
+            assertEquals(gpu.label, if (offered) DXVK_LAB else automatic.dxvk, picked.dxvk)
+            assertEquals(gpu.label, automatic.env, picked.env)
+        }
+    }
+
+    private val sharing = setOf(GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)
+    private val sharedCopies = mapOf(GraphicsOption.SHARE_COPIES to "on")
+    private val noSharedCopies = mapOf(GraphicsOption.SHARE_COPIES to "off")
+
+    @Test fun automaticSharesCopiesOnlyWhereItWasMeasured() {
+        for (gpu in all) for (dev in listOf(false, true)) {
+            val p = plan(gpu, dev = dev)
+            assertEquals(gpu.label, gpu in sharing, p.sharesCopies)
+            assertEquals(gpu.label, gpu in sharing, p.dxvk == DXVK_LAB)
+            assertEquals(gpu.label, if (gpu in sharing) listOf("on", "off") else emptyList(), p.choices[GraphicsOption.SHARE_COPIES])
+            assertTrue(gpu.label, p.overrides.isEmpty())
+        }
+        // As the phones report themselves: 8 Elite, 8 Elite Gen 5, and the 8s Gen 4 next to them.
+        mapOf("Adreno (TM) 830" to true, "Adreno (TM) 840" to true, "Adreno (TM) 825" to false).forEach { (renderer, on) ->
+            assertEquals(renderer, on, plan(GpuProfile.forRenderer(renderer, 36)).sharesCopies)
+        }
+        addDriver("My Turnip")
+        for (gpu in sharing) for (driver in listOf(GraphicsDrivers.SYSTEM, GraphicsDrivers.V32_FGFIX, "My Turnip")) {
+            val p = plan(gpu, driver)
+            assertEquals(driver, p.driver)
+            assertFalse(driver, p.sharesCopies || p.dxvk == DXVK_LAB)
+            assertEquals(driver, p.env, plan(gpu, driver, sharedCopies).env)
+        }
+    }
+
+    /** Off is the launch from before Automatic shared copies. */
+    @Test fun turningSharedCopiesOffBringsBackTheReleasedDxvk() {
+        for (gpu in sharing) {
+            val off = plan(gpu, saved = noSharedCopies)
+            assertEquals(DXVK_STANDARD, off.dxvk)
+            assertEquals("version=$DXVK_STANDARD-1", dxwrapperConfig(off))
+            assertEquals(graphicsEnvironment(gpu, "samsung"), off.env)
+            assertEquals(plan(gpu).config, off.config)
+            assertEquals(noSharedCopies, off.overrides)
+            assertEquals(listOf("DXVK_SHARE_COPIES=1"), plan(gpu).env.split(" ") - off.env.split(" ").toSet())
+
+            val on = plan(gpu, saved = sharedCopies)
+            assertEquals(plan(gpu).env, on.env)
+            assertEquals(plan(gpu).dxvk, on.dxvk)
+            assertEquals(sharedCopies, on.overrides)
+        }
+    }
+
+    @Test fun choicesFromBeforeTheDefaultAreKept() {
+        // What an older Dev build saved. The read-back switch is gone, and the rest of the line still counts.
+        val stored = "lrz=off;dxvk=lab;small_chunks=on;async_readback=on;share_copies=on;main_thread=on"
+        val saved = GraphicsTuning.decode(stored)
+        assertEquals(stored.replace("async_readback=on;", ""), GraphicsTuning.encode(saved))
+        val p = plan(GpuProfile.ADRENO_840, saved = saved, dev = true)
+        assertEquals(saved, p.overrides)
+        assertEquals("version=$DXVK_LAB-1,smallChunks=1", dxwrapperConfig(p))
+        assertTrue(p.sharesCopies)
+        assertFalse("READBACK" in p.env)
+        assertTrue(GraphicsTuning.decode("async_readback=on").isEmpty())
+        // Elsewhere the lab DXVK still shares only when told to.
+        assertFalse(plan(GpuProfile.ADRENO_740, saved = lab, dev = true).sharesCopies)
+        assertTrue(plan(GpuProfile.ADRENO_740, saved = lab + sharedCopies, dev = true).sharesCopies)
+        assertEquals(DXVK_LAB, plan(GpuProfile.ADRENO_840, saved = lab + noSharedCopies, dev = true).dxvk)
+    }
+
+    @Test fun aLaunchWithoutTheSharingDxvkIsTheOneFromBefore() {
+        for (gpu in sharing) for (saved in listOf(emptyMap(), sharedCopies)) {
+            val p = planGraphics(temp.root, gpu, null, GraphicsWrapper.AUTO, saved, "samsung", canShareCopies = false)
+            val off = plan(gpu, saved = noSharedCopies)
+            assertEquals(off.env to off.dxvk, p.env to p.dxvk)
+            assertTrue(speedReport(p, saved, null), "share_copies=off (not supported)" in speedReport(p, saved, null))
+        }
+    }
+
+    @Test fun theLogSaysWhyASpeedSettingIsOn() {
+        fun report(gpu: GpuProfile, saved: Map<GraphicsOption, String> = emptyMap(), driver: String? = null) = speedReport(plan(gpu, driver, saved), saved, driver)
+        val driver = GpuProfile.ADRENO_840.driver
+        val rest = "adaptive_sched=off (not supported), main_thread=off (not supported)"
+        assertEquals("speed settings: driver=$driver (default), dxvk=$DXVK_LAB (default), share_copies=on (default), $rest", report(GpuProfile.ADRENO_840))
+        assertEquals(
+            "speed settings: driver=$driver (default), dxvk=$DXVK_STANDARD (default), share_copies=off (player's choice), $rest",
+            report(GpuProfile.ADRENO_840, noSharedCopies),
+        )
+        assertEquals(
+            "speed settings: driver=System (player's choice), dxvk=$DXVK_CACHED (default), share_copies=off (not supported), $rest",
+            report(GpuProfile.ADRENO_840, sharedCopies, GraphicsDrivers.SYSTEM),
+        )
+        assertTrue("share_copies=off (not supported)" in report(GpuProfile.ADRENO_740))
+    }
+
+    @Test fun onlyTheLabTurnipHasTheOtherScheduler() {
+        val on = mapOf(GraphicsOption.ADAPTIVE_SCHED to "on")
+        for (gpu in all) for (dev in listOf(false, true)) assertEquals(gpu.label, plan(gpu).env, plan(gpu, saved = on, dev = dev).env)
+        // A release treats a pick from a Dev build as Automatic.
+        for (gpu in all) if (!BuildConfig.DEV) assertEquals(gpu.label, plan(gpu), plan(gpu, GraphicsDrivers.V32_LAB))
+        if (!BuildConfig.DEV) return
+
+        for (gpu in listOf(GpuProfile.ADRENO_8XX, GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) {
+            val picked = plan(gpu, GraphicsDrivers.V32_LAB, dev = true)
+            assertEquals(gpu.label, GraphicsDrivers.V32_LAB, picked.driver)
+            assertEquals(gpu.label, plan(gpu).copy(driver = "", summary = "", choices = emptyMap(), config = ""), picked.copy(driver = "", summary = "", choices = emptyMap(), config = ""))
+            assertEquals(gpu.label, listOf("TU_SCHED_ADAPTIVE=1"), plan(gpu, GraphicsDrivers.V32_LAB, on, dev = true).env.split(" ") - picked.env.split(" ").toSet())
+        }
+    }
+
+    @Test fun mainThreadSwitchIsOneVariableAndOnlyInDevBuilds() {
+        val on = mapOf(GraphicsOption.MAIN_THREAD to "on")
+        for (gpu in all) {
+            assertEquals(gpu.label, plan(gpu).env, plan(gpu, saved = on).env)
+            assertEquals(gpu.label, listOf("${MainThreadCores.ENV}=1"), plan(gpu, saved = on, dev = true).env.split(" ") - plan(gpu).env.split(" ").toSet())
+        }
+    }
+
+    @Test fun memoryPatchesAreSwitchesOfTheLabDxvk() {
+        fun config(saved: Map<GraphicsOption, String>) = dxwrapperConfig(plan(GpuProfile.ADRENO_840, saved = lab + saved, dev = true))
+        assertEquals("version=$DXVK_LAB-1", config(emptyMap()))
+        assertEquals("version=$DXVK_LAB-1,shareUploads=1,smallChunks=1", config(labSwitches))
+        assertEquals("version=$DXVK_LAB-1,smallChunks=1", config(labSwitches - GraphicsOption.SHARE_UPLOADS))
     }
 
     @Test fun otherGpusNeverGetThePatchedDxvkOrTheTilerFlag() {
@@ -487,20 +636,24 @@ class GraphicsPolicyTest {
         assertFalse("WRAPPER_DXVK_IMAGINATION_TILER" in plan(powerVr, saved = mapOf(GraphicsOption.DXVK to "standard")).env)
     }
 
-    /** The literals are what 0.0.1-beta.3 launched with. Only a driver that isn't Mesa's has changed since: it keeps its pipelines now. */
+    /**
+     * The literals are what 0.0.1-beta.3 launched with. Changed since: a driver that isn't Mesa's keeps
+     * its pipelines, and the Adreno 830 and 840 share copied buffers unless the player turns that off.
+     */
     @Test fun automaticLaunchIsUnchangedFromBeta3() {
         val common = "WRAPPER_MAX_IMAGE_COUNT=0 ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact,deck_emu MESA_SHADER_CACHE_DISABLE=false " +
             "MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=0"
         val end = " VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144"
         val settings = "adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=auto,quality=high"
-        fun check(gpu: GpuProfile, env: String, config: String, dxvk: String = "2.4.1-wow-aarch64-test") = plan(gpu, manufacturer = "nubia").let {
+        fun check(gpu: GpuProfile, env: String, config: String, dxvk: String = "2.4.1-wow-aarch64-test", saved: Map<GraphicsOption, String> = emptyMap()) = plan(gpu, saved = saved, manufacturer = "nubia").let {
             assertEquals(gpu.label, common + env + end, it.env)
             assertEquals(gpu.label, config, it.config)
             assertEquals(gpu.label, "version=$dxvk-1", dxwrapperConfig(it))
         }
         val mailbox = " MESA_VK_WSI_PRESENT_MODE=mailbox"
         check(GpuProfile.ADRENO_740, "$mailbox TU_DEBUG=noconform", "version=Turnip-WoW-26.3.2-kgsl,$settings")
-        check(GpuProfile.ADRENO_840, "$mailbox TU_DEBUG=noconform,sysmem", "version=Turnip-V32-kgsl-RP6sched,$settings")
+        check(GpuProfile.ADRENO_840, "$mailbox TU_DEBUG=noconform,sysmem", "version=Turnip-V32-kgsl-RP6sched,$settings", saved = noSharedCopies)
+        check(GpuProfile.ADRENO_840, "$mailbox TU_DEBUG=noconform,sysmem DXVK_SHARE_COPIES=1", "version=Turnip-V32-kgsl-RP6sched,$settings", DXVK_LAB)
         val cache = " DXVK_VK_PIPELINE_CACHE=1"
         val forceSync = " MESA_VK_WSI_DEBUG=forcesync"
         check(GpuProfile.QUEST, mailbox + cache, "version=System,$settings,maxDeviceMemory=1536", DXVK_CACHED)
@@ -545,6 +698,28 @@ class GraphicsPolicyTest {
         val panVk = plan(panVkMali, GraphicsDrivers.PANVK)
         assertFalse(panVk.env.contains("DXVK_VK_PIPELINE_CACHE"))
         assertEquals(DXVK_STANDARD, panVk.dxvk)
+    }
+
+    /** What a copy added by hand has always got, which a player with an Xclipse 950 plays on. */
+    @Test fun radvOnXclipseChangesOnlyTheDriver() {
+        val gpu = GpuProfile.forRenderer("Samsung Xclipse 950", 36)
+        val automatic = plan(gpu)
+        assertEquals(GraphicsDrivers.SYSTEM, automatic.driver)
+        for (id in listOf(TurnipCatalog.XCLIPSE_195_NAME, TurnipCatalog.XCLIPSE_200_NAME, "Another RADV build")) {
+            addDriver(id, library = "vulkan.radeon.so", vendor = "Mesa")
+            assertEquals(id, automatic, plan(gpu))
+            val radv = plan(gpu, id)
+            assertEquals(id, radv.driver)
+            assertEquals(DriverKind.OTHER, radv.kind)
+            assertEquals(GAMENATIVE_WRAPPER, radv.wrapper)
+            assertEquals(DXVK_CACHED, radv.dxvk)
+            assertEquals(automatic.env, radv.env)
+            assertEquals(automatic.config.replace("version=System", "version=$id"), radv.config)
+            assertTrue(radv.config, "bcnEmulation=auto" in radv.config)
+            assertEquals(automatic.choices, radv.choices)
+        }
+        // Restored on another phone, the catalog builds don't run there.
+        for (other in listOf(GpuProfile.ADRENO_840, immortalis, powerVr)) assertEquals(plan(other).driver, plan(other, TurnipCatalog.XCLIPSE_200_NAME).driver)
     }
 
     @Test fun adreno830And840AreNamedButKeepThe8xxSettings() {

@@ -200,12 +200,12 @@ near(-b.points[1][4] * b.scale, ns.Screen() - ns.Cutout() - (b.w + 53) * b.scale
 near(-b.points[1][5] * b.scale, select(2, ns.Screen()) - 219 * b.scale, "and below a small bag")
 ns.char.bagPos, ns.BagSlotsSize = nil, nil
 
--- Upright (the fishing mode) a window is as wide as the screen: the bags are under it, whole on the screen, however tall it is.
+-- Upright (portrait mode) a window is as wide as the screen: the bags are under it, whole on the screen, however tall it is.
 do
-	local wasFishing, wasScreen, bottom = ns.Fishing, ns.Screen, 420
+	local wasUpright, wasScreen, bottom = ns.Upright, ns.Screen, 420
 	local W, H = 560, 1210
-	ns.FISHING_DP = { controls = bottom / ns.Dp(1) }
-	ns.Fishing, ns.Screen = function() return true end, function() return W, H end
+	ns.UPRIGHT_DP = { controls = bottom / ns.Dp(1) }
+	ns.Upright, ns.Screen = function() return true end, function() return W, H end
 	for _, slots in ipairs({ 0, 53 }) do
 		ns.BagSlotsSize = function() return slots, 219 end
 		for _, down in ipairs({ false, 300, 440, 790 }) do
@@ -222,7 +222,7 @@ do
 			assert(b.w * s > W * 0.6, label .. ": too small")
 		end
 	end
-	ns.Fishing, ns.Screen, ns.PanelBottom, ns.BagSlotsSize, ns.FISHING_DP = wasFishing, wasScreen, nil, nil, nil
+	ns.Upright, ns.Screen, ns.PanelBottom, ns.BagSlotsSize, ns.UPRIGHT_DP = wasUpright, wasScreen, nil, nil, nil
 end
 
 -- bagScale multiplies the 40 dp slot cap but never exceeds it.
@@ -314,6 +314,14 @@ near(saved.top, H - b.h * b.scale, "bottom edge stops at the screen bottom")
 
 -- Double-tap the title strip: back to the default spot.
 cursorX, cursorY = 500, 400
+-- On portrait mode's screen the place is the other screen's: a double-tap leaves it.
+do
+	local wasUpright, kept = ns.Upright, ns.char.bagPos
+	ns.Upright = function() return true end
+	for _ = 1, 2 do h.scripts.OnMouseDown(h) h.scripts.OnMouseUp(h) end
+	assert(kept and ns.char.bagPos == kept, "no reset upright")
+	ns.Upright = wasUpright
+end
 h.scripts.OnMouseDown(h) h.scripts.OnMouseUp(h)
 now = now + 0.2
 h.scripts.OnMouseDown(h) h.scripts.OnMouseUp(h)

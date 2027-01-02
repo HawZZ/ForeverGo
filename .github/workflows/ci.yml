@@ -14,6 +14,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [world, china]
     steps:
       - uses: actions/checkout@v4
 
@@ -24,7 +28,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The Lua code is the same in both editions.
       - name: Install Lua
+        if: matrix.edition == 'world'
         run: |
           command -v lua >/dev/null || {
             sudo apt-get update -qq
@@ -33,7 +39,12 @@ jobs:
           }
 
       - name: Lua specs
+        if: matrix.edition == 'world'
         run: bash app/src/test/lua/run_all.sh
+
+      - name: Release checks
+        if: matrix.edition == 'world'
+        run: tools/test_release_checks.sh
 
       # The secrets plugin needs a local.properties; CI has no keys, so it only names the SDK. The browser-login helper
       # is built only by the release workflow; the tests just copy it, so an empty stand-in is enough here.
@@ -42,4 +53,4 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           touch app/src/main/assets/wow-session-bridge.exe
           touch app/src/main/assets/wow-screen-size.exe
-          ./gradlew testModernDebugUnitTest compileModernReleaseKotlin --no-daemon
+          ./gradlew -Pedition=${{ matrix.edition }} testModernDebugUnitTest compileModernReleaseKotlin --no-daemon

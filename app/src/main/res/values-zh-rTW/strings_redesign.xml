@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">修補版可修正 Pixel 10 和 11 的黑畫面問題，自動模式已在使用它。DXVK 會把遊戲畫面轉換成手機看得懂的形式。</string>
     <string name="fw_tuning_dxvk_patched">Pixel 修補版</string>
     <string name="fw_tuning_dxvk_failed">無法解壓縮修補版 DXVK。請清出一些儲存空間，然後再次點選「開始遊戲」。</string>
+    <string name="fw_tuning_share_copies">共用複製的緩衝區</string>
+    <string name="fw_tuning_share_copies_detail">遊戲複製的圖形資料更少，手機負擔更輕。自動模式只在測試過的手機上使用它。如果物件閃爍或缺失，請將其關閉。</string>
     <string name="fw_device_test_hint">選擇符合的項目，寫幾句說明，然後複製報告。應用程式不會傳送任何內容。</string>
     <string name="fw_device_test_result">結果</string>
     <string name="fw_device_test_works">可以執行</string>
@@ -206,9 +208,9 @@
     <string name="fw_set_reset_graphics_title">要重設畫面嗎？</string>
     <string name="fw_set_reset_graphics_done">完成。目前為自動</string>
     <string name="fw_set_reset">重設</string>
-    <string name="fw_set_record">記錄問題</string>
+    <string name="fw_set_record">偵錯問題</string>
     <string name="fw_set_record_hint">一直玩到問題出現</string>
-    <string name="fw_set_record_on">記錄中，點一下停止</string>
+    <string name="fw_set_record_on">偵錯已開啟，點一下停止</string>
     <string name="fw_set_share">分享報告</string>
     <string name="fw_set_share_hint">已移除登入資訊和名字</string>
     <string name="fw_set_device_report">裝置報告</string>

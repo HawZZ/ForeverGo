@@ -36,7 +36,7 @@ object TouchLayoutStore {
     const val LATCH_H_DP = 114f
     // The addon reserves 262 dp from the right edge for the wheel and the quick buttons.
     private const val KEYS_RIGHT_DP = 266f
-    // The fishing mode's screen (Fishing.lua). An opened foldable is about square and never this much higher than wide.
+    // Portrait mode's screen (Portrait.lua). An opened foldable is about square and never this much higher than wide.
     private const val UPRIGHT = 1.2f
     private const val UPRIGHT_WHEEL_DP = 238f
     private const val UPRIGHT_STICK_H_DP = 246f
@@ -128,7 +128,7 @@ object TouchLayoutStore {
     }
 
     /**
-     * [p] on the fishing mode's upright screen. The addon has the same places (Fishing.lua KEYS). Only size and visibility are the
+     * [p] on Portrait mode's screen. The addon has the same places (Portrait.lua KEYS). Only size and visibility are the
      * player's: nothing can be moved there, so nothing of it is ever saved.
      */
     fun upright(p: Placed) = when (p.id) {
@@ -146,7 +146,7 @@ object TouchLayoutStore {
 
     /**
      * [layout] with every control whose middle lies off the [w] x [h] px screen back in its standard place. No player can put one
-     * there; a turn of the fishing mode in Dev 237 to 239 did, and took Jump away.
+     * there; a turn upright in Dev 237 to 239 did, and took Jump away.
      */
     fun onScreen(layout: TouchLayout, w: Float, h: Float, density: Float): TouchLayout {
         val home = defaults().elements.associateBy { it.id }

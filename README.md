@@ -18,16 +18,20 @@
 
 ForeverGo installs WoW Forever from Blizzard's servers, signs you in and runs the game on your phone. A bundled addon adds touch controls: a move stick, a spellwheel and an Edit Mode for the HUD. Plug in a controller and the touch UI steps aside.
 
-The game runs as Blizzard's own Windows ARM64 client under Wine with DXVK. Adreno GPUs use a Turnip driver or the phone's own. [Arm Mali and Immortalis](MALI.md), Xclipse and PowerVR support is experimental.
+The game runs as Blizzard's own Windows ARM64 client under Wine with DXVK. Adreno GPUs use a Turnip driver or the phone's own. Samsung Xclipse GPUs use the phone's own, and a RADV driver is an optional download. [Arm Mali and Immortalis](MALI.md), Xclipse and PowerVR support is experimental.
 
-## New in Beta 6
+## New in Beta 6.1
 
-<img src=".github/readme/beta6.jpg" alt="Fishing mode on an upright phone, and the Virtual pad on a foldable with the game on the top half and the controller on the bottom half" width="900">
+<img src=".github/readme/beta6.1.jpg" alt="Portrait mode, the Action camera, Heal mode and ForeverGo Fishing, each on a phone" width="900">
 
-- **Fishing mode:** hold your phone upright and fish with one hand.
-- **Virtual pad:** made for foldables, with the game on the top half and an on-screen controller on the bottom half. The foldable view is an illustration.
+- **Heal mode:** tap a heal, then tap a friend in the arch around it. Your target stays the same.
+- **Action camera:** see your character from over the shoulder. Turn it on under **Camera** in the ForeverGo settings in the game.
+- **Portrait mode:** play the whole game upright.
+- **ForeverGo Fishing:** an addon that comes with the app, with buttons for your pole, lures and food.
 
-Both modes are off until you switch them on in **Settings → Controls → Extra modes**. Start the game again after that.
+Portrait mode, Fishing and the Virtual pad for foldables are off until you switch them on in **Settings → Controls → Extra modes**. Start the game again after that.
+
+## Arrange your screen
 
 The Quest box moves in Edit Mode, and party, raid and quests can have a box each.
 
@@ -37,11 +41,11 @@ You can also put the gear's menu in your order: hold an entry, then drag it.
 
 <img src=".github/readme/gear-menu.gif" alt="Holding Character in the gear's menu and dragging it to another place" width="560">
 
-Everything else is in the [release notes](https://github.com/racha/ForeverGo/releases/tag/v0.0.1-beta.6%2B600).
+Everything else is in the [release notes](https://github.com/racha/ForeverGo/releases/latest).
 
 ## Install
 
-1. Download `ForeverGo-<version>.apk` from the [latest release](https://github.com/racha/ForeverGo/releases/latest).
+1. Download `ForeverGo-<version>.apk` from the [latest release](https://github.com/racha/ForeverGo/releases/latest). The file that starts with `Mainland-China` is only for mainland China accounts. NetEase has not approved ForeverGo, so such an account can be banned.
 2. Check it against the `.sha256` file next to it, if you like.
 3. Open the APK on your phone and allow installs from your browser or file manager.
 
@@ -58,7 +62,7 @@ This works for releases after Beta 4.5. On a computer, install the [GitHub CLI](
 gh attestation verify "ForeverGo-<version>.apk" --repo racha/ForeverGo --signer-workflow racha/ForeverGo/.github/workflows/release.yml
 ```
 
-It also works for `WoW-Foreverywhere.apk` and the addon zip. If the check passes, our release workflow on GitHub built that exact file from the commit behind the tag shown in the result. If it finds no attestation or can't verify the file, and the release is newer than Beta 4.5, don't install it.
+It also works for the `Mainland-China` APK, `WoW-Foreverywhere.apk` and the addon zip. If the check passes, our release workflow on GitHub built that exact file from the commit behind the tag shown in the result. If it finds no attestation or can't verify the file, and the release is newer than Beta 4.5, don't install it.
 
 The check does not prove that the code is safe. Some parts, such as Proton and the graphics drivers, are downloaded ready-made during the build.
 
@@ -93,7 +97,7 @@ ForeverGo runs the full desktop version of World of Warcraft: Forever, so it ask
 
 **Too slow in reports so far:** Snapdragon 7 Gen 4 and 8+ Gen 1. On the apps ForeverGo is based on, also Snapdragon 7 Gen 3 and 865.
 
-**Experimental:** Some players got the game running on the Pixel 11 Pro, 11 Pro XL and 11 Pro Fold, on MediaTek phones with Mali-G615 or Immortalis-G925, and on the Exynos 2600. It may crash, run slowly or show graphics errors there.
+**Experimental:** Some players got the game running on the Pixel 11 Pro, 11 Pro XL and 11 Pro Fold, on MediaTek phones with Mali-G615 or Immortalis-G925, and on the Exynos 2500 and 2600. It may crash, run slowly or show graphics errors there.
 
 ## Phones
 
@@ -143,6 +147,7 @@ Read the [Mali guide](MALI.md) first.
 | Phone | GPU | Report |
 | :--- | :--- | :--- |
 | Samsung Galaxy S26+ (Exynos 2600) | Xclipse | Ran at 25 FPS on very low settings, with the GameNative wrapper and the phone's own driver. The graphics broke after a phone and app update. |
+| Samsung Galaxy Z Flip 7 | Xclipse 950 | One player's report: black screen on Beta 6 with Android 17, then it ran well after they added RADV Xclipse 2.0.0 by hand, with the wrapper on Automatic. No FPS given. |
 
 ### Too slow or not working yet
 

@@ -3,8 +3,8 @@ package app.gamenative.wow.touch
 import android.content.Context
 import android.os.Looper
 import app.gamenative.PrefManager
-import app.gamenative.wow.FishingMode
 import app.gamenative.wow.GameScreen
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import io.mockk.every
 import io.mockk.mockk
@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 class TouchScreenKeyTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val pressed = mutableListOf<Control>()
-    private val keys = setOf(Control.SCREEN, Control.FISH_ON, Control.FISH_OFF)
+    private val keys = setOf(Control.SCREEN, Control.UPRIGHT_ON, Control.UPRIGHT_OFF)
     private val sink = mockk<TouchSink>(relaxed = true) { every { control(any()) } answers { firstArg<Control>().let { if (it in keys) pressed += it } } }
 
     @Before
@@ -41,7 +41,7 @@ class TouchScreenKeyTest {
         TouchSession.detach()
         BeaconReader.missingRows = 0
         ready(VirtualPadMode, false)
-        ready(FishingMode, false)
+        ready(PortraitMode, false)
         pad(null)
         unmockkObject(GameScreen.Companion)
     }
@@ -115,32 +115,32 @@ class TouchScreenKeyTest {
     }
 
     @Test
-    fun theFishingModeHasTheKeysOfBefore() {
-        ready(FishingMode, true)
+    fun portraitModeHasTheKeysOfBefore() {
+        ready(PortraitMode, true)
         ready(VirtualPadMode, true)
-        TouchSession.onBeaconUi(BeaconUi(false, null, null, fishing = false))
+        TouchSession.onBeaconUi(BeaconUi(false, null, null, upright = false))
         TouchSession.screenChanged()
         pass(30, line = true)
-        assertEquals(listOf(Control.FISH_OFF), pressed)
+        assertEquals(listOf(Control.UPRIGHT_OFF), pressed)
     }
 
-    /** In a fight a second FISH_ON would shrink buttons that already lie upright (fishing_spec.lua). A lost one is still sent again. */
+    /** In a fight a second UPRIGHT_ON would shrink buttons that already lie upright (portrait_spec.lua). A lost one is still sent again. */
     @Test
-    fun inTheFishingModeMissingRowsOnlyAskForTheSize() {
+    fun inPortraitModeMissingRowsOnlyAskForTheSize() {
         var upright = false
         mockkObject(GameScreen.Companion)
         every { GameScreen.upright } answers { upright }
-        ready(FishingMode, true)
+        ready(PortraitMode, true)
         ready(VirtualPadMode, true)
-        for ((up, key) in listOf(true to Control.FISH_ON, false to Control.FISH_OFF)) {
+        for ((up, key) in listOf(true to Control.UPRIGHT_ON, false to Control.UPRIGHT_OFF)) {
             pressed.clear()
             upright = up
-            TouchSession.onBeaconUi(BeaconUi(false, null, null, fishing = !up))
+            TouchSession.onBeaconUi(BeaconUi(false, null, null, upright = !up))
             TouchSession.screenChanged()
             BeaconReader.missingRows = 22
             pass(4, line = true)
             assertEquals("the first one was lost", listOf(key, key), pressed)
-            TouchSession.onBeaconUi(BeaconUi(false, null, null, fishing = up))
+            TouchSession.onBeaconUi(BeaconUi(false, null, null, upright = up))
             pass(60, line = true)
             assertEquals(listOf(key, key) + List(3) { Control.SCREEN }, pressed)
             BeaconReader.missingRows = 0

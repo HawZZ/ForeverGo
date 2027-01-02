@@ -6,6 +6,7 @@ import app.gamenative.wow.addons.AddonFlavor
 import app.gamenative.wow.addons.AddonTarget
 import app.gamenative.wow.addons.ProviderIds
 import app.gamenative.wow.addons.SourceRef
+import app.gamenative.wow.addons.isOwnersRepo
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
@@ -86,6 +87,7 @@ class GitHubProvider(
             latest = latest,
             websiteUrl = website,
             categories = setOfNotNull(category?.let { c -> AddonCategory.entries.firstOrNull { it.name == c } }),
+            official = isOwnersRepo(repo),
         )
     }
 
@@ -113,6 +115,7 @@ class GitHubProvider(
             downloads = zips.sumOf { it.downloadCount },
             latest = latest,
             websiteUrl = "https://github.com/$owner/$repo",
+            official = isOwnersRepo(projectId),
         )
     }
 

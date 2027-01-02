@@ -13,6 +13,7 @@
     <string name="fw_touch_stick_lock">Lock the stick: it stays put, a touch anywhere in its area drives it</string>
     <string name="fw_touch_stick_size">Movement stick size</string>
     <string name="fw_touch_key_buttons">Jump and Use buttons</string>
+    <string name="fw_touch_addon_interact">Interact on buttons of other addons</string>
     <string name="fw_touch_key_size">Jump and Use button size</string>
     <string name="fw_touch_mod_latch">Shift, Ctrl and Alt buttons</string>
     <string name="fw_touch_two_finger_turn">Two fingers: drag sideways to turn, up or down to scroll</string>

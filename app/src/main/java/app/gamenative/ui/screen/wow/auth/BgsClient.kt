@@ -1,5 +1,6 @@
 package app.gamenative.ui.screen.wow.auth
 
+import app.gamenative.BuildConfig
 import app.gamenative.R
 import java.io.Closeable
 import java.io.IOException
@@ -259,11 +260,14 @@ class BgsClient internal constructor(
         internal const val WOW_TITLE = 0x576f57L
         private const val MAX_NOTIFICATIONS = 4096
 
+        /** Each edition has one login service. China's login server hands out pages on China's domain only, every other on battle.net. */
+        internal val SIGN_IN_DOMAIN = if (BuildConfig.CHINA) "battlenet.com.cn" else "battle.net"
+
         fun isTrustedSignInUrl(url: String): Boolean = try {
             val parsed = URI(url)
             val host = parsed.host?.lowercase(Locale.ROOT)
             parsed.scheme == "https" && parsed.rawUserInfo == null && parsed.port in listOf(-1, 443) &&
-                host != null && (host == "battle.net" || host.endsWith(".battle.net")) &&
+                host != null && (host == SIGN_IN_DOMAIN || host.endsWith(".$SIGN_IN_DOMAIN")) &&
                 parsed.rawFragment == null
         } catch (_: Exception) {
             false
@@ -283,7 +287,7 @@ private class TlsBgsTransport(private val host: String) : BgsTransport {
     @Volatile private var closed = false
 
     init {
-        require(Regex("[A-Za-z0-9.-]+\\.battle\\.net").matches(host)) { "Unsupported Battle.net endpoint." }
+        require(Regex("[A-Za-z0-9.-]+\\.${Regex.escape(BgsClient.SIGN_IN_DOMAIN)}").matches(host)) { "Unsupported Battle.net endpoint." }
     }
 
     override fun connect() {

@@ -96,7 +96,7 @@ local function choose(item)
 		id = bringBack(item.gone)
 	else
 		local entry = ns.Slotless.FromBook(item)
-		if not entry then return ns.Print("This action could not be placed.") end
+		if not entry then return ns.Print(ns.L("This action could not be placed.")) end
 
 		local kind, i = (id or ""):match("^(%a)(%d+)$")
 		if kind == "s" then GE.Edit(function() Bar.SetEntry(Bar.Ap(), tonumber(i), entry) end)
@@ -112,7 +112,7 @@ local function scrollTo(y) list:SetVerticalScroll(math.max(0, math.min(y, conten
 local function build()
 	window = look.panel(GE.ui.layer, "ForeverywhereTouchGridChoose")
 	window:SetFrameLevel(140)
-	local title = look.text(window, "Choose", "GameFontNormalLarge")
+	local title = look.text(window, ns.L("Choose"), "GameFontNormalLarge")
 	title:SetPoint("TOP", 0, -dp(PAD + 4))
 	local close = look.button(window, "×", function() GE.CloseChoose() end, TAB)
 	close:SetPoint("TOPRIGHT", -dp(PAD), -dp(PAD - 1))

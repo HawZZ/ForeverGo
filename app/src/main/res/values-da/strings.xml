@@ -230,6 +230,8 @@
     <string name="fw_addons_require_game">Installér eller find %1$s først. Addons lægges i spillets mappe.</string>
     <string name="fw_adopted_storage_path_too_long">Spillet kan ikke starte, når appen er installeret på et SD-kort sat op som internt lager: stierne er for lange til spillets vindue. Flyt appen til telefonens eget lager (Indstillinger > Apps > ForeverGo > Lager > Skift), og prøv igen.</string>
     <string name="fw_all_categories">Alle kategorier</string>
+    <string name="fw_made_for_forevergo">Til ForeverGo</string>
+    <string name="fw_addon_official">Officiel</string>
     <string name="fw_all_game_data_is_on_this_device">Alle spildata er på denne enhed, så spillet henter ikke verdensdata, mens du spiller. Efter en spilopdatering henter det kun de nye filer.</string>
     <string name="fw_allow_app_installs">Tillad installation af apps</string>
     <string name="fw_allow_file_access">Tillad adgang til filer</string>
@@ -339,11 +341,11 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Kunne ikke nå GitHub for at søge efter en opdatering. Prøv igen senere.</string>
     <string name="fw_creating_prefix">Opretter miljøet til første start…</string>
     <string name="fw_current_install">Nuværende installation</string>
-    <string name="fw_debugging_on">Optagelse i gang</string>
+    <string name="fw_debugging_on">Fejlfinding er slået til</string>
     <string name="fw_debug_report_contents">Rapporten har logge og oplysninger om din telefon og dit spil. Login, chat og navne fjernes.</string>
     <string name="fw_debug_pictures">Billeder bliver på din telefon. De er ikke med i rapporten.</string>
     <string name="fw_debug_picture">Problem %1$d</string>
-    <string name="fw_debug_delete_title">Slet optagelsen?</string>
+    <string name="fw_debug_delete_title">Slet fejlfindingsloggen?</string>
     <string name="fw_debug_delete_text">Del først rapporten, hvis du stadig skal bruge den.</string>
     <string name="fw_debug_keep">Behold</string>
     <string name="fw_qm_mark_problem">Markér problem</string>
@@ -496,7 +498,6 @@
     <string name="fw_password">Adgangskode</string>
     <string name="fw_paste">Indsæt</string>
     <string name="fw_paste_nothing">Der er ingen tekst på udklipsholderen at indsætte.</string>
-    <string name="fw_paste_pasting">Indsætter i spillet om et øjeblik. Hold tekstfeltet markeret.</string>
     <string name="fw_pause">Pause</string>
     <string name="fw_play">Spil</string>
     <string name="fw_play_anyway">Spil alligevel</string>
@@ -591,6 +592,7 @@
     <string name="fw_touch_group_overlay">Skærmstyring</string>
     <string name="fw_touch_haptics">Haptik: knapper, fuldt stikudslag, kamp, lavt helbred og advarsler</string>
     <string name="fw_touch_key_buttons">Hop- og Brug-knapper</string>
+    <string name="fw_touch_addon_interact">Interager på knapper fra andre addons</string>
     <string name="fw_touch_key_size">Størrelse på Hop- og Brug-knapper</string>
     <string name="fw_touch_less">Mindre</string>
     <string name="fw_touch_mic">Stemmeknap</string>
@@ -621,7 +623,7 @@
     <string name="fw_version_1_s_is_available">Version %1$s er tilgængelig.</string>
     <string name="fw_version_and_language">"Version: %1$s  ·  Sprog: %2$s"</string>
     <string name="fw_welcome">Velkommen</string>
-    <string name="fw_when_you_press_play_the_app_hands">Når du trykker på Spil, giver appen dit login videre til spillet i en midlertidig fil og sletter den kort efter, at spillet har læst den, eller senest efter ti minutter.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Når du trykker på Spil med „Spillets login“, skriver appen din e-mail og adgangskode ukrypteret i en midlertidig fil, fordi spillet læser dem der. Den sletter filen efter login, når du forlader spillet, eller efter cirka ti minutter. Hvis Android lukker appen forinden, kan filen blive liggende, til du åbner appen igen.</string>
     <string name="fw_where_s_the_game">Hvor er spillet?</string>
     <string name="fw_working">Arbejder…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever er lanceret. Skift denne beta-installation til lanceringsversionen. Dine spildata, indstillinger og addons genbruges, så kun det nye spilprogram hentes.</string>

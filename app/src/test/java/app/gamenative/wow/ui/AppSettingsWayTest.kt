@@ -33,7 +33,10 @@ class AppSettingsWayTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
-    fun setUp() = TouchTourState.setDone(context, true)
+    fun setUp() {
+        TouchTourState.setDone(context, true)
+        ChinaNotice.accept(context)
+    }
 
     private fun show() = rule.setContent { ForeverGoApp(onPreparation = { _, _ -> }, onLaunch = {}) }
 

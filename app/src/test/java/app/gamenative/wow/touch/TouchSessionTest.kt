@@ -239,10 +239,14 @@ class TouchSessionTest {
         assertFalse(WowTouchLayer.shown("mic", SessionMode.PAD, b, padVoice = false))
         // Upright windows end above the controls, so those stay. The voice button is part of the chat.
         val window = BeaconState(1 shl 1)
-        listOf("stick", "key:JUMP", "key:CHAT", "latch").forEach { assertTrue("$it while fishing", WowTouchLayer.shown(it, SessionMode.TOUCH, window, padVoice = true, fishing = true)) }
-        assertFalse(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, fishing = true))
-        assertTrue(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, fishing = true, chat = true))
+        listOf("stick", "key:JUMP", "key:CHAT", "latch").forEach { assertTrue("$it upright", WowTouchLayer.shown(it, SessionMode.TOUCH, window, padVoice = true, upright = true)) }
+        assertFalse(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, upright = true))
+        assertTrue(WowTouchLayer.shown("mic", SessionMode.TOUCH, b, padVoice = true, upright = true, chat = true))
         assertFalse(WowTouchLayer.shown("stick", SessionMode.TOUCH, window, padVoice = true))
+
+        // In landscape a window hides the Use view.
+        val docked = BeaconState((1 shl 1) or (1 shl 19) or (1 shl 10))
+        assertFalse(WowTouchLayer.shown("key:USE", SessionMode.TOUCH, docked, padVoice = true))
         assertTrue(WowTouchLayer.shown("mic", SessionMode.DESKTOP, b, padVoice = false))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.DESKTOP, BeaconState(1 shl 1), padVoice = true))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.TOUCH, null, padVoice = true))
@@ -438,7 +442,7 @@ class TouchSessionTest {
     }
 
     @Test
-    fun autoFoldRequiresReadyAndRespectsFishingMode() {
+    fun autoFoldRequiresReadyAndRespectsPortraitMode() {
         val r = reducer().also {
             it.onVirtualPadEnabled(true, ready = false, now = 0)
             it.onFold(tabletop = false, halfOpened = false, now = 0)
@@ -448,15 +452,15 @@ class TouchSessionTest {
         assertFalse(r.tick(3000, null).changed)
         assertFalse(r.virtualPad)
 
-        // Ready, but Fishing mode is active: folding does not cancel fishing.
-        r.onFishing(true, 4000)
+        // Ready, but Portrait mode is active: folding does not end it.
+        r.onPortrait(true, 4000)
         r.onVirtualPadEnabled(true, ready = true, now = 4000)
         assertFalse(r.tick(6000, null).changed)
         assertFalse(r.virtualPad)
         assertEquals(SessionMode.TOUCH, r.mode)
 
-        // Exiting fishing while still folded lets Auto take over immediately.
-        val step = r.onFishing(false, 7000)
+        // Leaving it while still folded lets Auto take over immediately.
+        val step = r.onPortrait(false, 7000)
         assertTrue(step.changed)
         assertTrue(r.virtualPad)
         assertEquals(SessionMode.PAD, r.mode)

@@ -99,10 +99,10 @@ class GraphicsPaneTest(private val size: String) {
         RenderSizes.save(context, RenderSize.DEFAULT)
     }
 
-    private fun launcher(): LauncherController {
+    private fun launcher(gpu: GpuProfile = GpuProfile.ADRENO_830): LauncherController {
         installFakeGame(context)
         return LauncherController(context, CoroutineScope(Dispatchers.Unconfined)) {}.apply {
-            useGpu(GpuProfile.ADRENO_830)
+            useGpu(gpu)
             put("files", GamePath.status(context, gamePath))
         }
     }
@@ -318,6 +318,20 @@ class GraphicsPaneTest(private val size: String) {
         click("Turnip V41")
         rule.onNodeWithText("Released", substring = true).assertExists()
         rule.onNodeWithText("from StevenMXZ on GitHub? This adds third-party graphics code", substring = true).assertExists()
+    }
+
+    @Test
+    fun anXclipseGetsItsDownloadsAndStaysOnThePhonesOwnDriver() {
+        show { DriverPage(launcher(GpuProfile.forRenderer("Samsung Xclipse 950", 34)), {}) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("RADV Xclipse 1.9.5")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(hasText("Automatic") and hasText("Phone's own driver")).assertIsSelected()
+        rule.onNodeWithText("Turnip", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("RADV Xclipse 2.0.0").assert(hasText("Newest"))
+        rule.onNodeWithText("RADV Xclipse 1.9.5").assert(hasText("Not tested yet"))
+        click("RADV Xclipse 2.0.0")
+        rule.onNodeWithText("Released", substring = true).assertExists()
+        rule.onNodeWithText("Download RADV Xclipse 2.0.0 from JimVulkan on GitHub?", substring = true).assertExists()
+        assertNull(GraphicsDrivers.chosen(context))
     }
 
     @Test

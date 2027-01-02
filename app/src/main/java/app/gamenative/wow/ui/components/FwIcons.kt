@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -48,7 +49,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phishing
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
@@ -65,8 +65,15 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
 
-/** The app's icons, by what they stand for: filled Material icons with round corners. */
+/** The app's icons, by what they stand for: filled Material icons with round corners, and a pair of line drawings of our own. */
 object FwIcons {
     val Account get() = Icons.Rounded.Person
     val Add get() = Icons.Rounded.Add
@@ -84,6 +91,7 @@ object FwIcons {
     val Close get() = Icons.Rounded.Close
     val Controller get() = Icons.Rounded.SportsEsports
     val CoolDown get() = Icons.Rounded.AcUnit
+    val Debug get() = Icons.Rounded.BugReport
     val Delete get() = Icons.Rounded.Delete
     val Desktop get() = Icons.Rounded.DesktopWindows
     val Detailed get() = Icons.Rounded.Landscape
@@ -92,7 +100,6 @@ object FwIcons {
     val External get() = Icons.AutoMirrored.Rounded.OpenInNew
     val Fast get() = Icons.Rounded.Speed
     val Files get() = Icons.Rounded.Folder
-    val Fishing get() = Icons.Rounded.Phishing
     val FixStick get() = Icons.Rounded.Refresh
     val FrameGen get() = Icons.Rounded.FilterNone
     val Game get() = Icons.Rounded.Shield
@@ -115,7 +122,6 @@ object FwIcons {
     val Phone get() = Icons.Rounded.Smartphone
     val Picture get() = Icons.Rounded.Image
     val Play get() = Icons.Rounded.PlayArrow
-    val Record get() = Icons.Rounded.RadioButtonChecked
     val Region get() = Icons.Rounded.Place
     val RenderScale get() = Icons.Rounded.Fullscreen
     val Reload get() = Icons.Rounded.Refresh
@@ -131,6 +137,15 @@ object FwIcons {
     val Tips get() = Icons.Rounded.Lightbulb
     val Touch get() = Icons.Rounded.TouchApp
     val Tune get() = Icons.Rounded.Tune
+    val Fishing get() = Icons.Rounded.Phishing
+
+    /** A lying phone being turned upright, and an upright one laid down. */
+    val TurnUpright = lines("TurnUpright", "M4.5,3H10.5A2,2 0 0 1 12.5,5V19A2,2 0 0 1 10.5,21H4.5A2,2 0 0 1 2.5,19V5A2,2 0 0 1 4.5,3Z M6.2,17.5H8.8 M21.5,17V12A6,6 0 0 0 15.5,6 M18.2,3.3L15.5,6L18.2,8.7")
+    val TurnSideways = lines("TurnSideways", "M21,19.5V13.5A2,2 0 0 0 19,11.5H5A2,2 0 0 0 3,13.5V19.5A2,2 0 0 0 5,21.5H19A2,2 0 0 0 21,19.5Z M6.5,17.8V15.2 M7,2.5H12A6,6 0 0 1 18,8.5 M20.7,5.8L18,8.5L15.3,5.8")
     val Vibration get() = Icons.Rounded.Vibration
     val Wrench get() = Icons.Rounded.Build
+
+    private fun lines(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        .addPath(addPathNodes(path), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+        .build()
 }

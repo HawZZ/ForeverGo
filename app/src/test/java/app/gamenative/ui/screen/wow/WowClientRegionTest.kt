@@ -2,6 +2,7 @@ package app.gamenative.ui.screen.wow
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.gamenative.BuildConfig
 import app.gamenative.wow.install.GameInstaller
 import app.gamenative.wow.product.BuildInfo
 import app.gamenative.wow.product.GameRegions
@@ -22,6 +23,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -93,6 +95,7 @@ class WowClientRegionTest {
 
     @Test
     fun fetchesOnlyTheRegionsClient() {
+        assumeFalse("China folders only", BuildConfig.CHINA)
         download("eu")
         assertArrayEquals(global, exe.readBytes())
         assertEquals(1, requested.count { it == globalKey })
@@ -108,6 +111,7 @@ class WowClientRegionTest {
 
     @Test
     fun aRegionTheBuildDoesNotListGetsTheGlobalClient() {
+        assumeFalse("China folders only", BuildConfig.CHINA)
         download("sg")
         assertArrayEquals(global, exe.readBytes())
         assertFalse("China client fetched", chinaKey in requested)
@@ -115,6 +119,7 @@ class WowClientRegionTest {
 
     @Test
     fun aFailedDownloadLeavesNoClientBehind() {
+        assumeFalse("China folders only", BuildConfig.CHINA)
         files.remove(globalKey)
         assertTrue(runCatching { download("us") }.isFailure)
         assertFalse(exe.exists())
@@ -122,6 +127,7 @@ class WowClientRegionTest {
 
     @Test
     fun theRightClientOnDiskIsNotFetchedAgain() {
+        assumeFalse("China folders only", BuildConfig.CHINA)
         exe.apply { parentFile!!.mkdirs() }.writeBytes(global)
         download("us")
         assertArrayEquals(global, exe.readBytes())

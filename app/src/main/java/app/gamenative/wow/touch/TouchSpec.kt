@@ -31,12 +31,13 @@ interface TouchSink {
     fun afterClick()                                // release ONE_SHOT latches after LATCH_RELEASE_MS
 }
 
-/** Session control chord = CTRL+SHIFT+key. Keys must match KEYS in the addon's Control.lua. */
+/** Session control chord = CTRL+SHIFT+key. Keys must match KEYS in the addon's Control.lua. F8 is never used again: released addons bind it to a cast. */
 enum class Control(val key: XKeycode) {
     SESSION_TOUCH(XKeycode.KEY_SEMICOLON), SESSION_PAD(XKeycode.KEY_APOSTROPHE), SESSION_DESKTOP(XKeycode.KEY_COMMA), RESYNC(XKeycode.KEY_PERIOD),
     WHEEL_ON(XKeycode.KEY_BRACKET_LEFT), WHEEL_OFF(XKeycode.KEY_BRACKET_RIGHT), RELOAD(XKeycode.KEY_SLASH), OPEN_HUB(XKeycode.KEY_BACKSLASH),
     DEBUG_ON(XKeycode.KEY_EQUAL), DEBUG_OFF(XKeycode.KEY_MINUS), DEBUG_MARK(XKeycode.KEY_GRAVE), SCREEN(XKeycode.KEY_F5),
-    FISH_ON(XKeycode.KEY_F6), FISH_OFF(XKeycode.KEY_F7), CHAT(XKeycode.KEY_F9),
+    UPRIGHT_ON(XKeycode.KEY_F6), UPRIGHT_OFF(XKeycode.KEY_F7), CHAT(XKeycode.KEY_F9),
+    AUTORUN_ON(XKeycode.KEY_F10), AUTORUN_OFF(XKeycode.KEY_F11),
 }
 
 // CHAT is Enter, the game's own open-chat key: the edit box takes focus and the IME follows it (Sync).
@@ -48,14 +49,14 @@ enum class MouseButton { LEFT, RIGHT }
 
 private fun cs(key: XKeycode) = Chord(listOf(XKeycode.KEY_CTRL_L, XKeycode.KEY_SHIFT_L), key)
 
-/** What the Use view sends over the wheel's main button in the fishing mode (Fishing.lua). */
-val FISH_CHORD = cs(XKeycode.KEY_F8)
-
 object TouchSpec {
     const val ADDON_FOLDER = "ForeverGo"
     const val OLD_ADDON_FOLDER = "ForeverywhereTouch"   // the addon's name before ForeverGo
-    // The core (ADDON_FOLDER: Settings.lua, heartbeat, SavedVariables) loads Touch or Controller per mode, and Fishing with the fishing mode (Core.lua loadMode).
-    val ADDON_FOLDERS = listOf(ADDON_FOLDER, "ForeverGo_Touch", "ForeverGo_Controller", "ForeverGo_Fishing")
+    // The core (ADDON_FOLDER: Settings.lua, heartbeat, SavedVariables) loads Touch or Controller per mode (Core.lua loadMode).
+    val ADDON_FOLDERS = listOf(ADDON_FOLDER, "ForeverGo_Touch", "ForeverGo_Controller")
+
+    /** ForeverGo Fishing: an addon of its own that comes with the app ([app.gamenative.wow.FishingAddon]). */
+    const val FISHING_FOLDER = "ForeverGoFishing"
     // key timing
     const val TAP_HOLD_MS = 60L
     const val MOD_LEAD_MS = 0L          // raise to 30 if modified chords misfire on device
@@ -75,6 +76,8 @@ object TouchSpec {
     const val STICK_FADE_MS = 150f
     const val STICK_GOLD_HI = 0xFFF6D77A.toInt(); const val STICK_GOLD_MID = 0xFFB8862E.toInt(); const val STICK_GOLD_LO = 0xFF6E4A16.toInt()
     val AUTORUN_CHORD = cs(XKeycode.KEY_F3)
+    const val AUTORUN_TELL_MS = 150L   // the addon hears of an end after the chord, so that its Ctrl+Shift never lies over that key
+    const val AUTORUN_LEAD_MS = 80L    // and of a start before it: longer than TAP_HOLD_MS, for the same reason
     val STICK_FWD = XKeycode.KEY_W; val STICK_BACK = XKeycode.KEY_S
     val STICK_LEFT = XKeycode.KEY_Q; val STICK_RIGHT = XKeycode.KEY_E          // strafe, WoW defaults
 
@@ -93,6 +96,7 @@ object TouchSpec {
     const val DRAG_SLOP_DP = 10f; const val HOVER_WAIT_MS = 80L; const val REST_DRAG_MS = 200L
     const val CLICK_MS = 40L; const val PREEMPT_TAP_MS = 200L
     const val PINCH_STEP_DP = 30f; const val TWO_FINGER_SLOP_DP = 12f; const val SCROLL_STEP_DP = 24f
+    const val NUDGE_DP = 48f            // the farthest a drag turns the view while the camera has it ("When I drag": Nudge)
     const val CAMERA_GAIN = 1.0f; const val PARK_MS = 1500L
     const val KEY_BTN_R_DP = 19f; const val RIM_DP = 1.5f
     const val SHIELD_DP = 6f            // a finger landing this close to the stick or a key is swallowed until it lifts (Touchbars)

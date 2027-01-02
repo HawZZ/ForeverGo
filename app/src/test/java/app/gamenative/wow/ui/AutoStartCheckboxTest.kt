@@ -227,7 +227,7 @@ internal fun installFakeGame(context: Context) {
     File(root, "Data/data").mkdirs()
     File(root, "_forever_").mkdirs()
     File(root, "_forever_/Wow-arm64.exe").createNewFile()
-    File(root, ".build.info").writeText("Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\nus|1|1.60.1.1|wowf\n")
+    File(root, ".build.info").writeText("Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\n${app.gamenative.wow.product.GameRegion.available.first().code}|1|1.60.1.1|wowf\n")
     GamePath.save(context, root.path)
 }
 

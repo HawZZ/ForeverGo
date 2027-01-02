@@ -160,7 +160,7 @@ class TouchLayoutStoreTest {
         assertEquals(1f, TouchLayoutStore.load(context, "default").elements.first { it.id == "mic" }.scale, 1e-4f)
     }
 
-    /** The owner's Jump after a turn of the fishing mode in Dev 239, saved half-way between two screen sizes. */
+    /** The owner's Jump after a turn upright in Dev 239, saved half-way between two screen sizes. */
     @Test fun aControlSavedOffTheScreenComesBack() {
         val layout = TouchLayoutStore.defaults().let { d ->
             d.copy(elements = d.elements.map { p ->
@@ -193,7 +193,7 @@ class TouchLayoutStoreTest {
             assertTrue("${a.first} and ${b.first}", p[2] <= q[0] || q[2] <= p[0] || p[3] <= q[1] || q[3] <= p[1])
         }
         // The addon draws Jump and Chat at the same places.
-        val lua = java.io.File("src/main/assets/wow/addons/ForeverGo_Touch/Fishing.lua").readText()
+        val lua = java.io.File("src/main/assets/wow/addons/ForeverGo_Touch/Portrait.lua").readText()
         listOf("chat = 312", "line = 30", "side = 8", "CHAT = { \"BOTTOMLEFT\", 11, 11 }", "MIC = { \"BOTTOMRIGHT\", 12, L.chat }", "LATCH = { \"BOTTOMLEFT\", L.side, 162 }", "JUMP = { \"BOTTOMRIGHT\", 168.5, 22 }").forEach { assertTrue(it, it in lua) }
     }
 }

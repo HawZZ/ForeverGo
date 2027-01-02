@@ -15,6 +15,8 @@
 --                               the screen centre from the anchor point. shape: round or square, apply reads place.square. The saved place (CharDB.layout[id] or default) is applied
 --                               out of combat, and again on FWT_LAYOUT. from: another element, whose place counts until this one has
 --                               its own. when: a function, whether Edit Mode has a box for it now. Returns def.
+--                               upright: its place on portrait mode's screen, else its default. inside: a function with the buttons
+--                               of a row, which have places in its frame.
 --   ns.Elements()               ordered list of defs. ns.Place(id) a copy of the effective place. ns.SetPlace(id, place) saves
 --                               it and fires FWT_LAYOUT(id).
 --   ns.Secure                   the session header (SecureHandlerStateTemplate): attribute "session" 1/0, shown only while the
@@ -61,8 +63,10 @@ function ns.Layer(window)
 
 	-- Every frame. The higher window is gone: back to MEDIUM, behind the window that took its place.
 	function layer.settle()
+		if window:GetFrameStrata() == "MEDIUM" then return end
+
 		local strata = ns.WindowStrata()
-		if window:GetFrameStrata() == "MEDIUM" or (strata and strata ~= "MEDIUM") then return end
+		if strata and strata ~= "MEDIUM" then return end
 
 		window:SetFrameStrata("MEDIUM")
 		if strata then window:Lower() else window:Raise() end
@@ -77,6 +81,46 @@ function ns.Layer(window)
 	end
 
 	return layer
+end
+
+-- ForeverGo's own question: a dark dialog with two buttons, in dp. The caller sets their labels and scripts and what hiding it means;
+-- Ask(text) shows it in the middle of the screen. Escape hides it, out of combat.
+local DIALOG_W, DIALOG_TOP, DIALOG_PAD, DIALOG_BTN, DIALOG_GAP = 340, 28, 16, 44, 8
+function ns.Dialog(name)
+	local dialog = CreateFrame("Frame", name, UIParent)
+	dialog:SetFrameStrata("FULLSCREEN_DIALOG")
+	dialog:SetToplevel(true)
+	dialog:EnableMouse(true)
+	dialog:Hide()
+	CreateFrame("Frame", nil, dialog, "DialogBorderDarkTemplate"):SetAllPoints()
+	dialog.text = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlightMed2")
+	dialog.text:SetWidth(DIALOG_W - 2 * DIALOG_TOP)
+	dialog.text:SetPoint("TOP", 0, -DIALOG_TOP)
+	for key, side in pairs({ yes = "RIGHT", no = "LEFT" }) do
+		local b = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+		b:SetSize((DIALOG_W - DIALOG_GAP) / 2 - DIALOG_PAD, DIALOG_BTN)
+		b:SetPoint("BOTTOM" .. side, dialog, "BOTTOM", side == "RIGHT" and -DIALOG_GAP / 2 or DIALOG_GAP / 2, DIALOG_PAD)
+		b:SetNormalFontObject("GameFontNormalMed2")
+		b:SetHighlightFontObject("GameFontHighlightMed2")
+		dialog[key] = b
+	end
+	dialog:EnableKeyboard(true)
+	dialog:SetScript("OnKeyDown", function(self, key)
+		if InCombatLockdown() then return end
+
+		self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+		if key == "ESCAPE" then self:Hide() end
+	end)
+	function dialog.Ask(text)
+		dialog.text:SetText(text)
+		dialog:SetScale(ns.Dp(1))
+		dialog:SetSize(DIALOG_W, math.ceil(dialog.text:GetStringHeight() or 0) + DIALOG_TOP + 2 * DIALOG_PAD + DIALOG_BTN)
+		dialog:ClearAllPoints()
+		dialog:SetPoint("CENTER", UIParent, "CENTER")
+		dialog:Show()
+	end
+
+	return dialog
 end
 
 -- The default spellwheel's square in the bottom right corner. Everything that keeps clear of the buttons keeps clear of this, wherever
@@ -169,9 +213,9 @@ end
 function ns.Dock()
 	local w, h = ns.Screen()
 	-- The whole width, over the stick, the wheel and the row above them.
-	if ns.Fishing() then
+	if ns.Upright() then
 		local right, top = w - MARGIN, ns.CutoutTop() + MARGIN
-		return { left = MARGIN, right = right, edge = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.FISHING_DP.controls) }
+		return { left = MARGIN, right = right, edge = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.UPRIGHT_DP.controls) }
 	end
 
 	local right = ns.WheelLeft() - MARGIN
@@ -186,8 +230,8 @@ function ns.Dock()
 	return { left = MARGIN + ns.Cutout(), right = right, edge = w - MARGIN, top = MARGIN, topWide = topWide, narrowRight = narrowRight, bottom = h - MARGIN }
 end
 
--- What a window leaves free at the bottom: on the fishing mode's screen the stick, the wheel and the row above them.
-function ns.SheetBottom() return ns.Dp(ns.Fishing() and ns.FISHING_DP.controls or GRID_B) end
+-- What a window leaves free at the bottom: on the upright screen the stick, the wheel and the row above them.
+function ns.SheetBottom() return ns.Dp(ns.Upright() and ns.UPRIGHT_DP.controls or GRID_B) end
 
 function ns.Fit(w, h, target)
 	local dock = ns.Dock()
@@ -208,7 +252,7 @@ end
 function ns.Elements() return elements end
 
 -- def.gridPlace: where the element always is with the grid on. The saved place is the wheel's and stays as it is.
-function ns.Fixed(def) return ns.char and ns.char.mode == "grid" and not ns.Fishing() and def.gridPlace or nil end
+function ns.Fixed(def) return ns.char and ns.char.mode == "grid" and not ns.Upright() and def.gridPlace or nil end
 
 function ns.Place(id)
 	local def = byId[id]
@@ -219,8 +263,8 @@ function ns.Place(id)
 	if saved == nil and def.from then saved = layout[def.from] end
 	local place = copy(ns.Fixed(def) or type(saved) == "table" and saved or def.default)
 
-	-- Files before Fishing.lua ask while they load; every element is placed again at login.
-	return ns.Fishing() and not def.blizz and ns.UprightPlace and ns.UprightPlace(def, place) or place
+	-- Files before Portrait.lua ask while they load; every element is placed again at login.
+	return ns.Upright() and not def.blizz and ns.UprightPlace and ns.UprightPlace(def, place) or place
 end
 
 local function samePlace(a, b)
@@ -234,7 +278,7 @@ end
 function ns.SetPlace(id, place)
 	if not byId[id] or not ns.char then return end
 	-- What is saved is for the other screen.
-	if ns.Fishing() then return ns.Print(ns.FishingRefuses("a new place for " .. tostring(id))) end
+	if ns.Upright() then return ns.Print(ns.UprightRefuses("a new place for " .. tostring(id))) end
 
 	if not samePlace(ns.char.layout[id], place) then ns.Dirty(true) end
 	ns.char.layout[id] = copy(place)
@@ -313,7 +357,7 @@ end
 ]]
 -- The buttons are live from the first combat frame even when the insecure PLAYER_REGEN_DISABLED handler is late or errors
 -- (Touchbars COMBAT_SNIPPET, SPTouchBars.lua L746; MIT, Straw Dynamics / rollarz).
-ns.COMBAT_SNIPPET = [[if newstate == "1" and self:GetAttribute("state-editing") == "1" then self:SetAttribute("state-editing", "0") end]]
+ns.COMBAT_SNIPPET = [[if tonumber(newstate) == 1 and self:GetAttribute("state-editing") == "1" then self:SetAttribute("state-editing", "0") end]]
 
 if ns.Secure.SetAttribute and RegisterStateDriver then
 	ns.Secure:SetAttribute("_onstate-editing", ns.EDIT_SNIPPET)
@@ -427,7 +471,7 @@ end)
 
 -- /fgo open and the Options > AddOns page, which opens the settings hub (Hub.lua). The Options page stays a canvas of our own
 -- frames, never a vertical-layout category: Options' search reads every setting initializer and tainted on ours (FCT).
-local HEADER = "Touch-friendly settings for ForeverGo. They open in their own window beside the game."
+local HEADER = ns.L("Touch-friendly settings for ForeverGo. They open in their own window beside the game.")
 local CATEGORY_NAME = "ForeverGo"
 local OPEN_NAMES = "character, spells, map, menu, settings, social, collections, group"
 
@@ -478,7 +522,7 @@ local function buildPage()
 	local open = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 	open:SetPoint("TOPLEFT", 16, -80)
 	open:SetSize(240, 40)
-	open:SetText("Open ForeverGo settings")
+	open:SetText(ns.L("Open ForeverGo settings"))
 	open:SetScript("OnClick", function() ns.Hub.Open() end)
 
 	return page

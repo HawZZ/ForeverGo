@@ -25,6 +25,14 @@ class DXVKHelperTest {
     }
 
     @Test
+    fun memoryPatchesAreOffUnlessChosen() {
+        fun options(config: String) = DXVKHelper.buildConfig(KeyValueSet("version=2.4.1$config")).removePrefix("dxgi.maxFrameLatency = 1;").trim()
+        assertEquals("", options(""))
+        assertEquals("d3d11.evictIdleDynamicBuffers = 30;", options(",shareUploads=1"))
+        assertEquals("dxvk.smallMemoryChunks = True;", options(",smallChunks=1"))
+    }
+
+    @Test
     fun multipleOptionsAreSemicolonSeparated() {
         val config = DXVKHelper.buildConfig(
             KeyValueSet("maxDeviceMemory=1536,maxFeatureLevel=11_1,constantBufferRangeCheck=1"),

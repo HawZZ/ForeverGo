@@ -53,8 +53,8 @@ import app.gamenative.wow.install.InstallController
 import app.gamenative.wow.install.InstallProgress
 import app.gamenative.wow.install.InstallUiState
 import app.gamenative.wow.install.TransferState
+import app.gamenative.wow.product.Edition
 import app.gamenative.wow.product.GameInstall
-import app.gamenative.wow.product.GameVersion
 import app.gamenative.wow.product.InstallScanner
 import app.gamenative.wow.ui.components.FwButton
 import app.gamenative.wow.ui.components.FwButtonKind
@@ -102,7 +102,7 @@ private fun readStorage(context: Context, gamePath: String, sizes: Boolean): Sto
     }
     fun size(folder: File) = if (sizes) runCatching { GameTransfer.sizeOf(folder) }.getOrNull() else null
 
-    val places = (shared + app).map { File(it, GameVersion.FOREVER.defaultFolder) }
+    val places = (shared + app).map(Edition::gameFolder)
     GameTransfer.removeLeftovers(GameTransfer.ledger(context))
     val current = File(gamePath)
     return StorageOverview(

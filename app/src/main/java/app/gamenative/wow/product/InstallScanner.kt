@@ -42,7 +42,7 @@ object InstallScanner {
 
     private fun asInstall(dir: File): GameInstall? {
         val info = BuildInfo.read(dir) ?: return null
-        val product = info.products().firstOrNull() ?: return null
+        val product = detectProduct(dir) ?: return null
         if (File(dir, "Data").listFiles().isNullOrEmpty()) return null
         return GameInstall(dir.absolutePath, product, info.active(product)?.get("Version").orEmpty())
     }

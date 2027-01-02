@@ -281,6 +281,8 @@
     <string name="fw_addons_require_game">Спочатку встановіть або знайдіть %1$s. Аддони потрапляють у папку гри.</string>
     <string name="fw_adopted_storage_path_too_long">Гра не запуститься, поки застосунок встановлено на SD-карту, налаштовану як внутрішня пам\'ять: шляхи там задовгі для вікна гри. Перенесіть застосунок у вбудовану пам\'ять телефона (Налаштування > Застосунки > ForeverGo > Пам\'ять > Змінити) і спробуйте ще раз.</string>
     <string name="fw_all_categories">Усі категорії</string>
+    <string name="fw_made_for_forevergo">Для ForeverGo</string>
+    <string name="fw_addon_official">Офіційний</string>
     <string name="fw_all_game_data_is_on_this_device">Усі дані гри є на цьому пристрої, тому гра не завантажує дані світу під час гри. Після оновлення гри завантажуються лише нові файли.</string>
     <string name="fw_allow_app_installs">Дозволити встановлення застосунків</string>
     <string name="fw_allow_file_access">Дозволити доступ до файлів</string>
@@ -390,11 +392,11 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Не вдалося підключитися до GitHub для перевірки оновлення. Спробуйте пізніше.</string>
     <string name="fw_creating_prefix">Створення середовища для першого запуску…</string>
     <string name="fw_current_install">Поточна інсталяція</string>
-    <string name="fw_debugging_on">Триває запис</string>
+    <string name="fw_debugging_on">Налагодження ввімкнено</string>
     <string name="fw_debug_report_contents">У звіті журнали й дані про телефон і гру. Дані для входу, чат та імена вилучаються.</string>
     <string name="fw_debug_pictures">Знімки залишаються на телефоні. До звіту вони не входять.</string>
     <string name="fw_debug_picture">Проблема %1$d</string>
-    <string name="fw_debug_delete_title">Видалити запис?</string>
+    <string name="fw_debug_delete_title">Видалити журнал налагодження?</string>
     <string name="fw_debug_delete_text">Якщо звіт ще потрібен, спершу надішліть його.</string>
     <string name="fw_debug_keep">Залишити</string>
     <string name="fw_qm_mark_problem">Позначити проблему</string>
@@ -547,7 +549,6 @@
     <string name="fw_password">Пароль</string>
     <string name="fw_paste">Вставити</string>
     <string name="fw_paste_nothing">У буфері обміну немає тексту для вставлення.</string>
-    <string name="fw_paste_pasting">Зараз текст буде вставлено в гру. Не знімайте виділення з текстового поля.</string>
     <string name="fw_pause">Пауза</string>
     <string name="fw_play">Грати</string>
     <string name="fw_play_anyway">Усе одно грати</string>
@@ -642,6 +643,7 @@
     <string name="fw_touch_group_overlay">Екранне керування</string>
     <string name="fw_touch_haptics">Тактильний відгук: кнопки, повний нахил стіка, бій, низьке здоров\'я та сповіщення</string>
     <string name="fw_touch_key_buttons">Кнопки стрибка та дії</string>
+    <string name="fw_touch_addon_interact">Взаємодія на кнопках інших аддонів</string>
     <string name="fw_touch_key_size">Розмір кнопок стрибка та дії</string>
     <string name="fw_touch_less">Менше</string>
     <string name="fw_touch_mic">Кнопка голосу</string>
@@ -672,7 +674,7 @@
     <string name="fw_version_1_s_is_available">Доступна версія %1$s.</string>
     <string name="fw_version_and_language">"Версія: %1$s  ·  Мова: %2$s"</string>
     <string name="fw_welcome">Ласкаво просимо</string>
-    <string name="fw_when_you_press_play_the_app_hands">Після натискання «Грати» застосунок передає ваш вхід грі у тимчасовому файлі, а потім стирає його невдовзі після того, як гра його прочитала, або щонайпізніше через десять хвилин.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Коли ви натискаєте «Грати» з варіантом «Вхід гри», застосунок записує ваш email і пароль у незашифрованому вигляді в тимчасовий файл, бо гра читає їх звідти. Він стирає файл після входу, після виходу з гри або приблизно через десять хвилин. Якщо Android завершить застосунок раніше, файл може залишитися, доки ви знову не відкриєте застосунок.</string>
     <string name="fw_where_s_the_game">Де гра?</string>
     <string name="fw_working">Виконується…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever вийшла. Перемкніть цю бета-інсталяцію на релізну версію. Дані гри, налаштування та аддони використовуються повторно, тому завантажується лише нова програма гри.</string>

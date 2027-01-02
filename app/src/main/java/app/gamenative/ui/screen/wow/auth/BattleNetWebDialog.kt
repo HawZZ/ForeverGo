@@ -11,6 +11,8 @@ import java.io.ByteArrayInputStream
 import androidx.compose.ui.Alignment
 import android.webkit.SslErrorHandler
 import android.annotation.SuppressLint
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.RenderProcessGoneDetail
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +88,7 @@ internal fun BattleNetWebDialog(
     var page by remember(url) { mutableStateOf(url) }
     var sentBack by remember(url) { mutableStateOf(false) }
     val details = remember(url) { SignInLog(write = BattleNetBrowserLogin::detail) }
+    val china = remember(url) { BrowserAuthUrl.isChinaLogin(url) }
     val webView = remember(url) {
         var restarted = false
         // shouldInterceptRequest runs off the main thread; the other two stay on the thread that owns this WebView.
@@ -114,6 +117,10 @@ internal fun BattleNetWebDialog(
             val cookies = android.webkit.CookieManager.getInstance()
             cookies.setAcceptCookie(true)
             cookies.setAcceptThirdPartyCookies(this, true)
+            // Android writes a page's console to logcat, with whole addresses, and the Debug Log keeps logcat.
+            if (china) webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage) = true
+            }
             webViewClient = object : WebViewClient() {
                 private fun restart(view: WebView, reason: String) {
                     restarted = true
@@ -142,7 +149,9 @@ internal fun BattleNetWebDialog(
                     if (takeTicket(view, address)) return true
                     // WebView reports about:blank as a page start while it sets up; that isn't a navigation away.
                     if (address == "about:blank") return true
-                    if (!BrowserAuthUrl.isNavigationUrl(address)) {
+                    // NetEase can ask for a text message through such a link. It isn't a page, so it must not end the sign-in.
+                    if (china && address.startsWith("sms:")) return true
+                    if (!BrowserAuthUrl.isNavigationUrl(address, china)) {
                         BattleNetBrowserLogin.note("sign-in page refused ${BrowserAuthUrl.describe(address)}")
                         fail(view, context.getString(R.string.fw_browser_login_bad_redirect))
                         return true
@@ -196,7 +205,7 @@ internal fun BattleNetWebDialog(
                     ) {
                         authenticatorSent.set(true)
                     }
-                    if (request.isForMainFrame && !BrowserAuthUrl.isNavigationUrl(request.url.toString())) {
+                    if (request.isForMainFrame && !BrowserAuthUrl.isNavigationUrl(request.url.toString(), china)) {
                         // No network request is made to the localhost callback or another unapproved origin.
                         return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
                     }

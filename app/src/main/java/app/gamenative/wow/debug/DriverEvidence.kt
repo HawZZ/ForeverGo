@@ -120,7 +120,7 @@ internal object DriverEvidence {
      */
     private fun expectedFamily(driver: String, adreno: Boolean, kind: DriverKind): Family? = when (driver) {
         GraphicsDrivers.SYSTEM -> Family.QUALCOMM.takeIf { adreno }
-        DEFAULT_DRIVER, ADRENO_8XX_DRIVER, GraphicsDrivers.V32_FGFIX -> Family.TURNIP
+        DEFAULT_DRIVER, ADRENO_8XX_DRIVER, GraphicsDrivers.V32_FGFIX, GraphicsDrivers.V32_LAB -> Family.TURNIP
         GraphicsDrivers.PANVK -> Family.PANVK
         else -> Family.PANVK.takeIf { kind == DriverKind.PANVK }
     }

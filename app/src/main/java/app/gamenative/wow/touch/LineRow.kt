@@ -49,6 +49,9 @@ class LineRow {
     /** Whether cells [short] pixels off still fit in a picture [width] wide. After [open]. */
     fun fits(short: Int, width: Int) = short < height && at(WIDTH - 1, short) < width
 
+    /** The same for one cell further right than [WIDTH]. */
+    fun reaches(data: ByteBuffer, i: Int, width: Int) = at(i, short) < width && base + (at(i, short) + 1) * 4 <= data.capacity()
+
     /** Cell [i] of the row after [open]: first colour byte * 4 + second * 2 + third. */
     fun cell(data: ByteBuffer, i: Int): Int {
         val pixel = pixel(data, at(i, short))

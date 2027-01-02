@@ -12,7 +12,7 @@ Written for **0.0.1-beta.4.3**, on 20 December 2026. Check the installed version
 
 ## Why this exists
 
-ForeverGo runs Blizzard's Windows ARM64 client of World of Warcraft: Forever on Android. The layers are Wine/Proton, DXVK (Direct3D 11 to Vulkan), a Vulkan wrapper, and a GPU driver: Turnip or the phone's own on Adreno, the phone's own or PanVK on Mali. An Android touch overlay talks to bundled Lua addons.
+ForeverGo runs Blizzard's Windows ARM64 client of World of Warcraft: Forever on Android. The layers are Wine/Proton, DXVK (Direct3D 11 to Vulkan), a Vulkan wrapper, and a GPU driver: Turnip or the phone's own on Adreno, the phone's own or PanVK on Mali, the phone's own or RADV on Samsung Xclipse. An Android touch overlay talks to bundled Lua addons.
 
 The maintainers have tested one phone themselves, with an Adreno 840. Everything else on the [devices list](https://forevergo.app/devices.html) comes from players. Nobody can own every phone, so the testing is shared: each player's agent works on the phone in front of it, and the result comes back to everyone as one of these.
 
@@ -168,7 +168,7 @@ watch_heat() { while heat; do sleep 5; done; echo "STOP: limit reached or readin
 
 Do this before any tuning. Use the released app the player already has.
 
-1. **Write down the starting point.** The player opens **Settings → Fix a problem → Device report** and copies it: it has the current wrapper, driver, options, resolution, frame generation and the last launches. (**Copy diagnostics**, on the same page, shows touch details and the previous launch, not the current choices.) Then go through the screens for what the report leaves out and note each value: game preset, Fine tuning on the Driver page, the Quick Menu's Stats, FPS limit and Frame gen multiplier, **Save when idle** with **Idle after**, **Cool down when hot**, **Start WoW when ForeverGo opens**, the Forever Smart Graphics addon, and whether **Record a problem** is already on.
+1. **Write down the starting point.** The player opens **Settings → Fix a problem → Device report** and copies it: it has the current wrapper, driver, options, resolution, frame generation and the last launches. (**Copy diagnostics**, on the same page, shows touch details and the previous launch, not the current choices.) Then go through the screens for what the report leaves out and note each value: game preset, Fine tuning on the Driver page, the Quick Menu's Stats, FPS limit and Frame gen multiplier, **Save when idle** with **Idle after**, **Cool down when hot**, **Start WoW when ForeverGo opens**, the Forever Smart Graphics addon, and whether **Debug a problem** is already on.
 2. **Switch off Start WoW when ForeverGo opens** for the session, with the player's yes, so that opening the app never starts the game by itself.
 3. **Baseline A.** If the player has a setup that works, that is A: keep it, with frame generation off. Otherwise, in **Settings → Graphics → Driver**: wrapper Automatic, driver Automatic, Fine tuning all automatic. In **Settings → Graphics**: 720p, frame generation off. Don't use **Reset all** or **Reset graphics** while a setting from step 1 is still unknown.
 4. **Play.** Start `watch_heat`. Stop capture. The player presses Play, signs in and picks the character. Record the furthest point reached: launcher, game files ready, Play accepted, sign-in done, character list, world drawn, controls usable.
@@ -190,12 +190,12 @@ If it fails, save the evidence first (see [Debugging](#debugging)), then change 
 | GPU | What Automatic does | First comparison |
 | --- | --- | --- |
 | Adreno 740, 750 and Adrenos without their own profile | Standard wrapper, bundled Turnip 26.3.2 for WoW | **Phone's own driver**. Then Turnip v27.0.0-R1 or R4, downloaded on the Driver page. |
-| Adreno 830, 840 and other 8xx below 850, except the 845 | Standard wrapper, bundled Turnip V32 (KGSL) | **Turnip V41** or **V38**, downloaded on the Driver page. On phones with 4 KB memory pages also Turnip V32 (original). One Adreno 840 phone only started on V41. |
-| Adreno 722, Adreno 850 to 899 | The phone's own driver, because the bundled Turnip builds don't know these GPUs | The GameNative wrapper. On the 850 to 899, Rutabaga-26.10.10, downloaded on the Driver page. If characters are black with MSAA there, Mesa Turnip v27.0.0-20261229-A8xx, also a download. Not tested yet. |
+| Adreno 830, 840 and other 8xx below 850, except the 845 | Standard wrapper, bundled Turnip V32 (KGSL) | **Turnip V41** or **V38**, downloaded on the Driver page. On phones with 4 KB memory pages also Turnip V32 (original). One Adreno 840 phone only started on V41. On the 830 and 840 with Turnip V32, **Share copied buffers** is on by default. If objects flicker or are missing, set it to **Off** in **Settings → Graphics → Driver → Fine tuning**. |
+| Adreno 722, Adreno 850 to 899 | The phone's own driver, because the bundled Turnip builds don't know these GPUs | The GameNative wrapper. On the 850 to 899, Rutabaga-26.10.10, downloaded on the Driver page. If characters are black with MSAA there, Mesa Turnip v27.0.0-20270102-r2-A8xx, also a download. Not tested yet. |
 | Adreno 845 | The phone's own driver, because the bundled Turnip V32 builds don't know this GPU | Turnip-Banners-A8xx-20261223-r3-a845, downloaded on the Driver page. Not tested on an 845 yet. Then Turnip V41. |
 | Mali, Immortalis | GameNative wrapper, the phone's own driver | The Standard wrapper. PanVK only if the player accepts the warning, see below. |
 | PowerVR (Pixel 10, 11) | GameNative wrapper, the phone's own driver, patched DXVK 2.6.2 | The Standard wrapper. Leave DXVK on Automatic. |
-| Xclipse | GameNative wrapper, the phone's own driver | The Standard wrapper. |
+| Xclipse | GameNative wrapper, the phone's own driver | RADV Xclipse 2.0.0, downloaded on the Driver page on Android 14 or newer. One player reports that it runs well, see below. Then RADV Xclipse 1.9.5, not tested yet. Then the phone's own driver with the Standard wrapper. |
 | Unknown | Standard wrapper, the phone's own driver | Report the renderer string. Don't force another chip's driver. |
 
 Downloads are in **Settings → Graphics → Driver**: the driver cards with a download icon. A download is not selected: tap its card afterwards to pick it.
@@ -218,8 +218,8 @@ Keep these the same for every run, and write them down:
 - FPS limiter and its value, the game's own cap, VSync, frame generation off, the game preset, render scale.
 - **The idle saver.** **Save when idle** is on by default: after **Idle after** (60 s by default, up to 600 s) without input the app caps the game at 30 FPS, and after five times that at 15. A still sample taken after the two-minute wait would measure that cap. With the player's yes, set **Settings → Graphics → Idle after** longer than the whole still run including the wait, note the old value and put it back at the end. If the run is longer than the setting allows, measure a moving route instead.
 - **Cool down when hot** is off by default. If the player has it on, leave it on and note it: it caps the frame rate when the phone is warm.
-- **Automatic graphics changes.** The optional Forever Smart Graphics addon changes the game's render scale and graphics by itself and writes its values back on entering the world. In one of our sessions it moved the scale from 0.75 to 0.8 between two runs. Ask the player to pause it for the comparison. Check cap, VSync, quality and render scale before and after every run; with Record a problem on, the bundled addon logs CVar changes in `parts/addon.log`. If the changes can't be paused or checked, label the comparison "uncontrolled".
-- No screen recording during a measured run, and the same logging (Record a problem on or off) in every run.
+- **Automatic graphics changes.** The optional Forever Smart Graphics addon changes the game's render scale and graphics by itself and writes its values back on entering the world. In one of our sessions it moved the scale from 0.75 to 0.8 between two runs. Ask the player to pause it for the comparison. Check cap, VSync, quality and render scale before and after every run; with Debug a problem on, the bundled addon logs CVar changes in `parts/addon.log`. If the changes can't be paused or checked, label the comparison "uncontrolled".
+- No screen recording during a measured run, and the same logging (Debug a problem on or off) in every run.
 
 ### Order
 
@@ -240,7 +240,7 @@ For each run: time, the setting that changed, proof of what really ran, and the 
 | Number | Released app | ForeverGo Dev |
 | --- | --- | --- |
 | FPS | Stats overlay (the player opens it: four-finger tap → Quick Menu → Stats), read from a cropped screenshot every 10 s | `FGDEV-stats` in logcat, every 5 s |
-| Frame times | With Record a problem on: lines in `parts/frames.log` of the debug report, `game 34.7 FPS, frame times p50 … p95 … p99 … max … ms` | The same, from `--method report` |
+| Frame times | With Debug a problem on: lines in `parts/frames.log` of the debug report, `game 34.7 FPS, frame times p50 … p95 … p99 … max … ms` | The same, from `--method report` |
 | Thermal status, battery temperature | `heat` before and after, the watcher's log during | Also in `FGDEV-stats` |
 | GPU clock and load, CPU clocks | Not readable on many phones without root. Write `unknown`. | `gpuclk`, `gpubusy` and `policyN` in `FGDEV-stats` where the phone allows it |
 | Picture | One screenshot outside the timed part, by the player's go, checked for missing or broken graphics | The same |
@@ -264,7 +264,7 @@ When a variant has passed A1, B1, B2, A2, the player plays on it for ten minutes
 
 ### Afterwards
 
-Restore every setting that was changed and read each one back: graphics, Idle after, Start WoW when ForeverGo opens, anything in the game. Leave the player on the setup they prefer, which may be the new one if they say so. Leave Record a problem as the player wants it; if it was on before the session, ask. When the app asks **Delete the recording?**, the answer is **Keep** unless the player wants them gone. Check rotation. Tell the player the phone is free.
+Restore every setting that was changed and read each one back: graphics, Idle after, Start WoW when ForeverGo opens, anything in the game. Leave the player on the setup they prefer, which may be the new one if they say so. Leave Debug a problem as the player wants it; if it was on before the session, ask. When the app asks **Delete the recording?**, the answer is **Keep** unless the player wants them gone. Check rotation. Tell the player the phone is free.
 
 ## Drivers and settings
 
@@ -285,7 +285,7 @@ Report what the evidence supports: the exact build when the plan and DXVK agree,
 ### Adreno and Turnip
 
 - Turnip is the open-source Mesa driver for Adreno. The app bundles Turnip 26.3.2 for WoW for the 740/750 family, Turnip V32 (KGSL) for the 8xx family, and Turnip V32 (patched), which is V32 (KGSL) with stability fixes.
-- The **Driver** page offers downloads for the detected GPU: Gen8 V38 and V41 for the 8xx family (plus Turnip V32 (original) on 4 KB pages), v27.0.0-R1 and R4 for the 740/750 family, Turnip-Banners-A8xx-20261223-r3, Rutabaga-26.10.10 and Mesa Turnip v27.0.0-20261229-A8xx (not tested yet) for the 850 to 899, Turnip-Banners-A8xx-20261223-r3-a845 (not tested yet) and Gen8 V41 for the 845. The app checks each download against a pinned SHA-256. They are third-party builds.
+- The **Driver** page offers downloads for the detected GPU: Gen8 V38 and V41 for the 8xx family (plus Turnip V32 (original) on 4 KB pages), v27.0.0-R1 and R4 for the 740/750 family, Turnip-Banners-A8xx-20261223-r3, Rutabaga-26.10.10 and Mesa Turnip v27.0.0-20270102-r2-A8xx (not tested yet) for the 850 to 899, Turnip-Banners-A8xx-20261223-r3-a845 (not tested yet) and Gen8 V41 for the 845. The app checks each download against a pinned SHA-256. They are third-party builds.
 - What we measured on one Adreno 840 phone: Turnip V41, V32 (KGSL) and V32 (patched) needed about the same GPU work per frame, and the phone's own driver needed more. A driver swap alone gave no large gain there. Drivers still decide whether the game starts at all: one player's Adreno 840 phone only started on V41, and one Adreno 740 phone stopped crashing on v27.0.0-R1.
 - `IR3_SHADER_DEBUG=nopreamble` gave no gain on that phone (one pair of runs).
 - The 8xx profiles run Turnip in system memory mode. For drivers with Gen8 in the name the app runs without LRZ and doesn't show the LRZ option, because of render errors. Whether V41 is correct with LRZ on is untested.
@@ -297,6 +297,15 @@ Report what the evidence supports: the exact build when the plan and DXVK agree,
 - PanVK is an open-source Mesa driver for Mali. The app bundles JimVulkan's PanVK r10 as an opt-in choice on Android 12 or newer for the models in the [Mali notes](https://github.com/racha/ForeverGo/blob/main/MALI.md). **It can freeze or restart a phone**, and the app asks before switching it on. When Play is pressed, Beta 4.3 tests the bundled r10 in a separate process; if that fails, the launch uses the phone's own driver and says "PanVK could not start". Other added drivers get no such test in Beta 4.3.
 - PanVK r11: Beta 4.3 refuses the r11 zip. A separate [Mali test build](https://github.com/racha/ForeverGo/releases/tag/mali-test-197) accepts it; it installs as the Dev package and replaces an older Dev or test build. One report from a Mali-G720 phone on that build: the game started on r11, and outdoor ground, trees and the character were drawn as black shapes while fog and the interface were correct. With the phone's own driver a similar scene looked right. The cause is not found. If you see it, test the same place with the bundled r10, then r11 with the Standard wrapper.
 - We have no frame rates for PanVK against the phone's own driver. A measured comparison on any Mali phone is new to us.
+
+### Samsung Xclipse and RADV
+
+- Automatic uses the GameNative wrapper with the phone's own driver. We have no Xclipse phone, so everything here comes from players.
+- The **Driver** page offers JimVulkan's RADV Xclipse 2.0.0 and 1.9.5 on the Xclipse 920, 530, 940, 540, 550, 950 and 960 with Android 14 or newer. They are third-party builds, checked against a pinned SHA-256. In reports they are called `RADV Xclipse (Mesa 27.0.0-devel-27c7d7c)` (2.0.0) and `RADV Xclipse (Mesa 27.0.0-devel-1fb017b)` (1.9.5).
+- One player with a Galaxy Z Flip 7 (Xclipse 950, Android 17, Beta 6) had a black screen, added RADV Xclipse 2.0.0 by hand with the wrapper on Automatic, and the game ran well. That is the only report so far, without a frame rate. We have none for 1.9.5.
+- Picking RADV changes only the driver. The wrapper, the DXVK build and the texture conversion setting stay the same as with the phone's own driver.
+- The driver's author advises turning off texture conversion (BCn) in the app, because the driver does it itself. Leave it on Automatic, which only converts what the driver can't read. Don't pick **Always** with this driver.
+- After a GPU hang, the author advises restarting the phone before the next game: the GPU can stay stuck, and the next app that uses it can restart the phone.
 
 ### PowerVR and the DXVK choice
 
@@ -337,7 +346,7 @@ Three engines, 2x to 4x, in **Settings → Graphics → Frame gen** and in **Qui
 
 ### Add a driver from a file
 
-**Settings → Graphics → Driver → Add a driver (.zip)** takes an adrenotools driver zip with a `meta.json` inside. The app refuses a zip that unpacks to more than 512 MiB or has more than 256 entries, an entry that leaves its folder, a library that is not a 64-bit ARM shared library, one built for a newer Android, and one that doesn't fit the phone's memory page size when the app can read that size. It refuses a Turnip build it knows from its catalog on the wrong GPU. A driver it doesn't know passes without a GPU check.
+**Settings → Graphics → Driver → Add a driver (.zip)** takes an adrenotools driver zip with a `meta.json` inside. The app refuses a zip that unpacks to more than 512 MiB or has more than 256 entries, an entry that leaves its folder, a library that is not a 64-bit ARM shared library, one built for a newer Android, and one that doesn't fit the phone's memory page size when the app can read that size. It refuses a Turnip or RADV Xclipse build it knows from its catalog on the wrong GPU. A driver it doesn't know passes without a GPU check.
 
 So the app filters known mismatches. A driver that passes can still fail to load, draw wrongly or freeze the phone, and the app cannot check what the code inside does: it is native code that runs with ForeverGo's own access to its data.
 
@@ -350,12 +359,12 @@ So the app filters known mismatches. A driver that passes can still fail to load
 
 ### Switch logging on
 
-**Settings → Fix a problem → Record a problem.** One switch covers the app, Wine, graphics, frame generation, input and the in-game addon. The home screen shows "Recording on". With the switch off, the app still keeps a small Wine flight recorder, session telemetry and the launch history.
+**Settings → Fix a problem → Debug a problem.** One switch covers the app, Wine, graphics, frame generation, input and the in-game addon. The home screen shows "Debugging on". With the switch off, the app still keeps a small Wine flight recorder, session telemetry and the launch history.
 
-1. The player signs in first. Then Record a problem goes on.
+1. The player signs in first. Then Debug a problem goes on.
 2. If the problem is safe to repeat, the player repeats it once. A freeze, a restart or a heat warning is never repeated: use the evidence that exists. In the game, **Quick Menu → Mark problem** puts a marker in the timeline and saves a picture and the state at that moment.
 3. After Exit, the player uses **Settings → Fix a problem → Share the report** and saves the zip into the run folder on the computer or to private storage on the phone.
-4. Record a problem goes back to the state the player wants.
+4. Debug a problem goes back to the state the player wants.
 
 ### What the debug report holds
 
@@ -365,11 +374,11 @@ One zip, kept under about 9.5 MB. When it would be larger, the least useful part
 | --- | --- |
 | `summary.txt` | Phone facts, versions, settings that differ from the default, `Last graphics launch`, the Vulkan driver that ran, the last launches, app exits (Android 11 or newer) and the Wine exit status, findings in plain words |
 | `summary.json` | The same as structured data, with the sessions and launches |
-| `timeline.log` | One merged timeline of the last game that ran with Record a problem on |
+| `timeline.log` | One merged timeline of the last game that ran with Debug a problem on |
 | `parts/*.log` | That timeline split by part, where the part logged anything: session, app, phone, storage, frames, graphics, framegen, process, game, input, addon, mark |
 | `vulkan_phone.json`, `vulkan_game.json` | What the phone's driver and the game's driver report, when the dump was made |
 | `diagnostics.txt`, `logcat.txt` | The Copy diagnostics text and the app's recent logcat |
-| `wine_flight.log`, `wine_debug.log`, `telemetry.log` | Wine output and session telemetry, also from the previous run. Recorded with Record a problem off too. |
+| `wine_flight.log`, `wine_debug.log`, `telemetry.log` | Wine output and session telemetry, also from the previous run. Recorded with Debug a problem off too. |
 | `crash_logs/`, `game/Logs/`, `game/Errors/` | Crash files and the game's own logs (`gx.log` and others). Chat and combat logs are left out. |
 | `marks/N/` | State at each Mark problem, and its picture unless the player unticked it |
 | `sessions/` | Earlier sessions that are still stored |
@@ -402,7 +411,7 @@ adb -s "${SERIAL:?}" logcat -d -v threadtime -T "$SINCE" 'FGDEV-launch:I' '*:S' 
 - Never run `logcat -c`. Don't dump every property, every package or whole folders. Don't print the saved log file as a whole.
 - `FGDEV-launch` can hold environment details, `FGDEV-wine` the game's output, `FGDEV-session` input and warnings. Keep them in the run folder and take single lines.
 - The timeline is written to the app's private storage, where ADB can't read it. Use the report zip.
-- If Play hangs before the world appears with Record a problem on, search `timeline.log` or `parts/app.log` for "No output from Wine", which the app writes after 30 silent seconds. The lines after it list processes; don't paste them.
+- If Play hangs before the world appears with Debug a problem on, search `timeline.log` or `parts/app.log` for "No output from Wine", which the app writes after 30 silent seconds. The lines after it list processes; don't paste them.
 
 Is the game still running after Exit? List only the tested app's own processes with a Wine or game name:
 
@@ -429,7 +438,7 @@ No output means none were found. `unknown`, or a phone with several users, means
 - **A cooler changes the comparison.** A baseline taken without the cooler is not a control for a run with it. Take new baselines, and don't read a cool back cover as a cool chip.
 - **A fallback looks like a success.** PanVK that failed its check, an override the plan lists as `unused`, or a driver the phone can't load all end in a running game on another driver. Check what ran.
 - **The first start after a driver or DXVK change is slow.** Warm up, then measure.
-- **Opening the app can start the game** when Start WoW when ForeverGo opens is on. It waits when Record a problem is on or a recovery offer is pending. Switch the setting off for the session.
+- **Opening the app can start the game** when Start WoW when ForeverGo opens is on. It waits when Debug a problem is on or a recovery offer is pending. Switch the setting off for the session.
 - **Two apps, one game folder.** The released app and ForeverGo Dev can use the same game folder, with the same settings and addons. Never run both at once. If the released app keeps the game in app storage, Dev can't see it and would download the game again.
 - **The password login writes a file.** With the password sign-in (not the default browser one) a file with the login in plain text sits in the game folder at start. The app removes it once the game has read it, after ten minutes at the latest, and it can stay longer if the app is killed in between. Never list, read or copy the game folder.
 - **A report can list a normal quit as a problem.** "The game stopped drawing" can appear after logging out to the character list and quitting. Check the timeline before you report a freeze.
@@ -566,7 +575,7 @@ Date, model, chip, GPU (and where each fact came from), RAM, Android/API, page s
 ForeverGo version and code, released or Dev (+ commit), game build:
 Storage (internal/SD), touch, pad or keyboard, addons, Smart Graphics on/paused:
 Baseline A exactly: wrapper, driver, planned DXVK, overrides, resolution, game preset, frame generation:
-Conditions: place, still or moving, charging, cooler, brightness, refresh rate, FPS limiter, game cap, VSync, render scale, Idle after, Cool down when hot, Record a problem on/off:
+Conditions: place, still or moving, charging, cooler, brightness, refresh rate, FPS limiter, game cap, VSync, render scale, Idle after, Cool down when hot, Debug a problem on/off:
 Timing: warm-up, wait before sampling, seconds per run, FPS source (Stats / frame log / FGDEV-stats), readings per run:
 Launches: tries, entries that worked, relaunch:
 Agent and model used (brain / workhorse):
@@ -593,7 +602,7 @@ Before the player reads a draft, go through it and remove account and character 
 
 Where it goes: Discord for device results and tuning (the player searches for the phone model first and replies in that thread). A [bug report](https://github.com/racha/ForeverGo/issues/new?template=bug_report.yml) for a fault that repeats, after a look through the [open issues](https://github.com/racha/ForeverGo/issues). Results alone never need a pull request.
 
-Then finish: settings restored and read back, Record a problem as the player wants it, status box green or off, rotation unchanged. Remind the player to switch USB debugging and Wireless debugging off again, or to revoke this computer under Developer options.
+Then finish: settings restored and read back, Debug a problem as the player wants it, status box green or off, rotation unchanged. Remind the player to switch USB debugging and Wireless debugging off again, or to revoke this computer under Developer options.
 
 ## Turn a result into a pull request
 

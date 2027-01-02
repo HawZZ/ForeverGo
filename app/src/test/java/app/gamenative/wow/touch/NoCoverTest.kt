@@ -46,7 +46,7 @@ class NoCoverTest {
             layer.layout(0, 0, w, h)
 
             assertTrue("the layer is there", layer.childCount > 1 && layer.height == h)
-            assertEquals("$size log $log", emptyList<View>(), (sequenceOf(layer) + layer.children).filter { it.background != null || it.foreground != null }.toList())
+            assertEquals("$size log $log", emptyList<View>(), (sequenceOf(layer) + layer.children).filter { it.visibility != View.GONE && (it.background != null || it.foreground != null) }.toList())
             host.removeView(layer as View)
         }
     }

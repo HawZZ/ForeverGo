@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- Spellwheel "1·5·7": a context button bottom-right, an inner arc of 5 and an outer arc of 7 slot-free action buttons
 -- (Slotless.lua: secure attributes from our own entries, ActionButtonTemplate's art and effects), 4 looping quarter pages.
 -- Each page shows one stored set (ns.char.wheelSets, see Wheel actions); the page snippet copies its attributes onto the 12
@@ -66,7 +67,8 @@ local FLASH_ATLAS, FLASH_OUT, FLASH_TIME = "UI-HUD-ActionBar-IconFrame-Flash", -
 local DOT_W, DOT_H, DOT_XY, DOT_SCALE = 48, 15, 10, 1.5
 local skinned, fxOk, squareOk = {}, {}, {}
 
-local Slot = {}
+-- tapped: the buttons whose click is a tick, for PressPlaces.lua.
+local Slot = { tapped = {} }
 ns.Slot = Slot
 
 local function atlasOk(name)
@@ -136,8 +138,8 @@ Slot.Inset = inset
 local function hang(s, region, to, units, fixed) s.hung[#s.hung + 1] = { region = region, to = to, units = units, fixed = fixed } end
 
 -- owner: our own frame. icon: its icon texture (nil creates one). The black masked backdrop is shown (the reserved-slot look)
--- until Slot.Empty says otherwise.
-function Slot.Skin(owner, icon)
+-- until Slot.Empty says otherwise. Its mouse scripts turn the owner's mouse on: EnableMouse(false) goes after it.
+function Slot.Skin(owner, icon, tap)
 	local had = rawget(owner, "fwtSlot")
 	if had then return had end
 
@@ -190,7 +192,10 @@ function Slot.Skin(owner, icon)
 	-- The tap is the click, not the touch-down: a swipe that pages the wheel or scrolls a list also lands on a slot, but it
 	-- never goes down and up on the same button. A face with no mouse of its own (Jump's mirror) never clicks.
 	-- Owners add their own PostClick with HookScript: a later SetScript would drop this one.
-	if owner.HasScript and owner:HasScript("PostClick") then owner:HookScript("PostClick", function() if ns.HapticTap then ns.HapticTap() end end) end
+	if owner.HasScript and owner:HasScript("PostClick") then
+		owner:HookScript("PostClick", tap or function() if ns.HapticTap then ns.HapticTap() end end)
+		if not tap then Slot.tapped[#Slot.tapped + 1] = owner end
+	end
 
 	return s
 end
@@ -625,7 +630,7 @@ end
 
 -- Gap guard: every two discs (main, shown slots, the target buttons at their default spots, the page dots while there are
 -- pages to turn) at least MIN_GAP dp apart edge to edge. The targets among themselves and the dots among themselves are fixed.
-local GAP_NAMES = { main = "Main button", inner = "Inner row", outer = "Outer row", target = "Target buttons", dot = "Page dots" }
+local GAP_NAMES = { main = translate("Main button"), inner = translate("Inner row"), outer = translate("Outer row"), target = translate("Target buttons"), dot = translate("Page dots") }
 local FIXED_PAIRS = { target = true, dot = true }
 
 local function gapProblem(geo)
@@ -746,14 +751,16 @@ local page = tonumber(self:GetAttribute("state-page")) or 1
 
 if ap > %d then own = false end
 for i = 1, %d do
-	local b, key = self:GetFrameRef("b" .. i), "s" .. ap .. "-" .. i .. "-"
+	local b, key = self:GetFrameRef("b" .. i), "s" .. (self:GetAttribute("home" .. i) or ap) .. "-" .. i .. "-"
 	if own then
 		b:SetAttribute("action", nil)
 		b:SetAttribute("type", self:GetAttribute(key .. "type"))
 		b:SetAttribute("spell", self:GetAttribute(key .. "spell"))
 		b:SetAttribute("item", self:GetAttribute(key .. "item"))
 		b:SetAttribute("macro", self:GetAttribute(key .. "macro"))
+		b:SetAttribute("fgheal", self:GetAttribute(key .. "fgheal"))
 	else
+		b:SetAttribute("fgheal", nil)
 		b:SetAttribute("spell", nil)
 		b:SetAttribute("item", nil)
 		b:SetAttribute("macro", nil)
@@ -817,9 +824,28 @@ wheel:SetAttribute("state-page", along > 0 and page % n + 1 or (page + n - 2) % 
 return false
 ]]
 
-local ctx = { [[local main = self:GetFrameRef("main")]] }
-for state, text in pairs(CTX_MACRO) do ctx[#ctx + 1] = ("if newstate == %q then main:SetAttribute(\"macrotext\", %q) end"):format(state, text) end
-Wheel.CTX_SNIPPET = table.concat(ctx, "\n")
+-- What the main button is: the player's own macro in a fight, else a quest step (Context.lua, which does it itself), then another addon's
+-- offer (MainOffer.lua), then the own macro. Only this writes its action, whatever changed: self is the header, `picked` the result.
+-- What an addon gave is read from attributes, never part of this text. Edit Mode has the type put away in "fwt-type" (TouchCore.lua).
+Wheel.SELECT_SNIPPET = [[
+local main, pick = self:GetFrameRef("main"), "own"
+if tonumber(self:GetAttribute("state-fight")) ~= 1 then pick = self:GetAttribute("state-quest") == "1" and "quest" or self:GetAttribute("state-offer") or "own" end
+local kind, text = "macro", self:GetAttribute("tap") or self:GetAttribute("tap-" .. (self:GetAttribute("state-ctx") or "none"))
+local spell, item
+if pick == "quest" then
+	kind, text = "none", nil
+elseif pick ~= "own" then
+	kind, text = self:GetAttribute("offer" .. pick .. "type"), self:GetAttribute("offer" .. pick .. "macro")
+	spell, item = self:GetAttribute("offer" .. pick .. "spell"), self:GetAttribute("offer" .. pick .. "item")
+end
+main:SetAttribute("macrotext", text)
+main:SetAttribute("spell", spell)
+main:SetAttribute("item", item)
+main:SetAttribute(main:GetAttribute("fwt-type") and "fwt-type" or "type", kind)
+local key = self:GetFrameRef("key")
+if key then key:SetAttribute("state-main", pick ~= "own" and pick ~= "quest" and self:GetAttribute("offer" .. pick .. "key") or "0") end
+if self:GetAttribute("picked") ~= pick then self:SetAttribute("picked", pick) end
+]]
 
 -- Frames, created at load (never in combat).
 local header = CreateFrame("Frame", "ForeverywhereTouchWheel", ns.Secure, "SecureHandlerStateTemplate")
@@ -889,8 +915,6 @@ end
 local main = CreateFrame("Button", "ForeverywhereTouchWheelMain", header, "SecureActionButtonTemplate")
 -- On release too (Slotless.Release): a camera swipe that starts on the big button must not attack.
 ns.Slotless.Release(main)
-main:SetAttribute("type", "macro")
-main:SetAttribute("macrotext", CTX_MACRO.none)
 main.icon = Slot.Skin(main).icon
 Wheel.main = main
 header:SetFrameRef("main", main)
@@ -970,8 +994,8 @@ end
 -- The main button's spot while the grid is active, else nil (ns.GridSpot is the grid's, Grid.lua).
 local function gridSpot(id) return ns.GridSpot and ns.GridSpot(id) end
 
--- Without the Action bars switch too on the fishing mode's screen: there is nothing else to fish with.
-local function wheelOn() return ns.On("wheel") or ns.Fishing() and ns.Session() end
+-- Without the Action bars switch too on the upright screen: there is nothing else to play with.
+local function wheelOn() return ns.On("wheel") or ns.Upright() and ns.Session() end
 
 function Wheel.Shown()
 	local spot = gridSpot("wheel")
@@ -986,7 +1010,7 @@ local targets = {}
 local TARGET_ICON = [[Interface\TargetingFrame\UI-RaidTargetingIcon_]]
 local CLEAR_ICON = [[Interface\Buttons\UI-GroupLoot-Pass-Up]]
 local TARGET_MACRO = { enemy = "/targetenemy", friend = "/targetfriend", clear = "/stopcasting\n/stopspelltarget\n/cleartarget" }
-local TARGET_NAMES = { enemy = "Target enemy", friend = "Target friend", clear = "Clear target" }
+local TARGET_NAMES = { enemy = translate("Target enemy"), friend = translate("Target friend"), clear = translate("Clear target") }
 local TARGET_FALLBACK = { enemy = TARGET_ICON .. 8, friend = TARGET_ICON .. 1 }
 
 -- dp from the main centre, x right, y up.
@@ -1035,6 +1059,7 @@ for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 	ns.Element({
 		id = "target:" .. kind, name = TARGET_NAMES[kind], frame = button, minScale = 0.6, maxScale = 1.4, link = "wheel",
 		default = { link = "wheel", x = x, y = y, scale = 1, visible = true }, apply = function(place) applyTarget(button, place, "target:" .. kind) end,
+		barred = function() return ns.Place("target:" .. kind).visible ~= false end,
 	})
 end
 Wheel.targets = targets
@@ -1049,8 +1074,8 @@ function Wheel.HitAreas(geo, scale)
 			left = 0, right = 0, top = 0, bottom = 0 }
 	end
 	local m = spec.main
-	add(main, "Main button", m.x, m.y, m.size)
-	for _, s in ipairs(spec.slots) do add(buttons[s.i], "Slot " .. s.i, s.x, s.y, s.size) end
+	add(main, translate("Main button"), m.x, m.y, m.size)
+	for _, s in ipairs(spec.slots) do add(buttons[s.i], translate("Slot ") .. s.i, s.x, s.y, s.size) end
 	for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 		local p = ns.Place("target:" .. kind)
 		if p and p.link == "wheel" and p.visible ~= false then
@@ -1059,7 +1084,7 @@ function Wheel.HitAreas(geo, scale)
 		end
 	end
 	if geo.pages > 1 then
-		for _, d in ipairs(spec.dots) do add(nil, "Page button", d.x, d.y, d.hit) end
+		for _, d in ipairs(spec.dots) do add(nil, translate("Page button"), d.x, d.y, d.hit) end
 	end
 	local problem
 	for i, a in ipairs(areas) do
@@ -1154,11 +1179,51 @@ local function paintShade() shade.tex:SetShown(not gridSpot("wheel") and not not
 
 header:SetAttribute("_onstate-page", Wheel.PAGE_SNIPPET)
 header:SetAttribute("_onstate-main", Wheel.PAGE_SNIPPET)
-header:SetAttribute("_onstate-ctx", Wheel.CTX_SNIPPET)
+for state, text in pairs(CTX_MACRO) do header:SetAttribute("tap-" .. state, text) end
+for _, state in ipairs({ "ctx", "fight", "quest", "offer", "select" }) do header:SetAttribute("_onstate-" .. state, Wheel.SELECT_SNIPPET) end
 header:SetAttribute("state-page", 1)
 header:SetAttribute("pages", GEO.pages)
 RegisterStateDriver(header, "main", MAIN_DRIVER)
 RegisterStateDriver(header, "ctx", CTX_DRIVER)
+RegisterStateDriver(header, "fight", "[combat] 1; 0")
+
+-- These four out of a fight.
+local function select() header:SetAttribute("state-select", 1) end
+
+-- text: a macro instead of the wheel's own, or nil.
+function Wheel.SetOwn(text)
+	header:SetAttribute("tap", text)
+	select()
+end
+
+function Wheel.SetQuest(on)
+	local want = on and "1" or "0"
+	if (header:GetAttribute("state-quest") or "0") ~= want then header:SetAttribute("state-quest", want) end
+end
+
+-- offers: { type, spell, item, macro, key } for the numbers `rule` gives, or nil for none. key "1": a tap on it is Interact.
+local OFFER = { "type", "spell", "item", "macro", "key" }
+local offered
+local function writeOffers()
+	for i, offer in ipairs(offered or {}) do
+		for _, name in ipairs(OFFER) do header:SetAttribute("offer" .. i .. name, offer[name]) end
+		if type(offer.spell) == "number" then header:SetAttribute("offer" .. i .. "spell", ns.Slotless.ByName(offer.spell)) end
+	end
+end
+function Wheel.SetOffer(offers, rule)
+	offered = offers
+	writeOffers()
+	RegisterStateDriver(header, "offer", rule or "own")
+	select()
+end
+ns.Listen("FWT_SPELLS", function()
+	writeOffers()
+	select()
+end)
+select()
+
+-- "own", "quest" or an offer's number. In a fight too.
+function Wheel.Picked() return header:GetAttribute("picked") or "own" end
 
 local function slotShown(i, geo) return i <= INNER_SLOTS and i <= geo.inner.n or i > INNER_SLOTS and i - INNER_SLOTS <= geo.outer.n end
 
@@ -1256,7 +1321,7 @@ end
 function Wheel.Turn(dir)
 	for _, button in ipairs(buttons) do
 		local slot, t = rawget(button, "fwtArc"), button.fwtTurn
-		if slot then
+		if slot and not Wheel.Home(button.fwtIndex) then
 			local a, b = math.rad(slot.deg), math.rad(slot.deg + dir * GEO.turnDeg)
 			local x, y = slot.r * (math.cos(b) - math.cos(a)), -slot.r * (math.sin(b) - math.sin(a))
 			for _, part in ipairs(t) do
@@ -1273,7 +1338,8 @@ end
 -- ns.char.wheelSets = { v = changes, migrated = 1, [set] = { [i] = entry } }: one serialisable set per action bar page the
 -- wheel can show, numbered as the old slots' pages so the migration is a copy and each stance or form keeps its own. Changes
 -- out of combat only: the data, the header's set attributes, then the page snippet again.
-local KEYS = { "type", "spell", "item", "macro" }
+-- ns.char.wheelLock = { [i] = set }: a locked button shows that one set on every page and in every stance, as on the grid.
+local KEYS = ns.Slotless.STORED
 
 local function sets()
 	local char = ns.char
@@ -1283,10 +1349,15 @@ local function sets()
 	return char.wheelSets
 end
 
-function Wheel.Entry(set, i)
+-- A locked button's stored set; nil while it pages.
+function Wheel.Home(i) return ((ns.char or {}).wheelLock or {})[i] end
+
+-- What the button has there when it pages, also while it is locked.
+function Wheel.Kept(set, i)
 	local list = set and sets()[set]
 	return list and list[i]
 end
+function Wheel.Entry(set, i) return Wheel.Kept(set and Wheel.Home(i) or set, i) end
 
 -- The set on show, and whether it is ours (false on a vehicle, override or possess bar).
 function Wheel.Ap() return tonumber(header:GetAttribute("ap")) end
@@ -1341,14 +1412,27 @@ end
 function Wheel.SetEntry(set, i, entry, partner)
 	if InCombatLockdown() or not ns.char or not validSlot(set, i) then return false end
 	if partner and not partner.quick and not validSlot(partner.set, partner.i) then return false end
-	undo = replace(set, i, entry)
+	undo = replace(Wheel.Home(i) or set, i, entry)
 	if partner and partner.quick then
 		undo.quick, undo.version = partner, ns.char.quick.v
 	elseif partner then
-		undo.other = replace(partner.set, partner.i, partner.entry)
+		undo.other = replace(Wheel.Home(partner.i) or partner.set, partner.i, partner.entry)
 	end
 	reapply()
 	ns.Fire("FWT_WHEEL", set, i)
+	return true
+end
+
+-- The spell it shows now for every page and stance, or back to one for each. False in a fight or on a vehicle's bar.
+function Wheel.Lock(i)
+	if InCombatLockdown() or not ns.char or not Wheel.Own() then return false end
+
+	ns.char.wheelLock = ns.char.wheelLock or {}
+	ns.char.wheelLock[i] = not Wheel.Home(i) and Wheel.Ap() or nil
+	ns.Dirty(true)
+	header:SetAttribute("home" .. i, Wheel.Home(i))
+	reapply()
+	ns.Fire("FWT_WHEEL")
 	return true
 end
 
@@ -1399,7 +1483,7 @@ local function copyBars(checkMax)
 	undo = nil
 	ns.Dirty(true)
 	for set = 1, OWN_SETS do
-		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Entry(set, i)) end
+		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Kept(set, i)) end
 	end
 	reapply()
 	ns.Fire("FWT_WHEEL")
@@ -1416,10 +1500,10 @@ end
 
 -- The same copy whenever the player asks for it. False and why when it can't run now, nothing changed.
 function Wheel.SyncBars()
-	if InCombatLockdown() then return false, "Sync after combat" end
+	if InCombatLockdown() then return false, translate("Sync after combat") end
 	if not ns.char then return false, "not loaded" end
-	if GetCursorInfo() then return false, "Put down what you're holding first" end
-	if not ns.Slotless.BarsLoaded() then return false, "Your action bars are empty" end
+	if GetCursorInfo() then return false, translate("Put down what you're holding first") end
+	if not ns.Slotless.BarsLoaded() then return false, translate("Your action bars are empty") end
 
 	return copyBars(true)
 end
@@ -1427,8 +1511,9 @@ end
 -- Every stored set onto the header (load), then the page snippet.
 local function loadSets()
 	for set = 1, OWN_SETS do
-		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Entry(set, i)) end
+		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Kept(set, i)) end
 	end
+	for i = 1, SLOTS do header:SetAttribute("home" .. i, Wheel.Home(i)) end
 	reapply()
 end
 
@@ -1436,7 +1521,7 @@ end
 local function rewrite(kind)
 	for set = 1, OWN_SETS do
 		for i = 1, SLOTS do
-			local entry = Wheel.Entry(set, i)
+			local entry = Wheel.Kept(set, i)
 			if entry and entry.kind == kind then writeAttrs(set, i, entry) end
 		end
 	end
@@ -1448,6 +1533,10 @@ ns.Listen("FWT_WORN", function() rewrite("worn") end)
 local restored
 
 header:HookScript("OnAttributeChanged", function(_, name, value)
+	if name == "picked" and ns.Context then
+		ns.Context.Paint()
+		return ns.Fire("FWT_PICKED")
+	end
 	if name == "own" then return showSet() end
 	if name == "lift" and value then
 		ns.Fire("FWT_LIFT", value)
@@ -1537,7 +1626,7 @@ local function apply(place)
 end
 
 ns.Element({
-	id = "wheel", name = "Spellwheel", frame = header, icon = main,
+	id = "wheel", name = translate("Spellwheel"), frame = header, icon = main,
 	default = { point = "BOTTOMRIGHT", x = 0, y = 0, scale = 1, visible = true },
 	minScale = LIMITS.scale[1], maxScale = LIMITS.scale[2], apply = apply, removable = false,
 })
@@ -1547,7 +1636,7 @@ ns.Element({
 -- combat (Core defers FWT_LAYOUT applies) and its linked buttons follow.
 function Wheel.SetGeo(partial)
 	if not ns.char then return false, "not loaded" end
-	if ns.Fishing() then return false, ns.FishingRefuses("the wheel's shape") end
+	if ns.Upright() then return false, ns.UprightRefuses("the wheel's shape") end
 
 	local cfg = Wheel.GetGeo()
 	for key, v in pairs(partial or {}) do cfg[key] = v end
@@ -1580,7 +1669,8 @@ ns.Listen("FWT_SETTING", function(key)
 	if key == "wheelShadow" then paintShade() end
 end)
 ns.Listen("FWT_ENABLED", queueDrivers)
-ns.Listen("CVAR_UPDATE", queueDrivers)
+-- Only the one setting syncDrivers reads: the action camera writes others with every frame of a zoom, and each run here places the HUD again.
+ns.Listen("CVAR_UPDATE", function(name) if name == "lockActionBars" then queueDrivers() end end)
 ns.Listen("FWT_EDIT", function(on) editing = not not on; queueDrivers() end)
 
 local function setGrid(on)

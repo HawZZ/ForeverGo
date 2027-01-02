@@ -77,6 +77,29 @@ class VoiceTalkButtonTest {
         assertEquals(false, dictating())
     }
 
+    /** In another addon's edit box: nothing opens the chat, nothing leaves it, and the words come out once. */
+    @Test fun inAnEditBoxNoKeyIsPressed() {
+        val calls = mutableListOf<String>()
+        val sink = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(TouchSink::class.java)) { _, method, _ -> calls += method.name; null } as TouchSink
+        var pressed = 0
+        PluviaApp.xEnvironment = null
+        button = VoiceTalkButton(activity, sink, { typed += it }, onBox = { pressed++ })
+        activity.setContentView(FrameLayout(activity).apply { addView(button, ViewGroup.LayoutParams(100, 100)) })
+        idle()
+        touch(MotionEvent.ACTION_DOWN)
+        recognizer()!!.triggerOnResults(Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf("hello")) })
+        touch(MotionEvent.ACTION_UP)
+        touch(MotionEvent.ACTION_DOWN)
+        recognizer()!!.triggerOnError(SpeechRecognizer.ERROR_NO_MATCH)
+        touch(MotionEvent.ACTION_UP)
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_CANCEL)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
+        assertEquals(listOf("hello"), typed)
+        assertEquals(3, pressed)
+        assertEquals(emptyList<String>(), calls.filter { it == "tap" })
+    }
+
     @Test fun errorResumesTheBridge() {
         dictate()
         recognizer()!!.triggerOnError(SpeechRecognizer.ERROR_NO_MATCH)

@@ -7,9 +7,10 @@ local KEYS = {
 	SESSION_TOUCH = "CTRL-SHIFT-;", SESSION_PAD = "CTRL-SHIFT-'", SESSION_DESKTOP = "CTRL-SHIFT-,", RESYNC = "CTRL-SHIFT-.", RELOAD = "CTRL-SHIFT-/",
 	WHEEL_ON = "CTRL-SHIFT-[", WHEEL_OFF = "CTRL-SHIFT-]", OPEN_HUB = "CTRL-SHIFT-\\",
 	DEBUG_ON = "CTRL-SHIFT-=", DEBUG_OFF = "CTRL-SHIFT--", DEBUG_MARK = "CTRL-SHIFT-`", SCREEN = "CTRL-SHIFT-F5", CHAT = "CTRL-SHIFT-F9",
+	AUTORUN_ON = "CTRL-SHIFT-F10", AUTORUN_OFF = "CTRL-SHIFT-F11",
 }
--- SCREEN for a game with the fishing mode: a secure button, which can move the buttons in a fight too (Fishing.lua).
-local FISHING_KEYS = { FISH_ON = "CTRL-SHIFT-F6", FISH_OFF = "CTRL-SHIFT-F7" }
+-- SCREEN for a game with portrait mode: a secure button, which can move the buttons in a fight too (Portrait.lua).
+local UPRIGHT_KEYS = { UPRIGHT_ON = "CTRL-SHIFT-F6", UPRIGHT_OFF = "CTRL-SHIFT-F7" }
 -- Desktop = session off like the pad, but mouse+keyboard interface style. Kind is already restored (Core) before this file runs.
 local function mkb() return ns.Session() or ns.SessionKind() == "desktop" end
 local COMMANDS = {
@@ -28,11 +29,17 @@ local COMMANDS = {
 	-- The app's Debug Log switch, and Mark problem in its Quick Menu.
 	DEBUG_ON = function() ns.SetDebug(true) end,
 	DEBUG_OFF = function() ns.SetDebug(false) end,
-	DEBUG_MARK = function() ns.DebugDump("problem marked") end,
+	DEBUG_MARK = function()
+		ns.DebugDump("problem marked")
+		if ns.debugOn then ns.Fire("FWT_MARK") end
+	end,
 	-- The game's window has the size of the phone's other screen.
 	SCREEN = function() ns.ScreenChanged() end,
-	-- The chat button on the fishing mode's upright screen.
+	-- The chat button on portrait mode's upright screen.
 	CHAT = function() if ns.ToggleChat then ns.ToggleChat() end end,
+	-- The stick's auto-run (MoveStickView.kt).
+	AUTORUN_ON = function() ns.Camera.AutoRun(true) end,
+	AUTORUN_OFF = function() ns.Camera.AutoRun(false) end,
 }
 
 -- Reload. C_UI.Reload is forbidden to addon code on this client (ADDON_ACTION_FORBIDDEN "Reload()", 2026-12-11), from a key or a
@@ -87,8 +94,8 @@ local function bind()
 	for command, key in pairs(KEYS) do
 		if command == "RELOAD" then SetOverrideBindingClick(ctlOwner, true, key, "ForeverGoReload", "LeftButton") else SetOverrideBindingClick(ctlOwner, true, key, "ForeverywhereTouchCtl", command) end
 	end
-	if not _G.ForeverGoFishingSwap then return end
-	for button, key in pairs(FISHING_KEYS) do SetOverrideBindingClick(ctlOwner, true, key, "ForeverGoFishingSwap", button) end
+	if not _G.ForeverGoUprightSwap then return end
+	for button, key in pairs(UPRIGHT_KEYS) do SetOverrideBindingClick(ctlOwner, true, key, "ForeverGoUprightSwap", button) end
 end
 
 -- Escape clicks the button named [target] until a call without one. The owner frame never takes the keyboard itself.
@@ -106,26 +113,6 @@ local function setTemp(name, want)
 
 	if ns.debugOn then ns.DebugCVar(name) end
 	pcall(C_CVar.SetTempCVar, name, want)
-end
-
--- The fishing mode: Interact with Target takes what lies before the player with no target picked, farther out and wider than the client's
--- gamepad setup (arc 1, 20 yards), which a long cast can miss. Over it the game draws its own icon, twice as large as in that setup. Without the temp value the player's own one
--- is back.
-local FISHING_CVARS = {
-	SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "40", SoftTargetIconInteract = "1", SoftTargetIconGameObject = "1", SoftTargetNameplateSize = "40",
-}
-function ns.FishingFeel(on)
-	if not (GetCVar and C_CVar and C_CVar.SetTempCVar and C_CVar.RemoveTempCVar) or on == ns.fishingFeel then return end
-
-	ns.fishingFeel = on
-	for name, want in pairs(FISHING_CVARS) do
-		if on then setTemp(name, want) else pcall(C_CVar.RemoveTempCVar, name) end
-	end
-end
-
--- One of the game's volumes while the fishing mode is up (ForeverGo_Fishing/Sound.lua); without want the player's own one is back.
-function ns.FishingVolume(name, want)
-	if want then pcall(C_CVar.SetTempCVar, name, want) else pcall(C_CVar.RemoveTempCVar, name) end
 end
 
 -- Runtime pad/touch handoff. Set only when the value differs. pcall: an unknown CVar must not break the session switch.

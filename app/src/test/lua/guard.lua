@@ -3,7 +3,7 @@
 -- unless that file is allowed. Edit Mode layout writes are allowed nowhere: the account's layouts sync to the player's PC.
 -- Calls made by the spec itself pass, so setup and simulated users still work. Addon code wraps some writes in pcall, which
 -- would swallow the throw, so every violation is also printed to stderr at once and makes the process exit 1 when the spec ends.
-local ADDON = "/addons/ForeverGo[^/]*/"
+local ADDON = "/addons/(ForeverGo[^/]*/([^/]+))$"
 local SELF = debug.getinfo(1, "S").source
 
 local guard = { violations = {} }
@@ -22,11 +22,13 @@ end
 
 local ANY = {}
 local CVAR = { files = { ["Control.lua"] = true } }
+-- Never saved by the client.
+local TEMP = { files = { ["Control.lua"] = true, ["Camera.lua"] = true, ["ForeverGoFishing/Core.lua"] = true } }
 local OVERRIDE = { files = { ["Control.lua"] = true, ["ForeverGo.lua"] = true } }
 
 -- Global functions. Persistent bindings (SetBinding*, SaveBindings) are allowed nowhere; override bindings die with their owner.
 local FUNCTIONS = {
-	SetCVar = CVAR, SetTempCVar = CVAR, SetCVarBitfield = CVAR,
+	SetCVar = CVAR, SetTempCVar = TEMP, SetCVarBitfield = CVAR,
 	SetBinding = ANY, SetBindingClick = ANY, SetBindingSpell = ANY, SetBindingItem = ANY, SetBindingMacro = ANY, SaveBindings = ANY, LoadBindings = ANY,
 	SetOverrideBinding = OVERRIDE, SetOverrideBindingClick = OVERRIDE, SetOverrideBindingSpell = OVERRIDE, SetOverrideBindingItem = OVERRIDE,
 	SetOverrideBindingMacro = OVERRIDE, ClearOverrideBindings = OVERRIDE,
@@ -35,7 +37,7 @@ local FUNCTIONS = {
 -- API tables: an explicit rule, else any key matching a write prefix is allowed nowhere. Convert* and Get* are pure reads.
 local APIS = {
 	C_EditMode = { rules = {}, write = { "^Set", "^Save", "^Delete", "^Rename", "^Reset", "^Add", "^Remove", "^Import", "^OnLayout" } },
-	C_CVar = { rules = { SetCVar = CVAR, SetTempCVar = CVAR, SetCVarBitfield = CVAR }, write = { "^Set", "^Reset" } },
+	C_CVar = { rules = { SetCVar = CVAR, SetTempCVar = TEMP, SetCVarBitfield = CVAR }, write = { "^Set", "^Reset" } },
 }
 
 -- Blizzard tables: the addon never writes them, except new SlashCmdList keys for its own commands.
@@ -46,8 +48,8 @@ local function caller()
 		local info = debug.getinfo(level, "Sl")
 		if not info then return nil end
 		if info.what ~= "C" and info.source ~= SELF then
-			local file = info.source:match(ADDON .. "([^/]+)$")
-			return file, file and (file .. ":" .. info.currentline)
+			local path, file = info.source:match(ADDON)
+			return file, file and (file .. ":" .. info.currentline), path
 		end
 	end
 end
@@ -60,9 +62,9 @@ local function violate(what, where)
 end
 
 local function check(name, rule)
-	local file, where = caller()
+	local file, where, path = caller()
 	if not file then return end
-	if rule.files and rule.files[file] then return end
+	if rule.files and (rule.files[file] or rule.files[path]) then return end
 	violate(name, where)
 end
 

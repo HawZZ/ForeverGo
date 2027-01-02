@@ -15,5 +15,7 @@ internal fun driverOrigin(driver: GraphicsDrivers.Driver, receipt: String?): Dri
 /** When a catalog build was released upstream, where that's known. */
 internal fun releaseDate(build: String): LocalDate? = when (build) {
     "Turnip Gen8 V41", "Turnip v27.0.0-R4" -> LocalDate.of(2026, 12, 13)
+    TurnipCatalog.XCLIPSE_195_NAME -> LocalDate.of(2026, 12, 8)
+    TurnipCatalog.XCLIPSE_200_NAME -> LocalDate.of(2026, 12, 31)
     else -> null
 }

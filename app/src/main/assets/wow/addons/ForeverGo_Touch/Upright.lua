@@ -1,8 +1,8 @@
 local ns = ForeverGoUI
-if not (ns and ns.app and ns.app.fishing) then return end
--- Two things of the game's own that are different on the fishing mode's upright screen (Fishing.lua): the chat is a panel the chat button
+if not (ns and ns.app and ns.app.portrait) then return end
+-- Two things of the game's own that are different on portrait mode's upright screen (Portrait.lua): the chat is a panel the chat button
 -- opens and closes, and the target frame has its portrait on the left, like the player's. Back in landscape both are as they were.
-local U = ns.FISHING_DP
+local U = ns.UPRIGHT_DP
 
 -- The chat ---------------------------------------------------------------------------------------------------------------------
 -- The game's docked chat windows, their tabs and typing lines hang on this frame, so showing it is all that opens the chat. None of them
@@ -111,10 +111,10 @@ local function mark(on)
 	dot.holder:SetShown(on)
 end
 
-function ns.ChatOpen() return ns.Fishing() and panel:IsShown() end
+function ns.ChatOpen() return ns.Upright() and panel:IsShown() end
 
 function ns.ToggleChat()
-	if not ns.Fishing() then return end
+	if not ns.Upright() then return end
 
 	if panel:IsShown() then return panel:Hide() end
 	take()
@@ -142,7 +142,7 @@ panel:SetScript("OnHide", function()
 end)
 
 local function sync()
-	if ns.Fishing() and ns.Session() and ns.On("hud") and ns.On("hudChat") then return take() end
+	if ns.Upright() and ns.Session() and ns.On("hud") and ns.On("hudChat") then return take() end
 
 	give()
 	mark(false)

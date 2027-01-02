@@ -8,6 +8,7 @@ import android.view.Display
 import android.view.InputDevice
 import app.gamenative.BuildConfig
 import app.gamenative.utils.writeTextSafely
+import app.gamenative.wow.FishingAddon
 import app.gamenative.wow.GameScreen
 import app.gamenative.wow.debug.DevLog
 import app.gamenative.wow.product.WowProduct
@@ -16,6 +17,7 @@ import com.winlator.inputcontrols.ExternalController
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -25,6 +27,13 @@ import timber.log.Timber
 /** Keeps the companion addon and its generated Settings.lua in the game's AddOns folder. Never blocks a launch. */
 object TouchAddonInstaller {
     private const val SETTINGS = "Settings.lua"
+    private const val PREVIEW = "HealPreview.lua"
+    private const val OLD_FISHING = "ForeverGo_Fishing"
+    // Beta 6; Dev 269 and 270.
+    private val OLD_FISHING_SUMS = setOf(
+        "83838994080ca41c46b8ea340cb6b11e8a3e0479ca33cd157efdedbf09837583",
+        "744d671c08b67b7249effa57fd11010c33e1d42504837cf6509d90c88c4c82e8",
+    )
 
     /** Forever always gets the addon, also in controller mode, so it can drop its bindings and give the HUD layout back. */
     fun sync(context: Context, gameRoot: File, product: WowProduct, touch: Boolean) {
@@ -33,12 +42,14 @@ object TouchAddonInstaller {
         try {
             // The addon was renamed; both folders would load.
             FileUtils.delete(File(addOns, TouchSpec.OLD_ADDON_FOLDER))
+            runCatching { removeOldFishing(addOns) }.onFailure { Timber.w(it, "Old fishing folder left alone") }
             if (product != WowProduct.FOREVER) {
                 TouchSpec.ADDON_FOLDERS.forEach { FileUtils.delete(File(addOns, it)) }
                 return
             }
             if (BuildConfig.DEV) DevLog.session("addon sync: ${product.name} touch=$touch into ${addOns.path}")
             installFolders(context, addOns)
+            runCatching { FishingAddon.install(context, addOns) }.onFailure { Timber.w(it, "ForeverGo Fishing not updated") }
             if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS} copied")
             // Key moves and hub settings saved in game first, so Settings.lua carries them and newer in-game changes win.
             val wtf = File(gameRoot, "${product.flavorDir}/WTF")
@@ -82,6 +93,25 @@ object TouchAddonInstaller {
     }
 
     /**
+     * Fishing was this folder in Beta 6 and Dev 269 and 270, before it was an addon of its own ([FishingAddon]). The folder goes only as the app wrote
+     * it: with a file changed, added or missing it is the player's and stays. The game never loads it by itself.
+     */
+    internal fun removeOldFishing(addOns: File, ours: Set<String> = OLD_FISHING_SUMS) {
+        val dir = File(addOns, OLD_FISHING)
+        if (folderSum(dir) in ours) FileUtils.delete(dir)
+    }
+
+    /** SHA-256 of every file's name and content, by name. Null without the folder, or with a folder in it. */
+    internal fun folderSum(dir: File): String? {
+        val files = dir.listFiles()?.sortedBy { it.name } ?: return null
+        if (files.any { !it.isFile }) return null
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        files.forEach { digest.update(it.name.toByteArray() + it.readBytes()) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
      * Overwritten each launch so an app update ships its addon changes. Settings.lua is written by [sync], into the core only.
      * A folder missing from the assets is skipped, not the rest: the core must still get Settings.lua and the heartbeat.
      */
@@ -96,6 +126,8 @@ object TouchAddonInstaller {
             val dir = File(addOns, folder)
             dir.mkdirs()
             names.forEach { name -> copyAsset(context, "$asset/$name", File(dir, name)) }
+            // Only a Dev build has this one (src/dev/assets), so the .toc does not name it.
+            if (PREVIEW in names) File(dir, "$folder.toc").appendText("\n$PREVIEW\n")
             dir.listFiles()?.filter { it.name !in names }?.forEach { FileUtils.delete(it) }
         }
     }

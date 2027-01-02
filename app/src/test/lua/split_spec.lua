@@ -5,7 +5,7 @@
 dofile("app/src/test/lua/guard.lua")
 local DIR = "app/src/main/assets/wow/addons/ForeverGo/"
 local PAD = "app/src/main/assets/wow/addons/ForeverGo_Controller/"
-local CORE = { "Core.lua", "Line.lua", "Control.lua", "ForeverGo.lua", "Beacon.lua", "Haptics.lua", "Options.lua" }
+local CORE = { "Core.lua", "Line.lua", "Control.lua", "Camera.lua", "CameraZoom.lua", "CameraLog.lua", "ForeverGo.lua", "Beacon.lua", "Haptics.lua", "Options.lua" }
 
 -- Our own frames take any call. Blizzard frames log every call but reads (Get*, Is*, Has*).
 local function own(name)
@@ -258,9 +258,12 @@ ns.screenWanted = true
 ns.UpdateReload()
 ns.Fire("FWT_SCREEN")
 assert(bit(ns, 24), "pre-combat reload bit is set")
-inCombat = true
+-- As in the client: the lockdown starts right after the event.
 ns.Fire("PLAYER_REGEN_DISABLED")
-assert(not bit(ns, 24), "entering combat masks an already queued reload")
+assert(not InCombatLockdown() and not bit(ns, 24), "entering combat masks an already queued reload")
+inCombat = true
+ns.UpdateReload()
+assert(not bit(ns, 24), "and it stays masked in the fight")
 inCombat = false
 ns.Fire("PLAYER_REGEN_ENABLED")
 assert(bit(ns, 24), "leaving combat restores the queued reload")

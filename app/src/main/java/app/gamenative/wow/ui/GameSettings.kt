@@ -130,6 +130,8 @@ internal fun newestBackup(launcher: LauncherController): String? {
 /** Settings, Region: the Battle.net region the game plays in, written as its portal at the next launch. */
 @Composable
 internal fun RegionSection(launcher: LauncherController) {
+    val regions = GameRegion.available
+    if (regions.size < 2) return
     val context = LocalContext.current
     val gamePath = launcher.gamePath
     val product = launcher.files.product
@@ -144,7 +146,6 @@ internal fun RegionSection(launcher: LauncherController) {
     }
     // An update in progress downloads the region it started with, so the region can't change under it.
     val locked = launcher.isUpdating
-    val regions = GameRegion.entries
     val pick = pick@{ index: Int ->
         val region = regions[index]
         // Picking the region already shown still saves it when none was picked, so the game is set to it.
@@ -213,6 +214,7 @@ internal fun regionLabel(region: GameRegion): String = stringResource(when (regi
     GameRegion.EU -> R.string.fw_region_eu
     GameRegion.KR -> R.string.fw_region_kr
     GameRegion.TW -> R.string.fw_region_tw
+    GameRegion.CN -> R.string.fw_region_cn
 })
 
 /** Settings, Game: whether opening the app also starts the game. */

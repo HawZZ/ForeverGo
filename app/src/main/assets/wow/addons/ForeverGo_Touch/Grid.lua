@@ -177,8 +177,8 @@ function Grid.Data()
 
 	return type(grid) == "table" and grid.v == VERSION and grid or nil
 end
--- The fishing mode's upright screen has the wheel for everyone: these places are for a screen as wide as the other one.
-function Grid.On() return Grid.Data() ~= nil and ns.char.mode == "grid" and not ns.Fishing() end
+-- Portrait mode's upright screen has the wheel for everyone: these places are for a screen as wide as the other one.
+function Grid.On() return Grid.Data() ~= nil and ns.char.mode == "grid" and not ns.Upright() end
 
 function Grid.Changed()
 	local grid = Grid.Data()
@@ -286,11 +286,11 @@ function Grid.Fill(grid)
 	grid.items.bags = Grid.Pin(Grid.Nearest(Grid.Reserved(grid), want, m) or want, m)
 	if ns.Place("bags").visible == false then grid.hidden.bags = true end
 end
--- A place worked out on the fishing mode's upright screen, or while the screen changes, would be a wrong one: it waits.
+-- A place worked out on portrait mode's upright screen, or while the screen changes, would be a wrong one: it waits.
 for _, event in ipairs({ "FWT_READY", "FWT_SCREEN" }) do
 	ns.Listen(event, function()
 		local grid = Grid.Data()
-		if grid and (type(grid.items) ~= "table" or not ns.Fishing() and ns.ScreenSettled()) then Grid.Fill(grid) end
+		if grid and (type(grid.items) ~= "table" or not ns.Upright() and ns.ScreenSettled()) then Grid.Fill(grid) end
 	end)
 end
 
@@ -319,6 +319,7 @@ Grid.Reserved = reserved
 -- What is on the screen now: { m, k, set = { id = place } }: the saved places. One that would be off this screen, or is at this size, is
 -- held at the edge; what is saved does not change, so it is back with the size.
 local live, liveKey
+local function hold(set, m) for _, p in pairs(set) do p[3], p[4] = math.max(0, math.min(p[3], m.cols - p[5])), math.max(0, math.min(p[4], m.rows - p[6])) end end
 function Grid.Live()
 	local grid = Grid.Data()
 	if not grid then return nil end
@@ -331,10 +332,22 @@ function Grid.Live()
 	local m, k = here(grid.cell)
 	local set = reserved(grid)
 	if not Grid.Bars() then set = { bags = set.bags } end
-	for _, p in pairs(set) do p[3], p[4] = math.max(0, math.min(p[3], m.cols - p[5])), math.max(0, math.min(p[4], m.rows - p[6])) end
+	hold(set, m)
 	live, liveKey = { m = m, k = k, set = set }, now
 
 	return live
+end
+
+-- The rects { l, t, r, b } of all its buttons, also while the Action bars switch hides them.
+function Grid.Rects()
+	local now, set, out = Grid.Live(), reserved(Grid.Data()), {}
+	hold(set, now.m)
+	for _, p in pairs(set) do
+		local l, t, w, h = Grid.Pixels(Grid.Abs(p, now.m), now.m)
+		out[#out + 1] = { l * now.k, t * now.k, (l + w) * now.k, (t + h) * now.k }
+	end
+
+	return out
 end
 
 -- The cell at a point (UIParent units).

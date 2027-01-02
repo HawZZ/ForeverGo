@@ -94,7 +94,7 @@ class SignInNoteTest {
     }
 
     private companion object {
-        const val SITE = "https://eu.account.battle.net"
+        val SITE = if (app.gamenative.BuildConfig.CHINA) "https://account.battlenet.com.cn" else "https://eu.account.battle.net"
         const val HINT = "Using a code from the Battle.net app? Open that app first and wait until it is signed in."
         const val SENT_BACK = "Battle.net sent you back. Enter your password again and use a new code, or choose SMS."
     }

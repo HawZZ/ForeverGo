@@ -31,7 +31,8 @@
 --                               or ns.screenWanted (the phone was folded), or
 --                               ns.styleWritten (InputDeviceInterfaceStyle changed live). ns.UpdateReload() recomputes it.
 -- Messages: FWT_READY (saved variables loaded), FWT_SETTING(key), FWT_ENABLED(on) (a master changed or /ftui on|off),
--- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Fishing() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
+-- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Upright() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n),
+-- FWT_FOCUS(box) (another edit box has the keyboard, or none).
 local addonName, ns = ...
 -- The app renders Settings.lua at launch and rewrites its heartbeat every 8 min while the game runs (TouchHeartbeat). The
 -- client re-reads it at every UI load (login, character switch, /reload). A heartbeat older than this, or none, means the app
@@ -45,6 +46,7 @@ local now = GetServerTime and GetServerTime()
 if not now or now <= 0 then now = time and time() end
 if not (beat and now and now - beat <= HEARTBEAT_MAX_AGE) then return print("|cffe0b040ForeverGo|r: off, the ForeverGo app did not start this game.") end
 
+ns.L = ns.L or function(text) return text end
 ForeverGoUI = ns
 
 local PREFIX = "|cffe0b040ForeverGo|r: "
@@ -65,6 +67,9 @@ ns.DEFAULTS = {
 	hudHideBars = true, hudUnitFrames = true, hudOneBox = true, winSideFit = true, itemMenu = true, touchStyle = true, padStyle = true,
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
+	healPlace = "spell", healSize = 100, healStay = false, healAgain = false,
+	cameraSide = "off", cameraDistance = 100, cameraTilt = "light", cameraFocus = "off", cameraCast = "off", cameraSoft = "off", cameraDrag = "letgo", cameraIndoors = true,
+	cameraFar = false, cameraFight = "off", cameraMount = "off", cameraDungeon = "off", cameraTalk = false, cameraHead = "off",
 }
 
 local app = settings
@@ -253,14 +258,16 @@ function ns.SessionKind() return kind end
 local function modeAddon(mode) return mode == "touch" and "ForeverGo_Touch" or "ForeverGo_Controller" end
 local loadedAddon
 
+local function askAgain()
+	ns.UpdateReload()
+	ns.Fire("FWT_RELOAD")
+end
+
 function ns.UpdateReload()
 	local want = not not (ns.saveWanted or ns.styleWritten or ns.screenWanted or (loadedAddon ~= nil and modeAddon(kind) ~= loadedAddon))
 	if want and InCombatLockdown() then
 		ns.reloadWanted = false
-		ns.AfterCombat("reload", function()
-			ns.UpdateReload()
-			ns.Fire("FWT_RELOAD")
-		end)
+		ns.AfterCombat("reload", askAgain)
 		return
 	end
 	ns.reloadWanted = want
@@ -279,25 +286,27 @@ local function loadMode(mode)
 	loadedAddon = modeAddon(mode)
 	local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
 	local ok, loaded, reason = pcall(load, loadedAddon)
-	if not (ok and loaded) then return ns.Print(("%s did not load: %s"):format(loadedAddon, tostring(ok and reason or loaded))) end
-	if mode ~= "touch" or not app.fishing then return end
-
-	ok, loaded, reason = pcall(load, "ForeverGo_Fishing")
-	if not (ok and loaded) then ns.Print(("ForeverGo_Fishing did not load: %s"):format(tostring(ok and reason or loaded))) end
+	if not (ok and loaded) then ns.Print(("%s did not load: %s"):format(loadedAddon, tostring(ok and reason or loaded))) end
 end
 
 local waiting, order = {}, {}
 
-function ns.AfterCombat(key, fn)
-	if not InCombatLockdown() then return run(fn) end
+local function wait(key, fn)
 	if ns.debugOn and not waiting[key] then ns.Debug("state", "waits for the end of combat: " .. key, "I", true) end
 	if not waiting[key] then order[#order + 1] = key end
 	waiting[key] = fn
 end
 
+function ns.AfterCombat(key, fn)
+	if not InCombatLockdown() then return run(fn) end
+	wait(key, fn)
+end
+
+-- The lockdown starts right after this event: InCombatLockdown() is still false here, so nothing that asks it would wait.
 ns.Listen("PLAYER_REGEN_DISABLED", function()
 	if not ns.reloadWanted then return end
-	ns.UpdateReload()
+	ns.reloadWanted = false
+	wait("reload", askAgain)
 	ns.Fire("FWT_RELOAD")
 end)
 
@@ -356,17 +365,17 @@ function ns.CutoutTop() return ns.Dp(tonumber(screenInfo.top) or 0) end
 -- Where what lies left and right of its middle can start: beside a camera hole there, else under the cutout.
 function ns.TopEdge() return screenInfo.middle and 0 or ns.CutoutTop() end
 
--- The fishing mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `fishing`) and turns the phone.
+-- Portrait mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `portrait`) and turns the phone.
 -- It changes only with a settled size (settle below), right after FWT_TURN.
 local function isUpright()
-	if not app.fishing then return false end
+	if not app.portrait then return false end
 
 	local w, h = GetPhysicalScreenSize()
 	return h > w
 end
 local upright = isUpright()
 
-function ns.Fishing() return upright end
+function ns.Upright() return upright end
 
 local panelRight
 
@@ -410,6 +419,18 @@ ns.Listen("ADDON_LOADED", function(name)
 	end
 	-- Up to Beta 4.2 this ran from 1 to 2.4 and did nothing. It is a share of the size that fits now, so an old value means 100%.
 	if (tonumber(settings.values.windowScale) or 0) > 1 then settings.values.windowScale = 1 end
+	-- Switches in Dev 285 and 286.
+	if type(settings.values.cameraTilt) == "boolean" then settings.values.cameraTilt = settings.values.cameraTilt and "light" or "off" end
+	if type(settings.values.cameraFocus) == "boolean" then settings.values.cameraFocus = settings.values.cameraFocus and "gentle" or "off" end
+	-- Up to Dev 287 a tick left soft targets out.
+	if settings.values.cameraRealOnly == false and (settings.values.cameraFocus or "off") ~= "off" then settings.values.cameraSoft = "gentle" end
+	settings.values.cameraRealOnly = nil
+	if settings.values.cameraDrag ~= "nudge" then settings.values.cameraDrag = nil end
+	-- The row of Dev 291 begins where the one for a picked target is.
+	if not settings.castRow and settings.values.cameraCast == nil then settings.values.cameraCast = settings.values.cameraFocus end
+	settings.castRow = true
+	-- Numbers of Dev 288 to 290, by a command that is no more.
+	db.cameraTune = nil
 	if type(db.hud) ~= "table" then db.hud = {} end
 	ForeverGoDB = db
 	ns.db = db
@@ -479,8 +500,8 @@ local function fitScreen()
 	return false
 end
 
--- A UI load in the fishing mode: every module starts with the upright screen's measures.
-if ns.Fishing() then fitScreen() end
+-- A UI load in portrait mode: every module starts with the upright screen's measures.
+if ns.Upright() then fitScreen() end
 
 -- The client can report a new size in two steps: the picture's first, the UI's width later. A place worked out in between is off the
 -- screen, and one that was saved then took the Jump button away. So a new size counts once both have the same shape.

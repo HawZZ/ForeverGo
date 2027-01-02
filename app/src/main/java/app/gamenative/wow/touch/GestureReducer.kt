@@ -2,6 +2,7 @@ package app.gamenative.wow.touch
 
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.tanh
 
 sealed interface Out {
     data class MoveTo(val x: Float, val y: Float) : Out
@@ -12,6 +13,9 @@ sealed interface Out {
     data object QuickMenu : Out
     data object Haptic : Out
     data object AfterClick : Out
+    /** A finger landed on a button of the addon's: the tick for its press. And the click that follows was sent: [PressEcho]. */
+    data object Press : Out
+    data object Pressed : Out
 }
 
 /**
@@ -21,8 +25,12 @@ sealed interface Out {
  */
 class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = true, var taps: Map<Int, Out> = Openers().taps, private val gain: Float = TouchSpec.CAMERA_GAIN) {
     /** Latest beacon facts; `at` is the uptime of the sample, compared with a finger's down time. */
-    /** [dockRight]: right edge of the open panel or bags as a fraction of the view width (0 = none). */
-    data class Beacon(val uiHover: Boolean, val window: Boolean, val at: Long, val dockRight: Float = 0f)
+    /** [dockRight]: right edge of the open panel or bags as a fraction of the view width (0 = none). [areas]: windows and lists of other addons, in fractions. */
+    /**
+     * [arch]: heal mode's friends are open. They lie under every finger and take the left button; the right one goes through them.
+     * [portrait]: the pointer is on the pet portrait, which is the other way round. [nudge]: a drag turns the view only so far: [look].
+     */
+    data class Beacon(val uiHover: Boolean, val window: Boolean, val at: Long, val dockRight: Float = 0f, val areas: List<BeaconUi.Box> = emptyList(), val arch: Boolean = false, val portrait: Boolean = false, val nudge: Boolean = false)
 
     private enum class Phase { IDLE, PENDING, WAIT, UI, WORLD, TWO, THREE, HELD, IGNORE }
 
@@ -31,12 +39,17 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
     private class Finger(val downX: Float, val downY: Float, val downT: Long) {
         var x = downX
         var y = downY
+        /** It landed on a button: [onButton]. */
+        var pressed = false
     }
 
     var beacon: Beacon? = null
 
     /** False: one-finger drags never move the camera, they are always UI drags. */
     var camera = true
+
+    /** Whether a tap there is a press on one of the addon's buttons. Only for the tick: what the game is sent never depends on it. */
+    var onButton: (Float, Float) -> Boolean = { _, _ -> false }
 
     private val out = ArrayList<Out>()
     private val fingers = LinkedHashMap<Int, Finger>()
@@ -49,9 +62,21 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
     /** True while auto-run is on: a camera drag then turns the character too (right-button mouselook), so the run follows it. */
     var steer: () -> Boolean = { false }
     private var dragButton = MouseButton.LEFT
+    /** The camera's button went down in the middle of the view: [pressLook]. */
+    private var middle = false
+    /** Where the camera finger was when a second finger's tap on the open arch ended: [resume]. */
+    private var rest: Pair<Float, Float>? = null
+    private val arch get() = beacon?.arch == true
+    /** How far sideways the finger went in this drag while the view only takes a nudge, in px. */
+    private var aside = 0f
+    /** This drag is on the UI for certain, so the cursor goes to the finger itself. See [drag]. */
+    private var sure = false
+    /** What a drag was just taken as, for the debug log. The reader clears it. */
+    var taken: String? = null
 
-    /** Width of the touch view in px, for [Beacon.dockRight]. */
+    /** Size of the touch view in px, for [Beacon.dockRight] and [Beacon.areas]. */
     var viewWidth = 0f
+    var viewHeight = 0f
     private var leftDown = false
     private var rightDown = false
     private var holdAt = 0L
@@ -96,9 +121,9 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         if (t - tapStart > TouchSpec.TAP_MAX_MS) tapOk = false
         if (fingers.size == 2 && (liftAt != 0L || t - tapStart > TouchSpec.TWO_TAP_GAP_MS || apart() > TouchSpec.TWO_TAP_APART_DP * density)) twoOk = false
         when (phase) {
-            Phase.IDLE -> begin(id, x, y, t)
+            Phase.IDLE -> { begin(id, x, y, t); press(id) }
             Phase.PENDING, Phase.WAIT -> startTwo(id)
-            Phase.WORLD -> if (cand == null && fingers.size == 2) cand = id
+            Phase.WORLD -> if (cand == null && fingers.size == 2) { cand = id; press(id) }
             Phase.TWO -> if (fingers.size == 3) startThree()
             else -> Unit
         }
@@ -114,11 +139,11 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         when (phase) {
             Phase.PENDING -> if (id == pid && travel(f) > slop) startDrag(t)
             Phase.WAIT -> if (id == pid) { if (buffered.size < MAX_BUFFER) buffered.add(Out.MoveTo(x, y)) else buffered[MAX_BUFFER - 1] = Out.MoveTo(x, y); decide(t) }
-            Phase.UI -> if (id == pid) out.add(Out.MoveTo(x, y))
-            // A held finger that then moves over UI (the book, a button) drags it: the hold's right click is let go first.
+            Phase.UI -> if (id == pid) out.add(if (sure) Out.MoveTo(x, y) else Out.MoveBy(x - px, y - py))
+            // A held finger that then moves drags the UI (the book, a button) or turns the camera: the hold's right click is let go first.
             Phase.HELD -> if (id == pid && travel(f) > slop) heldDrag(f)
             Phase.WORLD -> when {
-                id == pid -> if (resumeAt == 0L) { reSteer(); out.add(Out.MoveBy((x - px) * gain, (y - py) * gain)) }
+                id == pid -> if (resumeAt == 0L) turn(f, px, py)
                 id == cand && travel(f) > slop -> cand = null
             }
             Phase.TWO -> if (id == pid || id == sid) moveTwo()
@@ -138,7 +163,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
                 holdAt = 0
                 phase = Phase.IGNORE
                 // due() promotes a hold first. Every still single-finger release before that is a tap.
-                if (travel(f) <= TouchSpec.TAP_MAX_TRAVEL_DP * density) click(MouseButton.LEFT, t)
+                if (travel(f) <= TouchSpec.TAP_MAX_TRAVEL_DP * density) { click(MouseButton.LEFT, t); pressed(f) }
             }
             Phase.WAIT -> if (id == pid) {
                 decide(t, force = true)
@@ -191,8 +216,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
             holdAt = 0
             phase = Phase.HELD
             held = true
-            click(MouseButton.RIGHT, now)
-            out.add(Out.Haptic)
+            // Through the open arch it would be a right click on whatever stands behind it.
+            if (!arch) { click(MouseButton.RIGHT, now); out.add(Out.Haptic) }
         }
         if (phase == Phase.WAIT) decide(now)
         if (releaseAt != 0L && now >= releaseAt) flushClick()
@@ -210,6 +235,14 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         out.add(Out.MoveTo(x, y))
     }
 
+    private fun press(id: Int) {
+        val f = fingers[id] ?: return
+        f.pressed = onButton(f.downX, f.downY)
+        if (f.pressed) out.add(Out.Press)
+    }
+
+    private fun pressed(f: Finger) { if (f.pressed) out.add(Out.Pressed) }
+
     private fun reset() {
         fingers.clear()
         buffered.clear()
@@ -219,6 +252,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         holdAt = 0
         waitUntil = 0
         resumeAt = 0
+        rest = null
+        aside = 0f
         held = false
         pid = -1
         sid = -1
@@ -248,15 +283,40 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
 
     private fun apart() = fingers.values.toList().let { (a, b) -> hypot(a.x - b.x, a.y - b.y) }
 
-    /** Only over UI (a fresh beacon says so, or camera drags are off): a hold on the world stays a right click. */
     private fun heldDrag(f: Finger) {
         val b = beacon
-        if (camera && !(b != null && b.at > f.downT && b.uiHover)) return
         flushClick()
-        dragButton = MouseButton.LEFT
-        button(MouseButton.LEFT, true)
-        phase = Phase.UI
-        out.add(Out.MoveTo(f.x, f.y))
+        val certain = certain(f)
+        drag(f, ui = certain || b != null && b.at > f.downT && b.uiHover, certain)
+    }
+
+    /**
+     * Presses the button and catches up with the finger. Unless [certain], the drag can be on the world even when [ui]: the
+     * hover answer is newer than the finger, but the game may have painted it before it saw the cursor there. While a button
+     * turns the camera the game puts its cursor back after every move, so a place on the screen would turn it by the whole way
+     * again each time. A step is right on both.
+     */
+    private fun drag(f: Finger, ui: Boolean, certain: Boolean) {
+        if (ui) { dragButton = MouseButton.LEFT; button(dragButton, true) } else pressLook(lookButton())
+        sure = certain
+        phase = if (ui) Phase.UI else Phase.WORLD
+        taken = (if (certain) "UI" else if (ui) "UI, if the hover answer is not old" else "camera") + if (held) ", after a hold" else ""
+        // A camera drag parks the cursor as late as any other.
+        if (!ui) held = false
+        if (certain) out.addAll(buffered.ifEmpty { listOf(Out.MoveTo(f.x, f.y)) })
+        else if (ui) out.add(Out.MoveBy(f.x - f.downX, f.y - f.downY))
+        else look(f.x - f.downX, f.y - f.downY)
+        buffered.clear()
+    }
+
+    /**
+     * Camera drags are off, or the finger landed inside the open panel or bags: a UI drag (spell or item pickup) whatever the
+     * hover sample says, as that sample can be older than the cursor move to the finger.
+     */
+    private fun certain(f: Finger): Boolean {
+        val b = beacon
+        return !camera || b != null && viewWidth > 0f && (b.dockRight > 0f && f.downX < b.dockRight * viewWidth ||
+            b.areas.any { f.downX / viewWidth in it.left..it.right && viewHeight > 0f && f.downY / viewHeight in it.top..it.bottom })
     }
 
     private fun startDrag(t: Long) {
@@ -277,35 +337,74 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         val f = fingers[pid] ?: return
         val b = beacon
         val rested = slopT - f.downT >= TouchSpec.REST_DRAG_MS
-        // A finger that lands inside the open panel or bags is a UI drag (spell or item pickup) whatever the hover sample says:
-        // that sample can be older than the cursor move to the finger.
-        val inPanel = b != null && b.dockRight > 0f && viewWidth > 0f && f.downX < b.dockRight * viewWidth
+        val certain = certain(f)
         val ui = when {
-            inPanel || !camera -> true
+            certain -> true
             b != null && b.at > f.downT -> b.uiHover
             (b == null && rested) || force || now >= waitUntil -> rested
             else -> return
         }
         waitUntil = 0
-        dragButton = if (!ui && steer()) MouseButton.RIGHT else MouseButton.LEFT
-        button(dragButton, true)
-        if (ui) {
-            phase = Phase.UI
-            out.addAll(buffered)
-        } else {
-            phase = Phase.WORLD
-            out.add(Out.MoveBy((f.x - f.downX) * gain, (f.y - f.downY) * gain))
-        }
-        buffered.clear()
+        drag(f, ui, certain)
     }
 
     /** Auto-run can start (stick released) or stop while the camera finger is already down: the drag follows it at once. */
     private fun reSteer() {
-        val want = if (steer()) MouseButton.RIGHT else MouseButton.LEFT
-        if (want == dragButton) return
-        button(dragButton, false)
+        val want = lookButton()
+        if (want == dragButton && (middle || !arch)) return
+        liftLook()
+        pressLook(want)
+    }
+
+    /** The right button turns the character too, and it is the one that reaches the world through the open arch. */
+    private fun lookButton() = if (steer() || arch) MouseButton.RIGHT else MouseButton.LEFT
+
+    /**
+     * Where the finger is, the right button can meet something of ours: the pet portrait, or the button under a friend of the arch. It then
+     * goes down in the middle of the view, on the world. That changes nothing for the turn: the game holds the pointer still during one.
+     */
+    private fun pressLook(want: MouseButton) {
+        middle = want == MouseButton.RIGHT && (arch || beacon?.portrait == true)
+        if (middle) out.add(Out.MoveTo(viewWidth / 2, viewHeight / 2))
         dragButton = want
+        // Pressed and let go without a way in between it would be a click on the world.
+        aside = 0f
         button(want, true)
+    }
+
+    /**
+     * A left button that is down while the arch is open went down on it, before the app knew: it turned nothing, and let go where it was
+     * pressed it would be a tap beside the friends, which closes them.
+     */
+    private fun liftLook() {
+        if (arch && leftDown) out.add(Out.MoveTo(viewWidth / 2, viewHeight / 2))
+        button(dragButton, false)
+    }
+
+    /**
+     * Turns the view by that much. Where it only takes a nudge, sideways comes to rest at [TouchSpec.NUDGE_DP] however far the finger goes, and
+     * the way back counts as well. Up and down is free, and in auto-run the drag steers.
+     */
+    private fun look(dx: Float, dy: Float) {
+        val limit = TouchSpec.NUDGE_DP * density
+        fun shown(way: Float) = limit * tanh(way / limit)
+        val free = beacon?.nudge != true || steer()
+        val was = shown(aside)
+        aside = if (free) 0f else aside + dx * gain
+        out.add(Out.MoveBy(if (free) dx * gain else shown(aside) - was, dy * gain))
+    }
+
+    /** The camera finger moved on from [px], [py]. */
+    private fun turn(f: Finger, px: Float, py: Float) {
+        val from = rest
+        if (from == null) {
+            reSteer()
+            look(f.x - px, f.y - py)
+        } else if (hypot(f.x - from.first, f.y - from.second) > slop) {
+            rest = null
+            pressLook(lookButton())
+            look(f.x - from.first, f.y - from.second)
+        }
     }
 
     private fun finishDrag() {
@@ -313,16 +412,20 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         // even if the steering finger lifts before resume() (the camera may use RIGHT).
         val tapping = resumeAt != 0L
         resumeAt = 0
-        button(if (tapping) MouseButton.LEFT else dragButton, false)
+        if (tapping) button(MouseButton.LEFT, false) else if (phase == Phase.WORLD) liftLook() else button(dragButton, false)
         if (tapping || phase == Phase.UI) out.add(Out.AfterClick)
+        // A tap that slipped: most buttons take it for a click. A longer way is a swipe, and the page it turns has a tick of its own.
+        if (phase == Phase.UI) fingers[pid]?.takeIf { travel(it) <= TouchSpec.TAP_MAX_TRAVEL_DP * density }?.let(::pressed)
         phase = Phase.IGNORE
     }
 
     /** D11: a quick tap of a second finger during a camera drag clicks there, then the drag carries on. */
     private fun preempt(tap: Finger, t: Long) {
-        button(dragButton, false)
+        liftLook()
+        rest = null
         out.add(Out.MoveTo(tap.x, tap.y))
         button(MouseButton.LEFT, true)
+        pressed(tap)
         resumeAt = t + TouchSpec.CLICK_MS
     }
 
@@ -332,6 +435,12 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         out.add(Out.AfterClick)
         val f = fingers[pid] ?: return
         out.add(Out.MoveTo(f.x, f.y))
+        // Pressed once the finger moves on: pressed now and let go without a move, it would be a right click on the world.
+        if (arch) rest = f.x to f.y else pressAgain()
+    }
+
+    private fun pressAgain() {
+        aside = 0f
         button(dragButton, true)
     }
 
@@ -363,14 +472,14 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
             else if (moved && abs(cy - startCy) > abs(cx - startCx)) { two = Two.SCROLL; scrollRef = startCy }
             else if (twoFingerTurn && moved) {
                 two = Two.TURN
-                button(MouseButton.RIGHT, true)
+                pressLook(MouseButton.RIGHT)
                 lastCx = startCx
                 lastCy = startCy
             }
         }
         if (two == Two.PINCH) pinch(d)
         if (two == Two.SCROLL) scroll(cy)
-        if (two == Two.TURN) out.add(Out.MoveBy((cx - lastCx) * gain, (cy - lastCy) * gain))
+        if (two == Two.TURN) look(cx - lastCx, cy - lastCy)
         lastCx = cx
         lastCy = cy
     }

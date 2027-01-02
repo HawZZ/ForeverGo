@@ -12,7 +12,7 @@ local function run(frame, id, value)
 	local body = frame.attrs["_onstate-" .. id]
 	if not body then return end
 
-	local env = { newtable = function() return {} end, tremove = table.remove }
+	local env = { newtable = function() return {} end, tremove = table.remove, tonumber = tonumber }
 	assert(load("local self, stateid, newstate = ...\n" .. body, "snippet", "t", env))(frame, id, value)
 end
 

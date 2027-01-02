@@ -29,7 +29,7 @@ class InstallScannerTest {
 
     private fun install(root: File, product: String, withData: Boolean = true): File {
         root.mkdirs()
-        File(root, ".build.info").writeText("$header\nus|1|1.60.1.70450|$product\n")
+        File(root, ".build.info").writeText("$header\n${GameRegion.available.first().code}|1|1.60.1.70450|$product\n")
         File(root, "Data").mkdirs()
         if (withData) File(root, "Data/config").mkdirs()
         return root

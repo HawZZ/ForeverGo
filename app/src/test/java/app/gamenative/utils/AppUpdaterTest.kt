@@ -59,7 +59,7 @@ class AppUpdaterTest {
     fun isNewer_everyPublishedRelease_seesEveryLaterOne() {
         val tags = listOf(
             "v0.0.1-beta.4.1+401", "v0.0.1-beta.4.2+402", "v0.0.1-beta.4.3+403", "v0.0.1-beta.4.4+404", "v0.0.1-beta.4.5+405",
-            "v0.0.1-beta.5+500", "v0.0.1-beta.5.5+505", "v0.0.1-beta.6+600",
+            "v0.0.1-beta.5+500", "v0.0.1-beta.5.5+505", "v0.0.1-beta.6+600", "v0.0.1-beta.6.1+601",
         )
         // release.yml: versionName is the tag without the v and the +digits.
         val versions = tags.map { it.removePrefix("v").substringBefore('+') }
@@ -195,8 +195,8 @@ class AppUpdaterTest {
                 "body": "Bug fixes and improvements",
                 "assets": [
                     {
-                        "name": "WoW-Forever.apk",
-                        "browser_download_url": "https://github.com/jaredgei/wow-forever-android/releases/download/v2.1.3/WoW-Forever.apk",
+                        "name": "ForeverGo-v2.1.3.apk",
+                        "browser_download_url": "https://github.com/owner/app/releases/download/v2.1.3/ForeverGo-v2.1.3.apk",
                         "size": 160000000
                     }
                 ]
@@ -209,7 +209,7 @@ class AppUpdaterTest {
         assertEquals("2.1.3", release?.version)
         assertEquals("WoW Forever v2.1.3", release?.name)
         assertEquals("Bug fixes and improvements", release?.notes)
-        assertEquals("https://github.com/jaredgei/wow-forever-android/releases/download/v2.1.3/WoW-Forever.apk", release?.downloadUrl)
+        assertEquals("https://github.com/owner/app/releases/download/v2.1.3/ForeverGo-v2.1.3.apk", release?.downloadUrl)
         assertEquals(160000000L, release?.sizeBytes)
     }
 
@@ -222,8 +222,8 @@ class AppUpdaterTest {
                 "body": "Existing release",
                 "assets": [
                     {
-                        "name": "WoW-Forever.apk",
-                        "browser_download_url": "https://github.com/jaredgei/wow-forever-android/releases/download/v2.1.2/WoW-Forever.apk",
+                        "name": "ForeverGo-v2.1.2.apk",
+                        "browser_download_url": "https://github.com/owner/app/releases/download/v2.1.2/ForeverGo-v2.1.2.apk",
                         "size": 160000000
                     }
                 ]
@@ -258,9 +258,145 @@ class AppUpdaterTest {
         assertNull(AppUpdater.parseRelease("not-json", "2.1.2"))
     }
 
+    private val world = "ForeverGo-%s.apk"
+
+    /** What release.yml attaches to a release of both, in the order GitHub lists it: by name. [chinaFile] is from "v0.0.1-beta.7-cn+140". */
+    private fun release(tag: String, chinaFile: String?, flag: String = "", files: List<String> = listOf(world, "$world.sha256", "ForeverGo-addon-%s.zip", "WoW-Foreverywhere.apk")): String {
+        val china = chinaFile?.let { "Mainland-China-ForeverGo-$it.apk" }
+        val names = (files.map { it.format(tag) } + listOfNotNull(china, china?.plus(".sha256"))).sorted()
+        val assets = names.joinToString(",") { """{"name":"$it","size":9,"browser_download_url":"https://example.com/$tag/$it"}""" }
+        return """{"tag_name":"$tag","name":"ForeverGo $tag","draft":${flag == "draft"},"prerelease":${flag == "prerelease"},"assets":[$assets]}"""
+    }
+
+    private fun test(tag: String) = release(tag, tag, "prerelease", emptyList())
+
+    private fun toWorld(json: String, current: String) = AppUpdater.parseRelease(json, current)?.downloadUrl?.substringAfterLast('/')
+
+    private fun toChina(code: Int, vararg releases: String) = AppUpdater.parseChinaRelease(releases.joinToString(",", "[", "]"), code, "0.0.1-beta.6-cn")
+
+    private val beta61 = release("v0.0.1-beta.6.1+601", "v0.0.1-beta.6.1-cn+135")
+
     @Test
-    fun fallbackApkName_matchesReleaseAsset() {
-        assertEquals("ForeverGo-v0.0.1-beta.1.apk", AppUpdater.fallbackApkName("v0.0.1-beta.1"))
+    fun eachEditionGetsItsOwnFileAndChinasVersionSaysCn() {
+        assertEquals("ForeverGo-v0.0.1-beta.6.1+601.apk", toWorld(beta61, "0.0.1-beta.6"))
+        assertNull(toWorld(beta61, "0.0.1-beta.6.1"))
+
+        val update = toChina(134, beta61)
+        assertEquals("https://example.com/v0.0.1-beta.6.1+601/Mainland-China-ForeverGo-v0.0.1-beta.6.1-cn+135.apk", update?.downloadUrl)
+        assertEquals("0.0.1-beta.6.1-cn", update?.version)
+        assertEquals(9L, update?.sizeBytes)
+        assertNull(toChina(135, beta61))
+    }
+
+    @Test
+    fun aMissingFileIsNoUpdateAndNeverTheOtherEditions() {
+        assertNull(toWorld(release("v0.0.2", "v0.0.2-cn+200", files = listOf("WoW-Foreverywhere.apk", "ForeverGo-Dev-9.apk", "ForeverGo-v0.0.2-cn.apk")), "0.0.1"))
+        assertNull(toChina(1, release("v0.0.2+200", null)))
+        // Without "cn" or a version code it is no file of China's.
+        listOf("v0.0.2+200", "v0.0.2-cn", "Dev-299").forEach { assertNull(it, toChina(1, release("v0.0.2", it))) }
+    }
+
+    /** China's updater goes by the version code alone: no version number, tag or order in the list can mislead it. */
+    @Test
+    fun chinaTakesTheHighestVersionCode() {
+        val next = release("v0.0.1-beta.7+700", "v0.0.1-beta.7-cn+140")
+        val worldAlone = release("v0.0.1-beta.8+800", null)
+        listOf(listOf(beta61, worldAlone, next), listOf(next, beta61, worldAlone)).forEach {
+            assertEquals("0.0.1-beta.7-cn", toChina(135, *it.toTypedArray())?.version)
+            assertNull(toChina(140, *it.toTypedArray()))
+        }
+        assertEquals("0.0.1-cn", toChina(140, next, release("v0.0.1", "v0.0.1-cn+141"))?.version)
+    }
+
+    @Test
+    fun aChinaTesterGetsTheNextReleaseWhateverItIsCalled() {
+        val tests = arrayOf(test("v0.0.1-beta.6.1-cn.1+136"), test("v0.0.1-beta.6.1-cn.2+137"))
+        listOf(134, 135, 136, 137).forEach { code -> assertEquals(if (code < 135) "0.0.1-beta.6.1-cn" else null, toChina(code, beta61, *tests)?.version) }
+        // Every one of these is a release after the tests, and release_checks.sh gives it a higher code.
+        listOf("0.0.1-beta.6.1", "0.0.1-beta.6.1.1", "0.0.1-beta.6.2", "0.0.1-beta.7", "0.0.1-beta.10", "0.0.1").forEach {
+            assertEquals("$it-cn", toChina(137, *tests, release("v$it+1", "v$it-cn+138"), beta61)?.version)
+        }
+    }
+
+    @Test
+    fun aChinaTestIsOfferedToNobody() {
+        val name = "v0.0.1-beta.6.1-cn.1+136"
+        assertNull(toChina(1, test(name)))
+        // Also if it were published as a release, or marked latest.
+        assertNull(toChina(1, release(name, name, files = emptyList())))
+        assertNull(toWorld(release(name, name, files = emptyList()), "0.0.1-beta.1"))
+    }
+
+    @Test
+    fun draftsAndTestReleasesAreNotOffered() {
+        listOf("draft", "prerelease").forEach { flag ->
+            val json = release("v0.0.9", "v0.0.9-cn+900", flag)
+            assertNull(flag, toWorld(json, "0.0.1"))
+            assertNull(flag, toChina(1, json))
+        }
+    }
+
+    @Test
+    fun devBuildsAreOfferedNothingInEitherEdition() {
+        assertNull(toWorld(release("v0.0.9", null), "0.0.1-beta.6-test.24-dev"))
+        assertNull(AppUpdater.parseChinaRelease("[${release("v0.0.9", "v0.0.9-cn+900")}]", 299, "0.0.1-beta.6-cn-test.26-dev"))
+    }
+
+    @Test
+    fun onlyChinasVersionSaysCn() {
+        assertEquals(app.gamenative.BuildConfig.VERSION_NAME, app.gamenative.BuildConfig.CHINA, "-cn" in app.gamenative.BuildConfig.VERSION_NAME)
+    }
+
+    /** What every app from before the two editions does with the latest release; that code can't be changed any more. */
+    @Test
+    fun anAppFromBeforeTheSplitTakesWorldsFile() {
+        listOf("v0.0.1-beta.7+700", "v0.0.1", "v1.0.0").forEach { tag ->
+            val assets = org.json.JSONObject(release(tag, "$tag-cn+140")).getJSONArray("assets")
+            val first = (0 until assets.length()).map { assets.getJSONObject(it).getString("name") }.first { it.endsWith(".apk", ignoreCase = true) }
+            assertEquals(AppUpdater.apkName(tag), first)
+        }
+    }
+
+    private fun onSite(responses: Map<String, okhttp3.mockwebserver.MockResponse>, test: (String) -> Unit) = okhttp3.mockwebserver.MockWebServer().use { server ->
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = responses["${request.method} ${request.path}"] ?: okhttp3.mockwebserver.MockResponse().setResponseCode(404)
+        }
+        server.start()
+        test(server.url("/").toString().trimEnd('/'))
+    }
+
+    private fun redirect(to: String) = okhttp3.mockwebserver.MockResponse().setResponseCode(302).setHeader("Location", to)
+
+    @Test
+    fun theReleasesPageOffersOnlyAFileThatIsThere() {
+        val file = "/releases/download/v0.0.2/ForeverGo-v0.0.2.apk"
+        val latest = "GET /releases/latest" to redirect("https://github.com/o/r/releases/tag/v0.0.2")
+        onSite(mapOf(latest, "HEAD $file" to redirect("https://example.com/x"))) { site ->
+            fun find(current: String) = AppUpdater.fetchFromReleasesPage(current, 1, false, site, site).getOrThrow()
+            assertEquals(site + file, find("0.0.1")?.downloadUrl)
+            assertNull(find("0.0.2"))
+            assertNull("a dev build", find("0.0.1-dev"))
+        }
+        onSite(mapOf(latest)) { site -> assertNull(AppUpdater.fetchFromReleasesPage("0.0.1", 1, false, site, site).getOrThrow()) }
+        onSite(emptyMap()) { site -> assertTrue(AppUpdater.fetchFromReleasesPage("0.0.1", 1, false, site, site).isFailure) }
+    }
+
+    /** The list of files as GitHub writes it. */
+    @Test
+    fun theReleasesPageGivesChinaItsFileByTheVersionCode() {
+        val tag = "v0.0.1-beta.6.1+601"
+        val name = "Mainland-China-ForeverGo-v0.0.1-beta.6.1-cn+135.apk"
+        fun page(vararg files: String) = okhttp3.mockwebserver.MockResponse().setBody(files.joinToString("\n") { """<a href="/o/r/releases/download/v0.0.1-beta.6.1%2B601/$it"><span>$it</span></a>""" })
+        val latest = "GET /releases/latest" to redirect("https://github.com/o/r/releases/tag/$tag")
+        val assets = "GET /releases/expanded_assets/$tag"
+        onSite(mapOf(latest, assets to page("ForeverGo-$tag.apk", name, "$name.sha256"))) { site ->
+            fun find(code: Int) = AppUpdater.fetchFromReleasesPage("0.0.1-beta.6-cn", code, true, site, site).getOrThrow()
+            assertEquals("$site/releases/download/$tag/$name", find(134)?.downloadUrl)
+            assertEquals("0.0.1-beta.6.1-cn", find(134)?.version)
+            assertNull(find(135))
+        }
+        onSite(mapOf(latest, assets to page("ForeverGo-$tag.apk"))) { site -> assertNull(AppUpdater.fetchFromReleasesPage("0.0.1-beta.6-cn", 1, true, site, site).getOrThrow()) }
+        onSite(mapOf(latest)) { site -> assertTrue("no list is no answer", AppUpdater.fetchFromReleasesPage("0.0.1-beta.6-cn", 1, true, site, site).isFailure) }
     }
 
     @Test

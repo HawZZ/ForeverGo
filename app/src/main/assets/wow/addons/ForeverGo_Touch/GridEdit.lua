@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.EditMode and type(ns.Grid) == "table" and ns.Grid.Bar) then return end
+local translate = ns.L or function(text) return text end
 -- Edit Mode's grid view, and moving buttons and placing spells on the grid while playing. EditMode.lua keeps the session: open, undo,
 -- draft, Cancel, Save, combat. This file draws the lines and the marks and changes ns.char.grid through edit() only, one undo step each.
 -- While editing one frame over the whole screen takes every touch and finds the button by its cell. Nothing here moves or covers a
@@ -18,7 +19,7 @@ local FLASH = 0.7
 local LINE, SQUARE = { 1, 1, 1, 0.13 }, { 1, 1, 1, 0.4 }
 local NAMES = { main = "Interact", bags = "Bags", enemy = "Target enemy", friend = "Target friend", clear = "Clear target", page = "Pages" }
 local PIN = [[Interface\AddOns\ForeverGo\Art\pin]]
-local FULL = "Every spell button is in use. Remove one in Edit Mode first."
+local FULL = translate("Every spell button is in use. Remove one in Edit Mode first.")
 
 local ui
 local P = { hold = false, pop = false }
@@ -157,8 +158,8 @@ end
 local function spellIndex(id) return tonumber(id:match("^s(%d+)$")) end
 
 -- The spell it shows now for every page and stance, or back to one for each.
-function GE.Sticky()
-	local id = P.sel
+function GE.Sticky(id)
+	id = id or P.sel
 	local i = spellIndex(id)
 	local home = not Bar.Home(i) and Bar.Here(i) or nil
 	if home or Bar.Home(i) then
@@ -169,7 +170,7 @@ function GE.Sticky()
 	end
 end
 
--- A spell button with a spell on another page can not go: that spell would be gone from the screen. A sticky one holds back this page's too.
+-- A spell button with a spell on another page can not go: that spell would be gone from the screen. A locked one holds back this page's too.
 local function usedElsewhere(i)
 	for page = 1, Grid.Pages() do if (page ~= Bar.page or Bar.Home(i)) and Bar.Kept(Bar.PageSet(page), i) then return true end end
 	return false
@@ -178,6 +179,11 @@ end
 function GE.CanRemove(id)
 	local i = spellIndex(id)
 	return not i or Bar.Entry(Bar.Ap(), i) ~= nil or not usedElsewhere(i)
+end
+
+local function hide(grid, id)
+	grid.hidden[id] = true
+	if grid.sticky then grid.sticky[id] = nil end
 end
 
 -- A spell goes first, then its empty button. Quick buttons go for good, the others are kept for Choose.
@@ -191,9 +197,17 @@ function GE.Remove()
 	if i and Bar.Entry(set, i) then return edit(function() Bar.SetEntry(set, i, nil) end) end
 	if q then return edit(function() ns.RemoveQuick(tonumber(q)) end) end
 
+	edit(function(grid) hide(grid, id) end)
+end
+
+-- Both at once, for the toolbar of a held button (HealEdit.lua): one Undo brings them back. With a spell on another page the button stays.
+function GE.Delete(id)
+	local i, q = spellIndex(id), id:match("^q(%d+)$")
 	edit(function(grid)
-		grid.hidden[id] = true
-		if grid.sticky then grid.sticky[id] = nil end
+		if q then return ns.RemoveQuick(tonumber(q)) end
+
+		Bar.SetEntry(Bar.Ap(), i, nil)
+		if not usedElsewhere(i) then hide(grid, id) end
 	end)
 end
 
@@ -274,7 +288,7 @@ local function badge(list, n, parent, id, corner, inset)
 	return b
 end
 
--- A pin on every spell that stays on a page turn: sticky and quick buttons. While editing over the boxes, else under open windows.
+-- A pin on every spell that stays on a page turn: locked and quick buttons. While editing over the boxes, else under open windows.
 local function paintPins(on)
 	local n = 0
 	ui.pinned:SetFrameStrata(P.open and "HIGH" or "MEDIUM")
@@ -620,7 +634,7 @@ local function buildPop()
 	local s = panel(ui.layer)
 	s:SetFrameLevel(110)
 	s:SetPoint("TOP", B.bar, "BOTTOM", 0, -B.dp(3))
-	s.size, s.gap, s.opacity = stepper(s, "Size", GE.Size), stepper(s, "Gap", GE.Gap), stepper(s, "Opacity", GE.Opacity)
+	s.size, s.gap, s.opacity = stepper(s, translate("Size"), GE.Size), stepper(s, translate("Gap"), GE.Gap), stepper(s, translate("Opacity"), GE.Opacity)
 	s.shape = look.shapes(s, GE.ShapeAll)
 	local a, g, o = s.size, s.gap, s.opacity
 	s.wide = flow(s, B.dp(PAD), B.dp(PAD + ROW / 2), { a.name, a.less, a.value, a.more, WIDE, g.name, g.less, g.value, g.more, WIDE, o.name, o.less, o.value, o.more })
@@ -631,7 +645,7 @@ end
 -- The grid's own parts of the row.
 local function buildTool()
 	local row = B.row
-	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, "Target only", GE.Target), sticky = newButton(row, "Sticky", GE.Sticky), change = newButton(row, "Change", function() GE.OpenChange(P.sel) end) }
+	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, translate("Target only"), GE.Target), sticky = newButton(row, translate("Lock"), function() GE.Sticky() end), change = newButton(row, translate("Change"), function() GE.OpenChange(P.sel) end) }
 	for _, it in pairs(tool) do it:Hide() end
 	return tool
 end
@@ -690,7 +704,7 @@ local function buildLayer()
 end
 
 local function nameOf(id)
-	if NAMES[id] then return NAMES[id] end
+	if NAMES[id] then return translate(NAMES[id]) end
 
 	local kind, i = id:match("^(%a+)(%d+)$")
 	i = tonumber(i)

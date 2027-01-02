@@ -2,7 +2,8 @@ local addonName, ns = ...
 if not ns.app then return end
 -- The addon's half of the app's Debug Log. While it is off (ns.debugOn is nil) nothing here runs and every caller stops at that check.
 --
---   ns.Debug(part, text, level, private)  one line. level "D", "I" (default), "W" or "E". private: only in the saved copy.
+--   ns.Debug(part, text, level, private, at)  one line. level "D", "I" (default), "W" or "E". private: only in the saved copy. at: of an
+--                                         earlier moment, as GetTime().
 --   ns.DebugCVar(name)                    before writing a CVar, so the change is logged as ours.
 --   ns.DebugBox(frame)                    a frame's place as text, with "outside the screen" when it is.
 --
@@ -16,10 +17,13 @@ local TEXT = BYTES - HEADER - 2
 -- Each frame of the log stays for two pictures: one the app misses would lose its lines.
 local HOLD, SYNC_EVERY = 2, 10
 local QUEUE_MAX, LINE_MAX, RING_MAX, SAVED_MAX = 600, 900, 1000, 1500
+-- The camera's lines (CameraLog.lua) are kept apart, so they and the rest never push each other out: five a second in a fight, which is 18000 in
+-- an hour without a pause. About 70 bytes each, so 2 MB in the saved file at most.
+local CAMERA_MAX = 30000
 local SAMPLE, MEMORY_EVERY = 10, 6
 
 local queue, first, last, dropped = {}, 1, 0, 0
-local ring, ringAt = {}, 0
+local ring, camera = { at = 0, max = RING_MAX }, { at = 0, max = CAMERA_MAX }
 local rest, held, seq, syncedAt = "", 0, 0, nil
 local show
 local lastPress, lastPressAt
@@ -33,7 +37,7 @@ local function plain(v)
 end
 
 -- As text: GetTime() is the phone's uptime, and the game's %d refuses numbers from 2^31, which is 24.9 days.
-local function ms() return ("%.0f"):format(math.floor(GetTime() * 1000)) end
+local function ms(at) return ("%.0f"):format(math.floor((at or GetTime()) * 1000)) end
 
 -- The log must never show the player an error: what fails in here is written down once and goes no further.
 local failed
@@ -48,11 +52,12 @@ local function quiet(fn)
 	end
 end
 
-local write = quiet(function(part, text, level, private)
+local write = quiet(function(part, text, level, private, at)
 	text = plain(text):gsub("%s*\n%s*", " < "):gsub("%c", " "):sub(1, LINE_MAX)
-	local line = ("%s %s %s %s"):format(ms(), part, level or "I", text)
-	ringAt = ringAt % RING_MAX + 1
-	ring[ringAt] = line
+	local line = ("%s %s %s %s"):format(ms(at), part, level or "I", text)
+	local to = part == "cam" and camera or ring
+	to.at = to.at % to.max + 1
+	to[to.at] = line
 	if private then return end
 	-- A full queue keeps the errors and counts the rest.
 	if last - first >= QUEUE_MAX and level ~= "E" then dropped = dropped + 1 return end
@@ -136,17 +141,18 @@ local painter = CreateFrame("Frame")
 -- Graphics and interface only: other CVars can hold an account, a realm or a chat choice.
 local CVARS = {
 	"^gx", "^graphics", "^raidgraphics", "^render", "^resample", "^shadow", "^ffx", "^msaa", "^vsync", "^maxfps", "^targetfps", "^texture", "^terrain", "^particle",
-	"^ssao", "^weather", "^water", "^view", "^farclip", "^lod", "^dynamic", "^ground", "^spell.*density", "^projected", "^physics", "^uiscale", "^useuiscale", "^gamepad", "^camera", "^soft",
+	"^ssao", "^weather", "^water", "^view", "^farclip", "^lod", "^dynamic", "^ground", "^spell.*density", "^projected", "^physics", "^uiscale", "^useuiscale", "^gamepad", "^camera", "^test_camera", "^soft",
 	"^inputdevice", "^autoloot", "^nameplate", "^actionbutton", "^combinedbags", "^minimap", "^scripterrors", "^taintlog", "^lowlatency", "^brightness", "^contrast", "^gamma",
 }
 local LOGIN_CVARS = {
 	"gxApi", "gxMaximize", "GxFullscreenResolution", "RenderScale", "ResampleQuality", "VSync", "maxFPS", "maxFPSBk", "targetFPS", "useTargetFPS", "graphicsQuality", "graphicsShadowQuality",
 	"graphicsTextureResolution", "graphicsViewDistance", "graphicsEnvironmentDetail", "graphicsGroundClutter", "graphicsLiquidDetail", "graphicsParticleDensity", "graphicsSSAO", "uiScale", "useUiScale",
-	"GamePadEnable", "InputDeviceInterfaceStyle", "cameraSmoothStyle", "SoftTargetInteract", "SoftTargetEnemy", "ActionButtonUseKeyDown", "autoLootDefault", "combinedBags", "taintLog",
+	"GamePadEnable", "InputDeviceInterfaceStyle", "cameraSmoothStyle", "CameraKeepCharacterCentered", "CameraReduceUnexpectedMovement", "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraTargetFocusEnemyEnable", "test_cameraTargetFocusEnemyStrengthYaw", "test_cameraTargetFocusEnemyStrengthPitch", "SoftTargetForce", "test_cameraDynamicPitchBaseFovPad", "test_cameraTargetFocusInteractEnable", "cameraDistanceMaxZoomFactor", "test_cameraHeadMovementStrength", "SoftTargetInteract", "SoftTargetEnemy", "ActionButtonUseKeyDown", "autoLootDefault", "combinedBags", "taintLog",
 }
 local wrote = {}
 
-function ns.DebugCVar(name) wrote[name:lower()] = true end
+-- silent: one of many, which the caller sums up.
+function ns.DebugCVar(name, silent) wrote[name:lower()] = silent and "silent" or true end
 
 local function call(fn, ...)
 	if type(fn) ~= "function" then return nil end
@@ -165,6 +171,8 @@ local function onCVar(name, value)
 
 	local mine = wrote[name:lower()]
 	wrote[name:lower()] = nil
+	if mine == "silent" then return end
+
 	log("cvar", ("%s = %s, %s"):format(name, plain(value or call(GetCVar, name)), mine and "by ForeverGo" or "by the game, the player or another addon"))
 end
 
@@ -275,12 +283,38 @@ for event in ([[UNIT_SPELLCAST_SENT UNIT_SPELLCAST_START UNIT_SPELLCAST_CHANNEL_
 	TRADE_SKILL_SHOW ITEM_TEXT_BEGIN QUEST_DETAIL]]):gmatch("%S+") do ANSWERS[event] = true end
 
 -- The spell or item a press ran, by its number: a name is never logged.
-local function expectAnswer(button, kind, action)
-	if (kind ~= "spell" and kind ~= "item") or action == nil or button.fgIdleAt == GetTime() then return end
+local function numberOf(button, kind, action)
+	if type(action) == "number" then return action end
 
-	local entry = button.fgEntry
-	local id = type(action) == "number" and action or entry and entry.kind == kind and entry.id
-	local press, at = ("%s: %s %s"):format(lastPress, kind, type(id) == "number" and id or "without a number"), GetTime()
+	local info, entry = kind == "spell" and action and call(C_Spell and C_Spell.GetSpellInfo, action), button.fgEntry
+	local id = info and info.spellID or entry and entry.kind == kind and entry.id
+	return type(id) == "number" and not secret(id) and id or nil
+end
+
+-- Whether the player has this spell's effect now (a form, stealth, an aspect), also as a talent's version; nil when it is secret.
+local function isOn(id)
+	for _, spell in ipairs({ id, call(C_Spell and C_Spell.GetOverrideSpell, id) }) do
+		local ok, aura = pcall(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, spell)
+		if not ok or secret(aura) then return nil end
+		if aura then return true end
+	end
+
+	return false
+end
+
+-- A tap on something that is on should end it (Ghost Wolf, #54): what became of it.
+local function expectEnd(id)
+	if not isOn(id) then return end
+
+	local press = ("%s: spell %d was on"):format(lastPress, id)
+	C_Timer.After(ANSWER_WAIT, quiet(function()
+		local on = isOn(id)
+		if ns.debugOn then log("button", press .. (on == nil and ", now unknown" or on and " and still is" or ", now off"), "I", true) end
+	end))
+end
+
+local function expectAnswer(button, kind, id)
+	local press, at = ("%s: %s %s"):format(lastPress, kind, id or "without a number"), GetTime()
 	C_Timer.After(ANSWER_WAIT, quiet(function()
 		-- An event of the click itself comes before this press is noted, at the same time.
 		if ns.debugOn and answeredAt < at then log("button", press .. " ran, the game did nothing", "W", true) end
@@ -298,8 +332,14 @@ local function onClick(button, mouse, down)
 
 	local kind = call(button.GetAttribute, button, "type")
 	local action = kind and call(button.GetAttribute, button, kind)
-	if kind then log("button", ("%s runs %s %s, combat %s"):format(lastPress, plain(kind), type(action) == "number" and action or "", plain(InCombatLockdown())), "I", true) end
-	expectAnswer(button, kind, action)
+	if not kind then return end
+
+	local id = numberOf(button, kind, action)
+	log("button", ("%s runs %s %s%s, combat %s"):format(lastPress, plain(kind), id or "", kind == "spell" and type(action) == "string" and " by name" or "", plain(InCombatLockdown())), "I", true)
+	if (kind ~= "spell" and kind ~= "item") or action == nil or button.fgIdleAt == GetTime() then return end
+
+	expectAnswer(button, kind, id)
+	if kind == "spell" and id then expectEnd(id) end
 end
 
 local function where()
@@ -533,7 +573,11 @@ end
 
 ns.SetDebug = quiet(function(on)
 	if not not on == not not ns.debugOn then return end
-	if on then start() ns.DebugDump("switched on") else stop() end
+	if not on then return stop() end
+
+	start()
+	ns.DebugDump("switched on")
+	if ns.Camera then ns.Camera.Sync() end
 end)
 
 listener:SetScript("OnEvent", function(_, event, ...)
@@ -545,25 +589,34 @@ listener:SetScript("OnEvent", function(_, event, ...)
 	if part then log(part, text, level, private) end
 end)
 
--- The whole ring, oldest first, after what earlier loads left.
+-- The newest lines of each kind, and the clock line before them, or they would have no time.
+local function trimmed(lines)
+	local out, rest, cam, any = {}, 0, 0, false
+	for n = #lines, 1, -1 do
+		local line, keep = lines[n], nil
+		if line:sub(1, 1) == "~" then keep, any, rest = any, false, rest + 1
+		elseif line:find("^%S+ cam ") then cam = cam + 1 keep = cam <= CAMERA_MAX
+		else rest = rest + 1 keep = rest <= SAVED_MAX end
+		if keep then out[#out + 1], any = line, any or line:sub(1, 1) ~= "~" end
+	end
+	for n = 1, math.floor(#out / 2) do out[n], out[#out + 1 - n] = out[#out + 1 - n], out[n] end
+
+	return out
+end
+
+-- Both rings, each oldest first, after what earlier loads left. The app puts them in order by their time.
 local function save()
 	if not ns.debugOn then return end
 
 	local out = type(ForeverGoDebug) == "table" and ForeverGoDebug or {}
 	out[#out + 1] = ("~%d %s"):format(time(), ms())
-	for n = 1, RING_MAX do
-		local line = ring[(ringAt + n - 1) % RING_MAX + 1]
-		if line then out[#out + 1] = line end
+	for _, from in ipairs({ ring, camera }) do
+		for n = 1, from.max do
+			local line = from[(from.at + n - 1) % from.max + 1]
+			if line then out[#out + 1] = line end
+		end
 	end
-	local extra = #out - SAVED_MAX
-	if extra > 0 then
-		local kept = {}
-		-- The clock line before the first kept one goes along, or its lines would have no time.
-		for n = extra, 1, -1 do if out[n]:sub(1, 1) == "~" then kept[1] = out[n] break end end
-		for n = extra + 1, #out do kept[#kept + 1] = out[n] end
-		out = kept
-	end
-	ForeverGoDebug = out
+	ForeverGoDebug = trimmed(out)
 end
 
 local function listen(event, fn) ns.Listen(event, quiet(fn)) end

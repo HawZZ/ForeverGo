@@ -94,6 +94,9 @@ fun ForeverGoApp(
     onLaunch: (appId: String) -> Unit,
 ) {
     val context = LocalContext.current
+    var noticePending by remember { mutableStateOf(ChinaNotice.pending(context)) }
+    if (noticePending) return ChinaNoticeScreen { noticePending = false }
+
     val scope = rememberCoroutineScope()
     val launcher = remember { LauncherController(context, scope, onPreparation) { NextPlay.pending = false; onLaunch(it) }.also { if (BuildConfig.DEV) DevScreens.launcher = it } }
     val nav = rememberNavController()

@@ -20,6 +20,14 @@ fun View.tick(type: Int) {
 @Volatile private var lastTickMs = 0L
 private const val ECHO_MS = 150L
 
+/** The same tick for a finger that lands on a button of the addon's. Not the app's own control, so a page turned by that finger still has its tick. */
+internal fun View.pressTick() {
+    if (TouchSettings.bool(context, TouchOption.HAPTICS)) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+}
+
+/** What [pressTick] has ticked already. Main thread. */
+internal val pressEcho = PressEcho()
+
 enum class Buzz { CLICK, DOUBLE_CLICK, HEAVY_CLICK }
 
 /** Beacon-driven haptics: combat rising = heavy, low HP rising = double, each alert flip = CLICK x (kind + 1). */
@@ -35,6 +43,7 @@ class TouchHaptics(private val context: Context) {
     fun start() {
         previous = TouchSession.beacon
         previousUi = TouchSession.ui
+        pressEcho.clear()
         unsubscribe = TouchSession.listen { onBeacon() }
     }
 
@@ -47,8 +56,8 @@ class TouchHaptics(private val context: Context) {
     private fun onBeacon() {
         val next = TouchSession.beacon
         val buzzes = buzzesFor(previous, next)
-        val pressed = flipped(previous, next) { it.press }
-        val failed = flipped(previous, next) { it.error }
+        val pressed = flipped(previous, next) { it.press } && !pressEcho.takes(SystemClock.uptimeMillis())
+        val double = flipped(previous, next) { it.double }
         previous = next
         // Without a beacon the interface is loading, and its flips start over.
         val ui = TouchSession.ui.takeIf { next != null }
@@ -57,7 +66,7 @@ class TouchHaptics(private val context: Context) {
         if (strong && TouchSettings.bool(context, TouchOption.HAPTICS)) vibrator?.takeIf { it.hasVibrator() }?.vibrate(VibrationEffect.createOneShot(STRONG_MS, STRONG_LEVEL))
         view?.let { v ->
             if (pressed && SystemClock.uptimeMillis() - lastTickMs > ECHO_MS) v.post { v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }
-            if (failed) repeat(2) { i -> v.postDelayed({ v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }, i * ERROR_GAP_MS) }
+            if (double) repeat(2) { i -> v.postDelayed({ v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }, i * DOUBLE_GAP_MS) }
         }
         if (buzzes.isEmpty() || !TouchSettings.bool(context, TouchOption.HAPTICS)) return
 
@@ -84,9 +93,9 @@ class TouchHaptics(private val context: Context) {
         private const val STRONG_MS = 80L
         private const val STRONG_LEVEL = 128
 
-        private const val ERROR_GAP_MS = 90L
+        private const val DOUBLE_GAP_MS = 90L
 
-        /** Bit 22 flips on a touch press of one of the addon's buttons, bit 23 on a failed cast or a red error. */
+        /** Bit 22 flips on a touch press of one of the addon's buttons, bit 23 when another addon asks for two taps. */
         fun flipped(prev: BeaconState?, next: BeaconState?, bit: (BeaconState) -> Boolean) = prev != null && next != null && next.session && bit(next) != bit(prev)
 
         fun strong(prev: BeaconUi?, next: BeaconUi?) = prev != null && next != null && prev.strong != next.strong

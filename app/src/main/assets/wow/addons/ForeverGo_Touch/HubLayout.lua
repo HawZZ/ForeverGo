@@ -1,77 +1,70 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
 
--- The hub's Layout page: global layout settings and the way into Edit Mode (EditMode.lua), which closes the hub and edits the
--- HUD on screen. Its Exit reopens this page. Blizzard's Edit Mode layouts are never written: "Reset whole layout" resets our
--- own places, the Blizzard frames' moves and the group scale (ns.HudReset).
-
+-- The hub's Controls group: the action bars and the way into Edit Mode (EditMode.lua), which closes the hub, edits the HUD on screen and
+-- reopens this page on its Exit; moving spells; the main button; the stick. Blizzard's Edit Mode layouts are never written: "Reset layout"
+-- resets our own places, the Blizzard frames' moves and the group scale (ns.HudReset).
 local EM, Hub, Buttons = ns.EditMode, ns.Hub, ns.Buttons
 if not (EM and Hub) then return end
 
--- dp: min, max, step.
-local QUICK_SLOT, QUICK_GAP = { 26, 44, 1 }, { 2, 20, 1 }
+-- Greyed on portrait mode's screen: every saved place is the other screen's (Portrait.lua).
+local function upright() return ns.Upright() and "" or nil end
 local function onGrid() return ns.GridEdit ~= nil and ns.Grid.On() end
 local RESET_TEXT = "Reset every touch button to its default place, size and visibility?"
-local EDIT_HINT = "Move, scale or hide any touch button. Tap one on screen to change just that one."
+local COPY_TEXT = "Copy the spells on your action bars to the Spellwheel? They replace the spells in the same places on the wheel. Empty bar slots change nothing."
 
--- Blizzard's own Edit Mode (unit frames, minimap and the rest) through a secure /editmode macro, so opening it taints nothing.
--- It acts on release only (Buttons.lua onRelease), and not at the end of a swipe that scrolled the page.
-local function blizzardButton(ui, scroll)
-	if not EditModeManagerFrame then return end
-
-	local row = ui.Button("Blizzard Edit Mode", function() end)
-	row.button:Hide()
-	local b = CreateFrame("Button", nil, row, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-	b:SetAllPoints()
-	b:SetText("Blizzard Edit Mode")
-	b:RegisterForClicks("LeftButtonUp")
-	b:SetAttribute("useOnKeyDown", false)
-	b:SetAttribute("macrotext", "/editmode")
-	b:SetScript("OnMouseDown", function() b.from = scroll:GetVerticalScroll() end)
-	b:SetScript("PreClick", function() b:SetAttribute("type", b.from == scroll:GetVerticalScroll() and "macro" or nil) end)
-	b:SetScript("PostClick", function() if b:GetAttribute("type") then Hub.Close() end end)
+-- Combat can start while the dialog is open, so the copy may still refuse.
+local function copyBars()
+	local ok, why = ns.Wheel.SyncBars()
+	ns.Print(ok and "Spellwheel synced from your action bars" or why)
 end
 
-local function build(page, ui)
-	if ns.GridEdit then
-		ui.Section("Touch controls")
-		ui.Choice("gridMode", nil, { "wheel", "grid" }, { "Wheel", "Grid" }, { new = "grid", get = function() return onGrid() and "grid" or "wheel" end, set = ns.Grid.SetMode })
-		ui.Info("", nil, { desc = "Each has its own spells and their places. The first Grid starts as a copy of your wheel." })
+local function resetAll()
+	EM.ResetAll()
+	if not InCombatLockdown() then ns.HudReset() end
+end
+
+-- The addons the player was asked about (InteractKey.lua), each with the answer to change.
+local function answers()
+	local Key = ns.InteractKey
+
+	return Key and Key.App() and Key.List() or {}
+end
+
+local function build(_, ui)
+	local grid = onGrid()
+	ui.Section("Action bars")
+	ns.HubRow(ui, "wheel")
+	if ns.GridEdit then ui.Choice("gridMode", "Layout", { "wheel", "grid" }, { "Wheel", "Grid" }, { get = function() return onGrid() and "grid" or "wheel" end, set = ns.Grid.SetMode }) end
+	ui.Button("Edit Mode", function() EM.Enter() end, { disabled = upright })
+	ui.Button("Assign spells", function() ns.Book.Open() end, { beside = true, parent = not grid and "wheel" or nil })
+	if ns.Upright() then ui.Info("", nil, { desc = "Edit Mode works in Landscape mode only." }) end
+
+	ui.Section("Spells")
+	ns.HubRow(ui, "wheelHoldMove")
+	ns.HubRow(ui, "lockButtons")
+	if not grid then
+		ui.Button("Undo", function() ns.Wheel.Undo() Hub.Refresh() end, { disabled = function() if not ns.Wheel.CanUndo() then return "" end end })
+		ui.Button("Copy from bars", function() ns.Confirm(COPY_TEXT, copyBars, "Copy", CANCEL) end, { beside = true })
 	end
 
-	ui.Section("Edit the HUD")
-	ui.Button("Edit Mode", function() EM.Enter() end)
-	ui.Info("", nil, { desc = EDIT_HINT })
-	if Buttons then ui.Button("Reset menu order", Buttons.ResetMenuOrder, { disabled = function() if not Buttons.MenuReordered() then return "" end end }) end
+	ui.Section("Main button")
+	ns.HubRow(ui, "questSteps", "Opens, accepts and turns in quests, one tap at a time")
+	ns.HubRow(ui, "blizzInteract", "Experimental")
+	local asked = answers()
+	if #asked > 0 then ui.Section("Addons that may press Interact") end
+	for _, answer in ipairs(asked) do
+		local Key, who = ns.InteractKey, answer.who
+		ui.Toggle("interact:" .. who, answer.name, { get = function() return Key.Allowed(who) end, set = function(on) Key.SetAnswer(who, on) end })
+	end
 
+	ui.Section("Movement stick")
+	ns.HubRow(ui, "stickLock")
+
+	ui.Section("Reset")
+	ui.Button("Reset menu order", Buttons.ResetMenuOrder, { disabled = function() if not Buttons.MenuReordered() then return "" end end })
 	-- Size, gap, places and pages of the grid are in its Edit Mode.
-	if onGrid() then return blizzardButton(ui, page.content:GetParent()) end
-
-	ui.Section("Global")
-	if Buttons and Buttons.QuickGrid then
-		ui.Stepper("quickSlot", "Quick button size", {
-			min = QUICK_SLOT[1], max = QUICK_SLOT[2], step = QUICK_SLOT[3], unit = " dp", parent = "quickButtons",
-			get = function() return Buttons.QuickGrid().slot end, set = function(v) Buttons.SetQuickGrid("slot", v) end,
-		})
-		ui.Stepper("quickGap", "Quick button gap", {
-			min = QUICK_GAP[1], max = QUICK_GAP[2], step = QUICK_GAP[3], unit = " dp", parent = "quickButtons", desc = "Moved buttons keep their place",
-			get = function() return Buttons.QuickGrid().gap end, set = function(v) Buttons.SetQuickGrid("gap", v) end,
-		})
-	end
-	ui.Button("+ Quick button", function() ns.AddQuick() end, { disabled = function() if not ns.AddQuick then return "" end end })
-	blizzardButton(ui, page.content:GetParent())
-	ui.Button("Reset whole layout", function() ns.Confirm(RESET_TEXT, function() EM.ResetAll() if not InCombatLockdown() then ns.HudReset() end end) end)
+	if not grid then ui.Button("Reset layout", function() ns.Confirm(RESET_TEXT, resetAll) end, { beside = true, disabled = upright }) end
 end
 
-local function register() Hub.AddPage("layout", { title = "Layout", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_layout", order = 10, hint = " ", build = build }) end
-register()
-
-ns.Listen("FWT_MENU_ORDER", Hub.Refresh)
-
-local was = false
-ns.Listen("FWT_GRID", function()
-	if onGrid() == was then return end
-
-	was = onGrid()
-	register()
-end)
+Hub.AddPage("controls", { title = "Controls", order = 1, build = build, stamp = function() return tostring(onGrid()) .. tostring(ns.Upright()) .. #answers() end })

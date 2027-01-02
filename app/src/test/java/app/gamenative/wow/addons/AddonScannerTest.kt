@@ -205,4 +205,17 @@ class AddonScannerTest {
         db.file.writeText("{not json")
         assertEquals(emptyList<InstalledAddon>(), db.load())
     }
+
+    /** A changed ForeverGo_Fishing stays after the update (TouchAddonInstaller): an addon like any other, which the player can remove. */
+    @Test
+    fun theOldFishingFolderIsNoLongerBuiltIn() {
+        addon("ForeverGo", "## Title: ForeverGo")
+        addon("ForeverGo_Fishing", "## Title: ForeverGo Fishing\n## Dependencies: ForeverGo, ForeverGo_Touch\n## LoadOnDemand: 1")
+        val before = AddonScanner.scan(addons, emptyList()).map { it.copy(bundled = true) }
+        listOf(emptyList(), before).forEach { known ->
+            val (core, fishing) = AddonScanner.scan(addons, known).sortedBy { it.name }
+            assertTrue(core.bundled && core.folders == listOf("ForeverGo"))
+            assertTrue(!fishing.bundled && !fishing.linked && fishing.name == "ForeverGo Fishing" && fishing.folders == listOf("ForeverGo_Fishing"))
+        }
+    }
 }

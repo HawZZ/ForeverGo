@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- The touch HUD over Blizzard's own frames. Positions come from ns.HudRects() and the player's moves in our Edit Mode
 -- (ForeverGoCharDB.layout, ids "blz:*"); Blizzard's Edit Mode layouts are never written, created or switched: they sync to
 -- the player's PC. Settings only a layout holds (aura rows, party style, frame sizes) stay whatever the active layout says.
@@ -34,7 +35,7 @@ local BUFF_ROWS, DEBUFF_ROWS = 2, 1
 -- BuffFrame.lua BUFF_TOOLTIP_DISPLAY_TIME / BUFF_TOOLTIP_QUEUE_SIZE.
 local AURA_TIP_TIME, AURA_TIP_QUEUE = 4, 3
 local MINIMAP_DP, CHAT_H_DP = 96, 48
--- The fishing mode's upright screen, dp. unit: a unit frame's width by its art, which is artW x artH in the middle of the 232 x 100 frame
+-- Portrait mode's upright screen, dp. unit: a unit frame's width by its art, which is artW x artH in the middle of the 232 x 100 frame
 -- (PlayerFrame.xml, TargetFrame.xml). group: the group frames' share of their size, whose units are twice as large there. tabs, bar: the
 -- chat's tabs over its text and its scroll bar beside it. errors: the error line under the top block's top. debuffed: whether the quests
 -- made room for debuffs the last time.
@@ -60,8 +61,13 @@ local MIC_LEFT_DP, MIC_SIZE_DP = 192, 26
 local JUMP_X_DP, JUMP_SIZE_DP = 168.5, 42
 -- Cast bar above the wheel's bottom edge.
 local CAST_Y_DP = 82
--- Hub Party page: the group frames' scale, in percent.
+-- The hub's Screen group: the group frames' scale, in percent.
 local GROUP_SCALE = { min = 50, max = 150, default = 100 }
+
+-- The target frame stands this far right of the player frame, and its own target's frame as far right of it, from art to art (UP below). That
+-- one (TOT) is a child of it, h high, and what shows of it starts l and ends r inside. x, y: its place from the target frame's top right corner, in
+-- that frame's units.
+local TOT = { targetGapDp = 11, h = 49, l = 5, r = 118, gap = 3 }
 
 local function unitTop(g) return math.max(0, g.T - ns.Dp(UNIT_RAISE_DP)) end
 
@@ -99,6 +105,18 @@ local function auraLayout(frame)
 	return scale, type(pad) == "number" and pad or AURA_PAD, type(stride) == "number" and stride > 0 and stride or nil, not not (c and c.addIconsToRight)
 end
 
+-- The frame of the target's target: right of the target frame, level with it. Blizzard's place is under it, over the world and the nameplates.
+-- nil without that frame, or where the room ends (W) before it.
+TOT.x, TOT.y = TOT.gap - UP.artX - TOT.l, (TOT.h - UNIT_H) / 2
+function TOT.box(target, W)
+	if not _G.TargetFrameToT or GetCVar and GetCVar("showTargetOfTarget") == "0" then return end
+
+	local s = target.w / UNIT_W
+	local l = target.r + (TOT.x + TOT.l) * s
+	if l + (TOT.r - TOT.l) * s > W then return end
+	return box(l, target.t - TOT.y * s, (TOT.r - TOT.l) * s, TOT.h * s)
+end
+
 local AURA_MIN_SCALE = 0.4
 
 -- An aura box: its frame scale (icons at AURA_SCALE, at most maxW wide), cell, row height and the rows that show.
@@ -128,17 +146,17 @@ end
 -- Rect keys the player can move in our Edit Mode: the element id, the frame its mover covers, and the corner applyChrome
 -- anchors that frame by.
 local MOVABLE = {
-	{ key = "player", id = "blz:player", frame = "PlayerFrame", name = "Player frame", corner = "TOPLEFT" },
-	{ key = "target", id = "blz:target", frame = "TargetFrame", name = "Target frame", corner = "TOPLEFT" },
-	{ key = "focus", id = "blz:focus", frame = "FocusFrame", name = "Focus frame", corner = "TOPLEFT" },
-	{ key = "minimap", id = "blz:minimap", frame = "MinimapCluster", name = "Minimap", corner = "TOPRIGHT" },
-	{ key = "buff", id = "blz:buffs", frame = "BuffFrame", name = "Buffs", corner = "TOPRIGHT" },
-	{ key = "debuff", id = "blz:debuffs", frame = "DebuffFrame", name = "Debuffs", corner = "TOPRIGHT" },
-	{ key = "xp", id = "blz:xp", frame = "ForeverGoXPBar", name = "XP bar", corner = "TOPLEFT" },
-	{ key = "chat", id = "blz:chat", frame = "ChatFrame1", name = "Chat", corner = "BOTTOMLEFT" },
-	{ key = "cast", id = "blz:castbar", frame = "PlayerCastingBarFrame", name = "Cast bar", corner = "BOTTOM" },
-	{ key = "loot", id = "blz:loot", frame = "LootFrame", name = "Loot window", corner = "TOPLEFT" },
-	{ key = "vehicle", id = "blz:vehicle", frame = "MainMenuBarVehicleLeaveButton", name = "Leave vehicle", corner = "TOPLEFT" },
+	{ key = "player", id = "blz:player", frame = "PlayerFrame", name = translate("Player frame"), corner = "TOPLEFT" },
+	{ key = "target", id = "blz:target", frame = "TargetFrame", name = translate("Target frame"), corner = "TOPLEFT" },
+	{ key = "focus", id = "blz:focus", frame = "FocusFrame", name = translate("Focus frame"), corner = "TOPLEFT" },
+	{ key = "minimap", id = "blz:minimap", frame = "MinimapCluster", name = translate("Minimap"), corner = "TOPRIGHT" },
+	{ key = "buff", id = "blz:buffs", frame = "BuffFrame", name = translate("Buffs"), corner = "TOPRIGHT" },
+	{ key = "debuff", id = "blz:debuffs", frame = "DebuffFrame", name = translate("Debuffs"), corner = "TOPRIGHT" },
+	{ key = "xp", id = "blz:xp", frame = "ForeverGoXPBar", name = translate("XP bar"), corner = "TOPLEFT" },
+	{ key = "chat", id = "blz:chat", frame = "ChatFrame1", name = translate("Chat"), corner = "BOTTOMLEFT" },
+	{ key = "cast", id = "blz:castbar", frame = "PlayerCastingBarFrame", name = translate("Cast bar"), corner = "BOTTOM" },
+	{ key = "loot", id = "blz:loot", frame = "LootFrame", name = translate("Loot window"), corner = "TOPLEFT", fromTop = true },
+	{ key = "vehicle", id = "blz:vehicle", frame = "MainMenuBarVehicleLeaveButton", name = translate("Leave vehicle"), corner = "TOPLEFT" },
 }
 ns.HUD_MOVABLE = MOVABLE
 
@@ -174,14 +192,14 @@ end
 -- With hudOneBox off party, raid and quests have a box each and no tabs (Quests.lua has the quests' one). Each has its own saved place,
 -- so the one box's places stay as they are. The setting counts from the next applyChrome, so a change in a fight waits for its end.
 local apart = false
-local function split() return apart and not ns.Fishing() end
+local function split() return apart and not ns.Upright() end
 ns.HudApart = split
 
 -- w, h: the largest the game makes the frames for a party of 5 and a raid of 10 (members are 124 x 52, a group's title 14): the group frames'
 -- own size changes with the group and is a sliver alone. frame: ours, for Edit Mode's box. It takes no mouse.
 local GROUP_BOXES = {
-	{ key = "party", id = "apart:party", name = "Party frames", w = 128, h = 274 },
-	{ key = "raid", id = "apart:raid", name = "Raid frames", w = 248, h = 274 },
+	{ key = "party", id = "apart:party", name = translate("Party frames"), w = 128, h = 274 },
+	{ key = "raid", id = "apart:raid", name = translate("Raid frames"), w = 248, h = 274 },
 }
 
 -- Side by side right of the quests, smaller where the move stick or the wheel would be under them. A raid of more than 10 grows to the right.
@@ -265,10 +283,10 @@ end
 
 local function auraColumns(frame, perRow) return math.max(AURA_UP_COLUMNS, frame and firstRow(frame, select(3, auraLayout(frame)) or perRow) or 0) end
 
--- The fishing mode's upright screen: a block at the top, player, target and what else has a frame on the left, minimap, auras and quests
--- on the right, both beside the camera; the cast bar and the chat over the buttons (Fishing.lua). The player's moves are for the other screen.
+-- Portrait mode's upright screen: a block at the top, player, target and what else has a frame on the left, minimap, auras and quests
+-- on the right, both beside the camera; the cast bar and the chat over the buttons (Portrait.lua). The player's moves are for the other screen.
 local function uprightRects(g)
-	local U, side = ns.FISHING_DP, ns.Dp(ns.FISHING_DP.side)
+	local U, side = ns.UPRIGHT_DP, ns.Dp(ns.UPRIGHT_DP.side)
 	local gap, top, small = side, ns.TopEdge() + side, math.min(1, ns.Unit(g.w) / U.width)
 	-- A unit frame by its art, which starts artX, artY inside the frame.
 	local s = ns.Dp(UP.unit) * small / UP.artW
@@ -295,8 +313,7 @@ local function uprightRects(g)
 	local target = unit((UnitExists("pet") and pet or player.art).b + ns.Dp(U.gap))
 	local focus = unit(target.art.b + ns.Dp(TARGET_AURAS_DP))
 	local columnTop = UnitExists("focus") and focus.art.b + gap or focus.art.t
-	-- The fishing line lies over the cast bar (ForeverGo_Fishing/Info.lua).
-	local low = g.h - ns.Dp(U.chat + ns.UprightExtra() + (ns.FishingInfoHeight and ns.FishingInfoHeight() or 0))
+	local low = g.h - ns.Dp(U.chat + ns.UprightExtra() + (ns.AddonLine and ns.AddonLine() or 0))
 	UP.debuffed = _G.DebuffFrame ~= nil and firstRow(_G.DebuffFrame) > 0
 	local questT = (UP.debuffed and debuff or buff).b + ns.Dp(U.gap)
 	-- Its rails reach past the box, more on the right.
@@ -313,16 +330,17 @@ local function uprightRects(g)
 	local vw, vh = frameSize("MainMenuBarVehicleLeaveButton")
 
 	return {
-		player = player, pet = pet, target = target, focus = focus, tabs = box(side, columnTop, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP)), tracker = tracker, party = party,
+		player = player, pet = pet, target = target, tot = TOT.box(target, minimap.artL or minimap.l), focus = focus,
+		tabs = box(side, columnTop, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP)), tracker = tracker, party = party,
 		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = low - gap, stickTop = g.h - ns.Dp(U.row),
 		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = chat, errors = box(side, top + ns.Dp(UP.errors), g.w - 2 * side, ns.Dp(40)),
-		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(ns.FishingRowWidth and U.controls or U.row) - vh, vw, vh),
+		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(U.row) - vh, vw, vh),
 	}
 end
 
 function ns.HudRects()
 	local g = ns.Grid()
-	if ns.Fishing() then return uprightRects(g) end
+	if ns.Upright() then return uprightRects(g) end
 
 	local pw, ph = ns.Dp(PLAYER_W_DP), ns.Dp(PLAYER_W_DP) * UNIT_H / UNIT_W
 	local player = box(playerLeft(g), unitTop(g), pw, ph)
@@ -334,10 +352,10 @@ function ns.HudRects()
 	local minimap = art and box(g.w - ns.Dp(MINIMAP_EDGE_R_DP) - mini, ns.Dp(MINIMAP_EDGE_T_DP), mini, mini) or box(g.w - g.R - mini, g.T, mini, mini)
 	if art then minimap.frameR, minimap.frameT, minimap.artL = minimap.r + art.dr, minimap.t - art.dt, minimap.r - art.w end
 	local miniL = minimap.artL or minimap.l
-	local target = box(player.r + ns.Dp(UNIT_GAP_DP), player.t, pw, ph)
+	local target = box(player.r - 2 * UP.artX * pw / UNIT_W + ns.Dp(TOT.targetGapDp), player.t, pw, ph)
 	local xp = box(0, 0, (ns.Screen()), ns.Dp(XP_H_DP))
 	local auraR = miniL - ns.Dp(AURA_MINIMAP_GAP_DP)
-	local auraW = auraR - target.r - g.gap
+	local auraW = auraR - (TOT.box(target, auraR) or target).r - g.gap
 	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, auraR, g.T, auraW)
 	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, auraR, buff.b + g.gap, auraW)
 	local trackerL = player.l + PORTRAIT_X * pw / UNIT_W
@@ -383,6 +401,7 @@ function ns.HudRects()
 		loot = loot, vehicle = vehicle, stickTop = stickTop,
 	}
 	moved(rects)
+	rects.tot = TOT.box(rects.target, g.w)
 	return rects
 end
 
@@ -423,8 +442,8 @@ local function syncMainBar()
 	if not (ns.db and not editModeOpen()) then return end
 
 	local hide = ns.On("hud") and ns.On("hudHideBars")
-	-- They would lie on the fishing mode's wheel.
-	park(MAIN_BARS, hide and (ns.On("wheel") or ns.Fishing()))
+	-- They would lie on the upright wheel.
+	park(MAIN_BARS, hide and (ns.On("wheel") or ns.Upright()))
 	park(OWN_BARS, hide)
 end
 
@@ -440,7 +459,7 @@ end
 
 -- The hub's "Reset whole layout": EM.ResetAll already cleared the "blz:*" moves; the group scale goes back too.
 function ns.HudReset()
-	if not ns.char then return end
+	if not ns.char or ns.Upright() then return end
 
 	ns.char.hudGroupScale = nil
 	request()
@@ -475,8 +494,9 @@ ns.Listen("FWT_ENABLED", request)
 ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or key == "wheel" or key:find("^hud") then request() end end)
 ns.Listen("FWT_SCREEN", request)
 -- Upright the frames make room for a pet and a focus only while there is one.
-for _, event in ipairs(ns.app.fishing and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end
-ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and name:lower() == "inputdeviceinterfacestyle" then request() end end)
+for _, event in ipairs(ns.app.portrait and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Upright() then request() end end) end
+local CVARS = { inputdeviceinterfacestyle = true, showtargetoftarget = true }
+ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and CVARS[name:lower()] then request() end end)
 
 -- BagsBar and MicroMenuContainer stay parked on a hidden frame while the HUD is on; the Menu sheet and the Bags button replace
 -- them. SetParent only, out of combat. With the HUD off they go back where they were.
@@ -682,6 +702,20 @@ local function placeWidth(frame, rect)
 	if type(w) ~= "number" or w <= 0 then return end
 
 	placeScaled(frame, rect.w / w, "TOPLEFT", rect.l, -rect.t)
+end
+
+-- Only from Blizzard's own place: another addon may have it. It hangs on the target frame, so it goes with a move of that one.
+function TOT.place(rect)
+	local frame, target = _G.TargetFrameToT, _G.TargetFrame
+	if not (frame and target and frame.GetPoint) or not ns.CanTouch(frame) then return end
+	if not rect then return restoreChrome(frame, true) end
+
+	local point, rel, relPoint = frame:GetPoint(1)
+	if not chromeSaved[frame] and not (point == "TOPRIGHT" and rel == target and relPoint == "BOTTOMRIGHT") then return end
+
+	captureChrome(frame)
+	ns.Raw(frame, "ClearAllPoints")
+	ns.Raw(frame, "SetPoint", "TOPLEFT", target, "TOPRIGHT", TOT.x, TOT.y)
 end
 
 -- Our own XP bar on the band. Blizzard's container sits in its bottom managed-frame container: moving or resizing it starts a
@@ -943,7 +977,7 @@ local function placeTracker(rect)
 	clip:SetPoint("TOPLEFT", UIParent, "TOPLEFT", rect.l, -rect.t)
 	if clip.Show then clip:Show() end
 	captureChrome(frame)
-	local scale = (ns.Fishing() and rect.w or ns.Dp(TRACKER_W_DP)) / TRACKER_W
+	local scale = (ns.Upright() and rect.w or ns.Dp(TRACKER_W_DP)) / TRACKER_W
 	frame:SetParent(trackerChild)
 	ns.Raw(frame, "SetScale", scale)
 	ns.Raw(frame, "ClearAllPoints")
@@ -953,7 +987,7 @@ local function placeTracker(rect)
 	if clip.GetVerticalScroll then scrollTo(clip, clip:GetVerticalScroll() or 0) end
 end
 
-local CHROME_UNITS = { "PlayerFrame", "PetFrame", "TargetFrame", "FocusFrame", "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer" }
+local CHROME_UNITS = { "PlayerFrame", "PetFrame", "TargetFrameToT", "TargetFrame", "FocusFrame", "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer" }
 -- Frames only the HUD places; with it off they go back to the active layout's anchor.
 local CHROME_OWN = { "BuffFrame", "DebuffFrame", "ChatFrame1", "PlayerCastingBarFrame" }
 local chatSize, blzHider
@@ -980,14 +1014,18 @@ local function releaseChat()
 end
 
 -- LootFrame:Open re-anchors to the active layout (or the cursor) every time; LOOT_OPENED puts it back on our rect a frame
--- later. It is not protected, so this runs in combat too.
+-- later. It is not protected, so this runs in combat too. Docked, Windows.lua has its place, the player's too: it docks a window that moved again.
 local function placeLoot(rect)
 	local loot = _G.LootFrame
 	if not (loot and loot.SetPoint) then return end
-	rect = rect or ns.HudRects().loot
 
 	captureChrome(loot)
-	ns.MoveBlizz(loot, "TOPLEFT", rect.l, -rect.t)
+	if ns.DockLoot and ns.DockLoot() then return end
+
+	rect = rect or ns.HudRects().loot
+	local l, t = rect.l, rect.t
+	if ns.LootAt and ns.LootAt(rect.w, rect.h) then l, t = ns.LootAt(rect.w, rect.h) end
+	ns.MoveBlizz(loot, "TOPLEFT", l, -t)
 end
 
 -- The leave-vehicle button is a child of MainActionBar, which the HUD hides. It moves to UIParent and back only
@@ -1063,7 +1101,8 @@ end
 
 -- The app turns a still finger held 450 ms into a right click (GestureReducer, TouchSpec.HOLD_RIGHT_CLICK_MS), and a right click
 -- on a buff is Blizzard's CancelUnitBuff. A mouse-enabled shield of our own over each aura box takes every click, so no touch
--- reaches the aura buttons; while the cursor rests on an icon the shield shows that aura's tooltip, right-aligned under it.
+-- reaches the aura buttons; while the cursor rests on an icon the shield shows that aura's tooltip, right-aligned under it. A hold on a
+-- buff adds a Remove button, and the tooltip stays as long as that does (BuffRemove.lua).
 local function auraUnder(frame)
 	for _, button in ipairs(frame.auraFrames or {}) do
 		if button.hasValidInfo and button:IsVisible() and button:IsMouseOver() then return button end
@@ -1071,6 +1110,8 @@ local function auraUnder(frame)
 end
 
 local function shieldTip(shield)
+	if ns.BuffRemove and ns.BuffRemove.Keeps(shield) then return end
+
 	local tip = _G.GameTooltip
 	local button = shield:IsMouseOver() and auraUnder(shield.aura) or nil
 	if button == shield.tipFor then return end
@@ -1095,6 +1136,16 @@ local function shieldTip(shield)
 	tip:Show()
 end
 
+-- The tooltip is filled anew: the buffs may have moved on since the finger landed, and the button is for the one it shows.
+local function shieldHold(shield, mouse)
+	if mouse ~= "RightButton" or not ns.BuffRemove then return end
+
+	ns.BuffRemove.Close()
+	shield.tipFor = nil
+	shieldTip(shield)
+	if shield.tipFor then ns.BuffRemove.Open(shield, shield.tipFor) end
+end
+
 local function shieldAura(frame, rect)
 	if not CreateFrame then return end
 
@@ -1105,6 +1156,7 @@ local function shieldAura(frame, rect)
 		shield.fgAuraShield = true
 		shield:EnableMouse(true)
 		shield:SetScript("OnUpdate", shieldTip)
+		shield:SetScript("OnMouseDown", shieldHold)
 		shield:SetScript("OnHide", function(self) self.tipFor = nil if _G.GameTooltip:GetOwner() == self then _G.GameTooltip:Hide() end end)
 		auraShields[frame] = shield
 	end
@@ -1169,10 +1221,13 @@ local function placeAura(frame, rect, W)
 	local x = rect.r - W
 	local point = rect.growRight and "TOPLEFT" or "TOPRIGHT"
 	local scale = (rect.frameScale or 1) * (rect.scale or 1)
+	local was = auraShown[frame]
 	auraShown[frame] = nil
 	if rect.growRight then
 		local n = firstRow(frame, rect.limit)
-		x = rect.r - n * rect.w / rect.limit
+		-- The same row in the same box stays where it was measured: placed by the count again it would jump until the next poll.
+		local same = was and was.n == n and was.limit == rect.limit and was.scale == scale and was.rect.r == rect.r and was.rect.w == rect.w
+		x = same and was.x or rect.r - n * rect.w / rect.limit
 		auraShown[frame] = { n = n, limit = rect.limit, x = x, rect = rect, scale = scale }
 	end
 	placed[frame] = ns.MoveBlizz(frame, point, x, -rect.t, scale)
@@ -1236,6 +1291,7 @@ applyChrome = function()
 	if ns.On("hudUnitFrames") then
 		placeWidth(_G.PlayerFrame, rects.player)
 		placeWidth(_G.TargetFrame, rects.target)
+		TOT.place(rects.tot)
 		placeWidth(_G.FocusFrame, rects.focus)
 		local petFrame, pet = _G.PetFrame, rects.pet
 		if pet.scale and petFrame and ns.CanTouch(petFrame) then
@@ -1272,7 +1328,7 @@ applyChrome = function()
 	end
 	placeChat(rects.chat, W, H)
 	placeErrors(rects.errors, W)
-	if ns.MirrorUnits then ns.MirrorUnits(ns.Fishing() and ns.On("hudUnitFrames")) end
+	if ns.MirrorUnits then ns.MirrorUnits(ns.Upright() and ns.On("hudUnitFrames")) end
 	placeLoot(rects.loot)
 	placeVehicle(rects.vehicle)
 	for _, m in ipairs(ns.HUD_MOVABLE) do
@@ -1336,7 +1392,7 @@ function ns.HudTick()
 		if firstRow(frame, at.limit) ~= at.n then return applyChrome() end
 	end
 	for frame in pairs(auraShown) do ns.AuraFlush(frame) end
-	if ns.HudDrifted() or ns.Fishing() and _G.DebuffFrame and (firstRow(_G.DebuffFrame) > 0) ~= UP.debuffed then applyChrome() end
+	if ns.HudDrifted() or ns.Upright() and _G.DebuffFrame and (firstRow(_G.DebuffFrame) > 0) ~= UP.debuffed then applyChrome() end
 end
 
 local chromeWatcher, chromeElapsed
@@ -1409,7 +1465,7 @@ end
 -- Blizzard frames in our Edit Mode. Their moves feed ns.HudRects(); Reset and the hub's reset clear them like any element.
 for _, m in ipairs(MOVABLE) do
 	local frame = _G[m.frame]
-	if frame then ns.Element({ id = m.id, name = m.name, frame = frame, default = {}, blizz = true, apply = applyTracker }) end
+	if frame then ns.Element({ id = m.id, name = m.name, frame = frame, default = {}, blizz = true, fromTop = m.fromTop, apply = applyTracker }) end
 end
 for _, b in ipairs(CreateFrame and GROUP_BOXES or {}) do
 	b.frame = CreateFrame("Frame", nil, UIParent)
@@ -1464,7 +1520,7 @@ local function paintTabs()
 	local tab, grouped = ns.HudTab()
 	local on = ns.On("hud") and ns.On("hudUnitFrames") and not editModeOpen()
 	-- Upright the group and the quests have a column each, and with hudOneBox off a box each.
-	local both = ns.Fishing() or split()
+	local both = ns.Upright() or split()
 	tabBar:SetShown(on and grouped and not both)
 	for id, button in pairs(tabButtons) do
 		local active = id == tab
@@ -1704,7 +1760,7 @@ local function clearTips()
 end
 
 local function clearWheel()
-	if ns.Fishing() then return end
+	if ns.Upright() then return end
 	local wl, wt = ns.Rect("wheel")
 	if onGrid() then wl, wt = ns.WheelLeft(), select(2, ns.Screen()) - (ns.Screen() - ns.WheelLeft()) end
 	local l, b, w, h = auraTip:GetRect()

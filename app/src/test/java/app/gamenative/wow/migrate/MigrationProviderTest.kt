@@ -49,6 +49,8 @@ class MigrationProviderTest {
 
     @Before
     fun setUp() {
+        // Nobody has an older China app to move from.
+        org.junit.Assume.assumeFalse(BuildConfig.CHINA)
         // Robolectric has no AndroidKeyStore. LoginVault seals with one, so tests install a software stand-in.
         val current = Security.getProvider("AndroidKeyStore")
         if (current !is MigrationKeyStoreProvider) {

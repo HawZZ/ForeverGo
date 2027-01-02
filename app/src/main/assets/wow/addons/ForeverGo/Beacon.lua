@@ -2,9 +2,9 @@ local _, ns = ...
 if not ns.app then return end
 -- What the app has to know, painted on the line at the bottom of the picture (Line.lua) and read back by the app's BeaconReader. 21 bytes,
 -- most significant bit first, three bits a pixel: 'G', version 3, four bytes of state (bit n of encode() is bit n % 8 of byte n / 8, bit 25
--- says that the interface is on screen), the 11 bytes of payload(), and sums() of all that.
+-- says that the interface is on screen, 26 to 28 are throughNow()), the 11 bytes of payload(), and sums() of all that.
 -- The client runs Lua 5.1: no bit operators, so bits are plain arithmetic.
-local PAYLOAD, UI, FIRST, CELLS, BYTES = 25, 11, 2, 56, 21
+local PAYLOAD, UI, FIRST, CELLS = 25, 11, 2, 56
 local MAGIC, VERSION = 0x47, 3
 local DOCK_STEPS, HOVER_TICK = 63, 0.03
 local ALERT_KIND = {
@@ -17,7 +17,12 @@ local ALERT_KIND = {
 local show = ns.LineCells(FIRST, CELLS)
 
 local hover, bagsOpen, bookOpen = false, false, false
-local addonEdit, alertFlip, alertKind, pressFlip, errorFlip = false, false, 0, false, false
+local arch, portrait, nudge = false, false, false
+-- What the client says has the keyboard, as it was at the last refresh.
+local keyFocus, typingIn
+-- Counts every change of the edit box that has the focus.
+ns.focusCount = 0
+local addonEdit, alertFlip, alertKind, pressFlip, doubleFlip = false, false, 0, false, false
 local sampler
 
 -- Touch only: a controller session only reads Blizzard frames, and not these. Allocation-free fast check for the 30 ms sampler.
@@ -27,9 +32,19 @@ local function bagShown()
 	return #ns.BagsShown() > 0
 end
 
+-- Frames of ours the camera turns through (Heal.lua): a drag there is one on the world.
+ns.seeThrough = {}
 local function hoverNow()
 	local focus = (GetMouseFoci() or {})[1] or (GetMouseFocus and GetMouseFocus())
-	return focus ~= nil and focus ~= WorldFrame
+	return focus ~= nil and focus ~= WorldFrame and not ns.seeThrough[focus]
+end
+ns.OverUI = hoverNow
+
+-- Two places where a camera drag needs another press than usual (GestureReducer.kt): heal mode's arch is open, and the pointer is on the pet
+-- portrait. The portrait has no mouse motion, so GetMouseFoci never names it. And one where it only nudges the view (Camera.lua).
+local function throughNow()
+	local hold = ns.petHold
+	return not not (ns.Heal and ns.Heal.IsOpen()), not not (hold and hold:IsVisible() and hold:IsMouseOver()), not not (ns.Camera and ns.Camera.Nudging and ns.Camera.Nudging())
 end
 
 local function editOpen()
@@ -50,7 +65,8 @@ local function focused()
 	if hasFocus(box) then return box end
 end
 
-local function typing() return focused() ~= nil end
+-- Not while the gear's column is up: a box keeps the focus through it (Buttons.lua), but the phone's keyboard would cover it.
+local function typing() return focused() ~= nil and not ns.railOpen end
 
 local function gamepadUI() return not not (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()) end
 
@@ -120,19 +136,20 @@ local function encode()
 	put(18, alertKind % 2 == 1)
 	-- UI state, not combat: the main button's icon says "interact" (Context.lua: a soft interact in reach, or a lootable or
 	-- interactable target, native's rows 2-5), so the app puts the real Interact key over it.
-	-- Fishing on the main button (Fishing.lua) wants a key too. The bit says nothing about the line or the bobber.
 	local kind = ns.Context and ns.Context.Kind()
-	put(19, (not ns.Wheel or ns.Wheel.Shown()) and (kind == "interact" or kind == "fishing" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))
+	put(19, (not ns.Wheel or ns.Wheel.Shown()) and (kind == "interact" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))
 	put(20, ns.Hub and ns.Hub.IsOpen())
 	-- Hub edits not in SavedVariables yet (ns.Dirty). The app only logs it: closing the game always saves.
 	put(21, ns.IsDirty())
 	-- UI state: flips on every touch press of one of our buttons, so the app taps the phone like its own Jump button.
 	put(22, pressFlip)
-	-- The one exception to UI-only, the user's call (2026-12-11): flips on a failed cast or a red error, so the app can tap
-	-- twice. It carries no spell, unit, value or message, and the app never acts on it beyond the haptic.
-	put(23, errorFlip)
+	-- Flips when another addon asks for two taps (API.lua).
+	put(23, doubleFlip)
 	-- The mode changed since this UI load, or the voice button's Edit Mode saved: the app sends RELOAD (Core ns.reloadWanted).
 	put(24, ns.reloadWanted)
+	put(26, arch)
+	put(27, portrait)
+	put(28, nudge)
 
 	return bits
 end
@@ -153,18 +170,10 @@ local function sums(bytes)
 	return math.floor(b / 256), b % 256, math.floor(a / 256), a % 256
 end
 
--- Pixel values 0-7 (red * 4 + green * 2 + blue) of a message; three bytes are eight pixels.
-local function lineCells(bits, up, ui)
-	local bytes = { MAGIC, VERSION, 0, 0, 0, up and 2 or 0 }
-	for n = 0, PAYLOAD - 1 do
-		local at = 3 + math.floor(n / 8)
-		bytes[at] = bytes[at] + bits[n] * 2 ^ (n % 8)
-	end
-	for n = 1, UI do bytes[6 + n] = ui[n] or 0 end
-	bytes[18], bytes[19], bytes[20], bytes[21] = sums(bytes)
-
+-- Pixel values 0-7 (red * 4 + green * 2 + blue); three bytes are eight pixels.
+local function toCells(bytes)
 	local out = {}
-	for n = 0, BYTES / 3 - 1 do
+	for n = 0, #bytes / 3 - 1 do
 		local v = bytes[3 * n + 1] * 65536 + bytes[3 * n + 2] * 256 + bytes[3 * n + 3]
 		for k = 8, 1, -1 do
 			out[8 * n + k] = v % 8
@@ -173,6 +182,54 @@ local function lineCells(bits, up, ui)
 	end
 
 	return out
+end
+
+-- The pixels of a message, and its bytes.
+local function lineCells(bits, up, ui)
+	local bytes = { MAGIC, VERSION, 0, 0, 0, up and 2 or 0 }
+	for n = 0, PAYLOAD - 1 do
+		local at = 3 + math.floor(n / 8)
+		bytes[at] = bytes[at] + bits[n] * 2 ^ (n % 8)
+	end
+	bytes[6] = bytes[6] + (bits[26] or 0) * 4 + (bits[27] or 0) * 8 + (bits[28] or 0) * 16
+	for n = 1, UI do bytes[6 + n] = ui[n] or 0 end
+	bytes[18], bytes[19], bytes[20], bytes[21] = sums(bytes)
+
+	return toCells(bytes), bytes
+end
+
+-- Right of the log, for other addons, two blocks of their own, so the message above is the same with every app: what they ask for (API.lua,
+-- ns.Asks: 11 bytes in 40 pixels) and where a finger is Interact (InteractKey.lua: 14 in 48). Each has its bytes, or nothing, and the sums of the
+-- message's own four check bytes with them. Painted only for an app that knows the block (Settings.lua `signal`), and there are no pixels
+-- before the first time.
+local ASKS = { first = 378, cells = 40, size = 11 }
+local KEY = { first = 418, cells = 48, size = 14 }
+
+local function knows(block, name, value)
+	local signal = ns.app.signal
+	return type(signal) == "table" and signal[name] == value and GetPhysicalScreenSize() >= block.first + block.cells
+end
+function ns.CanAsk() return knows(ASKS, "asks", 1) end
+function ns.CanKey() return knows(KEY, "interact", true) end
+
+local function blockCells(data, size, message)
+	local all, bytes = { message[18], message[19], message[20], message[21] }, {}
+	for n = 1, size do all[4 + n], bytes[n] = data[n], data[n] end
+	bytes[size + 1], bytes[size + 2], bytes[size + 3], bytes[size + 4] = sums(all)
+
+	return toCells(bytes)
+end
+
+local function paintBlock(block, data, message)
+	if not (data or block.show) then return end
+
+	block.show = block.show or ns.LineCells(block.first, block.cells)
+	block.show(data and blockCells(data, block.size, message))
+end
+
+local function paintBlocks(message)
+	paintBlock(ASKS, message and ns.Asks and ns.CanAsk() and ns.Asks(focused()) or nil, message)
+	paintBlock(KEY, message and ns.InteractKey and ns.CanKey() and ns.InteractKey.Bytes() or nil, message)
 end
 
 -- Shown and not asking "skip?": Escape opens that dialog, and while it is up a tap must reach its buttons.
@@ -209,14 +266,12 @@ end
 -- Taps on the gear column's Quick Options since this UI load, 1 to 255 and round again; 0 is none yet. A count stays on screen until the
 -- next tap, so a skipped or torn frame loses none. The app opens its Quick Menu only when it sees the count go up by one.
 local menuTaps = 0
--- The same for its Fishing mode.
-local fishingTaps = 0
 -- Haptics.lua's strong one: flips, as the press bit does.
 local strongFlip = false
 
--- The focused field (2) has priority over the wheel's Use hit area (4). 8: the fishing mode's upright screen is up, 16: with the chat open.
--- 32: strongFlip.
--- Movie is bit 0. Byte 10 is menuTaps, 11 fishingTaps.
+-- The focused field (2) has priority over the wheel's Use hit area (4). 8: portrait mode's upright screen is up, 16: with the chat open.
+-- 32: strongFlip. 64 is never used again: released apps send a key of their own for it.
+-- Movie is bit 0. Byte 10 is menuTaps. Byte 11 stays 0 and is never used again: Beta 6 turns the phone when it goes up.
 local function payload()
 	local rect = typing() and boxBytes(focused())
 	local flag = rect and 2 or 0
@@ -224,14 +279,19 @@ local function payload()
 		rect = boxBytes(ns.Wheel.main, ns.Wheel.mainInsets)
 		if rect then flag = 4 end
 	end
-	local bytes = { (movie() and 1 or 0) + flag + (ns.Fishing() and 8 or 0) + (ns.ChatOpen and ns.ChatOpen() and 16 or 0) + (strongFlip and 32 or 0) }
+	local bytes = { (movie() and 1 or 0) + flag + (ns.Upright() and 8 or 0) + (ns.ChatOpen and ns.ChatOpen() and 16 or 0) + (strongFlip and 32 or 0) }
 	for n = 1, 8 do bytes[n + 1] = rect and rect[n] or 0 end
-	bytes[10], bytes[11] = menuTaps, fishingTaps
+	bytes[10], bytes[11] = menuTaps, 0
 
 	return bytes
 end
 
-local function paint() show(ns.Get("touch") and ns.Get("beacon") and lineCells(encode(), shown, payload()) or nil) end
+local function paint()
+	local cells, bytes
+	if ns.Get("touch") and ns.Get("beacon") then cells, bytes = lineCells(encode(), shown, payload()) end
+	show(cells)
+	paintBlocks(bytes)
+end
 
 -- Without a parent, so it runs while a movie hides UIParent, and only then: the Escape dialog can change a movie or cinematic.
 local watcher = CreateFrame("Frame")
@@ -247,17 +307,23 @@ local function watch(_, dt)
 end
 
 local function refresh()
-	hover = ns.Session() and hoverNow() or false
+	hover, keyFocus = ns.Session() and hoverNow() or false, GetCurrentKeyBoardFocus()
+	if ns.Session() then arch, portrait, nudge = throughNow() else arch, portrait, nudge = false, false, false end
+	local box = focused()
+	local moved = box ~= typingIn
+	typingIn, ns.focusCount = box, ns.focusCount + (moved and 1 or 0)
 	bagsOpen, bookOpen = not not bagShown(), bookRight() > 0
 	paint()
 	sampler:SetShown(ns.Session())
 	watcher:SetScript("OnUpdate", watching and watch or nil)
+	if moved then ns.Fire("FWT_FOCUS", typingIn) end
 end
 
 local interface = CreateFrame("Frame", nil, UIParent)
 
 -- UIHOVER changes with the mouse, not with an event, and bags are read rather than hooked (an addon OnShow handler on a
--- Blizzard frame taints the handlers after it): sample both while the touch session is live.
+-- Blizzard frame taints the handlers after it): sample both while the touch session is live. The same for the edit box with the focus:
+-- the chat's is hooked (TouchCore.lua), any other is not.
 sampler = CreateFrame("Frame", nil, UIParent)
 local elapsed = 0
 sampler:SetScript("OnUpdate", function(_, dt)
@@ -265,7 +331,8 @@ sampler:SetScript("OnUpdate", function(_, dt)
 	if elapsed < HOVER_TICK then return end
 
 	elapsed = 0
-	if hoverNow() ~= hover or bagShown() ~= bagsOpen or (bookRight() > 0) ~= bookOpen then refresh() end
+	local archIs, portraitIs, nudgeIs = throughNow()
+	if archIs ~= arch or portraitIs ~= portrait or nudgeIs ~= nudge or hoverNow() ~= hover or GetCurrentKeyBoardFocus() ~= keyFocus or bagShown() ~= bagsOpen or (bookRight() > 0) ~= bookOpen then refresh() end
 end)
 
 local function raise(kind)
@@ -278,8 +345,8 @@ function ns.BeaconPress()
 	refresh()
 end
 
-function ns.BeaconError()
-	errorFlip = not errorFlip
+function ns.BeaconDouble()
+	doubleFlip = not doubleFlip
 	refresh()
 end
 
@@ -293,11 +360,6 @@ function ns.BeaconMenu()
 	refresh()
 end
 
-function ns.BeaconFishing()
-	fishingTaps = fishingTaps % 255 + 1
-	refresh()
-end
-
 function ns.BeaconBits()
 	local bits = encode()
 	local out = {}
@@ -306,7 +368,7 @@ function ns.BeaconBits()
 	return table.concat(out)
 end
 
-ns.BeaconCells, ns.BeaconPayload = lineCells, payload
+ns.BeaconCells, ns.BeaconPayload, ns.LinePixels = lineCells, payload, toCells
 -- ForeverGo_Touch hooks chat, Blizzard's Edit Mode and the hub with this and sets ns.beaconHooked. The core hooks nothing.
 ns.BeaconRefresh = refresh
 
@@ -314,7 +376,7 @@ ns.BeaconRefresh = refresh
 -- reads only, a few times a second.
 local POLL_TICK = 0.2
 local poller = CreateFrame("Frame")
-local polled, typed, edited = 0, false, false
+local polled, typed, edited = 0, nil, false
 poller:SetScript("OnUpdate", function(_, dt)
 	if ns.beaconHooked then
 		poller:SetScript("OnUpdate", nil)
@@ -325,7 +387,7 @@ poller:SetScript("OnUpdate", function(_, dt)
 	if polled < POLL_TICK then return end
 
 	polled = 0
-	local nowTyping, nowEdit = typing(), editOpen()
+	local nowTyping, nowEdit = focused(), editOpen()
 	if nowTyping == typed and nowEdit == edited then return end
 
 	typed, edited = nowTyping, nowEdit
@@ -342,6 +404,7 @@ ns.Listen("FWT_ENABLED", refresh)
 ns.Listen("FWT_RELOAD", refresh)
 ns.Listen("FWT_DOCK_CHANGED", refresh)
 ns.Listen("FWT_SETTING", refresh)
+ns.Listen("FWT_MENU", refresh)
 ns.Listen("FWT_SCREEN", refresh)
 ns.Listen("FWT_EDIT", function(on) addonEdit = not not on; refresh() end)
 ns.Listen("CURSOR_CHANGED", refresh)

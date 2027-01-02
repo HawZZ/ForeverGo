@@ -9,6 +9,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import app.gamenative.ui.screen.wow.BattleNetSignIn
 import app.gamenative.ui.screen.xserver.GameLaunch
 import app.gamenative.wow.debug.SignalLog
 import com.winlator.core.ProcessHelper
@@ -16,16 +17,17 @@ import kotlin.concurrent.thread
 import timber.log.Timber
 
 /**
- * Ends Wine processes that outlive their session when the player swipes the app away. The app's own cleanup is at the end of a
- * session and before the next one, and between those nothing of the app may run again, while a leftover game can hold over 1 GB.
- * Android keeps the job and starts the app's process for it.
+ * Ends Wine processes that outlive their session when the player swipes the app away, and wipes a login file an ended app left.
+ * The app's own cleanup is at the end of a session and before the next one, and between those nothing of the app may run again,
+ * while a leftover game can hold over 1 GB. Android keeps the job and starts the app's process for it.
  */
 class SessionCleanupJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread(name = "session-cleanup") {
-            val left = !GameLaunch.isLive() && cleanUp(ProcessHelper::listWineProcesses, ::mustWait, ::kill)
+            val loginLeft = BattleNetSignIn.wipeLeftLoginFile(this)
+            val processesLeft = !GameLaunch.isLive() && cleanUp(ProcessHelper::listWineProcesses, ::mustWait, ::kill)
             // Both only post to the main thread, so the job has finished before the same ID is scheduled again, which would stop it.
-            jobFinished(params, left)
+            jobFinished(params, !GameLaunch.isLive() && (loginLeft || processesLeft))
             Handler(Looper.getMainLooper()).post { if (GameLaunch.isLive()) onSessionStarted(this) }
         }
         return true
@@ -49,7 +51,10 @@ class SessionCleanupJob : JobService() {
         /** How often a running game renews the job, so one is waiting whenever Android ends the app. */
         internal const val DURING_SESSION_MS = 5 * 60_000L
 
-        fun onSessionStarted(context: Context) = schedule(context, DURING_SESSION_MS)
+        /** The same while the login file is out, which must not wait that long. */
+        internal const val DURING_LOGIN_MS = 60_000L
+
+        fun onSessionStarted(context: Context) = schedule(context, if (BattleNetSignIn.isHandingOver) DURING_LOGIN_MS else DURING_SESSION_MS)
 
         fun onSessionEnded(context: Context) = schedule(context, AFTER_SESSION_MS)
 

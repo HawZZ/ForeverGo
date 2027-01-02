@@ -33,7 +33,7 @@ class WowTouchLayerEditTest {
         XServer::class.java.getField("windowManager").apply { isAccessible = true }.set(xServer, mockk<com.winlator.xserver.WindowManager>(relaxed = true))
         try {
             WowTouchLayer.attach(FrameLayout(app), xServer, mockk(relaxed = true), {}, {}, {}, {})
-            val voice = (WowTouchLayer.root as ViewGroup).children.single { it is VoiceTalkButton }
+            val voice = (WowTouchLayer.root as ViewGroup).children.single { it is VoiceTalkButton && it.tag is Placed }
             TouchSession.onBeacon(1)
             assertEquals("off", View.GONE, voice.visibility)
 

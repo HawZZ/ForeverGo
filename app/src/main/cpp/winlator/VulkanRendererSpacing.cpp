@@ -60,7 +60,7 @@ void VulkanRendererContext::spacingFeedback() {
             framegenWindow.gaps[std::min(std::max(refreshes, 1), FramegenWindow::kGaps) - 1]++;
         }
         if (!shown.arrivalNs) continue;
-        if (shown.first) spacingPhase.firstShown(shown.arrivalNs, shown.shownNs, follows && gap < refresh * 1.5);
+        if (shown.first) spacingPhase.firstShown(shown.arrivalNs, shown.shownNs, shown.timed || (follows && gap < refresh * 1.5));
         if (shown.original) {
             framegenWindow.realDelayMs += (double)(shown.shownNs - shown.arrivalNs) / 1e6;
             framegenWindow.realDelays++;
@@ -75,6 +75,8 @@ fgs::Plan VulkanRendererContext::spacingPlan(const fgs::SourcePeriod& source, ui
     const bool fresh = source.count != spacingSeen;
     spacingSeen = source.count;
     if (!fresh) return {};
+    // The S26 Ultra says 4.17 ms here and still shows at most 120 images a second.
+    spacingPhase.shortestNs = framegenRefreshRate > 1.0f ? 1e9 / framegenRefreshRate : 0;
     if (spacingFifo && spacingMode.load() == SPACING_EVEN) return spacingPhase.plan(source, now, generated);
 
     fgs::Plan none;
@@ -85,8 +87,10 @@ fgs::Plan VulkanRendererContext::spacingPlan(const fgs::SourcePeriod& source, ui
 void VulkanRendererContext::spacingStamp(VkPresentInfoKHR& info, SpacingTimes& times, uint32_t index, uint32_t generated,
                                          const fgs::Plan& plan) {
     const uint32_t id = ++spacingLastId;
-    spacingSent[id % SPACING_IMAGES] = {id, index == 0 && generated > 0, index == generated, plan.arrivalNs, 0};
     const int64_t earliest = index < std::size(plan.earliestNs) ? plan.earliestNs[index] : 0;
+    SpacingImage& sent = spacingSent[id % SPACING_IMAGES];
+    sent = {id, index == 0 && generated > 0, index == generated, plan.arrivalNs, 0};
+    sent.timed = earliest != 0;
     times.time = {id, earliest ? (uint64_t)earliest : NO_TIME};
     times.info = {VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &times.time};
     info.pNext = &times.info;

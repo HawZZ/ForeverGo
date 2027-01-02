@@ -80,6 +80,7 @@ class GameConfigTest {
 
     @Test
     fun portalFollowsInstallRegion() {
+        org.junit.Assume.assumeFalse(app.gamenative.BuildConfig.CHINA)
         val root = java.nio.file.Files.createTempDirectory("wow").toFile()
         assertEquals("US", installPortal(root, WowProduct.FOREVER))
         java.io.File(root, ".build.info").writeText("Branch!STRING:0|Active!DEC:1|Product!STRING:0\neu|1|wowf\neu|1|wow_classic_beta\n")
@@ -89,6 +90,7 @@ class GameConfigTest {
 
     @Test
     fun chosenRegionSetsThePortal() {
+        org.junit.Assume.assumeFalse(app.gamenative.BuildConfig.CHINA)
         val root = java.nio.file.Files.createTempDirectory("wow").toFile()
         java.io.File(root, ".build.info").writeText("Branch!STRING:0|Active!DEC:1|Product!STRING:0\nus|1|wowf\nus|1|wow_classic_beta\n")
         try {
@@ -102,6 +104,7 @@ class GameConfigTest {
 
     @Test
     fun taiwanInstallUsesTheKoreanPortal() {
+        org.junit.Assume.assumeFalse(app.gamenative.BuildConfig.CHINA)
         val root = java.nio.file.Files.createTempDirectory("wow").toFile()
         java.io.File(root, ".build.info").writeText("Branch!STRING:0|Active!DEC:1|Product!STRING:0\ntw|1|wowf\n")
         assertEquals("KR", installPortal(root, WowProduct.FOREVER))
@@ -128,6 +131,13 @@ class GameConfigTest {
         assertEquals(1, fixed.count { it.startsWith("SET portal ") })
         assertNull(buildConfigWtf(fixed, WowProduct.FOREVER, "1920x1080", portal = "KR"))
         assertNull(buildConfigWtf(fixed, WowProduct.FOREVER, "1920x1080", portal = "KR", forcePortal = true))
+    }
+
+    @Test
+    fun worldReplacesAHandEditedChinaPortal() {
+        val fixed = buildConfigWtf(listOf("SET portal \"CN\"", "SET gxApi \"D3D11\""), WowProduct.FOREVER, "1920x1080", portal = "US")!!
+        assertEquals(!app.gamenative.BuildConfig.CHINA, "SET portal \"US\"" in fixed)
+        assertEquals(app.gamenative.BuildConfig.CHINA, "SET portal \"CN\"" in fixed)
     }
 
     @Test

@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- The Go actions: Forever Controller Tweaks' picker actions (its Actions.lua GAME list), same names, icons and behaviour
 -- (the camera zooms are ours: a tap is one step, where FCT's keep moving while held), each behind a per-character macro "FG:<short>" so it can sit on the Spellwheel or a quick button like any
 -- macro. The macro is made when the action is placed (EnsureMacro), never all up front: the character cap is 30.
@@ -82,6 +83,7 @@ local CATALOG = {
 	{ "Misc", "MinimapZoom", "Minimap zoom", "INV_Misc_Spyglass_03", button = "ForeverGoMinimapZoom" },
 	{ "Misc", "ZoomIn", "Zoom in", "Ability_Hunter_EagleEye", button = "ForeverGoZoomIn" },
 	{ "Misc", "ZoomOut", "Zoom out", "INV_Misc_Spyglass_02", button = "ForeverGoZoomOut" },
+	{ "Misc", "SwapSide", ns.Camera.T.swap, "Ability_Hunter_MasterMarksman", button = "ForeverGoSwapSide" },
 }
 for i = 0, 8 do
 	CATALOG[#CATALOG + 1] = { "Targeting", i == 0 and "MarkClear" or "Mark" .. i, i == 0 and "Clear raid marker" or "Raid marker " .. i, "INV_Misc_Gem_Variety_01", text = "/tm " .. i }
@@ -158,7 +160,7 @@ function api.List()
 	local list = {}
 	for _, row in ipairs(CATALOG) do
 		local body = bodyOf(row)
-		if body then list[#list + 1] = { name = row[3], icon = ICONS .. row[4], entry = { row[2], row[3], body }, group = row[1] } end
+		if body then list[#list + 1] = { name = translate(row[3]), icon = ICONS .. row[4], entry = { row[2], row[3], body }, group = row[1] } end
 	end
 
 	return list
@@ -214,6 +216,7 @@ local FARTHEST, YARDS_PER_FACTOR, ZOOM_TAPS = "cameraDistanceMaxZoomFactor", 15,
 local function zoomStep() return (tonumber(call(GetCVar, FARTHEST)) or 2) * YARDS_PER_FACTOR / ZOOM_TAPS end
 plain("ForeverGoZoomIn", function() call(CameraZoomIn, zoomStep()) end)
 plain("ForeverGoZoomOut", function() call(CameraZoomOut, zoomStep()) end)
+plain("ForeverGoSwapSide", ns.Camera.Swap)
 
 -- Random favorite mount; while mounted it dismounts, as the journal's own. A usable favorite, else any usable mount, else one that
 -- isn't usable, so the game says why. Our own pick: the journal's (SummonByID(0)) is hidden on WoW Forever and unproven there.

@@ -1,6 +1,10 @@
 package app.gamenative.wow.install
 
+import app.gamenative.BuildConfig
 import app.gamenative.wow.product.BuildInfo
+import app.gamenative.wow.product.Edition
+import app.gamenative.wow.product.GameRegion
+import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.WowProduct
 import app.gamenative.wow.product.detectProduct
 import app.gamenative.wow.tact.TactFixtures
@@ -23,6 +27,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -33,10 +39,16 @@ class GameInstallerTest {
     private var failPath: String? = null
     private lateinit var root: File
 
+    /** The region of a plain install in this edition, and the client its players get. */
+    private val home = GameRegions.effective(null).code
+    private val homeTags = if (BuildConfig.CHINA) setOf("CN") else setOf("US", "EU")
+    private val otherTags = if (BuildConfig.CHINA) setOf("US", "EU") else setOf("CN")
     private val exe = ByteArray(5000) { (it % 251).toByte() }
+    private val otherExe = ByteArray(6000) { (it % 241).toByte() }
     private val dll = "loader dll".toByteArray()
     private val x64 = ByteArray(300) { 7 }
     private val exeEkey = "a1".repeat(16)
+    private val otherExeEkey = "a7".repeat(16)
     private val dllEkey = "b2".repeat(16)
     private val x64Ekey = "c3".repeat(16)
     private val archive = "d4".repeat(16)
@@ -50,13 +62,14 @@ class GameInstallerTest {
         root = Files.createTempDirectory("install").toFile()
         val manifest = TactFixtures.installManifest(
             listOf(
-                FileSpec("Wow-arm64.exe", exe, setOf("Windows", "arm64", "enUS", "deDE", "US", "EU")),
-                FileSpec("Utils\\loader.dll", dll, setOf("Windows", "arm64", "enUS", "US", "EU")),
-                FileSpec("Wow.exe", x64, setOf("Windows", "x86_64", "enUS", "deDE", "US", "EU")),
+                FileSpec("Wow-arm64.exe", exe, setOf("Windows", "arm64", "enUS", "deDE") + homeTags),
+                FileSpec("Wow-arm64.exe", otherExe, setOf("Windows", "arm64", "enUS", "deDE") + otherTags),
+                FileSpec("Utils\\loader.dll", dll, setOf("Windows", "arm64", "enUS", "US", "EU", "CN")),
+                FileSpec("Wow.exe", x64, setOf("Windows", "x86_64", "enUS", "deDE") + homeTags),
             ),
         )
         val encoding = TactFixtures.encodingFile(
-            mapOf(TactFixtures.md5(exe) to exeEkey, TactFixtures.md5(dll) to dllEkey, TactFixtures.md5(x64) to x64Ekey),
+            mapOf(TactFixtures.md5(exe) to exeEkey, TactFixtures.md5(otherExe) to otherExeEkey, TactFixtures.md5(dll) to dllEkey, TactFixtures.md5(x64) to x64Ekey),
         )
         val dllBlte = TactFixtures.blte(listOf(dll), 'Z')
         val archiveBytes = ByteArray(100) + dllBlte
@@ -66,12 +79,13 @@ class GameInstallerTest {
         val cdnKey = TactFixtures.md5(cdnConfig.toByteArray())
 
         files["/wowf/versions"] = ("Region!STRING:0|BuildConfig!HEX:16|CDNConfig!HEX:16|KeyRing!HEX:16|BuildId!DEC:4|VersionsName!String:0|ProductConfig!HEX:16\n" +
-            "## seqn = 1\nus|$buildKey|$cdnKey||70245|1.60.1.70245|\n").toByteArray()
+            "## seqn = 1\n$home|$buildKey|$cdnKey||70245|1.60.1.70245|\n").toByteArray()
         files[cdnPath("config", buildKey)] = buildConfig.toByteArray()
         files[cdnPath("config", cdnKey)] = cdnConfig.toByteArray()
         files[cdnPath("data", installEkey)] = TactFixtures.blte(listOf(manifest), 'Z')
         files[cdnPath("data", encodingEkey)] = TactFixtures.blte(listOf(encoding), 'N')
         files[cdnPath("data", exeEkey)] = TactFixtures.blte(listOf(exe.copyOfRange(0, 2000), exe.copyOfRange(2000, 5000)), 'Z')
+        files[cdnPath("data", otherExeEkey)] = TactFixtures.blte(listOf(otherExe), 'Z')
         files[cdnPath("data", x64Ekey)] = TactFixtures.blte(listOf(x64), 'N')
         files[cdnPath("data", archive)] = archiveBytes
         files[cdnPath("data", "$archive.index")] = TactFixtures.archiveIndex(mapOf(dllEkey to (100 to dllBlte.size)))
@@ -88,18 +102,98 @@ class GameInstallerTest {
             }
         }
         server.start()
-        files["/wowf/cdns"] = "Name!STRING:0|Path!STRING:0|Hosts!STRING:0|Servers!STRING:0|ConfigPath!STRING:0\nus|tpr/wow|${server.hostName}:${server.port}||tpr/configs/data\n".toByteArray()
+        // China's CDN has to be NetEase's, so there the requests are sent on to [server].
+        val cdnHost = if (BuildConfig.CHINA) "cdn.netease.com" else "${server.hostName}:${server.port}"
+        files["/wowf/cdns"] = "Name!STRING:0|Path!STRING:0|Hosts!STRING:0|Servers!STRING:0|ConfigPath!STRING:0\n$home|tpr/wow|$cdnHost||tpr/configs/data\n".toByteArray()
     }
 
     @After
-    fun tearDown() = server.shutdown()
+    fun tearDown() {
+        GameRegions.chosen = null
+        server.shutdown()
+    }
 
     private fun cdnPath(kind: String, key: String) = "/tpr/wow/$kind/${key.substring(0, 2)}/${key.substring(2, 4)}/$key"
 
     private fun installer(space: Long = Long.MAX_VALUE) =
-        GameInstaller(patchBase = server.url("/").toString().trimEnd('/'), http = OkHttpClient(), cdnScheme = "http", usableSpace = { space })
+        GameInstaller(patchBase = server.url("/").toString().trimEnd('/'), http = http, cdnScheme = "http", usableSpace = { space })
+
+    private val http = OkHttpClient.Builder().addInterceptor { chain ->
+        val url = chain.request().url.newBuilder().host(server.hostName).port(server.port).build()
+        chain.proceed(chain.request().newBuilder().url(url).build())
+    }.build()
 
     private val req get() = InstallRequest(root, WowProduct.FOREVER)
+
+    private fun installedExe() = File(root, "_forever_/Wow-arm64.exe").readBytes()
+
+    private fun needsSync(region: String) = needsClientSync(root, WowProduct.FOREVER, region)
+
+    private fun buildInfo(branch: String) = BuildInfo(
+        GameInstaller.BUILD_INFO_HEADER,
+        listOf(mapOf("Branch" to branch, "Active" to "1", "Tags" to "Windows arm64 enUS", "Version" to "old", "Product" to "wowf")),
+    ).serialize()
+
+    @Test
+    fun theOtherEditionsGameIsRefusedAndLeftAsItIs() = runBlocking {
+        File(root, BuildInfo.FILE_NAME).writeText(buildInfo(if (BuildConfig.CHINA) "us" else "cn"))
+        listOf("Wow-arm64.exe", "WTF/Config.wtf", "Interface/AddOns/Mine/Mine.lua").forEach { File(root, "_forever_/$it").apply { parentFile!!.mkdirs(); writeText("theirs") } }
+        fun contents() = root.walk().filter { it.isFile }.associate { it.relativeTo(root).path to it.readText() }
+        val before = contents()
+
+        assertTrue(runCatching { installer().plan(req) }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { installer().run(req) {} }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { FullDownloader().run(req) {} }.exceptionOrNull() is IOException)
+        assertEquals(before, contents())
+        assertTrue(requested.isEmpty())
+    }
+
+    @Test
+    fun theOtherEditionsRegionIsRefused() = runBlocking {
+        val foreign = req.copy(region = if (BuildConfig.CHINA) "us" else "cn")
+        assertTrue(runCatching { installer().run(foreign) {} }.exceptionOrNull() is IOException)
+        assertTrue(root.listFiles()!!.isEmpty())
+        assertTrue(requested.isEmpty())
+    }
+
+    @Test
+    fun aBegunDownloadAlreadyBelongsToItsEdition() = runBlocking {
+        failPath = cdnPath("data", archive)
+        assertTrue(runCatching { installer().run(req) {} }.isFailure)
+        assertFalse(Edition.isForeign(root))
+        assertTrue(Edition.isForeign(root, china = !BuildConfig.CHINA))
+
+        failPath = null
+        installer().run(req) {}
+        assertFalse(Edition.isForeign(root))
+        assertTrue(Edition.isForeign(root, china = !BuildConfig.CHINA))
+        assertFalse(needsSync(home))
+    }
+
+    @Test
+    fun aCopiedPcInstallOfChinaNeedsTheArmClient() = runBlocking {
+        assumeTrue(BuildConfig.CHINA)
+        installer().run(req) {}
+        val info = File(root, BuildInfo.FILE_NAME)
+        info.writeText(info.readText().replace("arm64 CN?", "x86_64 CN?"))
+        File(root, "_forever_/Wow-arm64.exe").delete()
+        assertTrue(needsSync("cn"))
+
+        installer().run(req) {}
+        assertArrayEquals(exe, installedExe())
+        assertFalse(needsSync("cn"))
+    }
+
+    @Test
+    fun otherRegionsKeepThePlatformAPcCopyNames() = runBlocking {
+        assumeFalse("China has one region", BuildConfig.CHINA)
+        installer().run(req) {}
+        val info = File(root, BuildInfo.FILE_NAME)
+        info.writeText(info.readText().replace("Windows arm64", "Windows x86_64"))
+        GameRegions.chosen = GameRegion.EU
+        installer().run(req) {}
+        assertTrue("Windows x86_64" in BuildInfo.read(root)!!.active(WowProduct.FOREVER)!!["Tags"].orEmpty())
+    }
 
     @Test
     fun installsOnlyMatchingTagsAndWritesInstallInfo() = runBlocking {
@@ -179,6 +273,7 @@ class GameInstallerTest {
 
     @Test
     fun repairKeepsRegionAndLanguage() = runBlocking {
+        assumeFalse("China has one region", BuildConfig.CHINA)
         val tags = "Windows arm64 EU? acct-EUA? geoip-EU? deDE speech?:Windows arm64 EU? deDE text?"
         File(root, ".build.info").writeText(
             BuildInfo(GameInstaller.BUILD_INFO_HEADER, listOf(mapOf("Branch" to "eu", "Active" to "1", "Tags" to tags, "Version" to "old", "Product" to "wowf"))).serialize(),
@@ -194,6 +289,7 @@ class GameInstallerTest {
 
     @Test
     fun updateFollowsTheRegionPickedInSettings() {
+        assumeFalse("China has one region", BuildConfig.CHINA)
         val tags = "Windows arm64 US? acct-USA? geoip-US? enUS speech?:Windows arm64 US? enUS text?"
         File(root, ".build.info").writeText(
             BuildInfo(GameInstaller.BUILD_INFO_HEADER, listOf(mapOf("Branch" to "us", "Active" to "1", "Tags" to tags, "Version" to "old", "Product" to "wowf"))).serialize(),
@@ -211,6 +307,7 @@ class GameInstallerTest {
 
     @Test
     fun updateAfterARegionSwitchMovesTheInstallToTheNewRegion() = runBlocking {
+        assumeFalse("China has one region", BuildConfig.CHINA)
         val tags = "Windows arm64 EU? acct-EUA? geoip-EU? deDE speech?:Windows arm64 EU? deDE text?"
         File(root, ".build.info").writeText(
             BuildInfo(GameInstaller.BUILD_INFO_HEADER, listOf(mapOf("Branch" to "eu", "Active" to "1", "Tags" to tags, "Version" to "old", "Product" to "wowf"))).serialize(),
@@ -245,6 +342,7 @@ class GameInstallerTest {
 
     @Test
     fun repairAfterALanguagePickDownloadsItAndMovesTheInstallToIt() = runBlocking {
+        assumeFalse("China has one region", BuildConfig.CHINA)
         val tags = "Windows arm64 EU? acct-EUA? geoip-EU? deDE speech?:Windows arm64 EU? deDE text?"
         File(root, ".build.info").writeText(
             BuildInfo(GameInstaller.BUILD_INFO_HEADER, listOf(mapOf("Branch" to "eu", "Active" to "1", "Tags" to tags, "Version" to "old", "Product" to "wowf"))).serialize(),
@@ -311,7 +409,7 @@ class GameInstallerTest {
     @Test
     fun addsProductRowToExistingSharedInstall() = runBlocking {
         File(root, ".build.info").writeText(
-            BuildInfo(GameInstaller.BUILD_INFO_HEADER, listOf(mapOf("Product" to "wow_classic_beta", "Active" to "1", "Version" to "1.60.1.70450"))).serialize(),
+            BuildInfo(GameInstaller.BUILD_INFO_HEADER, listOf(mapOf("Branch" to home, "Product" to "wow_classic_beta", "Active" to "1", "Version" to "1.60.1.70450"))).serialize(),
         )
         installer().run(req) {}
         val info = BuildInfo.read(root)!!
@@ -335,6 +433,7 @@ class GameInstallerTest {
 
     @Test
     fun freshInstallRecordsTheChosenRegion() = runBlocking {
+        assumeFalse("China has one region", BuildConfig.CHINA)
         installer().run(InstallRequest(root, WowProduct.FOREVER, region = "eu")) {}
         val row = BuildInfo.read(root)!!.active(WowProduct.FOREVER)!!
         assertEquals("eu", row["Branch"])

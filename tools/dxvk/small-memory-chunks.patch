@@ -1,0 +1,106 @@
+DXVK: keep the unused part of memory chunks small.
+
+dxvk.smallMemoryChunks=True, off by default, only acts on devices that share their memory with the system. DXVK v2.4.1 takes
+a chunk of at least three times the size of the resource that needs one, and doubles the chunk size once that much is
+allocated. With the option a chunk is not sized after one resource, an image that would fill most of a chunk gets its own
+allocation, and the chunk size doubles at an eighth of the allocated memory.
+
+This is the rule of https://github.com/Droid-Deck/DroidDeck/pull/5083 by Kurt Himebauch (xXJSONDeruloXx), GPL-3.0, written again for
+the allocator of v2.4.1. The original is for v3.2.1 and always on.
+
+diff --git a/src/dxvk/dxvk_memory.cpp b/src/dxvk/dxvk_memory.cpp
+index e3aa264..fe7269e 100644
+--- a/src/dxvk/dxvk_memory.cpp
++++ b/src/dxvk/dxvk_memory.cpp
+@@ -322,8 +322,11 @@ namespace dxvk {
+           DxvkMemoryFlags                   hints) {
+     constexpr VkDeviceSize DedicatedAllocationThreshold = 3;
+ 
++    // Do not size chunks after one large resource if their unused part matters
++    bool useSmallChunks = this->useSmallChunks();
++
+     VkDeviceSize chunkSize = pickChunkSize(type->memTypeId,
+-      DedicatedAllocationThreshold * size, hints);
++      useSmallChunks ? size : DedicatedAllocationThreshold * size, hints);
+ 
+     DxvkMemory memory;
+ 
+@@ -335,6 +338,13 @@ namespace dxvk {
+     // reduce fragmentation if a large number of those resources are in use
+     bool wantsDedicatedAllocation = DedicatedAllocationThreshold * size > chunkSize;
+ 
++    // With small chunks, only do so for images that would fill most of a chunk. As
++    // those are at least a sixteenth of the allocated memory, there won't be many.
++    if (useSmallChunks) {
++      wantsDedicatedAllocation = !(info.flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
++        && 2 * size > std::max(type->chunkSize, type->heap->stats.memoryAllocated / 8);
++    }
++
+     // Try to reuse existing memory as much as possible in case the heap is nearly full
+     bool heapBudgedExceeded = 5 * type->heap->stats.memoryUsed + size > 4 * type->heap->properties.size;
+ 
+@@ -550,6 +560,11 @@ namespace dxvk {
+   }
+ 
+ 
++  bool DxvkMemoryAllocator::useSmallChunks() const {
++    return m_device->config().smallMemoryChunks && m_device->isUnifiedMemoryArchitecture();
++  }
++
++
+   VkDeviceSize DxvkMemoryAllocator::pickChunkSize(uint32_t memTypeId, VkDeviceSize requiredSize, DxvkMemoryFlags hints) const {
+     VkMemoryType type = m_memProps.memoryTypes[memTypeId];
+     VkMemoryHeap heap = m_memProps.memoryHeaps[type.heapIndex];
+@@ -582,9 +597,11 @@ namespace dxvk {
+           DxvkMemoryFlags       hints) {
+     VkDeviceSize chunkSize = m_memTypes[memTypeId].chunkSize;
+ 
++    VkDeviceSize growthRatio = useSmallChunks() ? 8 : 1;
++
+     // Don't bump chunk size if we reached the maximum or if
+     // we already were unable to allocate a full chunk.
+-    if (chunkSize <= allocatedSize && chunkSize <= m_memTypes[memTypeId].heap->stats.memoryAllocated)
++    if (chunkSize <= allocatedSize && chunkSize <= m_memTypes[memTypeId].heap->stats.memoryAllocated / growthRatio)
+       m_memTypes[memTypeId].chunkSize = pickChunkSize(memTypeId, chunkSize * 2, DxvkMemoryFlags());
+   }
+ 
+diff --git a/src/dxvk/dxvk_memory.h b/src/dxvk/dxvk_memory.h
+index e48e8da..9c985d4 100644
+--- a/src/dxvk/dxvk_memory.h
++++ b/src/dxvk/dxvk_memory.h
+@@ -443,6 +443,8 @@ namespace dxvk {
+             DxvkMemoryType*       type,
+             DxvkDeviceMemory      memory);
+     
++    bool useSmallChunks() const;
++
+     VkDeviceSize pickChunkSize(
+             uint32_t              memTypeId,
+             VkDeviceSize          requiredSize,
+diff --git a/src/dxvk/dxvk_options.cpp b/src/dxvk/dxvk_options.cpp
+index 75245ff..8ffe492 100644
+--- a/src/dxvk/dxvk_options.cpp
++++ b/src/dxvk/dxvk_options.cpp
+@@ -8,6 +8,7 @@ namespace dxvk {
+     numCompilerThreads    = config.getOption<int32_t> ("dxvk.numCompilerThreads",     0);
+     enableGraphicsPipelineLibrary = config.getOption<Tristate>("dxvk.enableGraphicsPipelineLibrary", Tristate::Auto);
+     trackPipelineLifetime = config.getOption<Tristate>("dxvk.trackPipelineLifetime",  Tristate::Auto);
++    smallMemoryChunks     = config.getOption<bool>    ("dxvk.smallMemoryChunks",      false);
+     useRawSsbo            = config.getOption<Tristate>("dxvk.useRawSsbo",             Tristate::Auto);
+     hud                   = config.getOption<std::string>("dxvk.hud", "");
+     tearFree              = config.getOption<Tristate>("dxvk.tearFree",               Tristate::Auto);
+diff --git a/src/dxvk/dxvk_options.h b/src/dxvk/dxvk_options.h
+index eee3d9c..d161b32 100644
+--- a/src/dxvk/dxvk_options.h
++++ b/src/dxvk/dxvk_options.h
+@@ -24,6 +24,10 @@ namespace dxvk {
+     /// Enables pipeline lifetime tracking
+     Tristate trackPipelineLifetime;
+ 
++    /// Keeps the unused part of memory chunks small on devices
++    /// that share their memory with the rest of the system
++    bool smallMemoryChunks;
++
+     /// Shader-related options
+     Tristate useRawSsbo;
+ 

@@ -25,10 +25,11 @@ import android.view.InputDevice
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import app.gamenative.BuildConfig
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.GameCloser
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsRecovery
+import app.gamenative.wow.MainThreadCores
 import app.gamenative.wow.WrapperArchive
 import app.gamenative.wow.isGameNativeWrapper
 import androidx.compose.foundation.background
@@ -511,7 +512,7 @@ fun XServerScreen(
     var hasPhysicalKeyboard by remember { mutableStateOf(false) }
     var hasPhysicalMouse by remember { mutableStateOf(false) }
     fun desktopMouseWanted() = DesktopPointer.focused && !showQuickMenu && container.isTouchscreenMode && hasPhysicalMouse &&
-        holdsMouse(TouchSession.mode, DesktopPointer.mouseMoved, typing = PluviaApp.imeInputReceiver?.hasFocus() == true, fishing = FishingMode.on)
+        holdsMouse(TouchSession.mode, DesktopPointer.mouseMoved, typing = PluviaApp.imeInputReceiver?.hasFocus() == true, upright = PortraitMode.on)
 
     fun shouldShowMouseCursor(): Boolean {
         // WoW stays touchscreen, which hides the X cursor. A captured mouse keeps it drawn.
@@ -726,7 +727,7 @@ fun XServerScreen(
         }
 
         // Upright it is under the camera, between the game's frames, or below them when it is wider than that gap. Never saved.
-        if (app.gamenative.wow.FishingMode.on && host.height > host.width) {
+        if (app.gamenative.wow.PortraitMode.on && host.height > host.width) {
             val density = context.resources.displayMetrics.density
             hud.x = maxX / 2
             hud.y = (if (hud.width <= 70 * density) 39 else 226) * density
@@ -741,7 +742,7 @@ fun XServerScreen(
 
     fun savePerformanceHudPosition() {
         val host = performanceHudHost ?: return
-        if (app.gamenative.wow.FishingMode.on || app.gamenative.wow.VirtualPadMode.on) return
+        if (app.gamenative.wow.PortraitMode.on || app.gamenative.wow.VirtualPadMode.on) return
         val hud = performanceHudView ?: return
         val maxX = (host.width - hud.width).coerceAtLeast(0).toFloat()
         val maxY = (host.height - hud.height).coerceAtLeast(0).toFloat()
@@ -1124,6 +1125,7 @@ fun XServerScreen(
         shouldForceResumeOnMenuClose = keyboardRequestedFromOverlay && manualResumeMode
         keyboardRequestedFromOverlay = false
         showQuickMenu = false
+        TouchSession.menuOpen = false
         syncDesktopPointer()
     }
 
@@ -1161,6 +1163,18 @@ fun XServerScreen(
         }
     }
 
+    // Pastes the Android clipboard into the game's focused text box, such as an addon's import box (#84).
+    val pasteIntoGame: () -> Unit = {
+        // Without a text box Ctrl+V would be a key binding. No beacon (login, character screens) means unknown.
+        fun hasBox() = TouchSession.beacon?.typing != false
+        fun tell(message: Int) = app.gamenative.ui.util.SnackbarManager.show(context.getString(message))
+        when {
+            !hasBox() -> tell(R.string.fw_paste_no_box)
+            // Asked again right before the keys: a box left in between gets nothing, and the player hears of it.
+            imeInputReceiver?.pasteFromClipboard { hasBox().also { if (!it) tell(R.string.fw_paste_no_box) } } != true -> tell(R.string.fw_paste_nothing)
+        }
+    }
+
     val onQuickMenuItemSelected: (Int) -> Boolean = { itemId ->
         when (itemId) {
             QuickMenuAction.KEYBOARD -> {
@@ -1169,15 +1183,8 @@ fun XServerScreen(
                 true
             }
 
-            // Pastes the Android clipboard into the game's focused text box, such as an addon's import box (#84).
             QuickMenuAction.PASTE -> {
-                val message = when {
-                    // Without a text box Ctrl+V would be a key binding. No beacon (login, character screens) means unknown.
-                    TouchSession.beacon?.typing == false -> R.string.fw_paste_no_box
-                    imeInputReceiver?.pasteFromClipboard() == true -> R.string.fw_paste_pasting
-                    else -> R.string.fw_paste_nothing
-                }
-                app.gamenative.ui.util.SnackbarManager.show(context.getString(message))
+                pasteIntoGame()
                 true
             }
 
@@ -1213,6 +1220,7 @@ fun XServerScreen(
         controllerManager.scanForDevices()
         hasPhysicalController = controllerManager.getDetectedDevices().isNotEmpty()
         showQuickMenu = true
+        TouchSession.menuOpen = true
         // Posted: a controller binding can open the menu from inside the motion event that would press the rest again.
         view.post { releaseHeldInput() }
         releaseDesktopPointer()
@@ -1363,7 +1371,7 @@ fun XServerScreen(
             if (!PluviaApp.keepAlive) {
                 // No game is left running, so there's no launch to follow, even when exit() never ran.
                 GraphicsRecovery.ended()
-                app.gamenative.wow.FishingMode.set(false)
+                app.gamenative.wow.PortraitMode.set(false)
                 runCatching { xServerView?.getxServer()?.winHandler?.stop() }
                 app.gamenative.wow.debug.SessionTelemetry.stop("game_screen_closed")
                 app.gamenative.wow.debug.WineFlightRecorder.finish("game_screen_closed")
@@ -2057,6 +2065,12 @@ fun XServerScreen(
 
                             taskAffinityMask = ProcessHelper.getAffinityMask(container.getCPUList(true)).toShort().toInt()
                             taskAffinityMaskWoW64 = ProcessHelper.getAffinityMask(container.getCPUListWoW64(true)).toShort().toInt()
+                            if (BuildConfig.DEV && EnvVars(container.envVars).has(MainThreadCores.ENV)) {
+                                // The whole game gets every core otherwise, which would undo it. 0 sends nothing.
+                                taskAffinityMask = 0
+                                taskAffinityMaskWoW64 = 0
+                                MainThreadCores.watch(extractExecutableBasename(container.executablePath)) { GameLaunch.isCurrent(launch) }
+                            }
                             win32AppWorkarounds?.setTaskAffinityMasks(taskAffinityMask, taskAffinityMaskWoW64)
                             val appliedVariantSeen = container.getExtra("appliedContainerVariant")
                             val appliedWineVersionSeen = container.getExtra("appliedWineVersion")
@@ -2290,11 +2304,14 @@ fun XServerScreen(
             if (container.isTouchscreenMode && touchpad != null) {
                 app.gamenative.wow.touch.WowTouchLayer.attach(
                     frameLayout, xServerView.getxServer(), touchpad,
-                    { PluviaApp.imeInputReceiver?.apply { hideOnEnter = true; showKeyboard() } },
+                    { PluviaApp.imeInputReceiver?.apply { hideOnEnter = true; digits = { app.gamenative.wow.touch.TouchSession.digits }; showKeyboard() } },
                     { PluviaApp.imeInputReceiver?.hideKeyboard() },
                     { PluviaApp.imeInputReceiver?.pasteText(it) },
                     openQuickMenu,
                     gameHost = gameHost,
+                    restartKeyboard = { PluviaApp.imeInputReceiver?.restartInput() },
+                    pasteIf = { text, wanted -> PluviaApp.imeInputReceiver?.pasteText(text, wanted) },
+                    paste = pasteIntoGame,
                 )
                 syncDesktopPointer()
             }
@@ -3103,7 +3120,7 @@ private fun endSession(
         Timber.e(e, "killAllWineProcesses failed during exit")
     }
     BattleNetBrowserLogin.cancel(preserveFailure = true)
-    BattleNetSignIn.removeLoginFile(File(GamePath.load(PluviaApp.instance)))
+    BattleNetSignIn.removeLoginFile(PluviaApp.instance, File(GamePath.load(PluviaApp.instance)))
 
     app.gamenative.wow.touch.TouchHeartbeat.stop()
     // After the kill, so the game cannot save over them: the player's own CVars go back into Config.wtf and the caches.

@@ -23,6 +23,8 @@ class DriverDetailsTest {
         val released = LocalDate.of(2026, 12, 13)
         assertEquals(released, releaseDate("Turnip Gen8 V41"))
         assertEquals(released, releaseDate("Turnip v27.0.0-R4"))
+        assertEquals(LocalDate.of(2026, 12, 8), releaseDate(TurnipCatalog.XCLIPSE_195_NAME))
+        assertEquals(LocalDate.of(2026, 12, 31), releaseDate(TurnipCatalog.XCLIPSE_200_NAME))
         listOf("Turnip Gen8 V38", "Turnip v27.0.0-R1", "Rutabaga-26.10.10").forEach { assertNull(it, releaseDate(it)) }
     }
 
@@ -30,7 +32,7 @@ class DriverDetailsTest {
         assertEquals(R.string.fw_selector_quest_caution, driverCaution(GpuProfile.QUEST))
         assertEquals(R.string.fw_selector_722_caution, driverCaution(GpuProfile.ADRENO_722))
         assertEquals(R.string.fw_selector_85x_caution, driverCaution(GpuProfile.ADRENO_85X))
-        listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_8XX, GpuProfile.forRenderer("Mali-G715", 34))
+        listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_8XX, GpuProfile.forRenderer("Mali-G715", 34), GpuProfile.forRenderer("Xclipse 950", 34))
             .forEach { assertNull(it.label, driverCaution(it)) }
     }
 }

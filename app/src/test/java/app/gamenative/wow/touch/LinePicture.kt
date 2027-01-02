@@ -16,6 +16,9 @@ internal class LinePicture(
     private val levels: Pair<Int, Int> = 0 to 16,
     /** The rows the game's client left out of the height it told the addon. */
     short: Int = 0,
+    private val asks: IntArray? = null,
+    private val key: IntArray? = null,
+    private val places: IntArray? = null,
 ) {
     val data: ByteBuffer = ByteBuffer.allocateDirect(stride * height * 4).order(order)
 
@@ -29,6 +32,9 @@ internal class LinePicture(
         1 -> 7
         in 2..57 -> beacon?.get(x - 2) ?: 0
         in 58..377 -> log?.get(x - 58) ?: 0
+        in 378..417 -> asks?.get(x - 378) ?: 0
+        in 418..465 -> key?.get(x - 418) ?: 0
+        in 466..689 -> places?.get(x - 466) ?: 0
         else -> 0
     }
 
@@ -62,7 +68,7 @@ internal class LinePicture(
         }
 
         /** What Beacon.lua paints. */
-        fun message(bits: Int = 0, shown: Boolean = true, flags: Int = 0, menu: Int = 0, fishing: Int = 0): IntArray {
+        fun message(bits: Int = 0, shown: Boolean = true, flags: Int = 0, menu: Int = 0, portrait: Int = 0): IntArray {
             val bytes = IntArray(21)
             bytes[0] = 0x47
             bytes[1] = 3
@@ -70,7 +76,7 @@ internal class LinePicture(
             for (n in 0..3) bytes[2 + n] = state shr 8 * n and 255
             bytes[6] = flags
             bytes[6 + 9] = menu
-            bytes[6 + 10] = fishing
+            bytes[6 + 10] = portrait
             val sums = BeaconLine.sums(bytes)
             for (n in 0..3) bytes[17 + n] = sums ushr 24 - 8 * n and 255
 
