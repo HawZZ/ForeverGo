@@ -27,8 +27,12 @@ import app.gamenative.wow.ProtonMouseFix
 import app.gamenative.wow.STANDARD_WRAPPER
 import app.gamenative.wow.isGameNativeWrapper
 import app.gamenative.wow.GraphicsWrapper
+import app.gamenative.wow.MainThreadCores
 import app.gamenative.wow.GraphicsOption
 import app.gamenative.wow.GraphicsPlan
+import app.gamenative.wow.GraphicsTuning
+import app.gamenative.wow.ADAPTIVE_SCHED_ENV
+import app.gamenative.wow.SHARE_COPIES_ENV
 import app.gamenative.wow.DriverKind
 import app.gamenative.wow.PanVk
 import app.gamenative.wow.TurnipCatalog
@@ -38,6 +42,7 @@ import app.gamenative.wow.driverKind
 import app.gamenative.wow.needsNoLrz
 import app.gamenative.wow.resolveDxvk
 import app.gamenative.wow.resolveGraphics
+import app.gamenative.wow.speedReport
 import app.gamenative.wow.resolveWrapper
 import app.gamenative.wow.probePanVk
 import app.gamenative.wow.product.GameRegion
@@ -47,7 +52,7 @@ import app.gamenative.wow.product.RenderSizes
 import app.gamenative.wow.product.TouchModes
 import app.gamenative.wow.touch.TouchAddonInstaller
 import app.gamenative.wow.touch.TouchGesturePreset
-import app.gamenative.wow.product.GameVersion
+import app.gamenative.wow.product.Edition
 import app.gamenative.wow.product.detectProduct
 import app.gamenative.wow.ui.GameMicrophone
 import com.winlator.container.Container
@@ -90,7 +95,7 @@ object GamePath {
     private const val PREFS = "wow_forever"
     private const val KEY_GAME_PATH = "game_path"
 
-    private val defaultPath get() = File(Environment.getExternalStorageDirectory(), GameVersion.FOREVER.defaultFolder)
+    private val defaultPath get() = Edition.gameFolder(Environment.getExternalStorageDirectory())
 
     data class Status(
         val exeExists: Boolean = false,
@@ -118,7 +123,7 @@ object GamePath {
     }
 
     fun load(context: Context): String {
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAME_PATH, null)?.let(::File)
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAME_PATH, null)?.let(::File)?.takeUnless(Edition::isForeign)
         val usable = listOfNotNull(saved, defaultPath).firstOrNull { detectProduct(it) != null }
         return (usable ?: saved ?: defaultPath).absolutePath
     }
@@ -149,11 +154,17 @@ private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
 /** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
 internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
 
-/** The same version with tools/dxvk/vk-pipeline-cache.patch, for every driver that isn't Mesa's. */
-internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
+/** The same version with tools/dxvk/vk-pipeline-cache.patch and, for Arm's driver, arm-release-command-pools.patch. For every driver that isn't Mesa's. */
+internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache3"
 
 /** A newer DXVK with the same patch and tools/dxvk/powervr-bgra8-memcap.patch, for PowerVR only. */
 internal const val DXVK_PATCHED = "2.6.2-wow-aarch64-powervr2"
+
+/**
+ * 2.4.1 from tools/dxvk/build.sh that can share copied buffers, see [sharesCopiesByDefault][app.gamenative.wow.sharesCopiesByDefault].
+ * It also has memory patches that are only there to be measured: Dev builds have a switch for each, and without it they do nothing.
+ */
+internal const val DXVK_LAB = "2.4.1-wow-aarch64-lab3"
 
 internal data class GpuProfile(
     val driver: String,
@@ -412,7 +423,7 @@ internal suspend fun prepareLaunch(
 ): String {
     val onStatus: (String) -> Unit = { onProgress(it, -1f) }
     app.gamenative.wow.debug.DebugSessions.gameStarts(context)
-    app.gamenative.wow.FishingMode.gameStarts(context)
+    app.gamenative.wow.PortraitMode.gameStarts(context)
     app.gamenative.wow.VirtualPadMode.gameStarts(context)
     // On an SD card set up as internal storage (/mnt/expand/<id>/...) the game's display socket path is too long for
     // Linux, so the game would close as it opens its window (#70). Say so instead.
@@ -423,7 +434,7 @@ internal suspend fun prepareLaunch(
     WrapperSettings.clearUnconfirmedDriver(context, gpu)
     val selectedDriver = GraphicsDrivers.chosen(context)
     val requested = resolveGraphics(context, gpu, selectedDriver, wrapper)
-    val plan = if (requested.kind == DriverKind.PANVK) {
+    val checked = if (requested.kind == DriverKind.PANVK) {
         onStatus(context.getString(R.string.fw_panvk_check))
         val installed = requested.driver != GraphicsDrivers.PANVK || PanVk.install(dir) { context.assets.open("bundled_components/${PanVk.ASSET}") }
         val renderer = if (installed) probePanVk(context, requested.driver) else null
@@ -436,6 +447,11 @@ internal suspend fun prepareLaunch(
         }
         verified
     } else requested
+    // Automatic can do without the DXVK that shares copied buffers, so a full storage doesn't stop the game.
+    val plan = if (checked.sharesCopies && GraphicsOption.DXVK !in checked.overrides && !installDxvk(context, checked.dxvk, onStatus)) {
+        Timber.w("Couldn't unpack DXVK ${checked.dxvk}, starting without shared copies")
+        resolveGraphics(context, gpu, selectedDriver, wrapper, canShareCopies = false)
+    } else checked
     if (plan.dxvk != DXVK_STANDARD) check(installDxvk(context, plan.dxvk, onStatus)) { context.getString(R.string.fw_tuning_dxvk_failed) }
 
     check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
@@ -472,11 +488,14 @@ internal suspend fun prepareLaunch(
     onStatus(context.getString(R.string.fw_configuring_container, gpu.label))
     val containerManager = ContainerManager(context)
     Timber.i("Graphics driver: ${plan.driver} (requested ${requested.driver})")
+    val speed = speedReport(plan, GraphicsTuning.load(context), selectedDriver)
+    Timber.i(speed)
     if (BuildConfig.DEV) {
         val log = app.gamenative.wow.debug.DevLog
         log.launch(log.device(runCatching { GPUInformation.getRenderer(context) }.getOrNull() ?: "?"))
         log.launch("profile=$gpu resolution=$screenSize")
         val driverVersion = log.driverVersion(context, plan.driver)
+        log.launch(speed)
         log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$PROTON_VERSION dxvk=${plan.dxvk}")
     }
     val config = containerConfig(gameRoot, product, plan, screenSize, GameMicrophone.opensAtLaunch(context))
@@ -513,6 +532,7 @@ internal suspend fun prepareLaunch(
         mapOf(
             "chosen by the player" to "wrapper $wrapper, driver ${selectedDriver ?: "automatic"}, options ${plan.overrides.entries.joinToString { "${it.key.key}=${it.value}" }.ifEmpty { "none" }}",
             "used" to graphicsSummary,
+            "speed" to speed,
             "driver version" to app.gamenative.wow.debug.DevLog.driverVersion(context, plan.driver),
             "resolution" to "${RenderSizes.selected.label}, $screenSize",
             "Proton" to PROTON_VERSION,
@@ -582,16 +602,25 @@ internal fun graphicsEnvironment(
             if (debug.isNotEmpty()) append(" TU_DEBUG=${debug.joinToString(",")}")
             if (manufacturer.equals("samsung", true) && options[GraphicsOption.UBWC] != "off") append(" FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1")
         }
-        // Only DXVK's "compiling shaders" note. The app has its own FPS display.
-        if (options[GraphicsOption.SHADER_HUD] == "on") append(" DXVK_HUD=compiler")
+        if (options[GraphicsOption.SHARE_COPIES] == "on") append(" $SHARE_COPIES_ENV=1")
+        if (GraphicsOption.ADAPTIVE_SCHED in options) append(" $ADAPTIVE_SCHED_ENV=1")
+        if (GraphicsOption.MAIN_THREAD in options) append(" ${MainThreadCores.ENV}=1")
+        // Only DXVK's "compiling shaders" note, and its memory use in Dev builds. The app has its own FPS display.
+        val hud = listOfNotNull("compiler".takeIf { GraphicsOption.SHADER_HUD in options }, "memory".takeIf { GraphicsOption.MEMORY_HUD in options })
+        if (hud.isNotEmpty()) append(" DXVK_HUD=${hud.joinToString(",")}")
     }
     return "$common$flags VKD3D_SHADER_MODEL=6_0 PULSE_LATENCY_MSEC=144"
 }
 
-/** DXVK's settings. Only the patched build gets the memory cap; Standard never had one, and other GPUs keep it that way. */
+/**
+ * DXVK's settings. Only the patched build gets the memory cap; Standard never had one, and other GPUs keep it that way.
+ * DXVKHelper turns the rest into DXVK options.
+ */
 internal fun dxwrapperConfig(plan: GraphicsPlan): String {
     val memory = if (plan.dxvk == DXVK_PATCHED) KeyValueSet(plan.config).get("maxDeviceMemory") else ""
-    return "version=${plan.dxvk}-1" + if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory"
+    return "version=${plan.dxvk}-1" + (if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory") +
+        (if (GraphicsOption.SHARE_UPLOADS in plan.overrides) ",shareUploads=1" else "") +
+        (if (GraphicsOption.SMALL_CHUNKS in plan.overrides) ",smallChunks=1" else "")
 }
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {
@@ -767,8 +796,10 @@ internal fun buildConfigWtf(
     val missingPortal = existing.none { it.startsWith("SET portal ", ignoreCase = true) }
     // A "TW" portal is a login server that doesn't exist (Taiwan uses KR), so it's replaced even if hand-edited.
     val deadPortal = existing.any { it.trim().equals(DEAD_PORTAL_LINE, ignoreCase = true) }
-    val newPortalLine = if (forcePortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
-    val wrongPortal = (forcePortal || deadPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
+    // China's belongs to the other edition.
+    val chinaPortal = !BuildConfig.CHINA && configPortal(existing).equals(GameRegion.CN.portal, ignoreCase = true)
+    val newPortalLine = if (forcePortal || chinaPortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
+    val wrongPortal = (forcePortal || deadPortal || chinaPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
     val agentLine = "SET agentUID \"${product.code}\""
     val wrongAgent = existing.any { it.startsWith("SET agentUID ", ignoreCase = true) && it != agentLine }
     val missingNarrator = NARRATOR_KEYS.filter { key -> existing.none { it.startsWith("SET $key ", ignoreCase = true) } }
@@ -831,7 +862,7 @@ internal fun installLocale(root: File, product: WowProduct): String =
 internal fun installPortal(root: File, product: WowProduct): String {
     if (product == WowProduct.BETA) return product.portal
     val branch = app.gamenative.wow.product.BuildInfo.read(root)?.active(product)?.get("Branch")
-    return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 }?.uppercase() ?: product.portal
+    return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 && !it.equals(GameRegion.CN.code, ignoreCase = true) }?.uppercase() ?: product.portal
 }
 
 private const val GX_MAXIMIZE_LINE = "SET gxMaximize \"1\""
@@ -842,6 +873,7 @@ private fun installBundledComponents(context: Context, gpu: GpuProfile, onStatus
         installDriver(context, DEFAULT_DRIVER, "turnip-wow-26.3.zip", onStatus)
         installDriver(context, ADRENO_8XX_DRIVER, "turnip-gen8-kgsl.zip", onStatus)
         if (gpu.driver == ADRENO_8XX_DRIVER) installDriver(context, GraphicsDrivers.V32_FGFIX, "turnip-gen8-fgfix.zip", onStatus)
+        if (BuildConfig.DEV && gpu.driver == ADRENO_8XX_DRIVER) installDriver(context, GraphicsDrivers.V32_LAB, "turnip-gen8-lab1.zip", onStatus)
     }
 
     val sharedProtonDir = ImageFs.getSharedProtonDir(context)

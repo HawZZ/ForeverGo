@@ -11,7 +11,7 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -28,13 +28,13 @@ class MoveStickView(
 ) : View(context) {
     private val density = resources.displayMetrics.density
     // The layout scale lives on the tag, so a zone resized in the addon's Edit Mode resizes the stick without a new view.
-    private val scale get() = ((tag as? Placed)?.scale ?: 1f).let { if (FishingMode.on) min(it, 1f) else it }
+    private val scale get() = ((tag as? Placed)?.scale ?: 1f).let { if (PortraitMode.on) min(it, 1f) else it }
     private val radius get() = TouchSpec.STICK_R_DP * density * scale
     private val tapTravel = TouchSpec.TAP_MAX_TRAVEL_DP * density
     private val knobR get() = radius * TouchSpec.STICK_KNOB_FRAC
     private val travel get() = radius - knobR
     // The upright screen's zone is so narrow that its share would cut the ring off.
-    private val restX get() = width * TouchSpec.STICK_REST_X_FRAC.let { if (FishingMode.on) max(it, (radius + 6 * density) / max(width, 1)) else it }
+    private val restX get() = width * TouchSpec.STICK_REST_X_FRAC.let { if (PortraitMode.on) max(it, (radius + 6 * density) / max(width, 1)) else it }
     private val badgeR get() = TouchSpec.AUTORUN_BADGE_R_DP * density * scale
     private val badgeDist = TouchSpec.AUTORUN_BADGE_DIST
     private val gold = intArrayOf(TouchSpec.STICK_GOLD_HI, TouchSpec.STICK_GOLD_MID, TouchSpec.STICK_GOLD_LO, TouchSpec.STICK_GOLD_MID, TouchSpec.STICK_GOLD_HI)
@@ -71,7 +71,32 @@ class MoveStickView(
     private var fingerY = 0f
     private var held = false
     private var autoRunning = false
-        set(value) { field = value; TouchSession.autoRunning = value }
+        set(value) {
+            field = value
+            TouchSession.autoRunning = value
+            if (value) {
+                removeCallbacks(tellEnd)
+                sink.control(Control.AUTORUN_ON)
+                waiting = true
+                postDelayed(run, TouchSpec.AUTORUN_LEAD_MS)
+                return
+            }
+            // Over before the key went down: it would start the run.
+            removeCallbacks(run)
+            if (!waiting) sink.tap(TouchSpec.AUTORUN_CHORD)
+            waiting = false
+            postDelayed(tellEnd, TouchSpec.AUTORUN_TELL_MS)
+        }
+
+    /** The key for the run has not gone down yet. */
+    private var waiting = false
+    private val run = Runnable {
+        waiting = false
+        sink.tap(TouchSpec.AUTORUN_CHORD)
+    }
+
+    /** The addon's camera lets go of an enemy for the whole of a run, its first step too: nothing may bend it. */
+    private val tellEnd = Runnable { sink.control(Control.AUTORUN_OFF) }
     private var showLock = false
     private var armed = false
     private var tilted = false
@@ -99,10 +124,12 @@ class MoveStickView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                if (autoRunning) { autoRunning = false; sink.tap(TouchSpec.AUTORUN_CHORD) }
-                pointerId = event.getPointerId(0)
-                downX = event.x; downY = event.y; fingerX = downX; fingerY = downY
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val index = event.actionIndex
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && pointerId >= 0) return true
+                if (autoRunning) autoRunning = false
+                pointerId = event.getPointerId(index)
+                downX = event.getX(index); downY = event.getY(index); fingerX = downX; fingerY = downY
                 downTime = event.eventTime
                 maxTravel = 0f; pressedAny = false; held = false; stick = Stick(0f, 0f, 0f); showLock = false; armed = false; tilted = false
                 StickMath.origin(locked(), downX, downY, restX, height * TouchSpec.STICK_REST_Y_FRAC).let { (x, y) -> originX = x; originY = y }
@@ -125,14 +152,15 @@ class MoveStickView(
                     invalidate()
                 }
             }
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                // Only the finger that drives the stick ends it. One left resting in the zone never takes over.
+                if (event.getPointerId(event.actionIndex) != pointerId) return true
                 val isTap = !held && event.eventTime - downTime < TouchSpec.TAP_MAX_MS && maxTravel < tapTravel && !pressedAny
                 val lock = autorun && isArmed()
                 finish()
                 if (isTap) sink.clickAt(this, downX, downY)
                 else if (lock) {
                     autoRunning = true
-                    sink.tap(TouchSpec.AUTORUN_CHORD)
                     tick(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
                     invalidate()
                 }

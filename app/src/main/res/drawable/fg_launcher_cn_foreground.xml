@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- China edition: the crest with a CN tag on the phone, inside the round launcher mask. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/fg_launcher_foreground" />
+    <item android:drawable="@drawable/fg_launcher_cn_badge" />
+</layer-list>

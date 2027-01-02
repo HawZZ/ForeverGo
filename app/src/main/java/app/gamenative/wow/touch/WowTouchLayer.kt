@@ -1,22 +1,27 @@
 package app.gamenative.wow.touch
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
-import app.gamenative.wow.FishingMode
+import app.gamenative.R
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import com.winlator.widget.TouchpadView
 import com.winlator.xserver.WindowManager
@@ -34,6 +39,15 @@ object WowTouchLayer {
     private val ORDER = listOf("stick", "key:JUMP", "key:USE", "key:CHAT", "latch", "mic")
     private const val PAN_POLL_MS = 100L
     private const val PAN_MARGIN_DP = 8f
+    internal const val BOX_MIC = "boxmic"
+    internal const val ADDON_KEY = "addonkey"
+    internal const val PASTE = "paste"
+    private const val PASTE_DP = 44f
+    private const val PASTE_GAP_DP = 8f
+    // The box's height within these: API.lua (reserve) keeps the same room free in the box.
+    private const val BOX_MIC_MIN_DP = 32f
+    private const val BOX_MIC_MAX_DP = 44f
+    private val BREAKS = Regex("\\s+")
 
     var root: View? = null
         private set
@@ -47,6 +61,9 @@ object WowTouchLayer {
         typeText: (String) -> Unit,
         openQuickMenu: () -> Unit,
         gameHost: View? = null,
+        restartKeyboard: () -> Unit = {},
+        pasteIf: (String, () -> Boolean) -> Unit = { _, _ -> },
+        paste: () -> Unit = {},
     ) {
         val context = host.context
         val sink = XServerTouchSink(xServer, touchpadView, showKeyboard, hideKeyboard)
@@ -65,6 +82,7 @@ object WowTouchLayer {
         layer.xHeight = xServer.screenInfo.height.toInt()
         layer.fullscreen = { xServer.renderer.isFullscreen }
         layer.letterboxed = { xServer.renderer.isLetterboxed }
+        cursor.onButton = { x, y -> BeaconReader.places.at(x, y, cursor.width, cursor.height, layer.xWidth, layer.xHeight, layer.fullscreen()) }
         layer.shield = View(context).apply { visibility = View.INVISIBLE; setOnTouchListener { _, _ -> true } }
         layer.addView(layer.shield)
         val deck = VirtualGamepadDeckView(
@@ -81,30 +99,43 @@ object WowTouchLayer {
         layer.addView(deck)
         val controls = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements
             // The voice button is always built, so its switch in the Quick Menu works at once: Sync hides it while it is off.
-            .map { fishingKey(context, it) }
-            .filter { it.visible && (it.id == "mic" || TouchLayoutStore.enabled(context, it.id)) || FishingMode.ready && it.id == "key:USE" }
+            .filter { it.visible && (it.id == "mic" || TouchLayoutStore.enabled(context, it.id)) }
             .sortedBy { ORDER.indexOf(it.id) }
             .mapNotNull { p -> viewFor(context, p, sink, typeText)?.let { p.id to it.apply { tag = p } } }
+        // Under the app's own controls: another addon's button never takes a finger from them.
+        layer.addonKey = AddonKeyView(context, sink) { BeaconReader.keyGuard.counts(it, SystemClock.uptimeMillis()) }.apply { visibility = View.GONE }
+        layer.addView(layer.addonKey)
         controls.forEach { (_, view) -> layer.addView(view) }
         // The upright chat's typing line: Enter, the game's own way to start typing, so nothing typed there is the addon's.
         layer.typing = View(context).apply { visibility = View.GONE; setOnClickListener { if (TouchSession.beacon?.typing == true) sink.showKeyboard() else sink.tap(KeyButton.CHAT.chord) } }
         layer.addView(layer.typing)
+        // The microphone in another addon's edit box. The text is for the box the finger pressed it in: dropped after any change of the focus.
+        var spokenInto: TouchSession.VoiceTarget? = null
+        val boxMic = VoiceTalkButton(context, sink, { text ->
+            val target = spokenInto
+            pasteIf(text.trim().replace(BREAKS, " ")) { target != null && TouchSession.voiceTarget == target }
+        }, onBox = { spokenInto = TouchSession.voiceTarget })
+        layer.boxMic = boxMic.apply { visibility = View.GONE }
+        layer.addView(boxMic)
+        layer.paste = pasteButton(context, paste).apply { visibility = View.GONE }
+        layer.addView(layer.paste)
         layer.micView = controls.firstOrNull { (id, _) -> id == "mic" }?.second
         layer.addView(OpenerButton(context, menu = false) { it.toggleKeyboard(sink) })
         layer.addView(OpenerButton(context, menu = true) { quickOptions() })
         // The wheel already partitions the space around Use. A second shield here swallows neighbouring taps.
         layer.shielded = controls.filter { (id) -> id != "mic" && id != "key:USE" }.map { (_, view) -> view }
+        layer.aside = controls.filter { (id) -> stepsAside(id) }.map { (_, view) -> view } + listOfNotNull(layer.addonKey)
 
         TouchSession.attach(context, sink)
         BeaconReader.arm(xServer.screenInfo.width.toInt())
         haptics.start()
-        val sync = Sync(context, sink, xServer, deck, listOf("cursor" to cursor) + controls, layer, host)
+        val sync = Sync(context, sink, xServer, deck, listOf("cursor" to cursor) + controls, layer, host, restartKeyboard)
         layer.onConfig = sync::run
         val unlisten = TouchSession.listen(sync::run)
         TouchSession.onQuickMenu = openQuickMenu
         // A key moved in the addon's Edit Mode lands here after its reload; the views take the new place at once.
         TouchKeySync.onApplied = {
-            val placed = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements.map { fishingKey(context, it) }.associateBy { it.id }
+            val placed = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements.associateBy { it.id }
             controls.forEach { (id, view) -> placed[id]?.let { view.tag = it } }
             layer.requestLayout()
             sync.run()
@@ -143,6 +174,25 @@ object WowTouchLayer {
         })
     }
 
+    /** A tap on it is the app's: the game never sees a press beside the edit box, which would take the focus from it. */
+    private fun pasteButton(context: Context, paste: () -> Unit) = TextView(context).apply {
+        val density = resources.displayMetrics.density
+        setText(R.string.fw_paste)
+        textSize = 15f
+        maxLines = 1
+        gravity = Gravity.CENTER
+        setTextColor(0xFFFFFFFF.toInt())
+        setPadding((16 * density).toInt(), 0, (16 * density).toInt(), 0)
+        background = GradientDrawable().apply { setColor(0xE6101018.toInt()); cornerRadius = PASTE_DP / 2 * density; setStroke(density.roundToInt(), 0x66FFFFFF) }
+        setOnClickListener {
+            tick(HapticFeedbackConstants.KEYBOARD_TAP)
+            paste()
+        }
+    }
+
+    /** Asks for the kind only: reading the text itself would show Android's clipboard notice. */
+    private fun textCopied(context: Context) = context.getSystemService(ClipboardManager::class.java)?.primaryClipDescription?.hasMimeType("text/*") == true
+
     /** Quick Options in the gear's column and the Quick Menu's own button. Fingers still down are cancelled first: unlike a four-finger tap, one may hold a control or the camera. */
     fun quickOptions() {
         val now = SystemClock.uptimeMillis()
@@ -180,10 +230,6 @@ object WowTouchLayer {
         return layer.children.lastOrNull { it is OpenerButton && it.visibility == View.VISIBLE && left >= it.left && left < it.right && top >= it.top && top < it.bottom }
     }
 
-    /** The Use key also lies over the wheel's main button while that is Fishing, so it is built for that when the player has it off: hidden everywhere else. */
-    private fun fishingKey(context: Context, p: Placed) =
-        if (FishingMode.ready && p.id == "key:USE" && !TouchLayoutStore.enabled(context, p.id)) p.copy(visible = false) else p
-
     private fun viewFor(context: Context, p: Placed, sink: TouchSink, typeText: (String) -> Unit): View? = when (p.id) {
         "stick" -> MoveStickView(context, sink, TouchSettings.bool(context, TouchOption.STICK_AUTORUN), deadzone = TouchSettings.stickDeadzone(context)) { TouchSettings.bool(context, TouchOption.STICK_LOCK) }
         "mic" -> VoiceTalkButton(context, sink, typeText, p.scale)
@@ -199,6 +245,12 @@ object WowTouchLayer {
 
     /** Whether a finger landing at (x, y) falls in a shield: near a control but outside every control. Pure, unit tested. */
     fun inShield(x: Float, y: Float, rects: List<FloatArray>, shield: Float) = owner(x, y, rects, shield)?.let { gap(x, y, rects[it]) > 0f } == true
+
+    /** Whether a control gives a finger to the game where [Asks.over] is. Not the stick: it hands still taps on by itself. Pure, unit tested. */
+    fun stepsAside(id: String) = id != "stick"
+
+    /** Whether a point, in fractions of the game's picture, is on one of [boxes]. Pure, unit tested. */
+    fun under(x: Float, y: Float, boxes: List<BeaconUi.Box>) = boxes.any { x in it.left..it.right && y in it.top..it.bottom }
 
     private fun gap(x: Float, y: Float, r: FloatArray) = hypot(maxOf(r[0] - x, 0f, x - r[2]), maxOf(r[1] - y, 0f, y - r[3]))
 
@@ -232,19 +284,26 @@ object WowTouchLayer {
      * Which Android control shows. Pure, unit tested. No beacon = loading screen, login or character select (addons aren't
      * running there): only the cursor stays. Outside the touch session only the voice button may stay (Controller: its switch).
      * The cursor gesture layer stays in every mode: with a controller, taps still click the game UI (its drags never turn the camera).
-     * [fishing]: the fishing mode's upright screen, where windows end above the controls. The voice button is part of its [chat].
+     * [upright]: Portrait mode's screen, where windows end above the controls. The voice button is part of its [chat].
+     * [asks]: another addon's hold only ever hides. [BOX_MIC] is the microphone in an addon's edit box, [ADDON_KEY] the
+     * view over another addon's Interact button, [PASTE] the button beside an edit box.
      */
-    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, fishing: Boolean = false, chat: Boolean = false) = when {
+    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, upright: Boolean = false, chat: Boolean = false, asks: Asks = Asks.NONE) = when {
         id == "cursor" -> true
         beacon == null -> false
-        mode != SessionMode.TOUCH && id != "mic" -> false
+        id == PASTE -> mode != SessionMode.DESKTOP && beacon.typing && !beacon.edit
+        mode != SessionMode.TOUCH && id != "mic" && id != BOX_MIC -> false
         mode == SessionMode.PAD && !padVoice -> false
-        id == "mic" && fishing -> chat
+        id == ADDON_KEY -> !beacon.typing && !beacon.edit && (upright || !beacon.window)
+        id == BOX_MIC -> beacon.typing && !beacon.edit
+        asks.hideStick && (id == "stick" || id == "mic" || id == "key:CHAT") -> false
+        asks.hideButtons && (id == "key:JUMP" || id == "latch" || id == "key:USE") -> false
+        id == "mic" && upright -> chat
         // Panels and bags dock on the left, where the stick and the voice button sit.
-        id == "stick" || id == "mic" || id == "key:CHAT" -> (fishing || !beacon.window) && !beacon.edit
+        id == "stick" || id == "mic" || id == "key:CHAT" -> (upright || !beacon.window) && !beacon.edit
         // In Edit Mode the addon's box for the latch takes the drag.
         id == "latch" -> !beacon.edit
-        id == "key:USE" -> beacon.interact && (fishing || !beacon.window) && !beacon.edit
+        id == "key:USE" -> beacon.interact && (upright || !beacon.window) && !beacon.edit
         // The app's Jump rect lies over the addon's Jump box: in Edit Mode the tap must reach the game.
         id == "key:JUMP" -> !beacon.edit
         else -> true
@@ -261,6 +320,42 @@ object WowTouchLayer {
             (x + width * box.right).roundToInt(), (y + height * box.bottom).roundToInt())
     }
 
+    /**
+     * The view over an addon's Interact button, or null: of a size no finger can mean, which could also be the whole screen, or while the screen
+     * turns and the picture is still the other way round.
+     */
+    internal fun addonKeyBounds(box: BeaconUi.Box, w: Int, h: Int, gameW: Int, gameH: Int, fullscreen: Boolean, density: Float): IntArray? {
+        if ((w > h) != (gameW > gameH)) return null
+        return useBounds(box, w, h, gameW, gameH, fullscreen).takeIf { AddonKey.fits(it, density) }
+    }
+
+    /** The microphone at the right end of an edit box ([box]: left, top, right, bottom in px). */
+    internal fun boxMicBounds(box: IntArray, density: Float): IntArray {
+        val (_, top, right, bottom) = box
+        val side = (bottom - top).toFloat().coerceIn(BOX_MIC_MIN_DP * density, BOX_MIC_MAX_DP * density).roundToInt()
+        val y = (top + bottom - side) / 2
+        return intArrayOf(right - side, y, right, y + side)
+    }
+
+    /**
+     * Paste, [width] by [height], for an edit box ([box]: left, top, right, bottom in px): right of it, else left of it, else above its right end,
+     * else below. Always inside [free], what neither the keyboard nor the screen's edge covers. Pure, unit tested.
+     */
+    internal fun pasteBounds(box: IntArray, free: IntArray, width: Int, height: Int, gap: Int): IntArray {
+        val (left, top, right, bottom) = box
+        val (freeL, freeT, freeR, freeB) = free
+        val beside = (maxOf(top, freeT) + minOf(bottom, freeB) - height) / 2
+        val (x, y) = when {
+            right + gap + width <= freeR -> right + gap to beside
+            left - gap - width >= freeL -> left - gap - width to beside
+            top - gap - height >= freeT -> right - width to top - gap - height
+            else -> right - width to bottom + gap
+        }
+        val l = x.coerceAtMost(freeR - width).coerceAtLeast(freeL)
+        val t = y.coerceAtMost(freeB - height).coerceAtLeast(freeT)
+        return intArrayOf(l, t, l + width, t + height)
+    }
+
     /** Session and beacon → which Android controls show, plus the IME following the addon's edit-box focus. */
     private class Sync(
         private val context: Context,
@@ -270,8 +365,10 @@ object WowTouchLayer {
         private val controls: List<Pair<String, View>>,
         private val layer: Layer,
         private val host: View,
+        private val restartKeyboard: () -> Unit,
     ) {
         private var following = true
+        private var digits = false
         private var virtualPadOn = false
         private var lastVpadConfig: VirtualPadConfig? = null
         private val handler = Handler(Looper.getMainLooper())
@@ -326,8 +423,10 @@ object WowTouchLayer {
             val covered = at[1] + layer.pan + viewH - (layer.rootView.height - ime)
             val box = TouchSession.ui?.edit.takeIf { following }
             // With the keyboard up a tap on the line is for the game.
-            layer.typing?.visibility = if (ime == 0 && TouchSession.ui?.fishing == true && TouchSession.mode == SessionMode.TOUCH && TouchSession.ui?.chat == true && TouchSession.beacon?.window == false) View.VISIBLE else View.GONE
-            lift(KeyboardPan.shift(box, viewH.toFloat(), covered.coerceAtLeast(0f), PAN_MARGIN_DP * layer.resources.displayMetrics.density))
+            layer.typing?.visibility = if (ime == 0 && TouchSession.ui?.upright == true && TouchSession.mode == SessionMode.TOUCH && TouchSession.ui?.chat == true && TouchSession.beacon?.window == false && !TouchSession.asks.hideStick) View.VISIBLE else View.GONE
+            val hidden = covered.coerceAtLeast(0f)
+            lift(KeyboardPan.shift(box, viewH.toFloat(), hidden, PAN_MARGIN_DP * layer.resources.displayMetrics.density))
+            layer.seen = layer.pan.roundToInt() to (layer.pan + viewH - hidden).roundToInt()
         }
 
         private fun lift(shift: Float) {
@@ -381,16 +480,26 @@ object WowTouchLayer {
             val hardware = hardwareKeyboardConnected(config.keyboard, config.hardKeyboardHidden)
             val follow = followsTyping(mode, TouchSettings.bool(context, TouchOption.PAD_KEYBOARD), hardware)
             if (!follow && following) keyboard.forceHide()
-            keyboard.update(follow && beacon?.typing == true)
+            keyboard.update(follow && beacon?.typing == true && !TouchSession.menuOpen)
             following = follow
+            // From one box to another the keyboard stays open. When the focus goes it closes as it is.
+            if (TouchSession.ui?.edit != null && TouchSession.digits != digits) {
+                digits = TouchSession.digits
+                restartKeyboard()
+            }
             handler.removeCallbacks(panPoll)
             panPoll.run()
             val padVoice = TouchSettings.bool(context, TouchOption.PAD_VOICE)
-            val fishing = TouchSession.ui?.fishing == true
+            val upright = TouchSession.ui?.upright == true
             layer.use = TouchSession.ui?.use
             layer.followScaling()
+            layer.voiceBox = TouchSession.voiceTarget?.box
+            val voice = TouchLayoutStore.enabled(context, "mic") && (layer.micView?.tag as? Placed)?.visible == true
+            layer.boxMic?.visibility = if (voice && layer.voiceBox != null && shown(BOX_MIC, mode, beacon, padVoice)) View.VISIBLE else View.GONE
+            layer.pasteBox = TouchSession.ui?.edit?.takeIf { !TouchSession.menuOpen && shown(PASTE, mode, beacon, padVoice) && textCopied(context) }
+            layer.key = TouchSession.key.takeIf { AddonKey.ON && TouchSettings.bool(context, TouchOption.ADDON_INTERACT) && TouchSession.ui?.movie == false && shown(ADDON_KEY, mode, beacon, padVoice, upright) }
             controls.forEach { (id, view) ->
-                val visible = (fishing && id == "key:USE" || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, fishing, TouchSession.ui?.chat == true) && (id != "mic" || TouchLayoutStore.enabled(context, id))
+                val visible = (view.tag as? Placed)?.visible != false && shown(id, mode, beacon, padVoice, upright, TouchSession.ui?.chat == true, TouchSession.asks) && (id != "mic" || TouchLayoutStore.enabled(context, id))
                 view.visibility = if (visible && (id != "key:USE" || layer.use != null)) View.VISIBLE else View.GONE
             }
         }
@@ -426,8 +535,41 @@ object WowTouchLayer {
                 field = value
                 requestLayout()
             }
+        var addonKey: AddonKeyView? = null
+        var key: AddonKey? = null
+            set(value) {
+                if (field == value) return
+                field = value
+                addonKey?.laid = null
+                addonKey?.visibility = if (value != null) VISIBLE else GONE
+                requestLayout()
+            }
+        var boxMic: View? = null
+        var voiceBox: BeaconUi.Box? = null
+            set(value) {
+                if (field == value) return
+                field = value
+                requestLayout()
+            }
+        var paste: View? = null
+        var pasteBox: BeaconUi.Box? = null
+            set(value) {
+                if (field == value) return
+                field = value
+                paste?.visibility = if (value != null) VISIBLE else GONE
+                requestLayout()
+            }
+
+        /** Top and bottom of what shows of this view between the screen's top and the keyboard, as it is lifted. */
+        var seen = 0 to 0
+            set(value) {
+                if (field == value) return
+                field = value
+                if (pasteBox != null) requestLayout()
+            }
         var shield: View? = null
         var shielded: List<View> = emptyList()
+        var aside: List<View> = emptyList()
         var xWidth = 0
         var xHeight = 0
 
@@ -489,6 +631,12 @@ object WowTouchLayer {
             requestLayout()
         }
 
+        /** Something may have been copied in another app. */
+        override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+            super.onWindowFocusChanged(hasWindowFocus)
+            if (hasWindowFocus) onConfig?.invoke()
+        }
+
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             if (pan == 0f) return dispatchShielded(ev)
             ev.offsetLocation(0f, pan)
@@ -506,13 +654,23 @@ object WowTouchLayer {
             if (virtualPadActive || shield == null || (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_POINTER_DOWN)) return super.dispatchTouchEvent(ev)
 
             val i = ev.actionIndex
+            val game = cursorView
+            if (game != null && game.width > 0 && game.height > 0 && under((ev.getX(i) - game.left) / game.width, (ev.getY(i) - game.top) / game.height, TouchSession.asks.over)) return dispatchAside(ev)
+
             val rects = shielded.filter { it.visibility == VISIBLE }.map { floatArrayOf(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
             shield.visibility = if (inShield(ev.getX(i), ev.getY(i), rects, margin)) VISIBLE else INVISIBLE
 
             return super.dispatchTouchEvent(ev).also { shield.visibility = INVISIBLE }
         }
 
-        private fun placed(child: View, w: Int, h: Int) = (child.tag as? Placed)?.let { if (FishingMode.on && h > w) TouchLayoutStore.upright(it) else it }
+        // Gone from the hit test for this finger only, as the swallow view above: nothing on the screen changes, and a control already held
+        // keeps its own finger.
+        private fun dispatchAside(ev: MotionEvent): Boolean {
+            val hidden = aside.filter { it.visibility == VISIBLE }.onEach { it.visibility = INVISIBLE }
+            return super.dispatchTouchEvent(ev).also { hidden.forEach { it.visibility = VISIBLE } }
+        }
+
+        private fun placed(child: View, w: Int, h: Int) = (child.tag as? Placed)?.let { if (PortraitMode.on && h > w) TouchLayoutStore.upright(it) else it }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val (w, h) = MeasureSpec.getSize(widthMeasureSpec) to MeasureSpec.getSize(heightMeasureSpec)
@@ -526,6 +684,7 @@ object WowTouchLayer {
                     child.measure(exactly(w.toFloat()), exactly(dh.toFloat()))
                     return@forEach
                 }
+                if (child === paste) return@forEach child.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), exactly(PASTE_DP * density))
                 if (child === cursorView && vpadBounds != null) {
                     child.measure(exactly(w.toFloat()), exactly(vpadBounds.gameBottom.toFloat()))
                     return@forEach
@@ -572,12 +731,31 @@ object WowTouchLayer {
                     }
                 }
                 if (child is OpenerButton) return@forEach child.place(w, viewH, safe)
+                if (child === boxMic) {
+                    val box = voiceBox ?: return@forEach child.layout(0, 0, 0, 0)
+                    val (l, t, r, b) = boxMicBounds(useBounds(box, w, viewH, xWidth, xHeight, fullscreen()), density)
+                    return@forEach child.layout(l, t, r, b)
+                }
+                if (child === paste) {
+                    val box = pasteBox ?: return@forEach child.layout(0, 0, 0, 0)
+                    val side = safe.side.roundToInt()
+                    val free = intArrayOf(side, seen.first, w - side, seen.second.takeIf { it > seen.first } ?: viewH)
+                    val (l, t, r, b) = pasteBounds(useBounds(box, w, viewH, xWidth, xHeight, fullscreen()), free, child.measuredWidth, child.measuredHeight, (PASTE_GAP_DP * density).roundToInt())
+                    return@forEach child.layout(l, t, r, b)
+                }
+                if (child === addonKey) {
+                    val bounds = key?.box?.let { addonKeyBounds(it, w, viewH, xWidth, xHeight, fullscreen(), density) }
+                    addonKey?.laid = key.takeIf { bounds != null }
+                    val (l, t, r, b) = bounds ?: IntArray(4)
+                    return@forEach child.layout(l, t, r, b)
+                }
                 if (child === typing) return@forEach TouchLayoutStore.typingLine(w, h, density).let { (l, t, r, b) -> child.layout(l, t, r, b) }
                 val p = placed(child, w, h)
                 if (p == null) return@forEach child.layout(0, 0, w, viewH)
                 if (p.id == "key:USE") {
                     val rect = use ?: return@forEach child.layout(0, 0, 0, 0)
-                    val (l, t, r, b) = useBounds(rect, w, viewH, xWidth, xHeight, fullscreen())
+                    // A place no main button can have is not ours to take: the finger is the game's.
+                    val (l, t, r, b) = useBounds(rect, w, viewH, xWidth, xHeight, fullscreen()).takeIf { AddonKey.fits(it, density, AddonKey.USE_MOST_DP) } ?: IntArray(4)
                     return@forEach child.layout(l, t, r, b)
                 }
                 val (l, t) = TouchLayoutStore.bounds(p, w.toFloat(), h.toFloat(), density, safe)

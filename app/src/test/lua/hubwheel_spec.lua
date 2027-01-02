@@ -1,5 +1,5 @@
 -- Run from the repo root: /opt/homebrew/bin/lua app/src/test/lua/hubwheel_spec.lua
--- Hub Spellwheel page: each stepper reads Wheel.GetGeo and writes its own key through Wheel.SetGeo within Wheel.LIMITS, a refusal
+-- Hub Buttons group and its Shape page: each stepper reads Wheel.GetGeo and writes its own key through Wheel.SetGeo within Wheel.LIMITS, a refusal
 -- keeps the value and shows why, the link toggle switches one size stepper for two, Reset calls ResetGeo.
 dofile("app/src/test/lua/guard.lua")
 local DIR = "app/src/main/assets/wow/addons/ForeverGo/"
@@ -75,7 +75,7 @@ function GetCVar() end
 local ns = { WindowStrata = function() end }
 -- Core files from ForeverGo/, touch files from ForeverGo_Touch/.
 local function load(name) assert(loadfile((name == "Settings.lua" and "app/src/test/lua/" or io.open(TOUCH .. name) and TOUCH or DIR) .. name))("ForeverGo", ns) end
-for _, name in ipairs({ "Settings.lua", "Core.lua", "TouchCore.lua", "Control.lua", "Options.lua", "Hub.lua" }) do load(name) end
+for _, name in ipairs({ "Settings.lua", "Core.lua", "TouchCore.lua", "Control.lua", "Camera.lua", "Options.lua", "Hub.lua" }) do load(name) end
 
 -- A fake Wheel API with limits unlike the real ones, so the page must read them from LIMITS.
 local geo = { mainSize = 64, innerSlot = 32.4, outerSlot = 32.4, linkSlots = true, innerN = 5, outerN = 7, innerGap = 24.8, rowGap = 19.6,
@@ -105,6 +105,13 @@ ns.Wheel = {
 		return true
 	end,
 }
+local grid, count = { slot = 32, gap = 6 }, 2
+ns.Buttons = { MAX_QUICK = 12, QuickGrid = function() return grid end, SetQuickGrid = function(k, v) grid[k] = v end }
+ns.AddQuick = function() ns.char.quick.n = ns.char.quick.n + 1 return ns.char.quick.n end
+ns.RemoveQuick = function() ns.char.quick.n = ns.char.quick.n - 1 return true end
+-- Heal mode's words are Heal.lua's; its group is in this file.
+ns.Heal = { T = setmetatable({}, { __index = function(_, key) return key end }) }
+load("HubSettings.lua")
 load("HubWheel.lua")
 ForeverGoDB, ForeverGoCharDB = nil, nil
 ns.Fire("ADDON_LOADED", "ForeverGo")
@@ -127,23 +134,25 @@ end
 assert(Hub.Open("wheel"), "opens")
 local hub
 for _, f in ipairs(made) do if f.name == "ForeverGoHub" then hub = f end end
-assert(hub.NineSlice.Text.text == "ForeverGo · Spellwheel", "page title")
-assert(hub.hint.text:find("after combat"), "combat hint")
+assert(hub.NineSlice.Text.text == "ForeverGo", "title")
+Hub.Open("shape")
+assert(hub.NineSlice.Text.text == "Shape", "the further page")
+local function at(id) Hub.Open(id) end
 
 -- Each stepper: + writes the next step of its own key on the LIMITS grid (64 + 4 snaps to 50 + 5 * 4).
 local steps = {
-	{ "Main button size", "mainSize", 70, "64 dp" },
-	{ "Spell button size", "innerSlot", 32.4 + 0.8, "32 dp" },
+	{ "Main button", "mainSize", 70, "64" },
+	{ "Spell buttons", "innerSlot", 32.4 + 0.8, "32" },
 	{ "Inner row buttons", "innerN", 5, "5" },
 	{ "Outer row buttons", "outerN", 7, "7" },
-	{ "Main to inner row", "innerGap", 25.2, "25 dp" },
-	{ "Between rows", "rowGap", 20, "20 dp" },
+	{ "Main to inner row", "innerGap", 25.2, "25" },
+	{ "Between rows", "rowGap", 20, "20" },
 	{ "Arc start", "arcStart", 166, "164°" },
 	{ "Arc span", "arcSpan", 128, "126°" },
-	{ "Pages", "pages", 4, "4" },
 }
 for _, s in ipairs(steps) do
 	local label, key, want, shown = s[1], s[2], s[3], s[4]
+	at((key:find("^arc") or key:find("Gap$")) and "shape" or "buttons")
 	local r = assert(row(label), label)
 	assert(r.value.text == shown, label .. " shows " .. tostring(r.value.text))
 	local before = #calls
@@ -154,6 +163,11 @@ for _, s in ipairs(steps) do
 		assert(only(calls[#calls], key, want), label .. " -> SetGeo " .. key)
 	end
 end
+at("buttons")
+local pages = row("Pages")
+assert(#pages.buttons == 4 and pages.buttons[4].lit, "1 to 4 pages, side by side")
+pages.buttons[2]:Click()
+assert(only(calls[#calls], "pages", 2) and pages.buttons[2].lit, "pages -> 2")
 row("Inner row buttons").minus:Click()
 assert(only(calls[#calls], "innerN", 4), "inner count down")
 row("Outer row buttons").minus:Click()
@@ -162,13 +176,13 @@ assert(only(calls[#calls], "outerN", 6), "outer count down")
 -- Limits: at LIMITS max the plus greys; the min greys the minus.
 geo.mainSize = 70
 Hub.Refresh()
-assert(not row("Main button size").plus.enabled and row("Main button size").minus.enabled, "mainSize max from LIMITS")
+assert(not row("Main button").plus.enabled and row("Main button").minus.enabled, "mainSize max from LIMITS")
 geo.outerN = 0
 Hub.Refresh()
 assert(not row("Outer row buttons").minus.enabled, "outerN min 0")
 
 -- Cluster scale is a percent of the place scale.
-local scale = row("Cluster scale")
+local scale = row("Size")
 assert(scale.value.text == "100%", "scale shows " .. tostring(scale.value.text))
 scale.plus:Click()
 assert(only(calls[#calls], "scale", 1.05), "scale -> 1.05")
@@ -176,6 +190,7 @@ assert(scale.value.text == "105%", "scale 105%")
 
 -- Refusal: the value stays and the reason shows red under the label.
 refuse = "Rows would overlap (2 dp)"
+at("shape")
 local gap = row("Between rows")
 local was = gap.value.text
 gap.minus:Click()
@@ -183,10 +198,11 @@ assert(gap.value.text == was and gap.desc.text == refuse and gap.desc.fontObject
 assert(gap.minus.enabled, "a refusal does not lock the stepper")
 refuse = nil
 gap.plus:Click()
-assert(gap.desc.text == "Gap, edge to edge", "reason clears on the next good step")
+assert(gap.desc.text == "", "reason clears on the next good step")
+at("buttons")
 
 -- Unlinking shows one stepper per row; linking goes back to one.
-row("Same size for both rows"):Click()
+row("Same size in both rows"):Click()
 assert(only(calls[#calls], "linkSlots", false), "link off")
 local inner, outer = row("Inner row size"), row("Outer row size")
 assert(inner and outer and inner.shown ~= false, "two size steppers")
@@ -194,54 +210,66 @@ outer.plus:Click()
 assert(calls[#calls].outerSlot and not calls[#calls].innerSlot, "outer stepper -> outerSlot")
 -- A refused link change leaves the page and prints why.
 refuse = "Rows would overlap"
-row("Same size for both rows"):Click()
-assert(not geo.linkSlots and row("Same size for both rows").enabled ~= false, "refused link keeps the toggle live")
+row("Same size in both rows"):Click()
+assert(not geo.linkSlots and row("Same size in both rows").enabled ~= false, "refused link keeps the toggle live")
 refuse = nil
-row("Same size for both rows"):Click()
-assert(geo.linkSlots and row("Spell button size"), "linked again")
+row("Same size in both rows"):Click()
+assert(geo.linkSlots and row("Spell buttons"), "linked again")
 
 -- Display toggles keep their settings keys; the Spellwheel toggle is the shared key.
 row("Hide inner row with no target"):Click()
 assert(ns.Get("wheelFold") == true, "wheelFold")
 row("Hide outer row with no target"):Click()
 assert(ns.Get("wheelRow3Hide") == false, "wheelRow3Hide")
-row("Show empty slots faintly"):Click()
+row("Show empty slots"):Click()
 assert(ns.Get("wheelEmptyFade") == false, "wheelEmptyFade")
 assert(ns.Get("wheelShadow") == true, "background shadow on by default")
-row("Background shadow"):Click()
+row("Shadow"):Click()
 assert(ns.Get("wheelShadow") == false, "wheelShadow off")
-row("Action bars"):Click()
-assert(ns.Get("wheel") == false, "wheel off")
-assert(row("Lock wheel and quick buttons"), "lockButtons toggle")
-assert(ns.Get("wheelHoldMove") == true, "hold to move by default")
-row("Hold to move wheel spells"):Click()
-assert(ns.Get("wheelHoldMove") == false, "outward drag available")
-assert(ns.Get("lockButtons") == false, "lock off by default")
-row("Lock wheel and quick buttons"):Click()
-assert(ns.Get("lockButtons") == true, "lockButtons on")
+-- Quick buttons: the count has arrows only, a button removed in passing would lose its action.
+ns.char.quick.n = 2
+Hub.Refresh()
+local many = row("How many")
+assert(not many.bar and row("Gap").bar and many.value.text == "2", "no bar to run past")
+many.plus:Click()
+assert(ns.char.quick.n == 3 and many.value.text == "3", "one more")
+many.minus:Click() many.minus:Click()
+assert(ns.char.quick.n == 1, "fewer")
+row("Button size").plus:Click()
+row("Gap").minus:Click()
+assert(grid.slot == 33 and grid.gap == 5, "size and gap through SetQuickGrid")
+ns.Set("quickButtons", false)
+Hub.Refresh()
+assert(not many.plus.enabled and not row("Gap").plus.enabled, "greyed with the quick buttons off")
+ns.Set("quickButtons", true)
+assert(row("Pet ring") and row("Each button").kind == "link")
 
--- Sync: asks first, copies on accept only, says how it went (combat may have started under the dialog).
-CANCEL = "Cancel"
-local syncButton
-for _, f in ipairs(made) do if f.text == "Sync from Action Bars" then syncButton = f end end
-syncButton:Click()
-local confirm
-for _, f in ipairs(made) do if f.name == "ForeverGoConfirm" then confirm = f end end
-assert(confirm.shown and confirm.text.text:find("^Copy the spells on your action bars") and syncs == 0, "asks, copies nothing yet")
-assert(confirm.yes.text == "Sync" and confirm.no.text == "Cancel", "Sync / Cancel")
-confirm.no:Click()
-assert(not confirm.shown and syncs == 0, "cancel copies nothing")
-syncButton:Click()
-confirm.yes:Click()
-assert(syncs == 1 and not confirm.shown and prints[#prints]:find("Spellwheel synced from your action bars", 1, true), "accept syncs once")
-syncRefuse = "Sync after combat"
-syncButton:Click()
-confirm.yes:Click()
-assert(syncs == 2 and prints[#prints]:find(syncRefuse, 1, true), "a refusal prints why")
+-- Heal mode's group: where friends show, and the two choices a new heal button starts with.
+at("heal")
+local where, after, again = row("where"), row("after"), row("again")
+assert(ns.Get("healPlace") == "spell" and ns.Get("healStay") == false and ns.Get("healAgain") == false, "as the brief's defaults")
+assert(where.buttons[1].lit and after.buttons[1].lit and again.buttons[1].lit and where.desc.text == "every" and row("heal") and row("new") == nil)
+where.buttons[2]:Click() assert(ns.Get("healPlace") == "right" and where.buttons[2].lit)
+where.buttons[1]:Click() after.buttons[2]:Click() again.buttons[2]:Click()
+assert(ns.Get("healPlace") == "spell" and ns.Get("healStay") == true and ns.Get("healAgain") == true and where.buttons[1].lit and not where.buttons[2].lit)
+after.buttons[1]:Click()
+assert(ns.Get("healStay") == false)
 
--- Reset.
+-- The arch's size: 80 to 150 % in steps of 5, 100 to begin with.
+local healSize = row("size")
+assert(ns.Get("healSize") == 100 and healSize.value.text:find("100") and healSize.minus.enabled and healSize.plus.enabled and healSize.bar, "a slider")
+healSize.plus:Click() assert(ns.Get("healSize") == 105)
+for _ = 1, 20 do healSize.plus:Click() end assert(ns.Get("healSize") == 150 and not healSize.plus.enabled)
+for _ = 1, 20 do healSize.minus:Click() end assert(ns.Get("healSize") == 80 and not healSize.minus.enabled)
+
+-- Reset, after a question now.
+at("shape")
 local resetButton
 for i = #made, 1, -1 do if made[i].text == "Reset wheel" then resetButton = made[i] break end end
 resetButton:Click()
+local confirm
+for _, f in ipairs(made) do if f.name == "ForeverGoConfirm" then confirm = f end end
+assert(resets == 0 and confirm.shown, "asks")
+confirm.yes:Click()
 assert(resets == 1 and Hub.IsOpen(), "reset")
 io.write("hubwheel_spec ok\n")

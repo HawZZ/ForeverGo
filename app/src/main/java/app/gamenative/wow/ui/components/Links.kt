@@ -8,7 +8,7 @@ import timber.log.Timber
 
 object Links {
     const val REPO = "https://github.com/${BuildConfig.GITHUB_REPO}"
-    const val BATTLE_NET = "https://account.battle.net/"
+    val BATTLE_NET = if (BuildConfig.CHINA) "https://account.battlenet.com.cn/" else "https://account.battle.net/"
     const val GUIDES = "https://forevergo.app/guides.html"
 
     /** Opens [url] in the device's browser. Returns false when nothing can handle it. */

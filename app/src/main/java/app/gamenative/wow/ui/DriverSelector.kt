@@ -65,8 +65,11 @@ internal fun driverTitle(name: String): String = when (name) {
     ADRENO_8XX_DRIVER -> stringResource(R.string.fw_driver_v32)
     TurnipCatalog.PREVIOUS_NAME -> stringResource(R.string.fw_driver_v32_first)
     GraphicsDrivers.V32_FGFIX -> stringResource(R.string.fw_driver_v32_patched)
+    GraphicsDrivers.V32_LAB -> stringResource(R.string.fw_driver_v32_lab)
     "Turnip Gen8 V38" -> stringResource(R.string.fw_driver_v38)
     "Turnip Gen8 V41" -> stringResource(R.string.fw_driver_v41)
+    TurnipCatalog.XCLIPSE_195_NAME -> stringResource(R.string.fw_driver_xclipse_195)
+    TurnipCatalog.XCLIPSE_200_NAME -> stringResource(R.string.fw_driver_xclipse_200)
     else -> name
 }
 
@@ -79,12 +82,15 @@ internal fun driverNote(name: String): String = stringResource(
         ADRENO_8XX_DRIVER -> R.string.fw_driver_note_tuned
         TurnipCatalog.PREVIOUS_NAME -> R.string.fw_driver_note_first
         GraphicsDrivers.V32_FGFIX -> R.string.fw_driver_note_patched
+        GraphicsDrivers.V32_LAB -> R.string.fw_driver_note_untested
         "Turnip Gen8 V38" -> R.string.fw_driver_note_newer
         "Turnip Gen8 V41" -> R.string.fw_driver_note_newest
         "Turnip v27.0.0-R1" -> R.string.fw_driver_note_newer
         "Turnip v27.0.0-R4" -> R.string.fw_driver_note_newest
         TurnipCatalog.BANNERS_NAME -> R.string.fw_driver_note_newest
-        TurnipCatalog.BANNERS_845_NAME, TurnipCatalog.BANNERS_MSAA_NAME -> R.string.fw_driver_note_untested
+        TurnipCatalog.BANNERS_845_NAME, TurnipCatalog.BANNERS_MSAA_NAME, in TurnipCatalog.BANNERS_MSAA_OLD_NAMES -> R.string.fw_driver_note_untested
+        TurnipCatalog.XCLIPSE_200_NAME -> R.string.fw_driver_note_newest
+        TurnipCatalog.XCLIPSE_195_NAME -> R.string.fw_driver_note_untested
         "Rutabaga-26.10.10" -> R.string.fw_selector_rutabaga_note
         else -> R.string.fw_driver_note_added
     },

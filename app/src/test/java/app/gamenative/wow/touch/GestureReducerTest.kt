@@ -48,23 +48,71 @@ class GestureReducerTest {
         assertFalse(held.contains(left(true)))
     }
 
-    @Test fun holdIsRightClickWithHapticAndRestIgnored() {
+    @Test fun holdIsRightClickWithHapticAndTheNextDragTurnsTheCamera() {
         down(0, 10f, 10f, 0)
         assertEquals(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong(), r.wakeAt)
         assertEquals(listOf(right(true), Out.Haptic), tick(450))
-        assertEquals(emptyList<Out>(), move(0, 300f, 300f, 460))
-        assertEquals(listOf<Out>(right(false), AfterClick), tick(450 + TouchSpec.CLICK_MS))
-        assertEquals(listOf<Out>(MoveTo(0f, 0f)), up(0, 300f, 300f, 600)) // the cursor parks at once: the held tooltip hides
-        assertFalse(log.contains(left(true)))
+        assertEquals(listOf(right(false), AfterClick, left(true), MoveBy(290f, 290f)), move(0, 300f, 300f, 460))
+        assertEquals(emptyList<Out>(), tick(450 + TouchSpec.CLICK_MS))
+        assertEquals(listOf<Out>(left(false)), up(0, 300f, 300f, 600))
     }
 
     @Test fun uiDragWhenBeaconSaysHover() {
         r.beacon = Beacon(uiHover = true, window = false, at = 50)
         down(0, 100f, 100f, 10)
         val outs = move(0, 130f, 100f, 60)
-        assertEquals(listOf<Out>(left(true), MoveTo(130f, 100f)), outs)
-        assertEquals(listOf<Out>(MoveTo(140f, 100f)), move(0, 140f, 100f, 70))
+        assertEquals(listOf<Out>(left(true), MoveBy(30f, 0f)), outs)
+        assertEquals(listOf<Out>(MoveBy(10f, 0f)), move(0, 140f, 100f, 70))
         assertEquals(listOf<Out>(left(false), AfterClick), up(0, 140f, 100f, 80))
+    }
+
+    /** How far the game turns: from the press on it puts its cursor back after every move, and the next move counts from there. */
+    private fun turned(outs: List<Out>): Pair<Float, Float> {
+        var (x, y) = 0f to 0f
+        var pressedAt: Pair<Float, Float>? = null
+        var (turnX, turnY) = 0f to 0f
+        outs.forEach { out ->
+            if (out is Button) pressedAt = (x to y).takeIf { out.down }
+            if (out is MoveTo) { x = out.x; y = out.y }
+            if (out is MoveBy) { x += out.dx; y += out.dy }
+            pressedAt?.let { (px, py) -> turnX += x - px; turnY += y - py; x = px; y = py }
+        }
+        return turnX to turnY
+    }
+
+    @Test fun aCameraDragRightAfterASpellTapTurnsAsFarAsTheFinger() {
+        // The sample is newer than the finger, but the game painted it with the cursor still on the spell.
+        r.beacon = Beacon(uiHover = true, window = false, at = 50)
+        down(0, 2000f, 1100f, 10)
+        for (step in 1..10) move(0, 2000f + step * 20f, 1100f - step * 5f, 50L + step * 8)
+        up(0, 2200f, 1050f, 140)
+        assertEquals(200f to -50f, turned(log))
+    }
+
+    @Test fun aCameraDragAfterARestWithNoBeaconTurnsAsFarAsTheFinger() {
+        down(0, 2000f, 1100f, 0)
+        for (step in 1..5) move(0, 2000f + step * 20f, 1100f, TouchSpec.REST_DRAG_MS + step * 8)
+        up(0, 2100f, 1100f, 300)
+        assertEquals(100f to 0f, turned(log))
+    }
+
+    @Test fun aThumbThatRestedPastTheHoldStillTurnsTheCamera() {
+        for (autoRun in listOf(false, true)) {
+            log.clear()
+            r.steer = { autoRun }
+            r.beacon = Beacon(uiHover = false, window = false, at = 400)
+            down(0, 2000f, 1100f, 0)
+            tick(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong())
+            tick(TouchSpec.HOLD_RIGHT_CLICK_MS + TouchSpec.CLICK_MS)
+            assertEquals("its right click is as before", listOf(right(true), right(false)), log.filterIsInstance<Button>())
+            assertTrue("a small slip is no drag", move(0, 2008f, 1100f, 600).isEmpty())
+
+            val button = if (autoRun) MouseButton.RIGHT else MouseButton.LEFT
+            assertEquals(listOf(Button(button, true), MoveBy(20f, 0f)), move(0, 2020f, 1100f, 620))
+            assertEquals(listOf<Out>(MoveBy(30f, 5f)), move(0, 2050f, 1105f, 640))
+            assertEquals(listOf<Out>(Button(button, false)), up(0, 2050f, 1105f, 660))
+            assertEquals("parked like after any drag", listOf<Out>(MoveTo(0f, 0f)), tick(660 + TouchSpec.PARK_MS))
+        }
     }
 
     @Test fun cameraOffMakesWorldDragAUiDrag() {
@@ -80,6 +128,22 @@ class GestureReducerTest {
         r.beacon = Beacon(uiHover = false, window = true, at = 50, dockRight = 0.4f)
         down(0, 100f, 100f, 10)
         assertEquals(listOf<Out>(left(true), MoveTo(130f, 100f)), move(0, 130f, 100f, 60))
+    }
+
+    @Test fun dragInsideAnAddonsAreaIsUiAndBesideItTurnsTheCamera() {
+        r.viewWidth = 1000f
+        r.viewHeight = 500f
+        val areas = listOf(BeaconUi.Box(0.6f, 0.2f, 0.9f, 0.8f), BeaconUi.Box(0.1f, 0.1f, 0.2f, 0.2f))
+        fun drag(x: Float, y: Float, t: Long, on: List<BeaconUi.Box> = areas): List<Out> {
+            r.beacon = Beacon(uiHover = false, window = false, at = t + 40, areas = on)
+            down(0, x, y, t)
+            return move(0, x + 30f, y, t + 50).also { r.cancel() }
+        }
+        assertEquals(listOf<Out>(left(true), MoveTo(730f, 250f)), drag(700f, 250f, 10))
+        assertEquals("the second one", listOf<Out>(left(true), MoveTo(180f, 80f)), drag(150f, 80f, 1000))
+        assertTrue("above it", drag(700f, 50f, 2000).any { it is MoveBy })
+        assertTrue("left of it", drag(500f, 250f, 3000).any { it is MoveBy })
+        assertTrue("none", drag(700f, 250f, 4000, emptyList()).any { it is MoveBy })
     }
 
     @Test fun cameraDragSteersWithTheRightButtonWhileAutoRunning() {
@@ -127,7 +191,7 @@ class GestureReducerTest {
         move(0, 130f, 100f, 50)
         move(0, 140f, 100f, 60)
         r.beacon = Beacon(true, false, 70)
-        assertEquals(listOf(left(true), MoveTo(130f, 100f), MoveTo(140f, 100f)), tick(70))
+        assertEquals(listOf<Out>(left(true), MoveBy(40f, 0f)), tick(70))
     }
 
     @Test fun noBeaconRestRule() {
@@ -138,7 +202,8 @@ class GestureReducerTest {
         val r2 = GestureReducer(d)
         r2.down(0, 100f, 100f, 0)
         val outs = r2.move(0, 130f, 100f, TouchSpec.REST_DRAG_MS)
-        assertEquals(listOf(left(true), MoveTo(130f, 100f)), outs)
+        assertEquals(listOf(left(true), MoveBy(30f, 0f)), outs)
+        assertTrue("a drag on the UI", r2.up(0, 130f, 100f, 300).contains(AfterClick))
     }
 
     @Test fun noBeaconQuickDragTurnsTheCameraAfterTheWaitWithItsFullMovement() {
@@ -469,8 +534,8 @@ class GestureReducerTest {
         r.beacon = Beacon(uiHover = true, window = false, at = 5)
         down(0, 10f, 10f, 0)
         tick(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong())
-        assertEquals(listOf<Out>(right(false), AfterClick, left(true), MoveTo(40f, 10f)), move(0, 40f, 10f, TouchSpec.HOLD_RIGHT_CLICK_MS + 10L))
-        assertEquals(listOf<Out>(MoveTo(80f, 10f)), move(0, 80f, 10f, 600))
+        assertEquals(listOf<Out>(right(false), AfterClick, left(true), MoveBy(30f, 0f)), move(0, 40f, 10f, TouchSpec.HOLD_RIGHT_CLICK_MS + 10L))
+        assertEquals(listOf<Out>(MoveBy(40f, 0f)), move(0, 80f, 10f, 600))
         assertTrue(up(0, 80f, 10f, 700).contains(left(false)))
     }
 
@@ -480,14 +545,6 @@ class GestureReducerTest {
         tick(450)
         tick(500)
         assertEquals(listOf(MoveTo(0f, 0f)), up(0, 10f, 10f, 600))
-    }
-
-    @Test fun heldFingerMovingOverTheWorldStaysStill() {
-        r.beacon = Beacon(uiHover = false, window = false, at = 5)
-        down(0, 10f, 10f, 0)
-        tick(TouchSpec.HOLD_RIGHT_CLICK_MS.toLong())
-        tick(TouchSpec.HOLD_RIGHT_CLICK_MS + TouchSpec.CLICK_MS)
-        assertEquals(emptyList<Out>(), move(0, 80f, 10f, 600))
     }
 
     @Test fun tapStillParksAfterTheDelay() {
@@ -526,13 +583,212 @@ class GestureReducerTest {
     }
 
     @Test fun theGameHoldsTheMouse() {
-        assertTrue("Desktop, from the start", holdsMouse(SessionMode.DESKTOP, moved = false, typing = false, fishing = true))
-        assertFalse("Desktop, the on-screen keyboard types", holdsMouse(SessionMode.DESKTOP, moved = true, typing = true, fishing = false))
+        assertTrue("Desktop, from the start", holdsMouse(SessionMode.DESKTOP, moved = false, typing = false, upright = true))
+        assertFalse("Desktop, the on-screen keyboard types", holdsMouse(SessionMode.DESKTOP, moved = true, typing = true, upright = false))
         for (mode in listOf(SessionMode.TOUCH, SessionMode.PAD)) {
-            assertTrue("$mode, once it moved", holdsMouse(mode, moved = true, typing = false, fishing = false))
-            assertFalse("$mode, a mouse nobody moved", holdsMouse(mode, moved = false, typing = false, fishing = false))
-            assertFalse("$mode, the on-screen keyboard types", holdsMouse(mode, moved = true, typing = true, fishing = false))
-            assertFalse("$mode, fishing upright", holdsMouse(mode, moved = true, typing = false, fishing = true))
+            assertTrue("$mode, once it moved", holdsMouse(mode, moved = true, typing = false, upright = false))
+            assertFalse("$mode, a mouse nobody moved", holdsMouse(mode, moved = false, typing = false, upright = false))
+            assertFalse("$mode, the on-screen keyboard types", holdsMouse(mode, moved = true, typing = true, upright = false))
+            assertFalse("$mode, upright", holdsMouse(mode, moved = true, typing = false, upright = true))
         }
+    }
+
+    // "When I drag": Nudge. The view goes sideways only so far, whatever the finger does.
+    private fun nudged(at: Long, on: Boolean = true) { r.beacon = Beacon(uiHover = false, window = false, at = at, nudge = on) }
+    private fun sideways() = log.filterIsInstance<MoveBy>().sumOf { it.dx.toDouble() }.toFloat()
+
+    @Test fun aNudgeStopsSidewaysAndIsFreeUpAndDown() {
+        down(0, 100f, 100f, 0)
+        nudged(20)
+        move(0, 120f, 100f, 50)
+        var last = sideways()
+        assertTrue("$last", last > 18f && last < 20f)
+        for (step in 1..60) {
+            move(0, 120f + step * 10, 100f + step * 5, 50L + step * 10)
+            val now = sideways()
+            assertTrue("$now after $last", now >= last && now <= TouchSpec.NUDGE_DP + 0.01f)
+            last = now
+        }
+        assertEquals(TouchSpec.NUDGE_DP, last, 0.1f)
+        assertEquals(300f, log.filterIsInstance<MoveBy>().sumOf { it.dy.toDouble() }.toFloat(), 0.01f)
+        move(0, 100f, 400f, 900)
+        assertEquals("back where it was put down", 0f, sideways(), 0.01f)
+        assertEquals(listOf<Out>(left(false)), up(0, 100f, 400f, 950))
+    }
+
+    @Test fun eachNudgeBeginsAnew() {
+        for (end in listOf("up", "cancel")) {
+            log.clear()
+            down(0, 100f, 100f, 0)
+            nudged(20)
+            move(0, 700f, 100f, 50)
+            assertEquals(TouchSpec.NUDGE_DP, sideways(), 0.1f)
+            if (end == "up") up(0, 700f, 100f, 100) else r.feed(r.cancel())
+            nudged(0)
+        }
+        // After a second finger's tap the button goes down again: the first step must be one, or letting go would be a click on the world.
+        down(0, 100f, 100f, 1000)
+        nudged(1020)
+        move(0, 700f, 100f, 1050)
+        down(1, 400f, 400f, 1100)
+        up(1, 400f, 400f, 1150)
+        tick(1150 + TouchSpec.CLICK_MS)
+        log.clear()
+        move(0, 720f, 100f, 1300)
+        assertTrue(sideways() > 18f)
+    }
+
+    @Test fun noNudgeInAutoRunOnTheUiOrWithoutTheAddonsWord() {
+        var running = true
+        r.steer = { running }
+        down(0, 100f, 100f, 0)
+        nudged(20)
+        move(0, 400f, 100f, 50)
+        assertEquals(300f, sideways(), 0.01f)
+        running = false
+        move(0, 700f, 100f, 60)
+        assertEquals("the run is over", 300f + TouchSpec.NUDGE_DP, sideways(), 0.1f)
+        nudged(70, on = false)
+        move(0, 800f, 100f, 80)
+        assertEquals(400f + TouchSpec.NUDGE_DP, sideways(), 0.1f)
+        r.cancel()
+        log.clear()
+        down(0, 100f, 100f, 1000)
+        r.beacon = Beacon(uiHover = true, window = false, at = 1020, nudge = true)
+        move(0, 400f, 100f, 1050)
+        assertEquals(300f, sideways(), 0.01f)
+    }
+
+    // Heal mode's arch lies between every finger and the world, and only the right button goes through it. It goes down in the middle, where
+    // nothing else of ours is under it.
+    private val centre = MoveTo(500f, 250f)
+
+    private fun archAt(at: Long, arch: Boolean = true, portrait: Boolean = false) {
+        r.viewWidth = 1000f
+        r.viewHeight = 500f
+        r.beacon = Beacon(uiHover = false, window = false, at = at, arch = arch, portrait = portrait)
+    }
+
+    @Test fun aCameraDragOnTheOpenArchIsTheRightButtonInTheMiddle() {
+        for (autoRun in listOf(false, true)) {
+            r.steer = { autoRun }
+            archAt(50)
+            down(0, 800f, 400f, 10)
+            assertEquals(listOf(centre, right(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 60))
+            assertEquals(listOf<Out>(MoveBy(10f, 0f)), move(0, 840f, 400f, 70))
+            assertEquals(listOf<Out>(right(false)), up(0, 840f, 400f, 80))
+        }
+        assertFalse(log.contains(left(true)))
+    }
+
+    @Test fun autoRunMayBeginAndEndDuringADragOnTheArch() {
+        var steering = false
+        r.steer = { steering }
+        archAt(50)
+        down(0, 800f, 400f, 10)
+        move(0, 830f, 400f, 60)
+        steering = true
+        assertEquals(listOf<Out>(MoveBy(5f, 0f)), move(0, 835f, 400f, 70))
+        steering = false
+        assertEquals(listOf<Out>(MoveBy(5f, 0f)), move(0, 840f, 400f, 80))
+    }
+
+    @Test fun theArchClosesUnderADragAndTheLeftButtonGoesOn() {
+        archAt(50)
+        down(0, 800f, 400f, 10)
+        move(0, 830f, 400f, 60)
+        archAt(70, arch = false)
+        assertEquals(listOf<Out>(right(false), left(true), MoveBy(5f, 0f)), move(0, 835f, 400f, 80))
+        assertEquals(listOf<Out>(left(false)), up(0, 835f, 400f, 90))
+    }
+
+    @Test fun aDragThatWasFasterThanTheArchChangesOverAndIsNoTapBesideIt() {
+        archAt(50, arch = false)
+        down(0, 800f, 400f, 10)
+        assertTrue(move(0, 830f, 400f, 60).contains(left(true)))
+        archAt(70)
+        assertEquals(listOf(centre, left(false), centre, right(true), MoveBy(5f, 0f)), move(0, 835f, 400f, 80))
+        assertEquals(listOf<Out>(right(false)), up(0, 835f, 400f, 90))
+
+        archAt(150, arch = false)
+        down(0, 800f, 400f, 110)
+        move(0, 830f, 400f, 160)
+        archAt(170)
+        assertEquals("lifted before it moved again", listOf(centre, left(false)), up(0, 830f, 400f, 180))
+    }
+
+    @Test fun aSecondFingerTapsAFriendDuringADragOnTheArch() {
+        archAt(50)
+        down(0, 200f, 100f, 10)
+        move(0, 230f, 100f, 60)
+        down(1, 800f, 400f, 100)
+        assertEquals(listOf(right(false), MoveTo(800f, 400f), left(true)), up(1, 800f, 400f, 150))
+        assertEquals("no right click on the world from a finger that rests", listOf<Out>(left(false), AfterClick, MoveTo(230f, 100f)), tick(150 + TouchSpec.CLICK_MS))
+        assertTrue(move(0, 235f, 100f, 200).isEmpty())
+        assertEquals(listOf(centre, right(true), MoveBy(20f, 0f)), move(0, 250f, 100f, 210))
+        assertEquals(listOf<Out>(right(false)), up(0, 250f, 100f, 220))
+    }
+
+    @Test fun aFingerThatRestsAfterTheTapLiftsWithNothingPressed() {
+        archAt(50)
+        down(0, 200f, 100f, 10)
+        move(0, 230f, 100f, 60)
+        down(1, 800f, 400f, 100)
+        up(1, 800f, 400f, 150)
+        tick(150 + TouchSpec.CLICK_MS)
+        assertEquals(emptyList<Out>(), up(0, 230f, 100f, 300))
+    }
+
+    @Test fun theTapThatOpensTheArchDuringADrag() {
+        archAt(50, arch = false)
+        down(0, 200f, 100f, 10)
+        move(0, 230f, 100f, 60)
+        down(1, 800f, 400f, 100)
+        up(1, 800f, 400f, 150)
+        assertTrue("the app does not know of it yet", tick(150 + TouchSpec.CLICK_MS).contains(left(true)))
+        archAt(220)
+        assertEquals(listOf(centre, left(false), centre, right(true), MoveBy(5f, 0f)), move(0, 235f, 100f, 230))
+    }
+
+    @Test fun aHoldOnTheArchIsNoRightClickOnTheWorldBehindIt() {
+        archAt(50)
+        down(0, 800f, 400f, 10)
+        assertEquals(emptyList<Out>(), tick(10L + TouchSpec.HOLD_RIGHT_CLICK_MS))
+        up(0, 800f, 400f, 700)
+        assertTrue(log.none { it is Button || it == Out.Haptic })
+
+        archAt(1100)
+        down(0, 800f, 400f, 1000)
+        tick(1000L + TouchSpec.HOLD_RIGHT_CLICK_MS)
+        assertEquals("a drag after it turns the camera", listOf(centre, right(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 1500))
+        assertEquals(listOf<Out>(right(false)), up(0, 830f, 400f, 1600))
+    }
+
+    @Test fun twoFingersTurnTheCameraThroughTheArchAndFromThePetPortrait() {
+        for (portrait in listOf(false, true)) {
+            log.clear()
+            archAt(50, arch = !portrait, portrait = portrait)
+            down(0, 100f, 100f, 0)
+            down(1, 200f, 100f, 10)
+            for (x in listOf(10f, 20f, 30f)) { move(0, 100f + x, 100f, 60); move(1, 200f + x, 100f, 60) }
+            assertEquals(listOf(centre, right(true)), log.filter { it is Button || it == centre })
+            up(0, 130f, 100f, 90)
+            up(1, 230f, 100f, 90)
+            assertEquals(right(false), log.filterIsInstance<Button>().last())
+        }
+    }
+
+    @Test fun onThePetPortraitOnlyTheRightButtonGoesToTheMiddle() {
+        archAt(50, arch = false, portrait = true)
+        down(0, 800f, 400f, 10)
+        assertEquals(listOf(left(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 60))
+        up(0, 830f, 400f, 70)
+        r.steer = { true }
+        archAt(150, arch = false, portrait = true)
+        down(0, 800f, 400f, 110)
+        assertEquals(listOf(centre, right(true), MoveBy(30f, 0f)), move(0, 830f, 400f, 160))
+        up(0, 830f, 400f, 170)
+        down(0, 800f, 400f, 200)
+        assertEquals("a hold still folds the ring", listOf(right(true), Out.Haptic), tick(200L + TouchSpec.HOLD_RIGHT_CLICK_MS))
     }
 }

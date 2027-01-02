@@ -319,11 +319,11 @@
     <string name="fw_device">设备</string>
     <string name="fw_source_code_on_github">在 GitHub 查看源代码</string>
     <string name="fw_controller_test">手柄测试</string>
-    <string name="fw_debugging_on">正在记录</string>
+    <string name="fw_debugging_on">调试已开启</string>
     <string name="fw_debug_report_contents">报告包含日志以及手机和游戏的信息。登录信息、聊天和名字会被去除。</string>
     <string name="fw_debug_pictures">图片只留在手机上，不在报告里。</string>
     <string name="fw_debug_picture">问题 %1$d</string>
-    <string name="fw_debug_delete_title">删除记录？</string>
+    <string name="fw_debug_delete_title">删除调试日志？</string>
     <string name="fw_debug_delete_text">如果还需要报告，请先分享。</string>
     <string name="fw_debug_keep">保留</string>
     <string name="fw_qm_mark_problem">标记问题</string>
@@ -388,6 +388,8 @@
     <string name="fw_allow_app_installs">允许安装应用</string>
     <string name="fw_browse">浏览</string>
     <string name="fw_all_categories">全部分类</string>
+    <string name="fw_made_for_forevergo">专为 ForeverGo 制作</string>
+    <string name="fw_addon_official">官方</string>
     <string name="fw_link">链接</string>
     <string name="fw_reading_your_addons_folder">正在读取 AddOns 文件夹…</string>
     <string name="fw_no_addons_installed_yet_switch_to_browse">尚未安装插件。请切换到浏览页面查找。</string>
@@ -405,7 +407,7 @@
     <string name="fw_folders">文件夹</string>
     <string name="fw_your_email_and_password_are_saved_on">邮箱和密码使用 Android 密钥库加密并保存在此设备上。游戏将自动登录，仍需在游戏内输入验证器代码。</string>
     <string name="fw_no_login_saved_save_one_to_skip">尚未保存登录信息。保存后可跳过登录界面，也可以每次在游戏内登录。</string>
-    <string name="fw_when_you_press_play_the_app_hands">点击开始游戏后，应用会通过临时文件将登录信息交给游戏，并在游戏读取后不久或最多十分钟后将其删除。</string>
+    <string name="fw_when_you_press_play_the_app_hands">使用“游戏登录”点击开始游戏时，应用会将您的邮箱和密码以未加密的形式写入临时文件，因为游戏要从那里读取。登录后、退出游戏时或约十分钟后，应用会将其删除。如果 Android 提前结束了应用，该文件可能会保留到您再次打开应用为止。</string>
     <string name="fw_you_can_change_the_region_once_the">游戏更新完成后即可更改地区。</string>
     <string name="fw_version_1_s_is_available">版本 %1$s 已推出。</string>
     <string name="fw_this_app_installs_blizzard_s_wow_forever">此应用可安装并更新暴雪的 WoW Forever 客户端、管理插件及启动游戏。您需要有权游玩 WoW Forever 的战网账号。这是非官方社区应用，与暴雪无关。</string>
@@ -542,6 +544,9 @@
     <string name="fw_region_eu">欧洲</string>
     <string name="fw_region_kr">韩国</string>
     <string name="fw_region_tw">台湾</string>
+    <string name="fw_region_cn">国服</string>
+    <string name="fw_syncing_client">正在下载所选地区的游戏客户端…</string>
+    <string name="fw_client_check_failed">所选地区的游戏客户端不完整。请再次开始游戏以重试。</string>
     <string name="fw_account_name">账号名称</string>
     <string name="fw_add_addon">添加插件</string>
     <string name="fw_reload">重新加载</string>
@@ -668,7 +673,6 @@
     <string name="fw_in_the_game">游戏内</string>
     <string name="fw_paste">粘贴</string>
     <string name="fw_paste_nothing">剪贴板中没有可粘贴的文本。</string>
-    <string name="fw_paste_pasting">即将粘贴到游戏中，请保持文本框处于选中状态。</string>
     <string name="fw_press">按</string>
     <string name="fw_qm_end">结束</string>
     <string name="fw_qm_pad_keyboard">屏幕键盘</string>
@@ -691,6 +695,7 @@
     <string name="fw_touch_group_overlay">屏幕控件</string>
     <string name="fw_touch_haptics">触感反馈：按键、摇杆推满、战斗、低生命值和警报</string>
     <string name="fw_touch_key_buttons">跳跃和使用按钮</string>
+    <string name="fw_touch_addon_interact">其他插件按钮上的互动</string>
     <string name="fw_touch_key_size">跳跃和使用按钮大小</string>
     <string name="fw_touch_less">更少</string>
     <string name="fw_touch_mic">语音按钮</string>
@@ -865,4 +870,9 @@
     <string name="fw_crash_share">分享</string>
     <string name="fw_vpad_auto_on_fold">半折叠时自动切换</string>
     <string name="fw_vpad_auto_on_fold_sub">在自动模式下，折叠成悬停或桌面姿态时自动切换为 Virtual pad</string>
+    <string name="fw_other_edition">此文件夹中是另一版 ForeverGo 的游戏（中国大陆与其他地区使用不同的应用）。请选择其他文件夹。</string>
+    <string name="fw_cn_notice_title">开始之前</string>
+    <string name="fw_cn_notice_lead">你的账号可能会被封禁。</string>
+    <string name="fw_cn_notice_accept">我了解风险</string>
+    <string name="fw_cn_notice_close">关闭应用</string>
 </resources>

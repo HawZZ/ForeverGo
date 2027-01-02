@@ -115,10 +115,14 @@ class SelfInstallerTest {
     }
 
     @Test
-    fun anotherAppIsRefusedAndDeleted() {
-        archive("com.example.other")
-        assertThrows(IllegalStateException::class.java) { install() }
-        assertNull(nextActivity())
-        assertFalse("Retry downloads it again", apk.exists())
+    fun anotherAppAndTheOtherEditionAreRefusedAndDeleted() {
+        (listOf("com.example.other", "app.wowforeverytouch", "app.wowforeverytouch.dev", "app.forevergo.cn") - app.packageName).forEach {
+            apk.writeText("apk")
+            archive(it)
+            assertThrows(it, IllegalStateException::class.java) { install() }
+            assertNull(nextActivity())
+            assertTrue(sessions.isEmpty())
+            assertFalse("Retry downloads it again", apk.exists())
+        }
     }
 }

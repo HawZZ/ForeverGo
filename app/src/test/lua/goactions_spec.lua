@@ -57,8 +57,10 @@ EditMacro = function(_, name, icon, body) macros[name] = { icon = icon, body = b
 PickupMacro = function(name) picked = name end
 PlaceAction = function(slot) placed = slot end
 
+local swaps = 0
 local ns = {
 	app = {},
+	Camera = { T = { swap = "Swap camera side" }, Swap = function() swaps = swaps + 1 end },
 	Dp = function(v) return v * 2 end,
 	Print = function(m) printed[#printed + 1] = m end,
 	Session = function() return true end,
@@ -104,11 +106,11 @@ local LABELS = {
 	"Character", "Spellbook", "Talents", "Professions", "Map & Quest Log", "Group finder", "Collections", "Guild & Communities",
 	"Adventure guide", "Calendar", "Shop", "Game menu", "Random favorite mount", "Dismount", "Leave vehicle", "Wave", "Thank", "Cheer", "Dance", "Bow", "Hello",
 	"Toggle FPS", "Sort bags", "Eat & drink", "Quest item", "Track nearest quest", "Ready check", "Pull countdown (5 s)", "Minimap zoom",
-	"Zoom in", "Zoom out",
+	"Zoom in", "Zoom out", "Swap camera side",
 	"Clear raid marker", "Raid marker 1", "Raid marker 2", "Raid marker 3", "Raid marker 4", "Raid marker 5",
 	"Raid marker 6", "Raid marker 7", "Raid marker 8",
 }
-eq(#api.CATALOG, #LABELS, "FCT's 70 rows and 9 markers, less 8, and the random mount") eq(#LABELS, 72)
+eq(#api.CATALOG, #LABELS, "FCT's 70 rows and 9 markers, less 8, the random mount and the camera side") eq(#LABELS, 73)
 for _, gone in ipairs({ "LookBehind", "Jump", "Interact", "Back", "Inspect", "AutoRun", "BuyStack", "PeekMap" }) do eq(rowOf(gone), nil, gone .. ": left out") end
 eq(ForeverGoLookBehind, nil, "no hold buttons built")
 local seen = {}
@@ -205,6 +207,7 @@ do
 	eq(taps("FG:ZoomOut", farthest), 5) tap("FG:ZoomOut") eq(at, farthest, "fully out: stays") eq(taps("FG:ZoomIn", 0), 5)
 	factor, farthest = "1", 15 eq(taps("FG:ZoomOut", farthest), 5, "a shorter maximum distance: still five")
 	factor = nil tap("FG:ZoomIn") eq(at, 9, "setting unknown: 6 yards")
+	eq(api.Pickup(entryOf("SwapSide").entry, "x"), "FG:SwapSide") tap("FG:SwapSide") eq(swaps, 1, "the camera's side")
 	combat, factor, farthest, at = true, "2", 30, 12
 	tap("FG:ZoomIn") eq(at, 6, "in combat") tap("FG:ZoomOut") eq(at, 12, "in combat")
 	combat, GetCVar, CameraZoomIn, CameraZoomOut = false, nil, nil, nil

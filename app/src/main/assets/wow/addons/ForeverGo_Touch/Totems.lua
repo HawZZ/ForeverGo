@@ -1,13 +1,14 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) or select(2, UnitClass("player")) ~= "SHAMAN" then return end
+local translate = ns.L or function(text) return text end
 -- The shaman's totem bar: one slot for each element the player has a totem of, wired like the stance row (Buttons.lua) and in the
 -- row over it. The totems are those of the game's own bar (its action slots, which the game keeps), so a tap is the same one action
 -- as there. The game's Call of the Elements is on the left and Totemic Recall on the right once the player knows them: one spell each.
 -- A hold on an element, or a tap on an empty one, shows its totems; a tap there puts that one in the slot (the game's "multispell" action).
 -- Out of combat only: in a fight nothing here is written, and a hold shows the tooltip. Blizzard's bar is parked by Hud.lua.
-local Slot, S, Grid = ns.Slot, ns.Slotless, ns.Grid
+local Slot, S = ns.Slot, ns.Slotless
 -- dp. SLOT: as the stances'. PICK, PAD: a totem to choose and the space around. COLUMNS: of those.
-local SLOT, PICK, PAD, COLUMNS, SEARCH = 30, 36, 6, 4, 4
+local SLOT, PICK, PAD, COLUMNS = 30, 36, 6, 4
 local CALL, RECALL, BAR_SIZE = 66842, 36936, 12
 local ORDER = _G.SHAMAN_TOTEM_PRIORITIES or { 2, 1, 3, 4 }
 -- The game's picture of an empty slot, by element (MultiCastActionBarFrame.lua): left and top in a 128 x 256 file, 30 wide.
@@ -149,7 +150,7 @@ local function present()
 	return any and out or {}
 end
 
--- How many show, also for the fishing mode's rows (Fishing.lua); the Action bars switch turns it off with the wheel or the grid.
+-- How many show, also for the upright rows (Portrait.lua); the Action bars switch turns it off with the wheel or the grid.
 function Totems.Count()
 	local saved = ns.char and ns.char.layout.totems
 	if not ns.On("wheel") or saved and saved.visible == false then return 0 end
@@ -157,7 +158,7 @@ function Totems.Count()
 	return #present()
 end
 
-local function lengthOf(n) return n * ns.Dp(SLOT) + math.max(0, n - 1) * (ns.Fishing() and ns.Dp(ns.FISHING_DP.gap) or ns.Grid().gap) end
+local function lengthOf(n) return n * ns.Dp(SLOT) + math.max(0, n - 1) * (ns.Upright() and ns.Dp(ns.UPRIGHT_DP.gap) or ns.Grid().gap) end
 
 local function apply(place)
 	local list, d, vertical, at = present(), ns.Dp(SLOT), place.vertical, {}
@@ -188,57 +189,26 @@ default.y = default.y + SLOT + 8
 
 ns.Link.Add("totems")
 ns.Element({
-	id = "totems", name = "Totems", frame = root, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
-	default = default, apply = apply, option = { place = "vertical", label = "Vertical layout" },
+	id = "totems", name = translate("Totems"), frame = root, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
+	default = default, apply = apply, option = { place = "vertical", label = translate("Vertical layout") },
+	inside = function()
+		local out = {}
+		for _, button in ipairs(buttons) do if button:IsShown() then out[#out + 1] = button end end
+		return out
+	end,
+	barred = function() return #present() > 0 and ns.Place("totems").visible ~= false end,
 })
 
 -- Its first place ---------------------------------------------------------------------------------------------------------------------
--- What the bar stays off when it first gets a place: { l, t, r, b }, UIParent units. The other layout's buttons count too, so that a switch
--- between wheel and grid puts nothing under it.
-local HUD = { "player", "pet", "target", "focus", "party", "raid", "tabs", "tracker", "buff", "debuff", "minimap", "chat", "cast" }
-local function taken()
-	local out = {}
-	local function add(l, t, r, b) if l then out[#out + 1] = { l, t, r, b } end end
-	for _, def in ipairs(ns.Elements()) do
-		if not def.blizz and def.frame ~= root and def.frame:IsShown() then add(ns.Rect(def.id)) end
-	end
-	add(ns.Rect("stick"))
-	local wheel = ns.Place("wheel")
-	local size = ns.Wheel.Layout(ns.Wheel.GEO, ns.Dp).box * (wheel.scale or 1)
-	local l, t = ns.Buttons.placeRect(wheel, size, size)
-	add(l, t, l + size, t + size)
-	for i = 1, ns.char.quick.n do
-		local _, x, y, shown = ns.Buttons.QuickSpot(i)
-		local r = ns.Dp(ns.Buttons.QuickGrid().slot) * (ns.Place("quick:" .. i) or { scale = 1 }).scale / 2
-		if shown then add(x - r, y - r, x + r, y + r) end
-	end
-	for id in pairs(Grid.Data() and Grid.Live().set or {}) do
-		local spot = Grid.At(id)
-		add(spot.l, spot.t, spot.l + spot.w, spot.t + spot.h)
-	end
-	local rects = ns.HudRects()
-	for _, key in ipairs(HUD) do
-		local box = rects[key] or {}
-		add(box.l, box.t, box.r, box.b)
-	end
-
-	return out
-end
-
 -- Once, when a shaman first has a totem: the default place, or the nearest one that covers nothing. It is saved like a place the player gave
 -- it, so nothing moves the bar later. The room is for all six buttons, for the elements still to come.
 local function firstPlace()
-	if not ns.char or ns.char.layout.totems or Totems.Count() == 0 or ns.Fishing() or not ns.ScreenSettled() or ns.EditMode.IsOpen() then return end
+	if not ns.char or ns.char.layout.totems or Totems.Count() == 0 or ns.Upright() or not ns.ScreenSettled() or ns.EditMode.IsOpen() then return end
 
-	local m, k = Grid.Here(SEARCH)
-	local function cells(l, t, r, b) return { c = (l / k - m.x) / m.cell, r = (t / k - m.y) / m.cell, w = (r - l) / k / m.cell, h = (b - t) / k / m.cell } end
-	local keep = {}
-	for i, box in ipairs(taken()) do keep[i] = cells(unpack(box)) end
 	local w, h = lengthOf(#buttons), ns.Dp(SLOT)
 	local l, t = ns.Buttons.placeRect(ns.Place("totems"), w, h, "BOTTOMRIGHT")
-	local want = cells(l, t, l + w, t + h)
-	local spot = Grid.Fits({}, want, m, nil, keep) and want or Grid.Nearest({}, want, m, nil, nil, keep) or want
-	ns.EditMode.MoveTo("totems", (m.x + (spot.c + spot.w) * m.cell) * k - root:GetWidth(), (m.y + spot.r * m.cell) * k)
+	l, t = ns.EditMode.Free(root, l, t, w, h)
+	ns.EditMode.MoveTo("totems", l + w - root:GetWidth(), t)
 end
 
 local function sync()

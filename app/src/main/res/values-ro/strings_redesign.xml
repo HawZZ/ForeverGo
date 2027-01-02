@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">Versiunea modificată repară un ecran negru pe Pixel 10 și 11, iar Automat o folosește deja. DXVK transformă grafica jocului în ceva ce telefonul tău înțelege.</string>
     <string name="fw_tuning_dxvk_patched">Modificat pentru Pixel</string>
     <string name="fw_tuning_dxvk_failed">DXVK modificat nu a putut fi dezarhivat. Eliberează puțin spațiu, apoi apasă din nou Joacă.</string>
+    <string name="fw_tuning_share_copies">Partajează bufferele copiate</string>
+    <string name="fw_tuning_share_copies_detail">Jocul copiază mai puține date grafice, deci telefonul are mai puțin de lucru. Automat o folosește doar pe telefoanele pe care a fost testată. Dezactiveaz-o dacă obiectele pâlpâie sau lipsesc.</string>
     <string name="fw_device_test_hint">Alege ce se potrivește, adaugă câteva cuvinte, apoi copiază raportul. Aplicația nu trimite nimic.</string>
     <string name="fw_device_test_result">Rezultat</string>
     <string name="fw_device_test_works">Merge</string>
@@ -206,9 +208,9 @@
     <string name="fw_set_reset_graphics_title">Resetezi grafica?</string>
     <string name="fw_set_reset_graphics_done">Gata. Acum pe automat</string>
     <string name="fw_set_reset">Resetează</string>
-    <string name="fw_set_record">Înregistrează o problemă</string>
+    <string name="fw_set_record">Depanează o problemă</string>
     <string name="fw_set_record_hint">Joacă până apare</string>
-    <string name="fw_set_record_on">Se înregistrează. Atinge ca să oprești</string>
+    <string name="fw_set_record_on">Depanare activă. Atinge ca să oprești</string>
     <string name="fw_set_share">Trimite raportul</string>
     <string name="fw_set_share_hint">Fără datele tale de conectare și nume</string>
     <string name="fw_set_device_report">Raport dispozitiv</string>

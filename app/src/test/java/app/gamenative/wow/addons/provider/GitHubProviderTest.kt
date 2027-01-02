@@ -83,6 +83,18 @@ class GitHubProviderTest {
     }
 
     @Test
+    fun onlyTheOwnersReposAreOfficial() = runBlocking {
+        val repos = listOf("racha/Foo", "Racha/Foo", "someone/Foo", "racha2/Foo", "someone/racha")
+        repos.forEach { routes["/repos/$it/releases/latest"] = Fixtures.json(Fixtures.load("github-release-filenames.json", server.base())) }
+        assertEquals(listOf("racha/Foo", "Racha/Foo"), repos.filter { provider.get(it)!!.official })
+
+        fun entry(repo: String) = """{"repo":"$repo","name":"Foo","author":"racha","files":{"forever":{"fileId":"1","version":"1","url":"https://example.org/a.zip"}}}"""
+        routes["/catalog.json"] = Fixtures.json("""{"addons":[${entry("racha/Foo")},${entry("someone/Foo")}]}""")
+        val catalog = GitHubProvider(OkHttpClient(), apiBase = server.base(), catalogUrl = "${server.base()}/catalog.json").popular(0)
+        assertEquals(listOf(true, false), catalog.map { it.official })
+    }
+
+    @Test
     fun notFoundIsNull() = runBlocking {
         assertNull(provider.get("nobody/nothing"))
     }

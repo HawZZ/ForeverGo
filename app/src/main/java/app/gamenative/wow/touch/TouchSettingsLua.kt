@@ -3,7 +3,7 @@ package app.gamenative.wow.touch
 import java.util.Locale
 import android.content.Context
 import android.view.InputDevice
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.debug.DebugLog
 import com.winlator.inputcontrols.ExternalController
@@ -14,7 +14,7 @@ import com.winlator.inputcontrols.ExternalController
  * [middle]: it is a camera hole in the middle, narrow enough for the game's frames to lie beside it (Hud.lua). */
 data class TouchScreen(val width: Int, val height: Int, val density: Float, val heightIn: Float, val cutoutDp: Float = 0f, val follows: Boolean = false, val safe: SafeArea = SafeArea(), val topDp: Float = 0f, val middle: Boolean = false)
 
-/** This screen turned for the fishing mode. */
+/** This screen turned upright. */
 internal fun TouchScreen.upright() = copy(width = height, height = width, heightIn = heightIn * width / height, cutoutDp = 0f, topDp = cutoutDp, safe = SafeArea())
 
 /** A screen the game may change to while it runs, with its own touch [rects]. */
@@ -45,10 +45,11 @@ data class AppSettingsFile(
     val sessionAt: Long = 0,
     val debug: Boolean = false,
     val others: List<OtherScreen> = emptyList(),
-    val fishing: Boolean = false,
-    val fishingBite: Boolean = false,
+    val portrait: Boolean = false,
     /** The game's size over the Virtual pad, "" while that is off, null in a game without it. */
     val pad: String? = null,
+    /** The key for other addons' buttons ([AddonKey]). */
+    val interact: Boolean = false,
 )
 
 /** Renders the addon's Settings.lua (v = 4, hub design 3.3) exactly as Core.lua reads it. Pure text, so it is unit tested without Android. */
@@ -69,8 +70,8 @@ object TouchSettingsLua {
         val keys = runCatching { TouchLayoutStore.load(context, profile).elements.filter { it.id in TouchLayoutStore.SYNCED.values && TouchLayoutStore.enabled(context, it.id) } }.getOrNull() ?: emptyList()
         val beat = TouchHeartbeat.now()
         val folds = if (screen.follows) TouchScreens.others(context, screen) else emptyList()
-        // The addon knows where the app's controls are there (Fishing.lua KEYS), and its windows end above them.
-        val upright = if (FishingMode.ready) (listOf(screen) + folds).map { OtherScreen(it.upright(), emptyMap()) } else emptyList()
+        // The addon knows where the app's controls are there (Portrait.lua KEYS), and its windows end above them.
+        val upright = if (PortraitMode.ready) (listOf(screen) + folds).map { OtherScreen(it.upright(), emptyMap()) } else emptyList()
         val pads = InputDevice.getDeviceIds().count { ExternalController.isGameController(InputDevice.getDevice(it)) }
         return render(
             AppSettingsFile(
@@ -82,9 +83,9 @@ object TouchSettingsLua {
                 sessionAt = beat,
                 debug = DebugLog.isEnabled(context),
                 others = folds.map { OtherScreen(it, rectsOf(context, it)) } + upright,
-                fishing = FishingMode.ready,
-                fishingBite = FishingMode.vibrates(context),
+                portrait = PortraitMode.ready,
                 pad = pad.takeIf { VirtualPadMode.ready },
+                interact = AddonKey.ON && TouchSettings.bool(context, TouchOption.ADDON_INTERACT),
             ),
         )
     }
@@ -105,8 +106,8 @@ object TouchSettingsLua {
         sb.appendLine("\tsession = { v = \"${session.name.lowercase(Locale.US)}\", at = $sessionAt },")
         sb.appendLine("\ttouch = $touch,")
         if (debug) sb.appendLine("\tdebug = true,")
-        if (fishing) sb.appendLine("\tfishing = true,")
-        if (fishing && fishingBite) sb.appendLine("\tfishingBite = true,")
+        if (portrait) sb.appendLine("\tportrait = true,")
+        sb.appendLine("\t${AskLine.setting(interact)},")
         pad?.let { size -> sb.appendLine(if (size.isEmpty()) "\tpad = {}," else "\tpad = { w = ${size.substringBefore('x')}, h = ${size.substringAfter('x')} },") }
         sb.appendLine("\tkeysStamp = $keysStamp,")
         sb.appendLine("\tappValues = {")

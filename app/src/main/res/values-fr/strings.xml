@@ -281,6 +281,8 @@
     <string name="fw_addons_require_game">Installez ou trouvez d\'abord %1$s. Les addons vont dans le dossier du jeu.</string>
     <string name="fw_adopted_storage_path_too_long">Le jeu ne peut pas démarrer tant que l\'application est installée sur une carte SD configurée comme stockage interne : les chemins y sont trop longs pour la fenêtre du jeu. Déplacez l\'application vers le stockage propre du téléphone (Paramètres > Applications > ForeverGo > Stockage > Modifier) et réessayez.</string>
     <string name="fw_all_categories">Toutes les catégories</string>
+    <string name="fw_made_for_forevergo">Pour ForeverGo</string>
+    <string name="fw_addon_official">Officiel</string>
     <string name="fw_all_game_data_is_on_this_device">Toutes les données du jeu sont sur cet appareil, le jeu ne télécharge donc pas de données du monde pendant que vous jouez. Après une mise à jour du jeu, il ne télécharge que les nouveaux fichiers.</string>
     <string name="fw_allow_app_installs">Autoriser l\'installation d\'applications</string>
     <string name="fw_allow_file_access">Autoriser l\'accès aux fichiers</string>
@@ -390,11 +392,11 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Impossible de joindre GitHub pour rechercher une mise à jour. Réessayez plus tard.</string>
     <string name="fw_creating_prefix">Création de l\'environnement pour le premier lancement…</string>
     <string name="fw_current_install">Installation actuelle</string>
-    <string name="fw_debugging_on">Enregistrement activé</string>
+    <string name="fw_debugging_on">Débogage activé</string>
     <string name="fw_debug_report_contents">Le rapport contient les journaux et des détails sur le téléphone et le jeu. Identifiants, discussions et noms sont retirés.</string>
     <string name="fw_debug_pictures">Les images restent sur le téléphone. Elles ne sont pas dans le rapport.</string>
     <string name="fw_debug_picture">Problème %1$d</string>
-    <string name="fw_debug_delete_title">Supprimer l\'enregistrement ?</string>
+    <string name="fw_debug_delete_title">Supprimer le journal de débogage ?</string>
     <string name="fw_debug_delete_text">Partagez d\'abord le rapport si vous en avez encore besoin.</string>
     <string name="fw_debug_keep">Garder</string>
     <string name="fw_qm_mark_problem">Marquer un problème</string>
@@ -547,7 +549,6 @@
     <string name="fw_password">Mot de passe</string>
     <string name="fw_paste">Coller</string>
     <string name="fw_paste_nothing">Il n\'y a aucun texte à coller dans le presse-papiers.</string>
-    <string name="fw_paste_pasting">Collage dans le jeu dans un instant. Gardez la zone de texte sélectionnée.</string>
     <string name="fw_pause">Pause</string>
     <string name="fw_play">Jouer</string>
     <string name="fw_play_anyway">Jouer quand même</string>
@@ -642,6 +643,7 @@
     <string name="fw_touch_group_overlay">Commandes à l\'écran</string>
     <string name="fw_touch_haptics">Retour haptique : boutons, joystick à fond, combat, points de vie bas et alertes</string>
     <string name="fw_touch_key_buttons">Boutons Saut et Utiliser</string>
+    <string name="fw_touch_addon_interact">Interagir sur les boutons d’autres addons</string>
     <string name="fw_touch_key_size">Taille des boutons Saut et Utiliser</string>
     <string name="fw_touch_less">Moins</string>
     <string name="fw_touch_mic">Bouton vocal</string>
@@ -672,7 +674,7 @@
     <string name="fw_version_1_s_is_available">La version %1$s est disponible.</string>
     <string name="fw_version_and_language">"Version : %1$s  ·  Langue : %2$s"</string>
     <string name="fw_welcome">Bienvenue</string>
-    <string name="fw_when_you_press_play_the_app_hands">Quand vous appuyez sur Jouer, l\'application transmet votre connexion au jeu dans un fichier temporaire, puis l\'efface peu après la lecture par le jeu, ou au bout de dix minutes au plus.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Quand vous appuyez sur Jouer avec « Connexion du jeu », l\'application écrit votre e-mail et votre mot de passe non chiffrés dans un fichier temporaire, car le jeu les lit à cet endroit. Elle efface le fichier après la connexion, quand vous quittez le jeu ou au bout d\'environ dix minutes. Si Android ferme l\'application avant, le fichier peut rester jusqu\'à ce que vous la rouvriez.</string>
     <string name="fw_where_s_the_game">Où est le jeu ?</string>
     <string name="fw_working">En cours…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever est sorti. Passez cette installation bêta à la version de lancement. Vos données de jeu, paramètres et addons sont réutilisés, seul le nouveau programme du jeu est donc téléchargé.</string>

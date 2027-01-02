@@ -29,5 +29,5 @@ enum class WowProduct(
     }
 }
 
-/** The preferred WoW Forever product installed in [root] (see [BuildInfo.products]), or null if none. */
-fun detectProduct(root: File): WowProduct? = BuildInfo.read(root)?.products()?.firstOrNull()
+/** The preferred WoW Forever product installed in [root] (see [BuildInfo.products]), or null if none or if the game is the other [Edition]'s. */
+fun detectProduct(root: File): WowProduct? = BuildInfo.read(root)?.products()?.firstOrNull()?.takeUnless { Edition.isForeign(root) }

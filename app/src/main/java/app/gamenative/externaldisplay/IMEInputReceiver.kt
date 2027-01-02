@@ -61,15 +61,18 @@ class IMEInputReceiver(
          */
         const val PASTE_LENGTH = 200
 
-        /**
-         * Wine checks the X clipboard every 2 seconds while a Windows program hasn't copied anything itself, and only
-         * then knows there's new text. Ctrl+V waits that long, with a margin.
-         */
-        const val PASTE_DELAY_MS = 2_600L
+        /** The longest Ctrl+V waits for Wine, which looks at the clipboard by itself every 2 seconds. */
+        const val PASTE_WAIT_MS = 2_600L
+
+        /** From Wine's look at the clipboard to the text being there for the game. */
+        const val PASTE_SETTLE_MS = 30L
     }
 
     /** Touch mode: sending chat (Enter) closes the keyboard so later taps don't type into the game. */
     var hideOnEnter = false
+
+    /** Whether the game's focused edit box wants digits. Asked for each new connection: [restartInput] makes one. */
+    var digits: () -> Boolean = { false }
     private var imeSessionActive = false
 
     // Everything typed goes through one queue so characters reach the game in order, including the
@@ -77,6 +80,11 @@ class IMEInputReceiver(
     private val typing = Executors.newSingleThreadExecutor { r -> Thread(r, "ime-typing").apply { isDaemon = true } }
     private val unicodeKeys = UnicodeKeys()
     private val composing = ComposingText()
+
+    /** The last Ctrl+V of ours. Only on [typing]. */
+    private var pastedAt = 0L
+
+    private fun nowMs() = System.nanoTime() / 1_000_000
 
     init {
         isFocusable = false
@@ -114,7 +122,7 @@ class IMEInputReceiver(
     private fun textConnection(outAttrs: EditorInfo, hardware: Boolean): InputConnection {
         // A plain text field, so the keyboard offers its languages and voice typing (#38). No suggestions,
         // so most keyboards commit each key at once; the ones that still show pending text are handled below.
-        outAttrs.inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outAttrs.inputType = if (!hardware && digits()) EditorInfo.TYPE_CLASS_NUMBER else EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or
                               EditorInfo.IME_FLAG_NO_EXTRACT_UI or
                               EditorInfo.IME_ACTION_NONE
@@ -193,10 +201,11 @@ class IMEInputReceiver(
     }
 
     /**
-     * Pastes [text] into the game the way Ctrl+V does on a PC: it becomes the X clipboard, and once Wine has had time
-     * to see it, Ctrl+V goes to the game, which then gets the whole text at once.
+     * Pastes [text] into the game the way Ctrl+V does on a PC: it becomes the X clipboard, and Ctrl+V goes to the game, which then gets the
+     * whole text at once. No wait, but for another text within 2 seconds ([SelectionManager.pasteReady][com.winlator.xserver.SelectionManager.pasteReady]).
+     * [wanted] is asked right before those keys, on another thread: false drops the text.
      */
-    fun pasteText(text: String) {
+    fun pasteText(text: String, wanted: () -> Boolean = { true }) {
         if (text.isEmpty()) return
         typing.execute {
             // Not on the main thread: this writes to the clipboard's old owner, and a program that stopped reading holds up both
@@ -204,7 +213,11 @@ class IMEInputReceiver(
             xServer.lock(XServer.Lockable.WINDOW_MANAGER).use {
                 xServer.selectionManager.offerClipboardText(text, xServer.windowManager.rootWindow)
             }
-            Thread.sleep(PASTE_DELAY_MS)
+            val end = nowMs() + PASTE_WAIT_MS
+            while (!xServer.selectionManager.pasteReady(nowMs(), pastedAt) && nowMs() < end) Thread.sleep(10)
+            Thread.sleep(PASTE_SETTLE_MS)
+            if (!wanted()) return@execute
+            pastedAt = nowMs()
             xServer.injectKeyPress(XKeycode.KEY_CTRL_L, 0)
             xServer.injectKeyPress(XKeycode.KEY_V, 0)
             xServer.injectKeyRelease(XKeycode.KEY_V)
@@ -212,13 +225,13 @@ class IMEInputReceiver(
         }
     }
 
-    /** Pastes the Android clipboard's text into the game. False when there's no text to paste. */
-    fun pasteFromClipboard(): Boolean {
+    /** Pastes the Android clipboard's text into the game, if [wanted] as in [pasteText]. False when there's no text to paste. */
+    fun pasteFromClipboard(wanted: () -> Boolean = { true }): Boolean {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return false
         // Only real text: a copied picture or file would paste its content:// address.
         val text = runCatching { clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() }.getOrNull()
         if (text.isNullOrBlank()) return false
-        pasteText(text)
+        pasteText(text, wanted)
         return true
     }
 
@@ -363,6 +376,11 @@ class IMEInputReceiver(
             imm?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
             Timber.d("IMEInputReceiver: Requested to show keyboard")
         }
+    }
+
+    /** The open keyboard asks again what to show: letters or [digits]. */
+    fun restartInput() {
+        if (imeSessionActive) (displayContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.restartInput(this)
     }
 
     fun hideKeyboard() {

@@ -748,7 +748,7 @@ eq(picked.spell, 78) eq(bookFrame.shown, false) eq(Actions.Picking(), nil)
 Actions.Pick("Bags", function() picked = "no" end)
 Book.Open()
 bookFrame.ClosePanelButton.scripts.OnClick()
-eq(bookFrame.shown, false) eq(Actions.Picking(), nil) eq(hubPages[#hubPages], "buttons") eq(picked.spell, 78, "cancel picks nothing")
+eq(bookFrame.shown, false) eq(Actions.Picking(), nil) eq(hubPages[#hubPages], "button") eq(picked.spell, 78, "cancel picks nothing")
 
 -- Book -> open world: a new quick button with that action, centred on the release point ------------------------------------
 Book.Open()

@@ -1,6 +1,6 @@
 package app.gamenative.wow.touch
 
-/** The addon's state, bits 0 to 24 (Beacon.lua, encode). */
+/** The addon's state, bits 0 to 24 and 26 to 28 (Beacon.lua, encode). */
 @JvmInline
 value class BeaconState(val bits: Int) {
     private fun bit(i: Int) = bits shr i and 1 == 1
@@ -24,13 +24,18 @@ value class BeaconState(val bits: Int) {
     val hub get() = bit(20)
     val dirty get() = bit(21)
     val press get() = bit(22)
-    val error get() = bit(23)
+    val double get() = bit(23)
     /** The addon's mode changed since its UI load (ForeverGo_Touch vs ForeverGo_Controller), or its voice button Edit Mode saved: reload. */
     val reload get() = bit(24)
+    /** Heal mode's arch is open, and the pointer is on the pet portrait: see [GestureReducer.Beacon]. */
+    val healArch get() = bit(26)
+    val petPortrait get() = bit(27)
+    /** UI state: the addon's camera has the view, and the player chose that a drag only nudges it. */
+    val nudge get() = bit(28)
 }
 
 /** The rest of the message. One rect: keyboard focus takes precedence over the live Use button. */
-data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val fishing: Boolean = false, val chat: Boolean = false, val strong: Boolean = false) {
+data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val upright: Boolean = false, val chat: Boolean = false, val strong: Boolean = false, val asks: Asks = Asks.NONE, val key: AddonKey? = null) {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     companion object {
@@ -46,15 +51,14 @@ data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, va
 
 /**
  * The addon's message (Beacon.lua) on its line in the picture: 'G', version 3, four bytes of state (bit n in byte n / 8, lowest first,
- * bit 25 says that the interface is on screen), 11 bytes for [BeaconUi] and the tap counts, and [sums] of those 17: a window over part of the line changes them.
+ * bit 25 says that the interface is on screen), 11 bytes for [BeaconUi] and the tap count, and [sums] of those 17: a window over part of the line changes them.
  */
 object BeaconLine {
     const val FIRST = 2
     const val CELLS = 56
 
-    /** Bytes of [Message.ui] with the count of taps on the hub's Quick Options (BeaconReader), and on its Fishing mode. */
+    /** Bytes of [Message.ui] with the count of taps on the gear's Quick Options (BeaconReader). The one after it is always 0. */
     const val MENU_TAPS = 9
-    const val FISHING_TAPS = 10
     private const val BYTES = CELLS * 3 / 8
     private const val MAGIC = 0x47
     private const val VERSION = 3
@@ -65,7 +69,7 @@ object BeaconLine {
     private const val SHOWN = 1 shl 25
 
     /** [bits] is null while the game's interface is hidden, as in a movie. */
-    class Message(val bits: Int?, val ui: ByteArray)
+    class Message(val bits: Int?, val ui: ByteArray, val sums: Int, val swapped: Boolean)
 
     // 'G' and the first bit of the version, red and blue first.
     private val STARTS = listOf(intArrayOf(2, 1, 6), intArrayOf(2, 4, 3))
@@ -81,7 +85,7 @@ object BeaconLine {
         if (bytes[0] != MAGIC || bytes[1] != VERSION || sums != sums(bytes)) return null
 
         val state = (3 downTo 0).fold(0) { acc, n -> acc shl 8 or bytes[STATE + n] }
-        return Message((state and SHOWN - 1).takeIf { state and SHOWN != 0 }, ByteArray(UI_BYTES) { bytes[UI + it].toByte() })
+        return Message((state and SHOWN.inv()).takeIf { state and SHOWN != 0 }, ByteArray(UI_BYTES) { bytes[UI + it].toByte() }, sums, swapped)
     }
 
     /** The sum of the running sums, then the sum, two bytes each. */

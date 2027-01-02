@@ -280,6 +280,8 @@
     <string name="fw_addons_require_game">Mai întâi instalează sau găsește %1$s. Addonurile merg în folderul jocului.</string>
     <string name="fw_adopted_storage_path_too_long">Jocul nu poate porni cât timp aplicația este instalată pe un card SD configurat ca stocare internă: căile de acolo sunt prea lungi pentru fereastra jocului. Mută aplicația în stocarea proprie a telefonului (Setări > Aplicații > ForeverGo > Stocare > Schimbă) și încearcă din nou.</string>
     <string name="fw_all_categories">Toate categoriile</string>
+    <string name="fw_made_for_forevergo">Pentru ForeverGo</string>
+    <string name="fw_addon_official">Oficial</string>
     <string name="fw_all_game_data_is_on_this_device">Toate datele jocului sunt pe acest dispozitiv, deci jocul nu descarcă date despre lume cât joci. După o actualizare a jocului descarcă doar fișierele noi.</string>
     <string name="fw_allow_app_installs">Permite instalarea de aplicații</string>
     <string name="fw_allow_file_access">Permite accesul la fișiere</string>
@@ -389,11 +391,11 @@
     <string name="fw_couldn_t_reach_github_to_check_for">GitHub nu a putut fi accesat pentru a căuta o actualizare. Încearcă mai târziu.</string>
     <string name="fw_creating_prefix">Se creează mediul pentru prima pornire…</string>
     <string name="fw_current_install">Instalarea curentă</string>
-    <string name="fw_debugging_on">Înregistrare activă</string>
+    <string name="fw_debugging_on">Depanare activă</string>
     <string name="fw_debug_report_contents">Raportul conține jurnale și detalii despre telefon și joc. Datele de conectare, chatul și numele sunt eliminate.</string>
     <string name="fw_debug_pictures">Imaginile rămân pe telefon. Nu sunt în raport.</string>
     <string name="fw_debug_picture">Problema %1$d</string>
-    <string name="fw_debug_delete_title">Ștergi înregistrarea?</string>
+    <string name="fw_debug_delete_title">Ștergi jurnalul de depanare?</string>
     <string name="fw_debug_delete_text">Trimite mai întâi raportul, dacă mai ai nevoie de el.</string>
     <string name="fw_debug_keep">Păstrează</string>
     <string name="fw_qm_mark_problem">Marchează problema</string>
@@ -546,7 +548,6 @@
     <string name="fw_password">Parolă</string>
     <string name="fw_paste">Lipește</string>
     <string name="fw_paste_nothing">Nu există text în clipboard de lipit.</string>
-    <string name="fw_paste_pasting">Se lipește în joc într-o clipă. Ține caseta de text selectată.</string>
     <string name="fw_pause">Pauză</string>
     <string name="fw_play">Joacă</string>
     <string name="fw_play_anyway">Joacă oricum</string>
@@ -641,6 +642,7 @@
     <string name="fw_touch_group_overlay">Comenzi pe ecran</string>
     <string name="fw_touch_haptics">Haptică: butoane, joystick la maximum, luptă, viață scăzută și alerte</string>
     <string name="fw_touch_key_buttons">Butoanele Săritură și Folosește</string>
+    <string name="fw_touch_addon_interact">Interacțiune pe butoanele altor addonuri</string>
     <string name="fw_touch_key_size">Dimensiunea butoanelor Săritură și Folosește</string>
     <string name="fw_touch_less">Mai puțin</string>
     <string name="fw_touch_mic">Buton vocal</string>
@@ -671,7 +673,7 @@
     <string name="fw_version_1_s_is_available">Versiunea %1$s este disponibilă.</string>
     <string name="fw_version_and_language">"Versiune: %1$s  ·  Limbă: %2$s"</string>
     <string name="fw_welcome">Bun venit</string>
-    <string name="fw_when_you_press_play_the_app_hands">Când apeși Joacă, aplicația predă autentificarea ta jocului într-un fișier temporar, apoi îl șterge la scurt timp după ce jocul l-a citit sau după cel mult zece minute.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Când apeși Joacă cu „Autentificarea jocului”, aplicația scrie e-mailul și parola necriptate într-un fișier temporar, pentru că jocul le citește de acolo. Șterge fișierul după autentificare, când ieși din joc sau după aproximativ zece minute. Dacă Android închide aplicația înainte, fișierul poate rămâne până când o deschizi din nou.</string>
     <string name="fw_where_s_the_game">Unde este jocul?</string>
     <string name="fw_working">Se lucrează…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever a fost lansat. Treci această instalare beta la versiunea de lansare. Datele jocului, setările și addonurile sunt refolosite, așa că se descarcă doar noul program al jocului.</string>

@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">Poprawiona wersja usuwa czarny ekran na Pixel 10 i 11, a tryb Automatycznie już jej używa. DXVK tłumaczy grafikę gry na coś, co rozumie Twój telefon.</string>
     <string name="fw_tuning_dxvk_patched">Poprawiony dla Pixel</string>
     <string name="fw_tuning_dxvk_failed">Nie udało się rozpakować poprawionego DXVK. Zwolnij trochę miejsca i ponownie naciśnij Graj.</string>
+    <string name="fw_tuning_share_copies">Współdziel kopiowane bufory</string>
+    <string name="fw_tuning_share_copies_detail">Gra kopiuje mniej danych graficznych, więc telefon ma mniej pracy. Tryb Automatycznie używa tego tylko na telefonach, na których to sprawdzono. Wyłącz, jeśli obiekty migoczą lub ich brakuje.</string>
     <string name="fw_device_test_hint">Wybierz, co pasuje, dodaj kilka słów i skopiuj raport. Aplikacja niczego nie wysyła.</string>
     <string name="fw_device_test_result">Wynik</string>
     <string name="fw_device_test_works">Działa</string>
@@ -206,9 +208,9 @@
     <string name="fw_set_reset_graphics_title">Zresetować grafikę?</string>
     <string name="fw_set_reset_graphics_done">Gotowe. Teraz automatycznie</string>
     <string name="fw_set_reset">Resetuj</string>
-    <string name="fw_set_record">Nagraj problem</string>
+    <string name="fw_set_record">Debuguj problem</string>
     <string name="fw_set_record_hint">Graj, aż się pojawi</string>
-    <string name="fw_set_record_on">Nagrywanie. Dotknij, aby zatrzymać</string>
+    <string name="fw_set_record_on">Debugowanie włączone. Dotknij, aby zatrzymać</string>
     <string name="fw_set_share">Udostępnij raport</string>
     <string name="fw_set_share_hint">Bez danych logowania i nazw</string>
     <string name="fw_set_device_report">Raport o urządzeniu</string>

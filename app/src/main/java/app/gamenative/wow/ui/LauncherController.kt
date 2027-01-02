@@ -47,11 +47,15 @@ import app.gamenative.wow.install.GameTransfer
 import app.gamenative.wow.install.GameTransferController
 import app.gamenative.wow.install.InstallProgress
 import app.gamenative.wow.install.InstallRequest
+import app.gamenative.wow.install.InsufficientSpaceException
+import app.gamenative.wow.install.MissingOnCdnException
+import app.gamenative.wow.install.needsClientSync
 import app.gamenative.wow.install.TransferState
 import app.gamenative.wow.install.installError
 import app.gamenative.wow.product.DeviceClock
 import app.gamenative.wow.product.DeviceMemory
 import app.gamenative.wow.product.GameInstall
+import app.gamenative.wow.product.Edition
 import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.GameVersion
 import app.gamenative.wow.product.InstallRegistry
@@ -257,7 +261,7 @@ class LauncherController(
         val previous = loginWipe
         loginWipe = scope.launch(Dispatchers.IO) {
             previous?.join()
-            BattleNetSignIn.removeLoginFile(root)
+            BattleNetSignIn.removeLoginFile(context, root)
         }
     }
 
@@ -283,10 +287,16 @@ class LauncherController(
 
     /** Points the launcher at a game root picked by the user (folder picker or scan). */
     fun useGameRoot(root: String) {
+        if (Edition.isForeign(File(root))) {
+            errorMessage = context.getString(R.string.fw_other_edition)
+            return
+        }
         errorMessage = null
         gamePath = root
         GamePath.save(context, root)
         versionStatus = null
+        // A folder the player moved can have brought a login.txt along.
+        if (!isLaunching && PluviaApp.xEnvironment == null) wipeLoginFile()
         val ok = checkFiles()
         files.product?.let { registry.add(GameInstall(root, it, versionStatus?.localVersion.orEmpty())) }
         registry.setActive(root)
@@ -303,7 +313,7 @@ class LauncherController(
 
     fun forgetLogin() {
         BattleNetSignIn.forget(context)
-        BattleNetSignIn.removeLoginFile(File(gamePath))
+        BattleNetSignIn.removeLoginFile(context, File(gamePath))
         app.gamenative.ui.screen.wow.auth.BattleNetBrowserLogin.signOut()
         hasSavedLogin = false
     }
@@ -443,6 +453,21 @@ class LauncherController(
                 val screenSize = fitScreenSizeToWindow(context, gpu.screenSize)
                 val (containerId, setup) = withContext(Dispatchers.IO) {
                     launchPreparationLock.withLock {
+                        val branch = app.gamenative.wow.product.BuildInfo.read(gameRoot)?.active(product)?.get("Branch")
+                        val region = GameRegions.effective(branch).code
+                        if (needsClientSync(gameRoot, product, region)) {
+                            val label = context.getString(R.string.fw_syncing_client)
+                            GameInstaller().run(InstallRequest(gameRoot, product, installLocale(gameRoot, product), region = region)) { progress ->
+                                preparationJob.ensureActive()
+                                scope.launch(Dispatchers.Main) {
+                                    if (preparationJob.isActive) {
+                                        statusText = label
+                                        onPreparation(label, progress.fraction ?: -1f)
+                                    }
+                                }
+                            }
+                            check(!needsClientSync(gameRoot, product, region)) { context.getString(R.string.fw_client_check_failed) }
+                        }
                         val id = prepareLaunch(context, gameRoot, product, gpu, screenSize) { message, fraction ->
                             preparationJob.ensureActive()
                             scope.launch(Dispatchers.Main) {
@@ -467,7 +492,7 @@ class LauncherController(
                 needsStoragePermission = true
             } catch (e: Exception) {
                 Timber.e(e, "Error launching WoW Forever")
-                errorMessage = e.message ?: context.getString(R.string.fw_launch_failed)
+                errorMessage = if (e is InsufficientSpaceException || e is MissingOnCdnException) context.installError(e) else e.message ?: context.getString(R.string.fw_launch_failed)
                 statusText = context.getString(R.string.fw_launch_failed)
                 isLaunching = false
             } finally {
@@ -782,6 +807,7 @@ class LauncherController(
         "Graphics driver: ${GraphicsDrivers.chosen(context) ?: "automatic (${GraphicsDrivers.applyTo(GraphicsDrivers.driversDir(context), gpu, null).driver})"}",
         "GPU renderer: ${runCatching { com.winlator.core.GPUInformation.getRenderer(context) }.getOrNull() ?: "unknown"}",
         "Game version: ${files.product?.displayName ?: version.displayName}",
+        "Edition: ${Edition.label}",
         "Region: ${GameRegions.chosen?.label ?: "not chosen (default)"}",
         "Resolution: ${RenderSizes.selected.label}",
         "Frame generation: ${FrameGeneration.summary(context, gpu, gameFolder())}",

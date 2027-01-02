@@ -7,7 +7,7 @@ unpack = unpack or table.unpack
 local CORE, TOUCH = "app/src/main/assets/wow/addons/ForeverGo/", "app/src/main/assets/wow/addons/ForeverGo_Touch/"
 local W, H = 1664, 768
 
-local world = { combat = false, target = false, pet = false, vehicle = false, bonus = 0, cursor = nil, modifier = false, mouse = { 0, 0 }, down = false, prints = {}, blocked = {}, now = 100 }
+local world = { combat = false, target = false, pet = false, units = {}, vehicle = false, bonus = 0, cursor = nil, modifier = false, mouse = { 0, 0 }, down = false, prints = {}, blocked = {}, now = 100 }
 
 -- Protected frames in combat refuse these from normal code, as the client does ("blocked" message).
 local LOCKED = { Show = true, Hide = true, SetShown = true, SetPoint = true, ClearAllPoints = true, SetAllPoints = true, SetSize = true, SetWidth = true, SetHeight = true,
@@ -17,7 +17,7 @@ local LOCKED = { Show = true, Hide = true, SetShown = true, SetPoint = true, Cle
 -- in a list of buttons. "n": a number, "s": a text, "*": anything, but it has to be there. The rest is free.
 local ARGS = { SetSize = "nn", SetWidth = "n", SetHeight = "n", SetScale = "n", SetAlpha = "n", SetFrameLevel = "n", SetFrameStrata = "s", SetHitRectInsets = "nnnn", SetID = "n",
 	SetAttribute = "s*", GetAttribute = "s", SetAtlas = "s", SetColorTexture = "nnn", SetTextColor = "nnn", SetVertexColor = "nnn", SetTexCoord = "nnnn", SetVerticalScroll = "n", SetFrameRef = "s*",
-	SetThickness = "n", SetOffset = "nn", SetPoint = "s", SetScript = "s", HookScript = "s*", SetParent = "*", SetMaxLines = "n", SetShown = "*", EnableMouse = "*", SetEnabled = "*",
+	SetVertexOffset = "nnn", SetThickness = "n", SetOffset = "nn", SetPoint = "s", SetScript = "s", HookScript = "s*", SetParent = "*", SetMaxLines = "n", SetShown = "*", EnableMouse = "*", SetEnabled = "*",
 	SetPropagateKeyboardInput = "*", EnableKeyboard = "*", SetDuration = "n", SetFromAlpha = "n", SetToAlpha = "n", AddMaskTexture = "*" }
 local LISTS = { RegisterForDrag = true, RegisterForClicks = true }
 local BUTTONS = { LeftButton = true, RightButton = true, MiddleButton = true }
@@ -26,7 +26,7 @@ local function strict(k, ...)
 	assert(n >= #kinds, "Usage: " .. k)
 	for i = 1, #kinds do
 		local want, v = kinds:sub(i, i), (select(i, ...))
-		assert(want == "*" or want == "n" and type(v) == "number" and v == v or want == "s" and type(v) == "string", ("bad argument #%d to '%s'"):format(i, k))
+		assert(want == "*" or want == "n" and (type(v) == "number" and v == v or issecretvalue and issecretvalue(v)) or want == "s" and type(v) == "string", ("bad argument #%d to '%s'"):format(i, k))
 	end
 	for i = 1, LISTS[k] and n or 0 do
 		local v = select(i, ...)
@@ -46,6 +46,7 @@ local frames, named, drivers, envs = {}, {}, {}, {}
 world.frames, world.named, world.drivers = frames, named, drivers
 
 local M = {}
+world.methods = M
 -- An unknown method does nothing; any other unknown field is nil, as on a real frame.
 local VERBS = {}
 for verb in ("Set Get Is Has Create Clear Register Unregister Enable Disable Add Remove Play Stop Raise Lower Lock Unlock Update Init Reset Insert"):gmatch("%S+") do VERBS[verb] = true end
@@ -81,16 +82,43 @@ end
 
 local function region(kind, parent) return setmetatable({ kind = kind, parent = parent, scripts = {}, shown = true, alpha = 1, scale = 1, points = {} }, meta) end
 
+-- As in the client, "R" and "r" are one attribute.
+local function attributes()
+	local values = {}
+	return setmetatable(values, { __index = function(_, k) local low = type(k) == "string" and k:lower() or k if low ~= k then return rawget(values, low) end end,
+		__newindex = function(_, k, v) rawset(values, type(k) == "string" and k:lower() or k, v) end })
+end
+
+-- ActionButtonTemplate's cast frame with the scripts it comes with (Blizzard_ActionBar, ActionButton.lua): they call methods of the button
+-- above them, which the template itself does not bring.
 local newFrame
+local function castFrame(button)
+	local function parents(method) assert(rawget(button, method), "attempt to call a nil value (" .. method .. ")") end
+	local anim, interrupt = newFrame("Frame", nil, button), newFrame("Frame", nil, button)
+	local fill, burst = newFrame("Frame", nil, anim), newFrame("Frame", nil, anim)
+	button.SpellCastAnimFrame, button.InterruptDisplay, button.TargetReticleAnimFrame = anim, interrupt, newFrame("Frame", nil, button)
+	anim.Fill, anim.EndBurst, fill.CastingAnim, burst.FinishCastAnim = fill, burst, region("AnimationGroup", fill), region("AnimationGroup", burst)
+	local reticle = button.TargetReticleAnimFrame
+	interrupt.Base, interrupt.Highlight, reticle.Base, reticle.Highlight, reticle.Mask = newFrame("Frame", nil, interrupt), newFrame("Frame", nil, interrupt), region("Texture", reticle), region("Texture", reticle), region("MaskTexture", reticle)
+	interrupt.Base.Base, interrupt.Highlight.HighlightTexture, interrupt.Highlight.Mask, interrupt.Highlight.AnimIn = region("Texture"), region("Texture"), region("MaskTexture"), region("AnimationGroup")
+	interrupt.Highlight.AnimIn.Translation = region("Animation")
+	fill.CastingAnim.IsPlaying = function(self) return rawget(self, "on") == true end
+	anim.shown, interrupt.shown, burst.shown, reticle.shown = false, false, false, false
+	anim.scripts.OnHide = function() parents("ClearReticle") parents("action") end
+	burst.FinishCastAnim.scripts.OnFinished = function() anim:Hide() parents("StopSpellCastAnim") end
+	rawset(anim, "Setup", function() burst:Hide() fill.CastingAnim.on = true anim:Show() end)
+	rawset(anim, "FinishAnimAndPlayBurst", function() fill.CastingAnim.on = false burst:Show() end)
+end
 function newFrame(kind, name, parent, template)
 	local f = region(kind, parent)
-	f.name, f.template, f.attrs, f.refs, f.scripts, f.wraps, f.isFrame = name, template or "", {}, {}, {}, {}, true
+	f.name, f.template, f.attrs, f.refs, f.scripts, f.wraps, f.isFrame = name, template or "", attributes(), {}, {}, {}, true
 	f.mouse = kind == "Button" or kind == "CheckButton"
 	frames[#frames + 1] = f
 	if name then named[name], _G[name] = f, f end
 	if f.template:find("Secure") then protect(f) end
 	if f.template:find("ActionButtonTemplate") or f.template:find("PetActionButtonTemplate") then
 		for _, key in ipairs({ "icon", "cooldown", "NormalTexture", "Name", "Count", "HotKey", "Border", "CheckedTexture", "Flash" }) do rawset(f, key, region(key, f)) end
+		castFrame(f)
 	end
 	if f.template:find("ButtonFrameTemplate") or f.template:find("PortraitFrame") then
 		f.TitleContainer, f.CloseButton = { TitleText = region("title", f) }, newFrame("Button", nil, f)
@@ -129,10 +157,20 @@ function M:Show()
 	seen(function() self.shown = true end)
 	if self.scripts and self.scripts.OnShow then self.scripts.OnShow(self) end
 end
+local hidden
 function M:Hide()
 	if not self.shown then return end
+	local was = {}
+	for _, f in ipairs(frames) do if f ~= self and (f.wraps.OnHide or f.scripts.OnHide) and f:IsVisible() then was[#was + 1] = f end end
 	seen(function() self.shown = false end)
 	if self.scripts and self.scripts.OnHide then self.scripts.OnHide(self) end
+	if rawget(self, "wraps") then hidden(self) end
+	for _, f in ipairs(was) do
+		if not f:IsVisible() then
+			if f.scripts.OnHide then f.scripts.OnHide(f) end
+			hidden(f)
+		end
+	end
 end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
 function M:IsShown() return self.shown end
@@ -149,6 +187,11 @@ function M:SetParent(p)
 end
 function M:SetAlpha(a) self.alpha = a end
 function M:GetAlpha() return self.alpha end
+function M:GetEffectiveAlpha()
+	local f, a = self, 1
+	while f do a, f = a * (f.alpha or 1), rawget(f, "parent") end
+	return a
+end
 function M:SetScale(s) self.scale = s end
 function M:GetScale() return self.scale end
 function M:GetEffectiveScale()
@@ -165,6 +208,7 @@ function M:ClearAllPoints() self.points = {} end
 function M:SetAllPoints(to) self.points, self.all = {}, to or rawget(self, "parent") end
 function M:SetPoint(point, rel, relPoint, x, y)
 	if rel == nil and type(relPoint) == "string" then rel = UIParent end
+	if rel == "$parent" then rel = rawget(self, "parent") end
 	if type(rel) == "number" or rel == nil then rel, relPoint, x, y = rawget(self, "parent"), point, rel, relPoint end
 	if type(relPoint) == "number" then relPoint, x, y = point, relPoint, x end
 	self.all = nil
@@ -178,6 +222,13 @@ local function screenRect(f)
 	if f == UIParent then return 0, 0, W, H end
 	if rawget(f, "all") then return screenRect(f.all) end
 	local p, w, h = f.points[1], rawget(f, "w"), rawget(f, "h")
+	-- Hung between two opposite corners of one frame.
+	local q = f.points[2]
+	if p and q and p[1] == "TOPLEFT" and q[1] == "BOTTOMRIGHT" and p[2] == q[2] and p[3] == p[1] and q[3] == q[1] then
+		local l, b, rw, rh = screenRect(p[2])
+		local s = f:GetEffectiveScale()
+		if l then return l + p[4] * s, b + q[5] * s, rw + (q[4] - p[4]) * s, rh + (p[5] - q[5]) * s end
+	end
 	if not (p and w and h and p[2]) then return nil end
 	local l, b, rw, rh = screenRect(p[2])
 	if not l then return nil end
@@ -211,6 +262,7 @@ function M:GetTop() local _, b, _, h = self:GetRect() return b and b + h end
 function M:GetBottom() local _, b = self:GetRect() return b end
 function M:GetCenter() local l, b, w, h = self:GetRect() if l then return l + w / 2, b + h / 2 end end
 function M:SetHitRectInsets(...) self.hit = { ... } end
+function M:GetHitRectInsets() return unpack(rawget(self, "hit") or { 0, 0, 0, 0 }) end
 function M:EnableMouse(v) self.mouse = not not v end
 function M:IsMouseEnabled() return self.mouse end
 function M:IsMouseOver()
@@ -234,13 +286,23 @@ function M:GetID() return rawget(self, "id") or 0 end
 function M:IsProtected() return not not rawget(self, "protected") end
 function M:GetObjectType() return self.kind end
 function M:HasScript(s) return s ~= "PostClick" or self.kind == "Button" or self.kind == "CheckButton" end
-function M:SetScript(s, fn) self.scripts[s] = fn end
+-- As in the client: a frame that gets a mouse script takes the mouse from then on, whatever EnableMouse(false) said before.
+local MOUSE = { OnEnter = true, OnLeave = true, OnMouseDown = true, OnMouseUp = true }
+function M:SetScript(s, fn)
+	if fn and MOUSE[s] then self.mouse = true end
+	self.scripts[s] = fn
+end
 function M:GetScript(s) return self.scripts[s] end
 function M:HookScript(s, fn)
+	if MOUSE[s] then self.mouse = true end
 	local old = self.scripts[s]
 	self.scripts[s] = old and function(...) old(...) fn(...) end or fn
 end
 function M:RegisterForClicks(...) self.clicks = { ... } end
+function M:SetPassThroughButtons(...)
+	self.through = {}
+	for _, button in ipairs({ ... }) do self.through[button] = true end
+end
 function M:RegisterForDrag(...)
 	self.drags = {}
 	for _, button in ipairs({ ... }) do self.drags[button] = true end
@@ -257,6 +319,10 @@ function M:GetStringWidth() return #tostring(rawget(self, "text") or "") * 7 end
 function M:GetStringHeight() return 12 end
 function M:SetAtlas(a) self.atlas, self.texture = a, nil end
 function M:GetAtlas() return rawget(self, "atlas") end
+function M:SetVertexOffset(corner, x, y)
+	self.corners = rawget(self, "corners") or {}
+	self.corners[corner] = { x, y }
+end
 function M:SetTexture(t) self.texture, self.atlas = t, nil end
 function M:GetTexture() return rawget(self, "texture") end
 function M:GetTexCoord() return 0, 0, 0, 1, 1, 0, 1, 1 end
@@ -281,6 +347,8 @@ function M:SetVerticalScroll(v)
 	if rawget(self, "child") then self.child.points[1][5] = v end
 end
 function M:GetVerticalScroll() return rawget(self, "vscroll") or 0 end
+function M:SetOwner(owner) self.owner = owner end
+function M:IsOwned(by) return rawget(self, "owner") == by end
 function M:GetFont() return "font", 10, "" end
 
 -- Restricted code: only these are known to a snippet.
@@ -290,7 +358,8 @@ local function env(owner)
 	return envs[owner]
 end
 local function snippet(owner, body, signature, ...)
-	local fn = assert(load("local " .. signature .. " = ...\n" .. body, "snippet", "t", env(owner)))
+	assert(not body:find("function", 1, true) and not body:find("{", 1, true), "a snippet with a function or a table")
+	local fn = assert(load(signature == "self" and "return (function(self, ...)\n" .. body .. "\nend)(...)" or "local " .. signature .. " = ...\n" .. body, "snippet", "t", env(owner)))
 	local was = restricted
 	restricted = true
 	local out = table.pack(pcall(fn, ...))
@@ -307,6 +376,7 @@ end
 
 function M:GetAttribute(name) return self.attrs[name] end
 function M:SetAttribute(name, value)
+	name = name:lower()
 	self.attrs[name] = value
 	local state = name:match("^state%-(.+)")
 	local body = state and self.attrs["_onstate-" .. state]
@@ -321,7 +391,16 @@ function M:SetBinding(_, key, action) assert(restricted) world.bindings[key] = a
 function M:SetBindingSpell(_, key, spell) assert(restricted) world.bindings[key] = "SPELL " .. spell end
 function M:ClearBinding(key) assert(restricted) world.bindings[key] = nil end
 function M:Execute(body) snippet(self, body, "self", self) end
-function M:RunAttribute(name) snippet(self, self.attrs[name], "self, button", self, "LeftButton") end
+-- Only plain values go in: a frame arrives as nil.
+function M:RunAttribute(name, ...)
+	local given = table.pack(...)
+	for i = 1, given.n do if type(given[i]) == "table" then given[i] = nil end end
+	return snippet(self, self.attrs[name], "self", self, unpack(given, 1, given.n))
+end
+hidden = function(f)
+	local wrap = f.wraps.OnHide
+	if wrap then snippet(wrap.owner, wrap.body, "self", f) end
+end
 function M:WrapScript(frame, script, pre, post) frame.wraps[script] = { owner = self, body = pre, post = post, under = frame.wraps[script] } end
 
 local function condition(text)
@@ -331,6 +410,9 @@ local function condition(text)
 		if one == "exists" then value = world.target elseif one == "noexists" then value = not world.target
 		elseif one == "harm" then value = world.target elseif one == "combat" then value = world.combat elseif one == "nocombat" then value = not world.combat
 		elseif one == "group" then value = not not world.group
+		elseif one:match("^group:") then value = world.group == one:match(":(.+)$") or one == "group:party" and not not world.group
+		elseif one == "dead" then value = not not (world.units.player or {}).dead
+		elseif one == "petbattle" or one == "overridebar" or one == "possessbar" then value = not not world[one]
 		elseif one == "pet" then value = world.pet elseif one == "vehicleui" then value = world.vehicle
 		elseif one == "channeling" then value = not not world.channeling
 		elseif one:match("^channeling:") then value = world.channeling == one:match(":(.+)$")
@@ -350,6 +432,10 @@ end
 
 local function drive(f, state, rule)
 	local value = evaluate(rule)
+	-- As SecureStateDriver.lua: a state that reads as a number is stored as one, so "[combat] 1; 0" gives 1 and 0, never "1".
+	if state ~= "visibility" then
+		if value == "nil" then value = nil else value = tonumber(value) or value end
+	end
 	if state == "visibility" then
 		if value == "show" ~= f.shown then
 			local fn = f.scripts[value == "show" and "OnShow" or "OnHide"]
@@ -422,10 +508,11 @@ end
 
 -- What a finger at x, y (UIParent units from the top left) reaches: the topmost shown frame with its mouse on, nil for the world.
 local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
-function world.at(x, y)
+-- mouse: a button that goes through the frames that let it (SetPassThroughButtons).
+function world.at(x, y, mouse)
 	local best, top
 	for i, f in ipairs(frames) do
-		if f.mouse and f ~= UIParent and f:IsVisible() and world.rect(f) then
+		if f.mouse and f ~= UIParent and not (mouse and (rawget(f, "through") or {})[mouse]) and f:IsVisible() and world.rect(f) then
 			local l, t, r, b = world.touch(f)
 			if x >= l and x < r and y >= t and y < b then
 				local order = (STRATA[f:GetFrameStrata()] or 3) * 1e6 + f:GetFrameLevel() * 1e4 + i
@@ -452,9 +539,12 @@ function world.click(f, mouse)
 		wrap = wrap.under
 	end
 	if go and f.attrs._onclick then snippet(f, f.attrs._onclick, "self, button, down", f, mouse, false) end
+	-- As the client: what a button does, and on whom. A macro takes no unit.
+	local kind = f.attrs.type
+	if go and kind and kind ~= "macro" and world.cast then world.cast(kind, f.attrs.spell or f.attrs.item, f.attrs.unit) end
 	if world.item and f.attrs.type == "item" and go then world.item(f.attrs.item, f.attrs["target-slot"]) end
 	if world.macro and f.attrs.type == "macro" and go then
-		for line in (f.attrs.macrotext or ""):gmatch("[^\n]+") do world.macro(line) end
+		for line in (f.attrs.macrotext or ""):gmatch("[^\n]+") do if world.macro(line) == "stop" then break end end
 	end
 	if s.OnClick then s.OnClick(f, mouse) end
 	for _, w in ipairs(after) do snippet(w.owner, w.post, "self, message, button, down", f, true, mouse, false) end
@@ -524,6 +614,96 @@ function world.lift()
 	world.tick(0.02)
 end
 
+-- The same as the app sends it (GestureReducer.kt), each event to whatever frame is on top at that moment, never straight to a button: a
+-- frame that comes up under the finger takes it. finger.hold: the finger lands, and after 450 ms a right click. Then finger.up, which puts
+-- the cursor at 0, 0 and clicks nothing, or finger.drag: a left press at the same point, the way, the release.
+-- world.globalLast: GLOBAL_MOUSE_DOWN after the frame's own OnMouseDown instead of before it.
+local finger, over = {}, nil
+world.finger = finger
+local function point(x, y)
+	world.mouse = { x, y }
+	local now = world.at(x, y)
+	if now == over then return end
+
+	local old = over
+	over = now
+	if old then handle(old, "OnLeave") end
+	if now then handle(now, "OnEnter") end
+end
+local function press(mouse)
+	local f = over
+	if not world.globalLast then ns.Fire("GLOBAL_MOUSE_DOWN", mouse) end
+	if f then handle(f, "OnMouseDown", mouse) end
+	if world.globalLast then ns.Fire("GLOBAL_MOUSE_DOWN", mouse) end
+	point(unpack(world.mouse))
+	return f
+end
+-- Up, and a click where the button takes one and nothing was dragged.
+local function release(f, mouse, dragged)
+	if f and f.scripts.OnMouseUp then f.scripts.OnMouseUp(f, mouse) end
+	if f and f == over and not dragged and (rawget(f, "clicks") or { "LeftButtonUp" })[1] == mouse .. "Up" then world.click(f, mouse) end
+	point(unpack(world.mouse))
+end
+function finger.hold(x, y)
+	point(x, y)
+	local f = press("RightButton")
+	world.tick(0.04)
+	release(f, "RightButton")
+	return over
+end
+function finger.up()
+	point(0, 0)
+	world.tick(0.02)
+	world.check()
+end
+function finger.drag(x, y)
+	local fromX, fromY = unpack(world.mouse)
+	world.down = true
+	local f = press("LeftButton")
+	local drags = f and (rawget(f, "drags") or {}).LeftButton
+	-- Just past the slop it is still on the button.
+	point(fromX + 12, fromY + 3)
+	if drags then handle(f, "OnDragStart", "LeftButton") end
+	for i = 1, 4 do
+		point(fromX + (x - fromX) * i / 4, fromY + (y - fromY) * i / 4)
+		world.tick(0.02)
+	end
+	world.down = false
+	world.tick(0.02)
+	release(f, "LeftButton", drags)
+	finger.up()
+	return f
+end
+function finger.tap(x, y)
+	point(x, y)
+	release(press("LeftButton"), "LeftButton")
+	finger.up()
+end
+
+-- A camera drag: what the button meets decides. The world turns by itself and lets go by itself. A frame gets its drag scripts, and between
+-- may happen during it. True when the camera turned.
+-- Only pretended, from what was measured on a phone: a mouselook begun by an addon and stopped before the button is up leaves the client
+-- without its pointer (world.stuck), and no tap reaches anything then. Why the client does that is not known.
+local look, held = false, false
+function MouselookStart() look = true end
+function MouselookStop()
+	if look and held then world.stuck = true end
+	look = false
+end
+function world.turn(mouse, x, y, between)
+	local f = world.at(x, y, mouse)
+	held = true
+	local drags = f and (rawget(f, "drags") or {})[mouse]
+	if f then handle(f, "OnMouseDown", mouse) end
+	if drags then handle(f, "OnDragStart", mouse) end
+	local turned = not f or look
+	if between then between() end
+	if drags then handle(f, "OnDragStop", mouse) end
+	held = false
+	world.check()
+	return turned
+end
+
 function world.check()
 	assert(#world.blocked == 0, "blocked: " .. table.concat(world.blocked, "; "))
 	assert(#world.tainted == 0, "SetCooldown refuses secret values, tainted by our code: " .. table.concat(world.tainted, "; "))
@@ -551,13 +731,29 @@ function GetCursorPosition() return world.mouse[1], H - world.mouse[2] end
 function IsMouseButtonDown() return world.down end
 function GetMouseFoci() return {} end
 function GetTime() return world.now end
+function IsIndoors() return false end
+function IsMounted() return false end
+function UnitOnTaxi() return false end
 function GetCVar() return "1" end
 function time() return 1000 end
 function GetCVarBool() return true end
 function GetCVar() return "1" end
-function UnitExists(unit) return unit == "target" and world.target or unit == "pet" and world.pet or false end
-function UnitClass() return "Warrior", world.class or "WARRIOR" end
-function UnitName() return world.player or "Me" end
+function UnitExists(unit) return world.units[unit] ~= nil or unit == "target" and world.target or unit == "pet" and world.pet or false end
+function UnitIsUnit(a, b) return a == b or world.units[a] ~= nil and world.units[a] == world.units[b] end
+function UnitCanAssist(_, unit) return world.units[unit] ~= nil and not world.units[unit].enemy end
+function UnitCanAttack(_, unit) return world.units[unit] ~= nil and not not world.units[unit].enemy end
+function IsInRaid() return world.group == "raid" end
+function IsInGroup() return not not world.group end
+function GetNumGroupMembers() return world.roster and #world.roster or 0 end
+function GetRaidRosterInfo(i) local m = (world.roster or {})[i] if m then return m.name, 0, m.group end end
+function UnitClass(unit) local u = world.units[unit] if u and u.class then return u.class, u.class end return "Warrior", world.class or "WARRIOR" end
+function UnitName(unit) local u = world.units[unit] return unit ~= "player" and u and u.name or world.player or "Me" end
+function UnitIsDeadOrGhost(unit) return (world.units[unit] or {}).dead == true end
+function UnitGroupRolesAssigned(unit) return (world.units[unit] or {}).role or "NONE" end
+function UnitHealth(unit) return (world.units[unit] or {}).health or 100 end
+function UnitHealthMax() return 100 end
+function UnitGetTotalAbsorbs(unit) return (world.units[unit] or {}).shield or 0 end
+function UnitGetTotalHealAbsorbs() return 0 end
 function UnitLevel() return 60 end
 function GetRealmName() return "Realm" end
 function HasPetUI() return world.pet end
@@ -579,18 +775,26 @@ function IsControlKeyDown() return false end
 function GetInventoryItemTexture() return "weapon" end
 function SetPortraitTexture() end
 function ReloadUI() end
-for _, name in ipairs({ "MouselookStart", "MouselookStop", "JumpOrAscendStart", "AscendStop", "SetOverrideBindingClick", "ClearOverrideBindings", "CloseAllWindows" }) do _G[name] = noop end
+for _, name in ipairs({ "JumpOrAscendStart", "AscendStop", "SetOverrideBindingClick", "ClearOverrideBindings", "CloseAllWindows" }) do _G[name] = noop end
 CANCEL, SAVE, UNDO = "Cancel", "Save", "Undo"
 SlashCmdList = {}
 -- At once, or in world.timers when a spec wants to stand in between (world.later).
-C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.timers + 1] = fn else fn() end end, NewTimer = function() return { Cancel = noop } end }
+C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.timers + 1] = fn else fn() end end, NewTimer = function() return { Cancel = noop } end, NewTicker = function() return { Cancel = noop } end }
 C_Texture = { GetAtlasInfo = function() return { file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_Spell = { GetSpellTexture = function(id) return "spell" .. tostring(id) end, GetSpellName = function(id) return "Spell " .. tostring(id) end, IsSpellUsable = function() return true, false end,
+	GetSpellInfo = function(name) local id = tonumber(tostring(name):match("^Spell (%d+)")) return id and { spellID = id, name = name } or nil end,
 	IsCurrentSpell = function() return false end, IsSpellInRange = noop, IsAutoRepeatSpell = function() return false end }
 C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function(id) return world.counts and (world.counts[id] or 0) or 1 end, GetItemSpell = function(id) return id < 1000 and "use" or nil end, IsEquippableItem = function(id) return id >= 2000 end }
 
+-- By number or name, as the client's.
+local function harmful(spell) return (world.harmful or {})[tonumber(tostring(spell):match("^Spell (%d+)")) or spell] == true end
+C_Spell.IsSpellHarmful = harmful
 API = {
-	tonumber = tonumber, abs = math.abs, newtable = function() return {} end, tremove = table.remove, pairs = pairs, ipairs = ipairs,
+	tonumber = tonumber, abs = math.abs, math = math, strsub = string.sub, UnitExists = function(unit) return UnitExists(unit) end,
+	PlayerCanAssist = function(unit) return UnitCanAssist("player", unit) end, PlayerCanAttack = function(unit) return UnitCanAttack("player", unit) end,
+	PlayerInGroup = function() return world.group or false end,
+	IsSpellHarmful = harmful, IsHarmfulItem = function(item) return (world.harmful or {})[item] == true end,
+ newtable = function() return {} end, tremove = table.remove, pairs = pairs, ipairs = ipairs,
 	HasVehicleActionBar = function() return world.vehicle end, GetVehicleBarIndex = function() return 12 end,
 	HasOverrideActionBar = function() return false end, GetOverrideBarIndex = function() return 14 end,
 	HasTempShapeshiftActionBar = function() return false end, GetTempShapeshiftBarIndex = function() return 13 end,
@@ -599,12 +803,11 @@ API = {
 }
 
 -- What the character wears and carries: item links in world.worn by slot, and in world.bags by bag and slot. world.items by id: class and
--- subclass, Fishing on the tooltip.
+-- subclass.
 world.worn, world.bags, world.items, world.sizes = {}, { [0] = {} }, {}, { [0] = 16 }
 function world.idOf(link) return link and tonumber(link:match("item:(%d+)")) end
 function GetInventoryItemLink(_, slot) return world.worn[slot] end
 function GetInventoryItemID(_, slot) return world.idOf(world.worn[slot]) end
-function GetProfessionInfo() return "Fishing", 1, 1, 75 end
 C_Container = {
 	GetContainerNumSlots = function(bag) return world.bags[bag] and world.sizes[bag] or 0 end,
 	GetContainerItemInfo = function(bag, slot) local link = world.bags[bag][slot] return link and { hyperlink = link, itemID = world.idOf(link) } or nil end,
@@ -619,14 +822,6 @@ C_Item.GetItemInfoInstant = function(id)
 	local item = world.items[id] or {}
 	return id, "", "", item.loc or "", 1, item.class or 2, item.sub or 7
 end
--- world.enchant: the temporary one on the main hand. world.usable: item ids the character lacks the skill for are false in it.
-C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot) return slot == 16 and world.enchant or nil end }
-C_Item.IsUsableItem = function(id) return (world.usable or {})[id] ~= false, false end
-local function lines(link) return link and { lines = (world.items[world.idOf(link)] or {}).lines or {} } or nil end
-C_TooltipInfo = { GetBagItem = function(bag, slot) return lines(world.bags[bag][slot]) end, GetInventoryItem = function(_, slot) return lines(world.worn[slot]) end }
--- The player's auras by spell id.
-C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return (world.auras or {})[id] end }
-ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:"
 
 -- What the app sends: places of the wheel's controls on this phone.
 local KEYS = {
@@ -636,10 +831,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Fishing", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
-
-world.FISHING = {}
-for line in io.lines("app/src/main/assets/wow/addons/ForeverGo_Fishing/ForeverGo_Fishing.toc") do world.FISHING[#world.FISHING + 1] = line:match("^(%w+)%.lua") end
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Heal", "Portrait", "MainOffer", "InteractKey", "GoActions", "Actions", "Spellbook", "EditBar", "HealView", "EditMode", "Elements", "GridEdit", "GridChoose", "HealEdit", "PressPlaces", "Hud", "BuffRemove" }
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).
@@ -650,6 +842,7 @@ function world.boot(spec)
 	for k in pairs(drivers) do drivers[k] = nil end
 	envs, world.prints, world.blocked, world.tainted, world.combat, blizzard = {}, {}, {}, {}, false, {}
 	world.forms, world.bindings, world.channeling = spec.forms or 0, {}, false
+	world.units, world.group, world.roster, world.harmful = { player = { name = "Me" } }, nil, nil, nil
 	local screen = spec.screen or { w = 3120, h = 1440, density = 3.75, cutout = 0 }
 	-- pixels: the game's picture, when it draws fewer than the screen has.
 	world.pixels = spec.pixels or { screen.w, screen.h }
@@ -661,15 +854,14 @@ function world.boot(spec)
 	ForeverGoUI, ForeverGoDB, ForeverGoCharDB = nil, spec.db, spec.char
 	GetServerTime = function() return 1000 end
 	ForeverGoAppSettings = { v = 4, stamp = 1, heartbeat = 1000, keysStamp = 3, session = { v = "touch", at = 1000 }, appValues = { touch = true, addonUi = true },
-		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, fishing = spec.fishing, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
-	SlashCmdList, ns = {}, {}
+		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, portrait = spec.portrait, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
+	SlashCmdList, ns = {}, { Camera = { T = { swap = "Swap camera side" }, Swap = noop } }
 	if spec.frames then spec.frames() end
 	world.ns = ns
 	C_AddOns = { IsAddOnLoaded = function(name) return (world.addons or {})[name] == true end, LoadAddOn = function(name)
-		assert(name == "ForeverGo_Touch" or name == "ForeverGo_Fishing" and spec.fishing)
-		local touch = name == "ForeverGo_Touch"
-		for _, file in ipairs(touch and (spec.files or world.FILES) or world.FISHING) do
-			local chunk = loadfile((touch and TOUCH or TOUCH:gsub("Touch", "Fishing")) .. file .. ".lua")
+		assert(name == "ForeverGo_Touch")
+		for _, file in ipairs(spec.files or world.FILES) do
+			local chunk = loadfile(TOUCH .. file .. ".lua")
 			if chunk then
 				local ok, err = xpcall(chunk, debug.traceback, name, {})
 				if not ok and not spec.broken then io.stderr:write(err, "\n") os.exit(1) end
@@ -715,7 +907,7 @@ function world.resize(pw, ph)
 	world.check()
 end
 
--- Every frame's place, size, shown state, attributes, drivers, touch area and transparency, as text per name.
+-- Every frame's place, size, shown state, whether it takes the finger, attributes, drivers, touch area and transparency, as text per name.
 function world.snapshot(skip)
 	local out = {}
 	for _, f in ipairs(frames) do
@@ -723,7 +915,7 @@ function world.snapshot(skip)
 		if name and not (skip and skip(name)) then
 			local line = {}
 			for _, p in ipairs(f.points) do line[#line + 1] = ("%s %s %s %.3f %.3f"):format(p[1], tostring(p[2] and p[2].name), p[3], p[4], p[5]) end
-			line[#line + 1] = ("size %s %s scale %s alpha %s shown %s mouse %s"):format(tostring(f.w), tostring(f.h), f.scale, f.alpha, tostring(f.shown), tostring(f.mouse))
+			line[#line + 1] = ("size %s %s scale %s alpha %s shown %s mouse %s"):format(tostring(f.w), tostring(f.h), f.scale, f.alpha, tostring(f.shown), tostring(f.mouse and f:IsVisible()))
 			for _, v in ipairs(rawget(f, "hit") or { 0, 0, 0, 0 }) do line[#line + 1] = ("hit %.3f"):format(v) end
 			local attrs = {}
 			for k, v in pairs(f.attrs) do if type(v) ~= "table" then attrs[#attrs + 1] = k .. "=" .. tostring(v) end end

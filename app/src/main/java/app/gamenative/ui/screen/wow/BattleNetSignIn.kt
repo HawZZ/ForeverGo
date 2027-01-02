@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 import app.gamenative.R
 import app.gamenative.Crypto
+import app.gamenative.SessionCleanupJob
 import app.gamenative.wow.LoginVault
 import app.gamenative.ui.screen.wow.auth.BattleNetBrowserLogin
 import app.gamenative.wow.product.WowProduct
@@ -41,9 +42,11 @@ import app.gamenative.wow.ui.components.FwDialog
 object BattleNetSignIn {
     data class Login(val email: String, val password: String)
 
-    /** The one watcher of the last login.txt written, and the game folder it's in. */
+    /** The one watcher of the last login.txt written. While there is one, that file belongs to a start of this process. */
+    @Volatile
     private var watcher: Job? = null
-    private var watched: File? = null
+
+    val isHandingOver get() = watcher != null
 
     fun load(context: Context): Login? {
         migrateLegacy(context)
@@ -87,16 +90,20 @@ object BattleNetSignIn {
      * since even an empty one selects the password path instead of the launcher session.
      */
     fun stageLogin(context: Context, gameRoot: File, product: WowProduct) {
-        if (BattleNetBrowserLogin.enabled(context)) return removeLoginFile(gameRoot)
-        load(context)?.let { writeLoginFile(gameRoot, product, it) }
+        if (BattleNetBrowserLogin.enabled(context)) return removeLoginFile(context, gameRoot)
+        load(context)?.let { writeLoginFile(context, gameRoot, product, it) }
     }
 
     /** Also starts its watcher, which replaces an earlier attempt's, so that one can't wipe this file. */
     @Synchronized
-    fun writeLoginFile(gameRoot: File, product: WowProduct, login: Login) {
-        removeLoginFile(gameRoot)
+    fun writeLoginFile(context: Context, gameRoot: File, product: WowProduct, login: Login) {
+        removeLoginFile(context, gameRoot)
+        val file = loginFile(gameRoot, product)
+        watcher = startLoginWatcher(context.applicationContext, gameRoot, product)
+        // Both before the file is there: from its first byte on, Android can end the app and the job still finds it.
+        remember(context, written(context) + file.path)
+        SessionCleanupJob.onSessionStarted(context)
         try {
-            val file = File(File(gameRoot, product.flavorDir), "login.txt")
             file.parentFile?.mkdirs()
             // Keeps the media scanner out of this folder, so only the game reads login.txt.
             File(file.parentFile, ".nomedia").takeUnless { it.exists() }?.createNewFile()
@@ -111,36 +118,54 @@ object BattleNetSignIn {
         } catch (e: Exception) {
             Timber.e(e, "Failed to write login.txt")
         }
-        watched = gameRoot
-        watcher = startLoginWatcher(gameRoot, product)
     }
 
     /** Wipes login.txt from every product folder, since a shared install can hold more than one, and stops its watcher. */
     @Synchronized
-    fun removeLoginFile(gameRoot: File) {
+    fun removeLoginFile(context: Context, gameRoot: File) {
         watcher?.cancel()
         watcher = null
-        val roots = setOfNotNull(gameRoot, watched.also { watched = null })
-        for (root in roots) for (product in WowProduct.entries) {
-            try {
-                val file = File(File(root, product.flavorDir), "login.txt")
-                if (file.exists()) {
-                    file.writeBytes(ByteArray(file.length().coerceAtMost(4096).toInt()))
-                    file.delete()
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to remove login.txt")
-            }
-        }
+        WowProduct.entries.forEach { wipe(loginFile(gameRoot, it)) }
+        wipeWritten(context)
+    }
+
+    /** For [SessionCleanupJob]: wipes what an ended process left, and nothing else. True if it has to look again. */
+    @Synchronized
+    fun wipeLeftLoginFile(context: Context) = isHandingOver || wipeWritten(context)
+
+    /** Wipes every login.txt this app wrote that is still there, whatever the game folder is now. True if one wouldn't go. */
+    private fun wipeWritten(context: Context): Boolean {
+        val files = written(context).map(::File)
+        if (files.isEmpty()) return false
+
+        files.forEach(::wipe)
+        // A card that isn't in the phone right now still holds its file, so that one stays on the list.
+        remember(context, files.filter { it.exists() || it.parentFile?.exists() != true }.map { it.path }.toSet())
+        return files.any { it.exists() }
+    }
+
+    private fun wipe(file: File) {
+        if (!file.exists()) return
+        // A full or failing disk must not keep the file from being deleted.
+        runCatching { file.writeBytes(ByteArray(file.length().coerceAtMost(4096).toInt())) }
+        if (!file.delete()) Timber.w("Couldn't delete login.txt")
+    }
+
+    private fun loginFile(gameRoot: File, product: WowProduct) = File(File(gameRoot, product.flavorDir), "login.txt")
+
+    private fun written(context: Context) = filePrefs(context).getStringSet(KEY_WRITTEN, null).orEmpty()
+
+    private fun remember(context: Context, paths: Set<String>) {
+        filePrefs(context).edit().putStringSet(KEY_WRITTEN, paths).commit()
     }
 
     /**
      * Wipes login.txt once the login has gone through: a large Hotfix.log means the client is past login.
-     * Leaving the game wipes it too, and [lifetimeMs] is the last resort. It can't go sooner, because the
-     * game goes back to the file after the first read, and with an authenticator that can be long after start-up
+     * Leaving the game wipes it too, [lifetimeMs] is the last resort, and [SessionCleanupJob] wipes it if the app is ended
+     * first. It can't go sooner, because the game goes back to the file after the first read, and with an authenticator that can be long after start-up
      * (#57: wiping it 20 s after the first read ended in BLZ51914400 once the code was typed).
      */
-    private fun startLoginWatcher(gameRoot: File, product: WowProduct) = CoroutineScope(Dispatchers.IO).launch {
+    private fun startLoginWatcher(context: Context, gameRoot: File, product: WowProduct) = CoroutineScope(Dispatchers.IO).launch {
         val hotfixLog = File(File(gameRoot, product.flavorDir), "Logs/Hotfix.log")
         hotfixLog.delete()
         val deadline = System.currentTimeMillis() + lifetimeMs
@@ -148,18 +173,22 @@ object BattleNetSignIn {
             delay(1000L)
             if (hotfixLog.exists() && hotfixLog.length() > 50_000L) break
         }
-        expire(coroutineContext.job, gameRoot)
+        expire(context, coroutineContext.job, gameRoot)
     }
 
     /** Only while [job] is still the watcher: a later attempt's file is that attempt's to wipe. */
     @Synchronized
-    private fun expire(job: Job, gameRoot: File) {
-        if (watcher === job) removeLoginFile(gameRoot)
+    private fun expire(context: Context, job: Job, gameRoot: File) {
+        if (watcher === job) removeLoginFile(context, gameRoot)
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** Only the paths of login.txt, apart from [prefs], which a new login clears. */
+    private fun filePrefs(context: Context) = context.getSharedPreferences("battle_net_login_file", Context.MODE_PRIVATE)
+
     private const val PREFS = "battle_net_login"
+    private const val KEY_WRITTEN = "written"
     private const val KEY_EMAIL = "email"
     private const val KEY_PASSWORD = "password"
     // A fresh install's first start streams game data and plays the intro before the login screen, which

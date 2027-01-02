@@ -75,6 +75,25 @@ class GraphicsRecoveryTest {
         assertNull("a new streak", crash(adreno, adreno.driver))
     }
 
+    /** Automatic shares copied buffers here, so going back to Automatic alone would start the same game again. */
+    @Test fun recoveryKeepsSharedCopiesOffOnceALaunchWithThemFailed() {
+        val elite = GpuProfile.ADRENO_840
+        fun sharing() = resolveGraphics(context, elite, GraphicsDrivers.chosen(context), WrapperSettings.chosen(context)).sharesCopies
+        for (choice in listOf(RecoveryChoice.AUTOMATIC, RecoveryChoice.SYSTEM)) {
+            GraphicsTuning.reset(context)
+            WrapperSettings.reset(context, elite)
+            assertTrue(sharing())
+            assertTrue(GraphicsRecovery.apply(context, elite, choice))
+            assertFalse("$choice", sharing())
+            assertEquals("$choice", "share_copies=off", GraphicsTuning.snapshot(context))
+            assertTrue(GraphicsRecovery.apply(context, elite, RecoveryChoice.AUTOMATIC))
+            assertFalse("a second time", sharing())
+        }
+        GraphicsTuning.reset(context)
+        GraphicsRecovery.apply(context, adreno, RecoveryChoice.AUTOMATIC)
+        assertEquals("", GraphicsTuning.snapshot(context))
+    }
+
     @Test fun aCanceledHandOffOrAnOpenLauncherLeavesNothingToCount() {
         repeat(3) {
             GraphicsRecovery.handOff(GraphicsRecovery.current(context, adreno.driver))

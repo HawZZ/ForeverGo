@@ -31,12 +31,14 @@ Adreno&nbsp;840
 Adreno&nbsp;850
 PowerVR
 Xclipse
+Xclipse 950
 Mali-G615
 Mali-G715
 Immortalis-G925
 Samsung Galaxy S24 Ultra
 Samsung Galaxy S26+ (Exynos 2600)
 Samsung Galaxy Tab S9+
+Samsung Galaxy Z Flip 7
 Samsung Galaxy Z Fold 8
 Samsung Galaxy Z Fold 8 Ultra
 RedMagic 10 Pro
@@ -65,3 +67,4 @@ AYN Thor, 8 GB
 GPT-6.3 Astra
 GPT-6.2 Sol
 <a>lsfg-vk</a> (MIT / GPL-3.0)
+ForeverGo Fishing

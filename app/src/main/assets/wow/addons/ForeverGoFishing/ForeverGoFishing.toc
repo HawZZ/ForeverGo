@@ -1,0 +1,28 @@
+## Interface: 16001
+## Title: ForeverGo Fishing
+## Notes: Fishing buttons for ForeverGo, up while a fishing pole is equipped, a list of what you caught, and a vibration on a bite.
+## IconTexture: Interface\Icons\Trade_Fishing
+## Author: HouseLegend
+## Version: 0.8.2
+## Category: Professions
+## X-License: GPL-3.0
+## X-Website: https://forevergo.app
+## OptionalDeps: ForeverGo
+## SavedVariables: ForeverGoFishingDB
+## SavedVariablesPerCharacter: ForeverGoFishingCharDB
+
+Texts.lua
+Core.lua
+Info.lua
+Row.lua
+Main.lua
+Gear.lua
+Lure.lua
+Food.lua
+Again.lua
+Sound.lua
+Bite.lua
+Catches.lua
+Window.lua
+Ask.lua
+Pole.lua

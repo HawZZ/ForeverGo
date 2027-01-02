@@ -87,6 +87,7 @@ import app.gamenative.wow.GraphicsWrapper
 import app.gamenative.wow.install.InstallController
 import app.gamenative.wow.install.InstallRequest
 import app.gamenative.wow.install.InstallUiState
+import app.gamenative.wow.product.Edition
 import app.gamenative.wow.product.GameInstall
 import app.gamenative.wow.product.GameLanguage
 import app.gamenative.wow.product.GameLanguages
@@ -449,7 +450,7 @@ private fun FindGame(launcher: LauncherController, onUse: () -> Unit, onInstall:
             launcher.errorMessage = context.getString(R.string.fw_no_install_in_folder, launcher.version.displayName, path)
         } else {
             launcher.useGameRoot(root.absolutePath)
-            onUse()
+            if (launcher.gamePath == root.absolutePath) onUse()
         }
     }
     val installs = found
@@ -550,7 +551,8 @@ fun InstallStep(
     }
     var product by remember { mutableStateOf<WowProduct?>(null) }
     var region by remember { mutableStateOf(GameRegions.effective(null)) }
-    val locale = remember { GameLanguages.chosen?.code ?: deviceLocale() }
+    // China's own product config offers Simplified Chinese only.
+    val locale = remember(region) { GameLanguages.chosen?.code ?: if (region == GameRegion.CN) GameLanguage.ZH_CN.code else deviceLocale() }
     // Android 13+ hides the progress notification unless the app may post notifications. The download
     // starts either way; this only asks once per screen visit.
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -559,8 +561,8 @@ fun InstallStep(
         InstallController.start(context, req)
     }
 
-    LaunchedEffect(Unit) {
-        // The launch game; the beta only if Blizzard lists no launch build yet.
+    LaunchedEffect(region) {
+        // The launch game; the beta only if Blizzard lists no launch build yet for the region being installed.
         product = withContext(Dispatchers.IO) {
             if (runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER) }.getOrDefault(false)) WowProduct.FOREVER else WowProduct.BETA
         }
@@ -649,7 +651,7 @@ fun InstallStep(
                             val p = product ?: return@FwButton
                             val target = root ?: return@FwButton
                             GameRegions.save(context, region)
-                            start(InstallRequest(File(target, launcher.version.defaultFolder), p, locale, region = region.code))
+                            start(InstallRequest(Edition.gameFolder(target), p, locale, region = region.code))
                         },
                         enabled = product != null && root != null,
                     )
@@ -663,7 +665,7 @@ fun InstallStep(
                     roots.forEachIndexed { i, option ->
                         val selected = i == rootIndex
                         RadioCard(selected, onClick = { rootIndex = i }, modifier = Modifier.fillMaxWidth()) {
-                            InstallTexts(stringResource(if (i == 0) R.string.fw_internal_storage else R.string.fw_sd_card_external_storage), "${File(option, launcher.version.defaultFolder)}", selected, FwIcons.Storage)
+                            InstallTexts(stringResource(if (i == 0) R.string.fw_internal_storage else R.string.fw_sd_card_external_storage), "${Edition.gameFolder(option)}", selected, FwIcons.Storage)
 
                             FreeSpace(option)
 
@@ -679,7 +681,8 @@ fun InstallStep(
                 FwGroup {
                     if (storage == null) FwChoiceRow(stringResource(R.string.fw_storage), GameStorage.entries.map { stringResource(it.label) }, picked.ordinal, { picked = GameStorage.entries[it] }, icon = FwIcons.Storage)
 
-                    FwChoiceRow(stringResource(R.string.fw_region), GameRegion.entries.map { regionLabel(it) }, region.ordinal, { region = GameRegion.entries[it] }, icon = FwIcons.Language)
+                    val regions = GameRegion.available
+                    if (regions.size > 1) FwChoiceRow(stringResource(R.string.fw_region), regions.map { regionLabel(it) }, regions.indexOf(region), { region = regions[it] }, icon = FwIcons.Language)
                 }
 
                 Text(stringResource(R.string.fw_version_and_language, product?.displayName ?: stringResource(R.string.fw_checking), locale), style = Fw.Data)

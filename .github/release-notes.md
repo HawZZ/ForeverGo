@@ -1,72 +1,70 @@
-Beta 6 adds two new ways to play, a fishing mode and a Virtual pad, and gives you more say over what is on your screen. ForeverGo plays World of Warcraft: Forever with touch controls on Android.
+Beta 6.1 adds a way to heal friends from your spell buttons, an action camera, and an app for mainland China. ForeverGo plays World of Warcraft: Forever with touch controls on Android.
 
-Both new modes are off until you switch them on in **Settings → Controls → Extra modes**. Start the game again after that.
+## Which file do I need?
 
-## New: Fishing mode
+- **Everyone outside mainland China:** `ForeverGo-v0.0.1-beta.6.1+601.apk`. If you already have ForeverGo, update it in **Settings → App**.
+- **Mainland China accounts only:** `Mainland-China-ForeverGo-v0.0.1-beta.6.1-cn+135.apk`. It installs as its own app, **ForeverGo (CN)**.
 
-Hold your phone upright and fish with one hand. Tap **Fishing mode** in the **Quick Menu** or in the gear's menu to go in and out.
+**Your China account can be banned.** NetEase has not approved ForeverGo. Only use an account you can afford to lose.
 
-- **Fishing** is on the main button. More buttons put on a lure, eat fishing food, throw the line again, and switch between your weapons and your fishing gear.
-- Your phone vibrates on a bite. You can turn that off.
-- The **Fishing** page in the ForeverGo settings shows what you caught. There you can also choose quieter music and a clearer splash.
+## New: Heal mode
 
-## New: Virtual pad
+Hold a heal on your buttons, let go and choose **Heal mode**. From then on, a tap on that button opens an arch with your group around it: health, incoming heals and debuffs. Tap a friend to heal them; your target stays the same. Size and place are in the ForeverGo settings.
 
-The game is in the upper part of the screen, with an on-screen controller below it. Choose **Virtual pad** under **Play with**. Its settings page lets you change the layout, the size of the buttons and sticks, and the camera speed. [lucasvllima](https://github.com/lucasvllima) made this in [#56](https://github.com/racha/ForeverGo/pull/56).
+## New: Action camera
 
-## New: your boxes, your places
+See your character from over the shoulder. The camera can turn to your target, move closer in a fight and go calmer indoors. It is off until you turn it on under **Camera** in the ForeverGo settings, where **Quick setup** has three ready choices.
 
-- The **Quest box** can be moved in **Edit Mode**.
-- Party, raid and quests can have a box each. Turn off **Group party, raid and quests in one box** on the **Windows/HUD** page of the ForeverGo settings.
+## New: ForeverGo (CN)
 
-## Ghost Wolf
+Sign-in, download and updates for mainland China accounts, with the game controls in Simplified Chinese. [EternalWangDev](https://github.com/EternalWangDev) made this in [#59](https://github.com/racha/ForeverGo/pull/59), [#60](https://github.com/racha/ForeverGo/pull/60) and [#65](https://github.com/racha/ForeverGo/pull/65).
 
-A tap on Ghost Wolf, or on another spell that a talent changes, could do nothing ([#54](https://github.com/racha/ForeverGo/issues/54)). The button now casts the spell the talent gives you, and it follows a spell to its new rank. If a spell still does nothing, tell us in [#54](https://github.com/racha/ForeverGo/issues/54).
+**Coming from the China test app (268)?** The new app can't read a game in the old app's **App storage**, and uninstalling the old app deletes that game. So do this first:
 
-If you no longer have the spell, item or macro on a button, a red message says so.
+1. In the old app, open **Settings → Storage** and copy the game to shared storage. You need free space for a second copy.
+2. Install the new app, allow file access and check that it finds the game.
+3. Sign in again and start the game once. Then uninstall the old app.
 
-## New: totem bar for shamans
+## New: ForeverGo Fishing
 
-Your totems have their own bar next to the Wheel or the Grid. Hold a totem to choose another one. You can move or hide the bar in **Edit Mode**.
+Fishing is now an addon that comes with the app. Turn on **Fishing** in **Settings → Controls → Extra modes**; if you used Fishing mode before, it is already on. With it on, going into Portrait mode asks whether you want to fish. Say yes to put on your pole, hat and other fishing gear, then cast with the main button. There are buttons for lures and food, and a list of what you caught.
 
 ## Also new
 
-- **Folding phones:** the game's screen follows when you fold or unfold the phone while you play, on Android 11 or later. Buttons stay on the screen, also in a fight. [lucasvllima](https://github.com/lucasvllima) made this in [#51](https://github.com/racha/ForeverGo/pull/51).
-- **Less work for your phone:** the app draws and wakes up less often while you play and while it is in the background. [lucasvllima](https://github.com/lucasvllima) made this in [#53](https://github.com/racha/ForeverGo/pull/53).
-- The trinkets you wear can go on a button.
-- Hold an entry in the gear's menu, then drag it, to put the menu in your order.
-- **Addons:** each addon shows its own update. A star puts an addon first in the list, and discontinued addons are marked. **Settings → Game → Auto-update addons** updates them when you open the app. It is off until you turn it on.
-- **Adreno 850:** two more Turnip drivers to download. They are not tested yet.
-- **Adreno 845:** **Automatic** now uses your phone's own driver, and there is a Turnip driver to download. The download is not tested yet.
+- **Faster on Snapdragon 8 Elite and 8 Elite Gen 5:** **Share copied buffers** is on by default with the built-in driver. If objects flicker or are missing, set it to **Off** in **Settings → Graphics → Driver → Fine tuning**.
+- **ForeverGo settings in the game:** seven groups in the game's own options window.
+- **Paste:** a Paste button shows beside a text box while you have text copied.
+- **Buffs:** hold a buff, then tap **Remove**. This works outside fights.
+- A second tap ends Stealth, a form or an aspect, on every button.
+- **Folding phones:** in **Auto**, ForeverGo can switch to the Virtual pad when you half-fold the phone. Turn it on in the Virtual pad settings. [lucasvllima](https://github.com/lucasvllima) made this in [#63](https://github.com/racha/ForeverGo/pull/63).
+- **Samsung Xclipse:** two RADV drivers to download, for Android 14 or later. **Adreno 850:** the Turnip driver from 2 January to download.
+- **Addons:** a **Made for ForeverGo** filter, and a mark on our own addons.
+- [forevergo.app](https://forevergo.app) is translated into 14 languages.
+- Addon makers can put their own buttons and windows into ForeverGo.
+
+## Changed
+
+- **Fishing mode is now Portrait mode:** the game upright, for everything you do. Turn it on in **Settings → Controls → Extra modes**, then tap it in the **Quick Menu**. Fishing has its own switch now, see above.
+- The target frame is closer to yours, with your target's target beside it. Frames you moved stay where you put them.
+- A loot window you moved now also opens there while game windows are docked on the left.
+- Buttons vibrate as your finger lands. A failed cast no longer vibrates.
+- **Record a problem** is now called **Debug a problem**.
 
 ## Fixes
 
-- The black cover at the edge of the picture is gone.
-- With LSFG frame generation, moving objects smear less.
-- Window pictures no longer take up more and more memory.
-- Windows settings that were damaged, for example when the phone lost power, are repaired when the game starts.
-- Wine programs left behind after you swipe the app away are ended.
-- The Battle.net sign-in tells you to open the Battle.net app first, and what to do if you are sent back.
-- **Mouse:** turning the camera no longer stops at the edge of the screen, and a click reaches the app's own buttons.
-- **Keyboard:** Caps Lock and Num Lock stay on, the number pad types digits, and pasting text no longer freezes the app.
-- **Controller:** it is found again after a late reconnect, a lost connection no longer crashes the game, and a stick used as keys no longer flickers at the edge.
-- If you change the mode during a loading screen, the last one you chose counts.
-- Debug Log optimisation.
+- The red out-of-range mark also shows for the enemy the game has picked for you, before you target it.
+- Pasting text into the game is instant, and ForeverGo's messages now show above the keyboard instead of behind it.
+- **Reset layout** in Portrait mode no longer clears your landscape layout. Edit Mode works in Landscape mode only, and the settings now say so.
+- On some phones the game closed a few seconds after its window appeared.
+- On Mali phones with the phone's own driver, the game no longer holds on to memory it is done with. Tell us how long you can play now.
+- The camera turns with a thumb that rested first, and no longer jumps when you turn right after tapping a spell.
+- The character stops when you lift your thumb from the move stick, also with another finger on the screen.
+- With Game login, the login file is also wiped when Android ends the app.
+- After you change the wheel's size in the game, **Jump** could stop working until the next reload. ForeverGo now asks for that reload when you close the settings.
+- Your buff and debuff rows no longer jump for a moment when a game setting changes.
+- **Update all** no longer covers the tabs on narrow screens.
 
-These fixes are for phones and devices we haven't tried ourselves. Tell us if they help:
-
-- Android 17 phones with newer ARMv9 chips, where the game could crash at the start.
-- Some Samsung and Xiaomi phones, where the game couldn't look up server names.
-- Pixel 10 and 11, where touch controls could miss what the game told them.
-- Retroid Pocket 6 and AYN Thor, where **Cool down when hot** had no effect.
-- Handhelds whose built-in controller counted twice.
-- Phones that hide a USB drive until ForeverGo restarts. The app now tells you and offers the restart.
-
-Everything in the last update is in the [Beta 5.5 release notes](https://github.com/racha/ForeverGo/releases/tag/v0.0.1-beta.5.5%2B505).
-
-## Good to know
-
-ForeverGo now uses **Ctrl+Shift+F5** and **Ctrl+Shift+F9** in the game, and **Ctrl+Shift+F6** to **F8** with Fishing mode on. If you put something of your own on these keys, choose other ones.
+Everything in the last update is in the [Beta 6 release notes](https://github.com/racha/ForeverGo/releases/tag/v0.0.1-beta.6%2B600).
 
 ## Known problems
 
@@ -80,28 +78,21 @@ If the game crashes or looks wrong after you change a graphics setting, use **Se
 
 ## Thanks
 
-To lucasvllima for three pull requests, and to the projects these changes came from:
+To EternalWangDev and lucasvllima for their pull requests. lucasvllima also made the battery savings in [#53](https://github.com/racha/ForeverGo/pull/53), which have been on for everyone since Beta 6. And to the projects these changes came from:
 
-- [GameNative](https://github.com/utkarshdalal/GameNative) (GPL-3.0)
-  - utkarshdalal: Android 17 ([#2520](https://github.com/utkarshdalal/GameNative/pull/2520), [#2562](https://github.com/utkarshdalal/GameNative/pull/2562)), name lookups ([#2228](https://github.com/utkarshdalal/GameNative/pull/2228), [lsfg-vk-android #9](https://github.com/GameNative/lsfg-vk-android/pull/9)), Pixel 10 and 11 ([#2686](https://github.com/utkarshdalal/GameNative/pull/2686)), heat ([#2434](https://github.com/utkarshdalal/GameNative/pull/2434)), handheld controllers ([#2212](https://github.com/utkarshdalal/GameNative/pull/2212)), pasting ([#2331](https://github.com/utkarshdalal/GameNative/pull/2331))
-  - butilly: controller ([#2508](https://github.com/utkarshdalal/GameNative/pull/2508), [#2175](https://github.com/utkarshdalal/GameNative/pull/2175), [#2162](https://github.com/utkarshdalal/GameNative/pull/2162))
-  - kudyk: sticks as keys ([#2272](https://github.com/utkarshdalal/GameNative/pull/2272))
-  - tapionallanaire: mouse buttons ([#2110](https://github.com/utkarshdalal/GameNative/pull/2110))
-  - moi952: end of an earlier game ([#1997](https://github.com/utkarshdalal/GameNative/pull/1997))
-  - Lisallaroundus: USB drives ([#2527](https://github.com/utkarshdalal/GameNative/pull/2527))
-- [We Have Phones](https://github.com/ashmerra/wehavephones) by ashmerra (MIT): the ideas for the totem bar, trinkets on buttons and the mouse camera, and fixes for the keyboard (by 0xBADBAC0N), leftover Wine programs and window pictures (one by Danysh S)
-- DroidDeck (GPL-3.0): the LSFG fix, and the Windows repair by MaxsTechReview
-- [wow-forever-android](https://github.com/jaredgei/wow-forever-android) by jaredgei (GPL-3.0): the Turnip drivers for Adreno 845 and 850
-- [Banners-Turnip](https://github.com/The412Banner/Banners-Turnip) by The412Banner (GPL-3.0): a Turnip driver for Adreno 850, and the changes in jaredgei's
-- [gi4c0's wow-forever-android](https://github.com/gi4c0/wow-forever-android) (GPL-3.0): Caps Lock and Num Lock
+- [WoWForeverywhere](https://github.com/YoruDev-Ryland/WoWForeverywhere), grutamu: the game closing at the start ([#120](https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/120)) and shared buffers ([#122](https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122))
+- [We Have Phones](https://github.com/ashmerra/wehavephones) by ashmerra (MIT): the memory fix for Mali
+- [radv-xclipse](https://github.com/JimVulkan/radv-xclipse) by JimVulkan (MIT): the drivers for Samsung Xclipse
+- [Banners-Turnip](https://github.com/The412Banner/Banners-Turnip) by The412Banner (GPL-3.0): the driver for Adreno 850
 
 ## Files
 
-- `ForeverGo-v0.0.1-beta.6+600.apk`: the app. Check it against `ForeverGo-v0.0.1-beta.6+600.apk.sha256`.
-- `ForeverGo-addon-v0.0.1-beta.6+600.zip`: the touch UI addon on its own. The app installs it for you; you only need this to install it by hand.
-- `WoW-Foreverywhere.apk`: the same APK under the name beta 1's updater looks for. You don't need to download it.
+- `ForeverGo-v0.0.1-beta.6.1+601.apk`: the app for every region but mainland China.
+- `Mainland-China-ForeverGo-v0.0.1-beta.6.1-cn+135.apk`: the app for mainland China accounts.
+- `ForeverGo-addon-v0.0.1-beta.6.1+601.zip`: the touch UI addon on its own. The app installs it for you; you only need this to install it by hand.
+- `WoW-Foreverywhere.apk`: the first file again, under the name beta 1's updater looks for. You don't need to download it.
 
-You can check these files with GitHub's attestation: [how to check a download](https://github.com/racha/ForeverGo#check-where-a-download-came-from).
+Each app has a `.sha256` file to check it against. You can also check them with GitHub's attestation: [how to check a download](https://github.com/racha/ForeverGo#check-where-a-download-came-from).
 
 ## Update
 
@@ -111,4 +102,4 @@ New install: [forevergo.app](https://forevergo.app). ForeverGo Dev test builds i
 
 Tell us how it runs in the [ForeverGo Discord](https://discord.gg/CZVhmYg8qa). Include your phone model, GPU and Android version. For confirmed bugs, open a [GitHub issue](https://github.com/racha/ForeverGo/issues).
 
-ForeverGo is not affiliated with or endorsed by Blizzard Entertainment.
+ForeverGo is not affiliated with or endorsed by Blizzard Entertainment or NetEase.

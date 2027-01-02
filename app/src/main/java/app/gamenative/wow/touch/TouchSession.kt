@@ -6,7 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import app.gamenative.BuildConfig
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.GameScreen
 import app.gamenative.wow.GraphicsRecovery
@@ -25,12 +25,12 @@ fun virtualPadActive(
     virtualPadEnabled: Boolean,
     virtualPadReady: Boolean,
     foldActive: Boolean,
-    fishing: Boolean,
+    portrait: Boolean,
     handoff: Boolean,
     pads: Int,
 ) = when (uiMode) {
     UiMode.VIRTUAL_PAD -> true
-    UiMode.AUTO -> virtualPadEnabled && virtualPadReady && foldActive && !fishing && !(handoff && pads > 0)
+    UiMode.AUTO -> virtualPadEnabled && virtualPadReady && foldActive && !portrait && !(handoff && pads > 0)
     UiMode.TOUCH, UiMode.PAD, UiMode.DESKTOP -> false
 }
 
@@ -50,7 +50,7 @@ fun sessionMode(uiMode: UiMode, handoff: Boolean, pads: Int, virtualPad: Boolean
  * cooldown after each automatic fold switch so hinge wobble cannot ping-pong reloads), except the first posture after
  * attach which applies immediately on the touch layer.
  * An explicit [UiMode] wins over pads and folding and applies at once; AUTO follows connected controllers first, then
- * half-opened fold posture when Virtual pad is enabled and ready (and Fishing mode is not active).
+ * half-opened fold posture when Virtual pad is enabled and ready (and Portrait mode is not active).
  */
 class SessionReducer(private val attachedAt: Long) {
     var mode = SessionMode.TOUCH
@@ -62,7 +62,7 @@ class SessionReducer(private val attachedAt: Long) {
     private var uiMode = UiMode.AUTO
     private var virtualPadEnabled = false
     private var virtualPadReady = false
-    private var fishing = false
+    private var portrait = false
     private var foldTabletop = false
     private var foldHalfOpened = false
     private var pendingTarget: Pair<SessionMode, Boolean>? = null
@@ -86,7 +86,7 @@ class SessionReducer(private val attachedAt: Long) {
     private fun foldWantsVirtualPad() = if (virtualPad) foldHalfOpened else foldTabletop
 
     private fun wantedVirtualPad() =
-        virtualPadActive(uiMode, virtualPadEnabled, virtualPadReady, foldWantsVirtualPad(), fishing, handoff, pads)
+        virtualPadActive(uiMode, virtualPadEnabled, virtualPadReady, foldWantsVirtualPad(), portrait, handoff, pads)
 
     private fun wanted() = sessionMode(uiMode, handoff, pads, wantedVirtualPad())
 
@@ -177,9 +177,9 @@ class SessionReducer(private val attachedAt: Long) {
         return settle(now, immediate = true)
     }
 
-    fun onFishing(active: Boolean, now: Long): SessionStep {
-        if (active == fishing) return SessionStep()
-        fishing = active
+    fun onPortrait(active: Boolean, now: Long): SessionStep {
+        if (active == portrait) return SessionStep()
+        portrait = active
 
         return settle(now, immediate = true)
     }
@@ -320,6 +320,13 @@ private const val BEACON_STALE_MS = 1500L
 internal fun freshBeacon(beacon: BeaconState?, beaconAt: Long, sampleAt: Long, now: Long) =
     beacon.takeIf { now - maxOf(beaconAt, sampleAt) <= BEACON_STALE_MS }
 
+/** [HOLD_RENEW_MS] is four times what the addon takes to renew one (API.lua). */
+private const val HOLD_RENEW_MS = 2000L
+
+/** An addon's hold of the controls and its areas end when they are no longer renewed, whatever the line goes on saying. */
+internal fun liveAsks(asks: Asks, renewedAt: Long, now: Long) =
+    if (asks.held && now - renewedAt > HOLD_RENEW_MS) asks.copy(hideStick = false, hideButtons = false, areas = emptyList(), over = emptyList()) else asks
+
 /** Wanted session mode, last beacon and the Back rule. Main thread only. */
 object TouchSession {
     private const val TICK_MS = 200L
@@ -330,14 +337,33 @@ object TouchSession {
         private set
     var virtualPad = false
         private set
-    var beacon: BeaconState? = null
+    @Volatile var beacon: BeaconState? = null
         private set
     var beaconAt = 0L
         private set
 
     /** Strip v2 message; it stays on screen through a cinematic, when [beacon] is gone. */
-    var ui: BeaconUi? = null
+    @Volatile var ui: BeaconUi? = null
         private set
+
+    /** What other addons ask for now ([liveAsks]). */
+    var asks = Asks.NONE
+        private set
+    private var renewedAt = 0L
+
+    /** Where a finger is Interact for another addon now ([AddonKeyGuard.live]). */
+    var key: AddonKey? = null
+        private set
+    private fun liveKey() = BeaconReader.keyGuard.live(SystemClock.uptimeMillis()).takeIf { it != null && it == ui?.key }
+
+    /** The focused edit box of an addon that wants voice typing in it. Another one, or the same one focused again, is another target. */
+    data class VoiceTarget(val focus: Int, val box: BeaconUi.Box)
+
+    /** Any thread: asked again right before the paste. */
+    val voiceTarget get() = ui?.let { ui -> ui.edit?.takeIf { ui.asks.voice && beacon?.typing == true }?.let { VoiceTarget(ui.asks.focus, it) } }
+
+    /** The focused edit box wants the digits keyboard. */
+    val digits get() = ui?.let { it.edit != null && it.asks.numbers } == true
 
     /** Auto-run started by the stick and not cancelled yet; camera drags then steer the run. */
     @Volatile var autoRunning = false
@@ -347,6 +373,14 @@ object TouchSession {
 
     /** Opens the Quick Menu (4-finger tap, or Quick Options in the hub). */
     var onQuickMenu: (() -> Unit)? = null
+
+    /** The Quick Menu is up. The keyboard waits until it closes, then comes back for an edit box that still has the focus. */
+    var menuOpen = false
+        set(value) {
+            if (field == value) return
+            field = value
+            refresh()
+        }
 
     private val listeners = mutableListOf<() -> Unit>()
     private val handler = Handler(Looper.getMainLooper())
@@ -374,12 +408,14 @@ object TouchSession {
             if (current == null || ctx == null) return
             val now = SystemClock.uptimeMillis()
             apply(current.onVirtualPadEnabled(autoFoldEnabled(ctx), VirtualPadMode.ready, now))
-            apply(current.onFishing(FishingMode.active, now))
+            apply(current.onPortrait(PortraitMode.active, now))
             apply(current.onUiMode(TouchSettings.uiMode(ctx), now))
             apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now))
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
             apply(current.tick(now, fresh))
-            if (mode == SessionMode.TOUCH) fresh?.let(FishingMode::inWorld)
+            if (mode == SessionMode.TOUCH) fresh?.let(PortraitMode::inWorld)
+            if (asks.held && !liveAsks(asks, renewedAt, now).held) refresh()
+            if (key != liveKey()) refresh()
             if (now - screenToldAt >= SCREEN_RESEND_MS) checkScreen(now, fresh != null)
             if ((mode == SessionMode.TOUCH || VirtualPadMode.on) && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
@@ -397,7 +433,7 @@ object TouchSession {
         val created = SessionReducer(now).also { reducer = it }
         created.onHandoffSetting(TouchSettings.bool(context, TouchOption.PAD_HANDOFF), now)
         created.onVirtualPadEnabled(autoFoldEnabled(context), VirtualPadMode.ready, now)
-        created.onFishing(FishingMode.active, now)
+        created.onPortrait(PortraitMode.active, now)
         apply(created.onUiMode(TouchSettings.uiMode(context), now))
         apply(created.onPads(pads, now))
         handler.postDelayed(ticker, TICK_MS)
@@ -407,8 +443,11 @@ object TouchSession {
     fun detach() {
         handler.removeCallbacks(ticker)
         listeners.clear()
+        menuOpen = false
         beacon = null
         ui = null
+        asks = Asks.NONE
+        key = null
         autoRunning = false
         mode = SessionMode.TOUCH
         virtualPad = false
@@ -426,11 +465,13 @@ object TouchSession {
 
     /** A setting the overlay reads changed: show it now. */
     fun refresh() {
+        asks = liveAsks(ui?.asks ?: Asks.NONE, renewedAt, SystemClock.uptimeMillis())
+        key = liveKey()
         val (current, ctx) = reducer to context
         if (current != null && ctx != null) {
             val now = SystemClock.uptimeMillis()
             apply(current.onVirtualPadEnabled(autoFoldEnabled(ctx), VirtualPadMode.ready, now), notify = false)
-            apply(current.onFishing(FishingMode.active, now), notify = false)
+            apply(current.onPortrait(PortraitMode.active, now), notify = false)
             apply(current.onUiMode(TouchSettings.uiMode(ctx), now), notify = false)
             apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now), notify = false)
         }
@@ -447,6 +488,7 @@ object TouchSession {
     }
 
     fun onBeaconUi(ui: BeaconUi?) {
+        if (ui?.asks?.renewals != this.ui?.asks?.renewals || ui?.asks?.held != this.ui?.asks?.held) renewedAt = SystemClock.uptimeMillis()
         this.ui = ui
         refresh()
     }
@@ -486,7 +528,7 @@ object TouchSession {
 
     /**
      * The game's window has a new size: the addon asks the game to take it, then wants a reload for the new Settings.lua. The
-     * beacon can't be read until the game did, so it is told again until the beacon is back. With the fishing mode the same key also
+     * beacon can't be read until the game did, so it is told again until the beacon is back. In Portrait mode the same key also
      * swaps the buttons, in combat too, so it is told again until the beacon shows the right ones.
      */
     fun screenChanged() {
@@ -496,7 +538,7 @@ object TouchSession {
     }
 
     private fun checkScreen(now: Long, seen: Boolean) {
-        val settled = seen && knowsFishing()
+        val settled = seen && knowsUpright()
         if (screenTries > 0 && !settled) return tellScreen(now)
 
         // Over the pad the line can be read at a wrong size too: one more press, which the addon ignores when the size is right.
@@ -507,7 +549,7 @@ object TouchSession {
         if (!settled || !VirtualPadMode.ready || rowTries == 0 || BeaconReader.missingRows == 0) return
         rowTries--
         Log.i(TAG, "the game lost ${BeaconReader.missingRows} rows, asked again")
-        // Only the size: a fishing key in a fight would also shrink buttons that already lie upright.
+        // Only the size: a turn key in a fight would also shrink buttons that already lie upright.
         press(now, Control.SCREEN)
     }
 
@@ -521,10 +563,10 @@ object TouchSession {
         sink?.control(key)
     }
 
-    /** The fishing keys are the touch addon's; with the Virtual pad the game runs the controller's. */
-    private fun turnKey() = if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF
+    /** The turn keys are the touch addon's; with the Virtual pad the game runs the controller's. */
+    private fun turnKey() = if (!PortraitMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.UPRIGHT_ON else Control.UPRIGHT_OFF
 
-    private fun knowsFishing() = !FishingMode.ready || ui?.fishing == GameScreen.upright
+    private fun knowsUpright() = !PortraitMode.ready || ui?.upright == GameScreen.upright
 
     /** Mark problem: the addon writes its full state into the log. */
     fun markProblem() = handler.post { sink?.control(Control.DEBUG_MARK) }
@@ -554,7 +596,7 @@ object TouchSession {
         if (target == null || mode != SessionMode.TOUCH) return false
         if (context?.let { Openers.load(it).menu } == Opener.NONE) return false
         // Android itself took the Back that closed the keyboard, so this one is for the upright chat.
-        val chat = ui?.fishing == true && ui?.chat == true && beacon?.window == false
+        val chat = ui?.upright == true && ui?.chat == true && beacon?.window == false
         if (chat) toggleChat() else target.tap(Chord(emptyList(), XKeycode.KEY_ESC))
         target.hideKeyboard()
 
@@ -575,7 +617,7 @@ object TouchSession {
             mode = reduced.mode
             virtualPad = reduced.virtualPad
             // The layout is the touch addon's.
-            if (mode != SessionMode.TOUCH) FishingMode.set(false)
+            if (mode != SessionMode.TOUCH) PortraitMode.set(false)
             target.releaseAll()
         }
         step.send?.let(target::control)

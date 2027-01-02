@@ -15,8 +15,8 @@ class InstallRegistry(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val legacyPrefs = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
 
-    /** The WoW Forever installs. */
-    fun all(): List<GameInstall> = stored().filter { GameVersion.of(it.product) == GameVersion.FOREVER }
+    /** The WoW Forever installs of this [Edition]. */
+    fun all(): List<GameInstall> = stored().filter { GameVersion.of(it.product) == GameVersion.FOREVER && !Edition.isForeign(File(it.root)) }
 
     fun active(): GameInstall? {
         val installs = all()

@@ -19,6 +19,7 @@ import app.gamenative.PrefManager
 import app.gamenative.R
 import app.gamenative.utils.LocaleHelper
 import app.gamenative.wow.product.GameInstall
+import app.gamenative.wow.product.GameRegions
 import app.gamenative.wow.product.InstallRegistry
 import app.gamenative.wow.product.WowProduct
 import java.io.File
@@ -58,6 +59,7 @@ object InstallController {
             .putExtra(InstallService.EXTRA_ROOT, req.root.absolutePath)
             .putExtra(InstallService.EXTRA_PRODUCT, req.product.code)
             .putExtra(InstallService.EXTRA_LOCALE, req.locale)
+            .putExtra(InstallService.EXTRA_REGION, req.region)
             .putExtra(InstallService.EXTRA_FULL, req.full)
         ContextCompat.startForegroundService(context, intent)
     }
@@ -126,7 +128,13 @@ class InstallService : Service() {
                     return START_NOT_STICKY
                 }
                 val locale = intent.getStringExtra(EXTRA_LOCALE) ?: "enUS"
-                startInstall(InstallRequest(File(root), product, locale, full = intent.getBooleanExtra(EXTRA_FULL, false)))
+                val region = intent.getStringExtra(EXTRA_REGION) ?: GameRegions.effective(null).code
+                startInstall(
+                    InstallRequest(
+                        File(root), product, locale, region = region,
+                        full = intent.getBooleanExtra(EXTRA_FULL, false),
+                    ),
+                )
             }
             ACTION_PAUSE -> pause(null)
             ACTION_CANCEL -> {
@@ -294,6 +302,7 @@ class InstallService : Service() {
         const val EXTRA_ROOT = "root"
         const val EXTRA_PRODUCT = "product"
         const val EXTRA_LOCALE = "locale"
+        const val EXTRA_REGION = "region"
         const val EXTRA_FULL = "full"
         private const val CHANNEL = "installs"
         private const val NOTIFICATION_ID = 4101

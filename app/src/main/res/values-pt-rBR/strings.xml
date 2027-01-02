@@ -230,6 +230,8 @@
     <string name="fw_addons_require_game">Instale ou localize %1$s primeiro. Os addons ficam na pasta do jogo.</string>
     <string name="fw_adopted_storage_path_too_long">O jogo não consegue iniciar enquanto o app estiver instalado em um cartão SD configurado como armazenamento interno: os caminhos são longos demais para a janela do jogo. Mova o app para o armazenamento do próprio telefone (Configurações > Apps > ForeverGo > Armazenamento > Alterar) e tente de novo.</string>
     <string name="fw_all_categories">Todas as categorias</string>
+    <string name="fw_made_for_forevergo">Para ForeverGo</string>
+    <string name="fw_addon_official">Oficial</string>
     <string name="fw_all_game_data_is_on_this_device">Todos os dados do jogo estão neste dispositivo, então o jogo não baixa dados do mundo enquanto você joga. Após uma atualização do jogo, ele baixa apenas os arquivos novos.</string>
     <string name="fw_allow_app_installs">Permitir instalação de apps</string>
     <string name="fw_allow_file_access">Permitir acesso a arquivos</string>
@@ -339,11 +341,11 @@
     <string name="fw_couldn_t_reach_github_to_check_for">Não foi possível acessar o GitHub para buscar uma atualização. Tente mais tarde.</string>
     <string name="fw_creating_prefix">Criando o ambiente para a primeira inicialização…</string>
     <string name="fw_current_install">Instalação atual</string>
-    <string name="fw_debugging_on">Gravação ativada</string>
+    <string name="fw_debugging_on">Depuração ativada</string>
     <string name="fw_debug_report_contents">O relatório traz registros e dados do celular e do jogo. Logins, conversas e nomes são removidos.</string>
     <string name="fw_debug_pictures">As imagens ficam no celular. Elas não vão no relatório.</string>
     <string name="fw_debug_picture">Problema %1$d</string>
-    <string name="fw_debug_delete_title">Excluir a gravação?</string>
+    <string name="fw_debug_delete_title">Excluir o log de depuração?</string>
     <string name="fw_debug_delete_text">Compartilhe o relatório antes, se ainda precisar dele.</string>
     <string name="fw_debug_keep">Manter</string>
     <string name="fw_qm_mark_problem">Marcar problema</string>
@@ -496,7 +498,6 @@
     <string name="fw_password">Senha</string>
     <string name="fw_paste">Colar</string>
     <string name="fw_paste_nothing">Não há texto na área de transferência para colar.</string>
-    <string name="fw_paste_pasting">Colando no jogo em instantes. Mantenha a caixa de texto selecionada.</string>
     <string name="fw_pause">Pausar</string>
     <string name="fw_play">Jogar</string>
     <string name="fw_play_anyway">Jogar mesmo assim</string>
@@ -622,6 +623,7 @@
     <string name="fw_touch_group_overlay">Controles na tela</string>
     <string name="fw_touch_haptics">Háptico: botões, analógico no máximo, combate, pouca vida e alertas</string>
     <string name="fw_touch_key_buttons">Botões de Pular e Usar</string>
+    <string name="fw_touch_addon_interact">Interagir nos botões de outros addons</string>
     <string name="fw_touch_key_size">Tamanho dos botões de Pular e Usar</string>
     <string name="fw_touch_less">Menos</string>
     <string name="fw_touch_mic">Botão de voz</string>
@@ -652,7 +654,7 @@
     <string name="fw_version_1_s_is_available">A versão %1$s está disponível.</string>
     <string name="fw_version_and_language">"Versão: %1$s  ·  Idioma: %2$s"</string>
     <string name="fw_welcome">Boas-vindas</string>
-    <string name="fw_when_you_press_play_the_app_hands">Ao tocar em Jogar, o app entrega seu login ao jogo em um arquivo temporário e o apaga logo após o jogo lê-lo, ou após dez minutos no máximo.</string>
+    <string name="fw_when_you_press_play_the_app_hands">Ao tocar em Jogar com “Login do jogo”, o app grava seu e-mail e sua senha sem criptografia em um arquivo temporário, porque o jogo os lê ali. Ele apaga o arquivo após o login, quando você sai do jogo ou após cerca de dez minutos. Se o Android encerrar o app antes, o arquivo pode permanecer até você abrir o app de novo.</string>
     <string name="fw_where_s_the_game">Onde está o jogo?</string>
     <string name="fw_working">Processando…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">O WoW Forever foi lançado. Mude esta instalação beta para a versão de lançamento. Os dados do jogo, as configurações e os addons são reaproveitados, então só o novo programa do jogo é baixado.</string>

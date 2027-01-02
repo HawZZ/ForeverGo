@@ -1,7 +1,9 @@
 package app.gamenative.wow
 
 import app.gamenative.BuildConfig
+import app.gamenative.ui.screen.wow.ADRENO_8XX_DRIVER
 import app.gamenative.ui.screen.wow.DXVK_CACHED
+import app.gamenative.ui.screen.wow.DXVK_LAB
 import app.gamenative.ui.screen.wow.DXVK_PATCHED
 import app.gamenative.ui.screen.wow.DXVK_STANDARD
 import app.gamenative.ui.screen.wow.GpuProfile
@@ -43,11 +45,28 @@ internal fun resolveWrapper(gpu: GpuProfile, choice: GraphicsWrapper): String = 
 /**
  * PowerVR (Pixel 10 and 11) can't show the world on the standard DXVK. [choice] is a saved [GraphicsOption.DXVK] value; null is
  * Automatic. Turnip and PanVK keep compiled shaders themselves, so only the other drivers get the DXVK that does it for them.
+ * [sharesCopies] needs the lab build. Only Dev builds also offer it without that, see [dxvkChoices].
  */
-internal fun resolveDxvk(gpu: GpuProfile, choice: String?, kind: DriverKind): String {
+internal fun resolveDxvk(gpu: GpuProfile, choice: String?, kind: DriverKind, sharesCopies: Boolean = false): String {
     if (choice == "patched" || (choice != "standard" && gpu.isPowerVr)) return DXVK_PATCHED
+    if (choice == "lab" || sharesCopies) return DXVK_LAB
 
     return if (kind == DriverKind.OTHER) DXVK_CACHED else DXVK_STANDARD
+}
+
+/**
+ * Where Automatic shares copied buffers ([GraphicsOption.SHARE_COPIES]): the Snapdragon 8 Elite chips it was measured on, with the
+ * Turnip V32 Automatic picks there. The 840 was measured with this build, the 830 with the patch it comes from and another Turnip.
+ * The other 8xx, the FGfix build, added drivers and every other GPU were never run with it.
+ */
+internal fun sharesCopiesByDefault(gpu: GpuProfile, driver: String): Boolean =
+    (gpu == GpuProfile.ADRENO_830 || gpu == GpuProfile.ADRENO_840) && (driver == ADRENO_8XX_DRIVER || driver == GraphicsDrivers.V32_LAB)
+
+/** The [GraphicsOption.DXVK] values for this GPU and driver. The patched build has only run on PowerVR, and the lab build keeps no pipelines. */
+private fun dxvkChoices(gpu: GpuProfile, kind: DriverKind, dev: Boolean): List<String> = when {
+    gpu.isPowerVr -> listOf("standard", "patched")
+    dev && kind != DriverKind.OTHER -> listOf("lab")
+    else -> emptyList()
 }
 
 /** PanVK only for the Mali models [PanVk.profile] marked supported on Android 12+. */
@@ -107,12 +126,22 @@ internal enum class GraphicsOption(val key: String, vararg values: String) {
     MEMORY("memory", "1024", "1536", "2048", "3072", "4096"),
     SHADER_CACHE("shader_cache", "off"),
     SHADER_HUD("shader_hud", "on"),
-    DXVK("dxvk", "standard", "patched");
+    DXVK("dxvk", "standard", "patched", "lab"),
+    SHARE_UPLOADS("share_uploads", "on"),
+    SMALL_CHUNKS("small_chunks", "on"),
+    MEMORY_HUD("memory_hud", "on"),
+    SHARE_COPIES("share_copies", "on", "off"),
+    ADAPTIVE_SCHED("adaptive_sched", "on"),
+    MAIN_THREAD("main_thread", "on");
 
     val overrides: List<String> = values.toList()
 }
 
-/** The overrides of [option] that work on this device with this driver and wrapper. Anything else stays Automatic. */
+/**
+ * The overrides of [option] that work on this device with this driver and wrapper. Anything else stays Automatic.
+ * [dev] builds also offer what is only there to be measured. [labPicked] is whether the player picked the lab DXVK, and
+ * [sharesByDefault] whether Automatic uses it here to share copied buffers.
+ */
 internal fun supportedOverrides(
     driversDir: File,
     option: GraphicsOption,
@@ -121,6 +150,9 @@ internal fun supportedOverrides(
     kind: DriverKind,
     wrapper: String,
     manufacturer: String,
+    dev: Boolean,
+    labPicked: Boolean,
+    sharesByDefault: Boolean,
 ): List<String> {
     val turnip = kind == DriverKind.TURNIP
     return option.overrides.filter { value ->
@@ -135,8 +167,13 @@ internal fun supportedOverrides(
             GraphicsOption.MEMORY -> gpu.maxDeviceMemory == 0 || value.toInt() < gpu.maxDeviceMemory
             // Mesa's own cache, or DXVK's for the other drivers.
             GraphicsOption.SHADER_CACHE, GraphicsOption.SHADER_HUD -> true
-            // The patched build has only run on PowerVR.
-            GraphicsOption.DXVK -> gpu.isPowerVr
+            GraphicsOption.DXVK -> value in dxvkChoices(gpu, kind, dev)
+            // Not for a lab DXVK that Automatic picked: a switch left on without effect would start to work.
+            GraphicsOption.SHARE_UPLOADS, GraphicsOption.SMALL_CHUNKS -> labPicked
+            GraphicsOption.MEMORY_HUD -> dev
+            GraphicsOption.MAIN_THREAD -> dev
+            GraphicsOption.ADAPTIVE_SCHED -> dev && driver == GraphicsDrivers.V32_LAB
+            GraphicsOption.SHARE_COPIES -> sharesByDefault || labPicked
         }
     }
 }
@@ -154,11 +191,41 @@ internal data class GraphicsPlan(
     /** The saved overrides that take effect. */
     val overrides: Map<GraphicsOption, String> = emptyMap(),
     val kind: DriverKind = DriverKind.OTHER,
-)
+) {
+    val sharesCopies get() = isSet(SHARE_COPIES_ENV)
+
+    fun isSet(variable: String) = "$variable=1" in env.split(" ")
+}
+
+internal const val SHARE_COPIES_ENV = "DXVK_SHARE_COPIES"
+internal const val ADAPTIVE_SCHED_ENV = "TU_SCHED_ADAPTIVE"
+
+/** One log line: which speed settings this launch has, and why. [saved] and [chosenDriver] are the player's choices, used or not. */
+internal fun speedReport(plan: GraphicsPlan, saved: Map<GraphicsOption, String>, chosenDriver: String?): String {
+    fun why(option: GraphicsOption, offered: Boolean) = when {
+        option in plan.overrides -> "player's choice"
+        option in saved || !offered -> "not supported"
+        else -> "default"
+    }
+    val driver = when (chosenDriver) {
+        null -> "default"
+        plan.driver -> "player's choice"
+        else -> "not supported"
+    }
+    val switches = listOf(
+        GraphicsOption.SHARE_COPIES to SHARE_COPIES_ENV,
+        GraphicsOption.ADAPTIVE_SCHED to ADAPTIVE_SCHED_ENV,
+        GraphicsOption.MAIN_THREAD to MainThreadCores.ENV,
+    ).joinToString("") { (option, variable) ->
+        ", ${option.key}=${if (plan.isSet(variable)) "on" else "off"} (${why(option, !plan.choices[option].isNullOrEmpty())})"
+    }
+    return "speed settings: driver=${plan.driver} ($driver), dxvk=${plan.dxvk} (${why(GraphicsOption.DXVK, offered = true)})$switches"
+}
 
 /**
  * Builds the plan without Android state, see [resolveGraphics]. [gpu] is the detected profile, before any driver choice.
- * [ramCapMb] is the default memory limit for this phone's RAM, 0 for none.
+ * [ramCapMb] is the default memory limit for this phone's RAM, 0 for none. [canShareCopies] is false when the DXVK for it
+ * couldn't be unpacked.
  */
 internal fun planGraphics(
     driversDir: File,
@@ -168,24 +235,34 @@ internal fun planGraphics(
     saved: Map<GraphicsOption, String>,
     manufacturer: String,
     ramCapMb: Int = 0,
+    dev: Boolean = BuildConfig.DEV,
+    canShareCopies: Boolean = true,
 ): GraphicsPlan {
     val selected = GraphicsDrivers.applyTo(driversDir, gpu, driver)
     val metadata = runCatching { JSONObject(File(driversDir, "${selected.driver}/meta.json").readText()) }.getOrNull()
     val kind = driverKind(selected, metadata)
     val wrapperId = resolveWrapper(selected, wrapper)
+    val dxvkPick = saved[GraphicsOption.DXVK]?.takeIf { it in dxvkChoices(gpu, kind, dev) }
+    val labPicked = dxvkPick == "lab"
+    val sharesByDefault = canShareCopies && sharesCopiesByDefault(gpu, selected.driver)
+    val sharesCopies = when (saved[GraphicsOption.SHARE_COPIES]) {
+        "off" -> false
+        "on" -> sharesByDefault || labPicked
+        else -> sharesByDefault
+    }
+    val dxvk = resolveDxvk(selected, dxvkPick, kind, sharesCopies)
     val choices = GraphicsOption.entries.associateWith {
-        supportedOverrides(driversDir, it, gpu, selected.driver, kind, wrapperId, manufacturer)
+        supportedOverrides(driversDir, it, gpu, selected.driver, kind, wrapperId, manufacturer, dev, labPicked, sharesByDefault)
     }
     val (used, unused) = saved.entries.partition { (option, value) -> value in choices.getValue(option) }
     val overrides = used.associate { it.key to it.value }
-    val dxvk = resolveDxvk(selected, overrides[GraphicsOption.DXVK], kind)
     fun label(entries: List<Map.Entry<GraphicsOption, String>>) =
         entries.sortedBy { it.key }.joinToString(",") { "${it.key.key}:${it.value}" }.ifEmpty { "none" }
     return GraphicsPlan(
         driver = selected.driver,
         wrapper = wrapperId,
         dxvk = dxvk,
-        env = graphicsEnvironment(selected, manufacturer, overrides, kind),
+        env = graphicsEnvironment(selected, manufacturer, if (sharesCopies) overrides + (GraphicsOption.SHARE_COPIES to "on") else overrides, kind),
         config = graphicsDriverConfig(selected, wrapper, overrides, ramCapMb),
         summary = "driver=${selected.driver} kind=$kind wrapper=$wrapperId dxvk=$dxvk overrides=${label(used)} unused=${label(unused)}",
         choices = choices,

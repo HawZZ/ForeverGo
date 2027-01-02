@@ -102,31 +102,57 @@ function GetMouseFoci() return {} end
 local function hubFrame() for _, f in ipairs(made) do if f.name == "ForeverGoHub" then return f end end end
 local function title() return hubFrame().NineSlice.Text.text end
 
--- Registry: 8 placeholder pages, the first (Layout) opens the first time; /ftui and /forevergo open it.
+-- The groups, as the real pages register them; the old page names open them.
+for i, id in ipairs({ "controls", "buttons", "screen", "windows", "game", "about" }) do
+	Hub.AddPage(id, { title = id:gsub("^%l", string.upper), order = i, build = function(_, ui) ui.Info("Nothing") end })
+end
+-- The first group (Controls) opens the first time; /ftui and /forevergo open it.
+local function entries()
+	local out = {}
+	for _, f in ipairs(made) do if f.active and f.shown then out[#out + 1] = f end end
+	return out
+end
+local function openEntry() for _, f in ipairs(entries()) do if f.active.shown then return f.label.text end end end
 assert(not Hub.IsOpen() and hubFrame() == nil, "built on first open")
 assert(SLASH_FTUI2 == "/forevergo", "/forevergo alias")
 SlashCmdList.FTUI("")
-assert(Hub.IsOpen() and title() == "ForeverGo · Layout", "opens on Layout: " .. tostring(title()))
+assert(Hub.IsOpen() and title() == "ForeverGo" and openEntry() == "Controls", "opens on Controls: " .. tostring(openEntry()))
 local hub = hubFrame()
-local tabCount = 0
-for _, f in ipairs(made) do if f.kind == "Button" and f.parent and f.parent.parent == hub and f.shown and f.id then tabCount = tabCount + 1 end end
-assert(tabCount == 8, "8 side tabs, got " .. tabCount)
-local function shownTabs()
-	local n = 0
-	for _, f in ipairs(made) do if f.kind == "Button" and f.parent and f.parent.parent == hub and f.shown and f.id then n = n + 1 end end
-	return n
+assert(#entries() == 6, "one word for each group, got " .. #entries())
+
+-- A hidden page has no entry, opens by id, and is never the page a plain Open comes back to.
+Hub.AddPage("picker", { title = "Picker", hidden = true, build = function(_, ui) ui.Info("Pick") end })
+assert(Hub.Open("picker") and openEntry() == nil and #entries() == 6, "a hidden page opens by id, without an entry")
+Hub.Close()
+assert(Hub.Open() and openEntry() == "Controls", "a plain Open skips the hidden page")
+
+-- The names from before the groups open the right one.
+for old, now in pairs({ layout = "Controls", wheel = "Buttons", party = "Screen", feel = "Game", buttons = "Buttons", windows = "Windows" }) do
+	assert(Hub.Open(old) and openEntry() == now, old .. " opens " .. now)
+	Hub.Close()
+	ns.db.hub.page = old
+	assert(Hub.Open() and openEntry() == now, "a saved " .. old .. " comes back as " .. now)
 end
 
--- A hidden page has no tab, opens by id, and is never the page a plain Open comes back to.
-Hub.AddPage("picker", { title = "Picker", hidden = true, build = function(_, ui) ui.Info("Pick") end })
-assert(Hub.Open("picker") and title() == "ForeverGo · Picker", "a hidden page opens by id: " .. tostring(title()))
-assert(shownTabs() == 8, "no tab for a hidden page, got " .. shownTabs())
+-- A further page: its own name in the title and the way back, its group lit, and the group is what a plain Open comes back to.
+Hub.AddPage("shape", { title = "Shape", parent = "buttons", build = function(_, ui) ui.Info("Arc") end })
+Hub.AddPage("buttons", { title = "Buttons", order = 2, build = function(page, ui) page.way = ui.Link("Shape", "shape", { value = function() return "126" end }) end })
+Hub.Open("buttons")
+local way
+for _, f in ipairs(made) do if f.kind == "link" then way = f end end
+assert(way.value.text == "126" and not hub.back.shown, "a link with its value; no way back from a group")
+way:Click()
+assert(title() == "Shape" and hub.back.shown and openEntry() == "Buttons" and #entries() == 6, "the further page")
+hub.back:Click()
+assert(title() == "ForeverGo" and not hub.back.shown and openEntry() == "Buttons", "and back")
+Hub.Open("shape")
 Hub.Close()
-assert(Hub.Open() and title() == "ForeverGo · Layout", "a plain Open skips the hidden page: " .. tostring(title()))
+Hub.Open()
+assert(title() == "ForeverGo" and openEntry() == "Buttons", "reopens on the group")
 
--- A real page replaces the placeholder; its rows bind to settings.
+-- A page registered again replaces the first; its rows bind to settings.
 local rows = {}
-Hub.AddPage("wheel", { title = "Spellwheel", icon = "x", order = 20, build = function(_, ui)
+Hub.AddPage("buttons", { title = "Buttons", order = 2, build = function(_, ui)
 	rows.section = ui.Section("Windows")
 	rows.dim = ui.Toggle("dim", "Dim behind windows", { desc = "Darkens the world" })
 	rows.dimAlpha = ui.Stepper("dimAlpha", "Dim strength", { min = 0.1, max = 0.8, step = 0.05, parent = "dim" })
@@ -134,11 +160,13 @@ Hub.AddPage("wheel", { title = "Spellwheel", icon = "x", order = 20, build = fun
 	rows.refused = ui.Toggle("bags", "Bags", { get = function() return true end, set = function() return false end })
 	rows.guard = ui.Stepper("x", "Guarded", { min = 0, max = 10, step = 2, get = function() return 4 end, set = function() return false, "Too close" end })
 	rows.scale = ui.Stepper("bagScale", "Bag scale", { min = 1, max = 1.55, step = 0.05 })
-	rows.choice = ui.Choice("chatPreviewLines", "Lines", { 1, 3, 5 }, { "One", "Three", "Five" }, { new = 3 })
+	rows.choice = ui.Choice("chatPreviewLines", "Lines", { 1, 3, 5 }, { "One", "Three", "Five" })
+	rows.beside = ui.Button("Undo", noop)
+	rows.half = ui.Button("Copy", noop, { beside = true })
 	rows.button = ui.Button("Reset", function() rows.pressed = true end)
 	rows.info = ui.Info("Version", function() return "4" end)
 end })
-assert(Hub.Open("wheel") and title() == "ForeverGo · Spellwheel" and ns.db.hub.page == "wheel", "open by id")
+assert(Hub.Open("wheel") and openEntry() == "Buttons" and ns.db.hub.page == "buttons", "open by id")
 assert(rows.section.text.text == "Windows" and rows.info.value.text == "4", "section and info")
 
 -- Toggle: a tap anywhere on the row flips the setting.
@@ -147,7 +175,7 @@ rows.dim:Click()
 assert(ns.Get("dim") == false and not rows.dim.check.shown, "toggle flips")
 -- Parent off greys the child stepper.
 Hub.Refresh()
-assert(not rows.dimAlpha.plus.enabled and not rows.dimAlpha.minus.enabled and rows.dimAlpha.label.fontObject == "GameFontDisable", "parent greys")
+assert(not rows.dimAlpha.plus.enabled and not rows.dimAlpha.minus.enabled and rows.dimAlpha.label.fontObject == "GameFontDisableMed2", "parent greys")
 rows.dim:Click()
 assert(rows.dimAlpha.plus.enabled, "parent on enables")
 
@@ -165,8 +193,40 @@ assert(rows.guard.value.text == "4" and rows.guard.desc.text == "Too close" and 
 
 -- Choice: segmented buttons, the current one lit.
 rows.choice.buttons[3]:Click()
-assert(rows.choice.buttons[2].mark.text == "New" and not rows.choice.buttons[1].mark and not rows.choice.buttons[3].mark, "one choice marked new")
 assert(ns.Get("chatPreviewLines") == 5 and rows.choice.buttons[3].lit and not rows.choice.buttons[2].lit, "choice")
+
+-- Two buttons on one line.
+assert(rows.half.y == rows.beside.y and rows.half.w == rows.beside.w and rows.half.point[2] == rows.half.w and rows.button.y == rows.half.y + rows.half.h, "side by side")
+
+-- Slider: the bar between the arrows. A finger that leaves it sideways drags the value, in steps; one that leaves it down scrolls.
+do
+	local bar = rows.dimAlpha.bar
+	UIParent.GetEffectiveScale, bar.GetEffectiveScale, bar.GetLeft = function() return 1 end, function() return 1 end, function() return 100 end
+	local function drag(x, y)
+		bar.scripts.OnMouseDown(bar)
+		Hub.Track(true, true, 300, 130)
+		Hub.Track(true, true, y, x)
+		Hub.Track(false, false, y, x)
+		if bar:IsEnabled() then bar:Click() end
+		Hub.Track(false, false, y, x)
+	end
+	ns.Set("dimAlpha", 0.35)
+	drag(100 + bar.w, 302)
+	assert(math.abs(ns.Get("dimAlpha") - 0.8) < 1e-9, "to the right end: " .. ns.Get("dimAlpha"))
+	drag(100, 302)
+	assert(math.abs(ns.Get("dimAlpha") - 0.1) < 1e-9, "to the left end")
+	drag(100 + bar.w / 2, 300)
+	assert(math.abs(ns.Get("dimAlpha") - 0.45) < 1e-9, "the middle: " .. ns.Get("dimAlpha"))
+	drag(135, 200)
+	assert(math.abs(ns.Get("dimAlpha") - 0.45) < 1e-9, "a swipe over it changes nothing")
+	ns.Set("dim", false)
+	Hub.Refresh()
+	drag(100, 300)
+	assert(math.abs(ns.Get("dimAlpha") - 0.45) < 1e-9 and not bar.enabled, "nor does a greyed one")
+	ns.Set("dim", true)
+	ns.Set("dimAlpha", 0.35)
+	Hub.Refresh()
+end
 
 -- Swipe: past the slop the rows ignore taps until a frame after the finger lifts.
 Hub.Track(true, true, 100)
@@ -190,46 +250,34 @@ hub.scripts.OnShow(hub)
 assert(binds[hub].ESCAPE == "ForeverGoHubEscape", "Escape is bound while the hub shows")
 for _, f in ipairs(made) do if f.name == "ForeverGoHubEscape" then f:Click() end end
 assert(not Hub.IsOpen(), "Escape closes the hub")
+local closes = 0
+ns.Listen("FWT_HUB_CLOSED", function() closes = closes + 1 end)
 hub.scripts.OnHide(hub)
 assert(next(binds[hub]) == nil, "Escape goes back to the game")
+assert(closes == 1, "the others hear that the hub closed")
 Hub.Open()
+hub.scripts.OnHide(hub)
+assert(closes == 1, "a movie hides the whole interface: the hub is not closed")
 
 -- Close, then reopen on the last page.
 Hub.Close()
 assert(not Hub.IsOpen())
 Hub.Open()
-assert(title() == "ForeverGo · Spellwheel" and hub.point[1] == "TOPLEFT", "last page, docked left")
--- The crest's corner ring rises 16 units over the sheet: the sheet sits low enough that it is whole, 4 dp under the dock's top.
-local s = ns.Dp(0.8)
-local crestTop = -hub.point[5] * s - 16 * s
-assert(math.abs(crestTop - (ns.Dock().top + ns.Dp(4))) < 1e-9, "crest 4 dp clear of the top: " .. crestTop)
-assert(math.abs(hub.h * s - (ns.Dock().bottom - ns.Dock().top - ns.Dp(4) - 16 * s)) < 1e-9, "the bottom stays docked")
-
--- Tab rail: side tabs 1.4x the Social window's (36 x 40 dp, at most a 43 dp pitch) on the sheet's right edge, one gold glyph per page
--- centred on the art's visible square, bright on the open page and dim on the others.
-local function tabOf(id) for _, f in ipairs(made) do if f.id == id and f.icon then return f end end end
-local wheelTab, buttonsTab = tabOf("wheel"), tabOf("buttons")
-assert(wheelTab.w == 36 and wheelTab.h == 40, "tab size " .. tostring(wheelTab.w) .. " x " .. tostring(wheelTab.h))
--- At the hub's 0.8 scale the sheet is 460 units tall, so 8 tabs get the full 43 unit pitch.
-assert(wheelTab.point[5] == -43 and buttonsTab.point[5] == -86, "43 unit pitch: " .. tostring(wheelTab.point[5]))
-assert(wheelTab.icon.w == 22 and wheelTab.icon.point[1] == "CENTER" and wheelTab.icon.point[2] == -2, "22 dp glyph, 2 dp left of the lip")
-assert(wheelTab.parent.point[1] == "TOPLEFT" and wheelTab.parent.point[2] == hub and wheelTab.parent.point[3] == "TOPRIGHT", "rail on the right edge")
-assert(buttonsTab.icon.texture == "Interface\\AddOns\\ForeverGo\\Art\\tab_buttons", "glyph art: " .. tostring(buttonsTab.icon.texture))
-assert(wheelTab.selected.shown and not buttonsTab.selected.shown, "selected art on the open page")
-assert(wheelTab.icon.color[1] == 0.973 and buttonsTab.icon.color[1] == 0.788, "bright gold open, dim gold closed")
-wheelTab.scripts.OnEnter(wheelTab)
-assert(tooltip.owner == wheelTab and tooltip.text == "Spellwheel", "tooltip names the page")
-wheelTab.scripts.OnLeave(wheelTab)
-assert(not tooltip.shown, "tooltip hides")
-assert(not tabOf("quickoptions"), "Quick Options is in the gear's column (Buttons.lua), not here")
--- Every glyph is a 64 x 64 uncompressed 32-bit TGA with alpha, bottom-left origin, as Crest.tga.
-for _, id in ipairs({ "layout", "wheel", "buttons", "windows", "party", "feel", "whatsnew", "app", "quickoptions" }) do
-	local file = assert(io.open(DIR .. "Art/tab_" .. id .. ".tga", "rb"), "missing tab_" .. id)
+assert(openEntry() == "Buttons" and hub.point[1] == "TOPLEFT", "last page, docked left")
+-- The window in dp at full scale, in the dock: 574 wide, the list, a line, the page.
+local s = ns.Dp(1)
+assert(hub.w == 574 and math.abs(-hub.point[5] * s - ns.Dock().top) < 1e-9 and math.abs(hub.point[4] * s - ns.Dock().left) < 1e-9, "574 dp at the dock's corner")
+assert(math.abs(hub.h - math.min(500, (ns.Dock().bottom - ns.Dock().top) / s)) < 1e-9, "no taller than it needs")
+for i, entry in ipairs(entries()) do assert(entry.w == 150 and entry.h == 44 and entry.point[3] == -(i - 1) * 44, "44 dp entries") end
+for name, row in pairs(rows) do if type(row) == "table" and row.kind ~= "section" and row.kind ~= "info" then assert(row.h >= 44, "44 dp rows: " .. name) end end
+-- Quick Options' glyph, for the gear's menu, is a 64 x 64 uncompressed 32-bit TGA with alpha, bottom-left origin, as Crest.tga.
+do
+	local file = assert(io.open(DIR .. "Art/tab_quickoptions.tga", "rb"))
 	local head = file:read(18)
 	local size = file:seek("end")
 	file:close()
-	assert(head:byte(3) == 2 and head:byte(13) + head:byte(14) * 256 == 64 and head:byte(15) + head:byte(16) * 256 == 64, id .. " 64 x 64 truecolor")
-	assert(head:byte(17) == 32 and head:byte(18) == 8 and size == 18 + 64 * 64 * 4, id .. " 32-bit with 8 alpha bits")
+	assert(head:byte(3) == 2 and head:byte(13) + head:byte(14) * 256 == 64 and head:byte(15) + head:byte(16) * 256 == 64, "64 x 64 truecolor")
+	assert(head:byte(17) == 32 and head:byte(18) == 8 and size == 18 + 64 * 64 * 4, "32-bit with 8 alpha bits")
 end
 
 -- Portrait: the ForeverGo crest, 128 x 128 bottom-left 32-bit TGA on an opaque #101C25 field (the mask rounds it).
@@ -277,11 +325,9 @@ do
 	assert(math.abs(back.color[1] - 0x10 / 255) < 1e-9 and math.abs(back.color[2] - 0x1C / 255) < 1e-9 and math.abs(back.color[3] - 0x25 / 255) < 1e-9, "disc in the field colour")
 end
 
--- Window: the fill reaches under the portrait border (PortraitFrameFlatBaseTemplate insets); the close X is Blizzard's 24 dp
--- with a 44 dp target.
+-- The close X is Blizzard's with a 44 dp target.
 local close = hub.ClosePanelButton
-assert(close.w == 24 and close.h == 24 and close.point[1] == "TOPRIGHT" and close.point[2] == 1 and close.point[3] == 0, "24 dp close in the corner")
-assert(hub.Bg.point[1] == "BOTTOMRIGHT" and hub.Bg.point[2] == -2 and hub.Bg.point[3] == 3, "fill reaches the border")
+assert(close.w == 28 and close.h == 28 and close.point[1] == "TOPRIGHT", "28 dp close in the corner")
 
 -- Values: dp prints whole whatever the row's format; other units keep theirs.
 assert(Hub.Format(32.4, " dp", "%.1f", 1) == "32 dp" and Hub.Format(24.8, " dp", nil, 0.5) == "25 dp", "whole dp")
@@ -317,7 +363,7 @@ ns.Fire("PLAYER_REGEN_DISABLED")
 ns.Fire("PLAYER_REGEN_ENABLED")
 assert(offer.shown, "offer again")
 offer:Click()
-assert(Hub.IsOpen() and title() == "ForeverGo · Spellwheel", "resume reopens the page")
+assert(Hub.IsOpen() and openEntry() == "Buttons", "resume reopens the page")
 -- An offer that times out is gone, and a later fight without the hub offers nothing.
 Hub.Close()
 ns.Fire("PLAYER_REGEN_DISABLED")
@@ -340,15 +386,30 @@ SlashCmdList.FTUI("on")
 assert(ns.Session(), "/ftui on")
 assert(type(ns.OPTION_ROWS) == "table" and #ns.OPTION_ROWS > 0, "option rows kept for pages")
 
--- Badge: a page's badge() shows the dot on its tab when the hub opens, and Refresh re-reads it.
+-- Badge: a page's badge() shows the dot on its entry when the hub opens, and Refresh re-reads it.
 local fresh = true
-Hub.AddPage("whatsnew", { title = "What's new", icon = "x", order = 80, badge = function() return fresh end, build = function(_, ui) ui.Info("News") end })
-local function tab(id) for _, f in ipairs(made) do if f.id == id and f.badge then return f end end end
+Hub.AddPage("about", { title = "About", order = 7, badge = function() return fresh end, build = function(_, ui) ui.Info("News") end })
+local function dots() local n = 0 for _, f in ipairs(entries()) do if f.badge.shown then n = n + 1 end end return n end
 Hub.Open("layout")
-assert(tab("whatsnew").badge.shown and not tab("layout").badge.shown, "badge on the page that has one")
+assert(dots() == 1 and entries()[6].badge.shown, "badge on the page that has one")
 fresh = false
 Hub.Refresh()
-assert(not tab("whatsnew").badge.shown, "refresh clears the badge")
+assert(dots() == 0, "refresh clears the badge")
+
+-- stamp: a page is built again when what it is made of changed, where it was scrolled to.
+do
+	local kind, builds = "wheel", 0
+	Hub.AddPage("screen", { title = "Screen", order = 3, stamp = function() return kind end, build = function(page) builds = builds + 1 page.content:SetHeight(5000) end })
+	Hub.Open("screen")
+	Hub.Refresh()
+	assert(builds == 1, "once")
+	Hub.Track(true, true, 100) Hub.Track(true, true, 300) Hub.Track(false, false, 300) Hub.Track(false, false, 300)
+	kind = "grid"
+	ns.Fire("FWT_GRID")
+	local at
+	for _, f in ipairs(made) do if f.kind == "ScrollFrame" then at = f.scroll end end
+	assert(builds == 2 and at > 0, "again for the grid, still at " .. tostring(at))
+end
 
 -- Layering, with the client's rules: a higher strata covers a lower one, in one strata the window raised last is in front,
 -- and a toplevel window is raised by showing it and by a press on it.

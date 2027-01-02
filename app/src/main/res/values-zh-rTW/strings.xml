@@ -299,11 +299,11 @@
     <string name="fw_device">裝置</string>
     <string name="fw_source_code_on_github">在 GitHub 檢視原始碼</string>
     <string name="fw_controller_test">手柄測試</string>
-    <string name="fw_debugging_on">正在記錄</string>
+    <string name="fw_debugging_on">偵錯已開啟</string>
     <string name="fw_debug_report_contents">報告包含日誌以及手機和遊戲的資訊。登入資訊、聊天和名字會被移除。</string>
     <string name="fw_debug_pictures">圖片只留在手機上，不在報告裡。</string>
     <string name="fw_debug_picture">問題 %1$d</string>
-    <string name="fw_debug_delete_title">要刪除記錄嗎？</string>
+    <string name="fw_debug_delete_title">要刪除偵錯記錄檔嗎？</string>
     <string name="fw_debug_delete_text">如果還需要報告，請先分享。</string>
     <string name="fw_debug_keep">保留</string>
     <string name="fw_qm_mark_problem">標記問題</string>
@@ -368,6 +368,8 @@
     <string name="fw_allow_app_installs">允許安裝應用</string>
     <string name="fw_browse">瀏覽</string>
     <string name="fw_all_categories">全部分類</string>
+    <string name="fw_made_for_forevergo">專為 ForeverGo 製作</string>
+    <string name="fw_addon_official">官方</string>
     <string name="fw_link">連結</string>
     <string name="fw_reading_your_addons_folder">正在讀取 AddOns 資料夾…</string>
     <string name="fw_no_addons_installed_yet_switch_to_browse">尚未安裝插件。請切換到瀏覽頁面查詢。</string>
@@ -385,7 +387,7 @@
     <string name="fw_folders">資料夾</string>
     <string name="fw_your_email_and_password_are_saved_on">郵箱和密碼使用 Android 金鑰庫加密並儲存在此裝置上。遊戲將自動登入，仍需在遊戲內輸入驗證器程式碼。</string>
     <string name="fw_no_login_saved_save_one_to_skip">尚未儲存登入資訊。儲存後可跳過登入介面，也可以每次在遊戲內登入。</string>
-    <string name="fw_when_you_press_play_the_app_hands">點選開始遊戲後，應用會透過臨時檔案將登入資訊交給遊戲，並在遊戲讀取後不久或最多十分鐘後將其刪除。</string>
+    <string name="fw_when_you_press_play_the_app_hands">使用「遊戲登入」點選開始遊戲時，應用會將您的電子郵件和密碼以未加密的形式寫入臨時檔案，因為遊戲要從那裡讀取。登入後、離開遊戲時或約十分鐘後，應用會將其刪除。如果 Android 提前結束了應用，該檔案可能會保留到您再次開啟應用為止。</string>
     <string name="fw_you_can_change_the_region_once_the">遊戲更新完成後即可更改地區。</string>
     <string name="fw_version_1_s_is_available">版本 %1$s 已推出。</string>
     <string name="fw_this_app_installs_blizzard_s_wow_forever">此應用可安裝並更新暴雪的 WoW Forever 客戶端、管理插件及啟動遊戲。您需要有權遊玩 WoW Forever 的戰網帳號。這是非官方社群應用，與暴雪無關。</string>
@@ -522,6 +524,9 @@
     <string name="fw_region_eu">歐洲</string>
     <string name="fw_region_kr">韓國</string>
     <string name="fw_region_tw">台灣</string>
+    <string name="fw_region_cn">中國大陸</string>
+    <string name="fw_syncing_client">正在下載所選地區的遊戲用戶端…</string>
+    <string name="fw_client_check_failed">所選地區的遊戲用戶端不完整。請再次開始遊戲以重試。</string>
     <string name="fw_account_name">帳號名稱</string>
     <string name="fw_add_addon">新增插件</string>
     <string name="fw_reload">重新載入</string>
@@ -648,7 +653,6 @@
     <string name="fw_in_the_game">遊戲內</string>
     <string name="fw_paste">貼上</string>
     <string name="fw_paste_nothing">剪貼簿中沒有可貼上的文字。</string>
-    <string name="fw_paste_pasting">即將貼上到遊戲中，請保持文字方塊處於選取狀態。</string>
     <string name="fw_press">按</string>
     <string name="fw_qm_end">結束</string>
     <string name="fw_qm_pad_keyboard">螢幕鍵盤</string>
@@ -671,6 +675,7 @@
     <string name="fw_touch_group_overlay">螢幕控制項</string>
     <string name="fw_touch_haptics">觸覺回饋：按鍵、搖桿推滿、戰鬥、低生命值和警報</string>
     <string name="fw_touch_key_buttons">跳躍和使用按鈕</string>
+    <string name="fw_touch_addon_interact">其他插件按鈕上的互動</string>
     <string name="fw_touch_key_size">跳躍和使用按鈕大小</string>
     <string name="fw_touch_less">更少</string>
     <string name="fw_touch_mic">語音按鈕</string>
@@ -845,4 +850,9 @@
     <string name="fw_crash_share">分享</string>
     <string name="fw_vpad_auto_on_fold">半摺疊時自動切換</string>
     <string name="fw_vpad_auto_on_fold_sub">在自動模式下，摺疊成懸停或桌面姿態時自動切換為 Virtual pad</string>
+    <string name="fw_other_edition">此資料夾中是另一版 ForeverGo 的遊戲（中國大陸與其他地區使用不同的應用程式）。請選擇其他資料夾。</string>
+    <string name="fw_cn_notice_title">開始之前</string>
+    <string name="fw_cn_notice_lead">你的帳號可能會被停權。</string>
+    <string name="fw_cn_notice_accept">我了解風險</string>
+    <string name="fw_cn_notice_close">關閉應用程式</string>
 </resources>

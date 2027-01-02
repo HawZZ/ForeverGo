@@ -53,7 +53,7 @@ class ScreenPlan(private val fitted: String, private val split: () -> Boolean = 
 
     fun onFailed(size: String) { failed = size }
 
-    /** The player asks again, by the fishing mode's switch. */
+    /** The player asks again, by Portrait mode's switch. */
     fun retry() { failed = null }
 
     /** The size to ask for, or null when [current] is right, the game isn't up yet, or that size was refused for this surface. */
@@ -64,11 +64,11 @@ class ScreenPlan(private val fitted: String, private val split: () -> Boolean = 
 }
 
 /**
- * Keeps the game's screen in the shape of the phone's while it runs, on phones that fold, for [FishingMode] and [VirtualPadMode]. The client reads
+ * Keeps the game's screen in the shape of the phone's while it runs, on phones that fold, for [PortraitMode] and [VirtualPadMode]. The client reads
  * the monitor's size once, at its start, and never draws past it; so Wine starts with room for every shape ([largestScreenSize]),
  * and a small Windows program gives the game's window the size that fits: at the start it waits for that window, later it runs after each fold. The picture,
  * touch and beacon follow the game's window (WindowManager.onScreenResized). When a size is refused the game keeps its last one,
- * with bars; an upright one also ends the fishing mode.
+ * with bars; an upright one also ends Portrait mode.
  */
 class GameScreen internal constructor(
     private val context: Context,
@@ -79,7 +79,7 @@ class GameScreen internal constructor(
     private val program: ((String, Int) -> String)? = null,
 ) : WindowManager.OnWindowModificationListener {
     private val main = Handler(Looper.getMainLooper())
-    private val plan = ScreenPlan(fitted, { VirtualPadMode.on }) { FishingMode.on }
+    private val plan = ScreenPlan(fitted, { VirtualPadMode.on }) { PortraitMode.on }
     // The size the addon knows: Settings.lua was written for the one of the launch.
     private var told = fitted
     private var running = false
@@ -153,9 +153,9 @@ class GameScreen internal constructor(
     /** An upright phone with a game that isn't is no use: back to landscape, where the game still is. */
     private fun refused(size: String) {
         plan.onFailed(size)
-        if (!FishingMode.on || !upright(size)) return
-        FishingMode.set(false)
-        SnackbarManager.show(context.getString(R.string.fw_fishing_mode_refused))
+        if (!PortraitMode.on || !upright(size)) return
+        PortraitMode.set(false)
+        SnackbarManager.show(context.getString(R.string.fw_portrait_refused))
     }
 
     /** The addon takes [size] over, with that screen's measures. */
@@ -226,15 +226,15 @@ class GameScreen internal constructor(
 
         fun canResize(context: Context) = runCatching { context.assets.open(ASSET).use { it.read() >= 0 } }.getOrDefault(false)
 
-        /** Phones with a hinge, and a game with room for the fishing mode or the Virtual pad. Everything else keeps the size of its launch, as before. */
-        fun follows(context: Context) = FishingMode.ready || VirtualPadMode.ready || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        /** Phones with a hinge, and a game with room for Portrait mode or the Virtual pad. Everything else keeps the size of its launch, as before. */
+        fun follows(context: Context) = PortraitMode.ready || VirtualPadMode.ready || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) && canResize(context)
 
         /** The size Wine and the X server start with. Upright needs the height a landscape screen has as its width. */
         fun startSize(context: Context, fitted: String): String {
             if (!follows(context)) return fitted
             val largest = largestScreenSize(fitted)
-            return if (FishingMode.ready) largest.substringBefore('x').let { "${it}x$it" } else largest
+            return if (PortraitMode.ready) largest.substringBefore('x').let { "${it}x$it" } else largest
         }
 
         /** The game draws an upright screen now. */
@@ -242,7 +242,7 @@ class GameScreen internal constructor(
 
         private fun upright(size: String) = size.split("x").let { (width, height) -> height.toInt() > width.toInt() }
 
-        /** The fishing mode changed. A phone held upright already brings no new surface for it. */
+        /** Portrait mode changed. A phone held upright already brings no new surface for it. */
         fun check() {
             current?.run {
                 plan.retry()

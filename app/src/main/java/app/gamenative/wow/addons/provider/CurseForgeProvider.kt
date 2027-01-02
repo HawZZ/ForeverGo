@@ -5,8 +5,11 @@ import app.gamenative.utils.Net
 import app.gamenative.wow.addons.AddonCategory
 import app.gamenative.wow.addons.AddonFlavor
 import app.gamenative.wow.addons.AddonTarget
+import app.gamenative.wow.addons.MADE_FOR_NAME
+import app.gamenative.wow.addons.OWNER_CURSEFORGE_ID
 import app.gamenative.wow.addons.ProviderIds
 import app.gamenative.wow.addons.SourceRef
+import app.gamenative.wow.addons.isMadeForForeverGo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -74,17 +77,33 @@ class CurseForgeProvider(
         if (!enabled) return emptyList()
         val ids = category?.let { idsFor(it) }
         if (category != null && ids.isNullOrEmpty()) return emptyList()
+        return fetchPage(query, page, SORT_POPULARITY, ids.orEmpty()).mapNotNull(::toRemote)
+    }
+
+    /** The search also matches loosely (thousands for "ForeverGo"), but with [SORT_FEATURED] names holding the text come first, so it stops where they end. */
+    override suspend fun madeForForeverGo(): List<RemoteAddon> {
+        if (!enabled) return emptyList()
+        val made = mutableListOf<CfMod>()
+        for (page in 0 until MADE_FOR_PAGES) {
+            val mods = fetchPage(MADE_FOR_NAME, page, SORT_FEATURED)
+            made += mods.filter { isMadeForForeverGo(it.name) }
+            if (mods.size < PAGE_SIZE || !mods.last().name.contains(MADE_FOR_NAME, ignoreCase = true)) break
+        }
+        return made.mapNotNull(::toRemote)
+    }
+
+    private suspend fun fetchPage(query: String, page: Int, sort: Int, categoryIds: List<Long> = emptyList()): List<CfMod> {
         val url = "${apiBase.trimEnd('/')}/v1/mods/search".toHttpUrl().newBuilder()
-            .apply { if (!ids.isNullOrEmpty()) addQueryParameter("categoryIds", ids.take(10).joinToString(",", "[", "]")) }
+            .apply { if (categoryIds.isNotEmpty()) addQueryParameter("categoryIds", categoryIds.take(10).joinToString(",", "[", "]")) }
             .addQueryParameter("gameId", GAME_ID.toString())
             .addQueryParameter("searchFilter", query)
-            .addQueryParameter("sortField", SORT_POPULARITY.toString())
+            .addQueryParameter("sortField", sort.toString())
             .addQueryParameter("sortOrder", "desc")
             .addQueryParameter("index", (page * PAGE_SIZE).toString())
             .addQueryParameter("pageSize", PAGE_SIZE.toString())
             .build()
         val body = http.fetchText(url.toString(), headers) ?: throw HttpStatusException(404, url.encodedPath)
-        return ProviderJson.decodeFromString<CfList>(body).data.mapNotNull(::toRemote)
+        return ProviderJson.decodeFromString<CfList>(body).data
     }
 
     override suspend fun popular(page: Int): List<RemoteAddon> = search("", page)
@@ -123,6 +142,7 @@ class CurseForgeProvider(
             categories = mod.categories.mapNotNull { AddonCategory.fromName(it.name) }.toSet(),
             screenshots = mod.screenshots.mapNotNull { it.url ?: it.thumbnailUrl },
             discontinued = mod.status == INACTIVE || mod.status == ABANDONED,
+            official = mod.authors.isNotEmpty() && mod.authors.all { it.id == OWNER_CURSEFORGE_ID },
         )
     }
 
@@ -204,7 +224,7 @@ class CurseForgeProvider(
     private data class CfLogo(val thumbnailUrl: String? = null)
 
     @Serializable
-    private data class CfAuthor(val name: String)
+    private data class CfAuthor(val name: String, val id: Long? = null)
 
     @Serializable
     private data class CfFile(
@@ -235,7 +255,9 @@ class CurseForgeProvider(
     companion object {
         const val GAME_ID = 1
         private const val PAGE_SIZE = 50
+        private const val SORT_FEATURED = 1
         private const val SORT_POPULARITY = 2
+        private const val MADE_FOR_PAGES = 3
         private const val RELEASE = 1
 
         /** ModStatus values of the API (https://docs.curseforge.com/rest-api/#tocS_ModStatus). */

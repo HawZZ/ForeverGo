@@ -115,12 +115,12 @@ class GameScreenTest {
         assertEquals("asked again", "1466x628" to 0, asked[1])
     }
 
-    private fun fishing(on: Boolean) = FishingMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, on)
+    private fun portrait(on: Boolean) = PortraitMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, on)
 
     @After
     fun tearDown() {
-        FishingMode.set(false)
-        fishing(false)
+        PortraitMode.set(false)
+        portrait(false)
     }
 
     private fun play() {
@@ -128,17 +128,17 @@ class GameScreenTest {
         resize(waiting!!)
         windows.mapWindow(game!!)
         pass(10)
-        fishing(true)
+        portrait(true)
     }
 
     @Test
-    fun theFishingModeTurnsTheGameUpright() {
+    fun thePortraitModeTurnsTheGameUpright() {
         play()
-        FishingMode.set(true)
+        PortraitMode.set(true)
         gameScreen.onSurface(1080, 2520)
         pass(2)
         assertEquals("628x1466", screen.toString())
-        FishingMode.set(false)
+        PortraitMode.set(false)
         gameScreen.onSurface(2520, 1080)
         pass(2)
         assertEquals("1466x628", screen.toString())
@@ -149,13 +149,13 @@ class GameScreenTest {
         play()
         refuses += "628x1466"
         val orientations = mutableListOf<Boolean>()
-        val listener: (AndroidEvent.SetAllowedOrientation) -> Unit = { orientations += FishingMode.on }
+        val listener: (AndroidEvent.SetAllowedOrientation) -> Unit = { orientations += PortraitMode.on }
         PluviaApp.events.on<AndroidEvent.SetAllowedOrientation, Unit>(listener)
         repeat(2) { n ->
-            FishingMode.set(true)
+            PortraitMode.set(true)
             gameScreen.onSurface(1080, 2520)
             pass(2)
-            assertFalse("the tile is off again", FishingMode.on)
+            assertFalse("the tile is off again", PortraitMode.on)
             assertEquals("turned upright and back", listOf(true, false), orientations.takeLast(2))
             gameScreen.onSurface(2520, 1080)
             pass(2)
@@ -168,20 +168,20 @@ class GameScreenTest {
     }
 
     @Test
-    fun aStartInTheFishingModeThatIsRefusedEndsInLandscape() {
+    fun aStartInThePortraitModeThatIsRefusedEndsInLandscape() {
         play()
         refuses += "628x1466"
-        FishingMode::class.java.getDeclaredField("waits").apply { isAccessible = true }.setBoolean(null, true)
-        FishingMode.inWorld(BeaconState(1))
-        assertTrue(FishingMode.on)
+        PortraitMode::class.java.getDeclaredField("waits").apply { isAccessible = true }.setBoolean(null, true)
+        PortraitMode.inWorld(BeaconState(1))
+        assertTrue(PortraitMode.on)
         gameScreen.onSurface(1080, 2520)
         pass(2)
-        assertFalse(FishingMode.on)
+        assertFalse(PortraitMode.on)
         assertEquals("The game couldn't turn upright", runBlocking { withTimeout(1000) { SnackbarManager.messages.first() } })
         gameScreen.onSurface(2520, 1080)
         pass(2)
-        FishingMode.inWorld(BeaconState(1))
-        assertFalse("not again by itself", FishingMode.on)
+        PortraitMode.inWorld(BeaconState(1))
+        assertFalse("not again by itself", PortraitMode.on)
         assertEquals("1466x628", screen.toString())
     }
 

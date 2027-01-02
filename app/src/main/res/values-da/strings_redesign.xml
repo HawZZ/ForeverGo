@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">Den rettede version løser en sort skærm på Pixel 10 og 11, og Automatisk bruger den allerede. DXVK oversætter spillets grafik til noget, din telefon forstår.</string>
     <string name="fw_tuning_dxvk_patched">Rettet til Pixel</string>
     <string name="fw_tuning_dxvk_failed">Kunne ikke pakke den rettede DXVK ud. Frigør noget plads, og tryk på Spil igen.</string>
+    <string name="fw_tuning_share_copies">Del kopierede buffere</string>
+    <string name="fw_tuning_share_copies_detail">Spillet kopierer færre grafikdata, så telefonen har mindre at lave. Automatisk bruger det kun på telefoner, hvor det er testet. Slå det fra, hvis objekter flimrer eller mangler.</string>
     <string name="fw_device_test_hint">Vælg det, der passer, skriv et par ord, og kopiér rapporten. Appen sender ikke noget.</string>
     <string name="fw_device_test_result">Resultat</string>
     <string name="fw_device_test_works">Virker</string>
@@ -206,9 +208,9 @@
     <string name="fw_set_reset_graphics_title">Nulstil grafik?</string>
     <string name="fw_set_reset_graphics_done">Færdig. Nu på automatisk</string>
     <string name="fw_set_reset">Nulstil</string>
-    <string name="fw_set_record">Optag et problem</string>
+    <string name="fw_set_record">Fejlfind et problem</string>
     <string name="fw_set_record_hint">Spil, til det sker</string>
-    <string name="fw_set_record_on">Optager. Tryk for at stoppe</string>
+    <string name="fw_set_record_on">Fejlfinding er slået til. Tryk for at stoppe</string>
     <string name="fw_set_share">Del rapporten</string>
     <string name="fw_set_share_hint">Dit login og navne er fjernet</string>
     <string name="fw_set_device_report">Enhedsrapport</string>

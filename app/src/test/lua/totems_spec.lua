@@ -1,6 +1,6 @@
 -- Run from the repo root: lua app/src/test/lua/totems_spec.lua
 -- The shaman's totem bar: only for shamans with a totem, one tap one action, a first place that covers nothing and then stays, the Action bars
--- switch, Edit Mode, choosing a totem out of a fight only, and its row on the fishing mode's screen.
+-- switch, Edit Mode, choosing a totem out of a fight only, and its row on portrait mode's screen.
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
 table.insert(world.FILES, "Quests")
@@ -30,8 +30,8 @@ local function boot(spec)
 	world.class, world.worn = spec.class or "SHAMAN", {}
 	local list = {}
 	for i = 1, spec.quick or 0 do list[i] = spell(10 + i) end
-	ns = world.boot({ forms = spec.forms or 1, fishing = spec.fishing, core = { "Line", "Control", "Beacon", "Haptics" }, db = spec.db,
-		screen = (spec.fishing or spec.small) and flat() or nil, pixels = (spec.fishing or spec.small) and { 1360, 628 } or nil, screens = spec.fishing and { upright() } or nil,
+	ns = world.boot({ forms = spec.forms or 1, portrait = spec.portrait, core = { "Line", "Control", "Beacon", "Haptics" }, db = spec.db,
+		screen = (spec.portrait or spec.small) and flat() or nil, pixels = (spec.portrait or spec.small) and { 1360, 628 } or nil, screens = spec.portrait and { upright() } or nil,
 		char = spec.char or { mode = spec.mode, quickSeed = 1, buttonPlaces = 4, layout = spec.layout or {}, quick = { n = #list, v = 3, slotless = 1, list = list }, wheelSets = { v = 1, migrated = 1, [1] = { spell(101) } },
 			grid = spec.mode and { v = 3, pages = 2, sets = { [1] = { spell(101) } } } or nil },
 		frames = function() for _, name in ipairs({ "MainActionBar", "MultiCastActionBarFrame" }) do world.blizzardBar(name) end
@@ -54,7 +54,7 @@ eq(#shown(), 0) eq(ns.char.layout.totems, nil, "no place before there is a bar")
 -- What each button does: the game's own slot, or one spell. One tap, one action.
 boot({})
 local list = shown()
-eq(#list, 6) eq(list[1].attrs.type, "spell") eq(list[1].attrs.spell, 66842) eq(list[6].attrs.spell, 36936)
+eq(#list, 6) eq(list[1].attrs.type, "spell") eq(list[1].attrs.spell, "Spell 66842") eq(list[6].attrs.spell, "Spell 36936")
 for i, slot in ipairs({ 134, 133, 135, 136 }) do
 	local b = list[i + 1]
 	eq(b.attrs.type, "action") eq(b.attrs.action, slot, "earth, fire, water, air") eq(b.attrs.macrotext, nil) eq(b.clicks[1], "LeftButtonUp") eq(#b.clicks, 1)
@@ -93,6 +93,11 @@ local function clear(what)
 	for _, box in ipairs(boxes()) do assert(not hits(bar, box), what .. ": over " .. box[5]) end
 	for _, b in ipairs(shown()) do assert(world.at(middle(b)) == b, what .. ": a tap reaches " .. b.name) end
 end
+-- Left and top by the number of custom buttons, and on the small phone: as they were before other addons' elements got a search of their own.
+local FIRST = {
+	wheel = { [0] = { 729.8, 500, 729, 500 }, [6] = { 720, 496, 720.4, 503.8 }, [12] = { 648, 496, 643.2, 503.8 }, [24] = { 496, 384, 489.2, 384 } },
+	grid = { [0] = { 624, 384, 626.2, 384 }, [6] = { 624, 384, 626.2, 384 }, [12] = { 624, 384, 626.2, 384 }, [24] = { 496, 384, 489.2, 384 } },
+}
 for _, mode in ipairs({ false, "grid" }) do
 	for _, quick in ipairs({ 0, 6, 12, 24 }) do
 		for _, forms in ipairs({ 1, 3 }) do
@@ -102,6 +107,9 @@ for _, mode in ipairs({ false, "grid" }) do
 				eq(#shown(), 6, what)
 				clear(what)
 				assert(ns.char.layout.totems, what .. ": saved")
+				local was, at = FIRST[mode or "wheel"][quick], { world.rect(T.root) }
+				local x, y = was[small and 3 or 1], was[small and 4 or 2]
+				assert(math.abs(at[1] - x) < 0.1 and math.abs(at[2] - y) < 0.1, ("%s: at %.1f %.1f, was %.1f %.1f"):format(what, at[1], at[2], x, y))
 			end
 		end
 	end
@@ -182,14 +190,14 @@ world.cursor = { "spell", 1, "spell", 5 }
 water.scripts.OnReceiveDrag(water)
 eq(water.attrs.type, "action") eq(water.fgEntry.id, 135)
 
--- Upright: at the stances' place, or in a row of its own with stances, clear of the fishing buttons, the custom ones and the info line.
+-- Upright: at the stances' place, or in a row of its own with stances, clear of the custom ones.
 local function turn(on)
 	world.resize(on and 628 or 1360, on and 1360 or 628)
 	local target = assert(chords[on and "CTRL-SHIFT-F6" or "CTRL-SHIFT-F7"])
 	world.click(world.named[target[1]], target[2])
 end
 -- The mode's own frames are never seen in landscape.
-local function skip(name) return name:find("Fishing") or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
+local function skip(name) return name:find("Upright") or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
 local function rects()
 	local out = {}
 	for _, list in ipairs({ T.buttons, ns.Buttons.stance, ns.Buttons.quick }) do for _, f in ipairs(list) do if f:IsVisible() then out[f] = { world.rect(f) } end end end
@@ -198,29 +206,23 @@ end
 for _, forms in ipairs({ 0, 1, 3, 7 }) do
 	for _, quick in ipairs({ 0, 2, 6, 12 }) do
 		local what = ("upright, %d forms, %d custom"):format(forms, quick)
-		boot({ forms = forms, quick = quick, fishing = true })
+		boot({ forms = forms, quick = quick, portrait = true })
 		local before, spots, savedText = world.snapshot(skip), rects(), ns.char.layout.totems.x
 		turn(true)
-		-- All the fishing buttons are there with the line in.
-		world.channeling = "Spell 7620" world.update()
 		eq(#shown(), 6, what)
 		local all, SW, SH = {}, ns.Screen()
 		local function add(f) if f and f:IsVisible() then local a, b, c, d = world.rect(f) all[#all + 1] = { a, b, c, d, f.name } end end
 		for _, b in ipairs(T.buttons) do add(b) end
-		for _, b in ipairs(ns.FishRow.buttons) do add(b) end
 		for i = 1, forms > 1 and forms or 0 do add(ns.Buttons.stance[i]) end
 		for i = 1, quick do add(ns.Buttons.quick[i]) end
-		assert(world.rect(world.named.ForeverGoFishingInfo), "the info line is there")
-		eq(#all, 6 + 4 + (forms > 1 and forms or 0) + quick, what)
-		local cast, info = ns.HudRects().cast, { world.rect(world.named.ForeverGoFishingInfo) }
+		eq(#all, 6 + (forms > 1 and forms or 0) + quick, what)
+		local cast = ns.HudRects().cast
 		for i, a in ipairs(all) do
-			assert(a[1] >= 0 and a[3] <= SW + 0.01 and a[4] <= SH - ns.Dp(ns.FISHING_DP.wheel) + 0.01 and a[2] >= cast.b - 0.01, what .. ": in the rows: " .. a[5])
+			assert(a[1] >= 0 and a[3] <= SW + 0.01 and a[4] <= SH - ns.Dp(ns.UPRIGHT_DP.wheel) + 0.01 and a[2] >= cast.b - 0.01, what .. ": in the rows: " .. a[5])
 			for j = i + 1, #all do assert(not hits(a, all[j]), what .. ": " .. a[5] .. " and " .. all[j][5]) end
-			assert(not (info[1] and hits(a, info)), what .. ": the info line")
 		end
 		eq(ns.char.layout.totems.x, savedText, "nothing saved")
 		-- The way back, in a fight on every other one.
-		world.channeling = false world.update()
 		local fight = quick == 2 or quick == 12
 		if fight then world.fight(true) end
 		turn(false)

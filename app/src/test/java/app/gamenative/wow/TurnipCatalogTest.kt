@@ -20,7 +20,7 @@ class TurnipCatalogTest {
         assertEquals(listOf("Turnip-V32-RP6sched") + recent, names(GpuProfile.ADRENO_8XX))
         assertEquals(recent, names(GpuProfile.ADRENO_8XX, 16384))
         assertEquals(recent, names(GpuProfile.ADRENO_8XX, -1))
-        assertEquals(listOf("Turnip-Banners-A8xx-20261223-r3", "Rutabaga-26.10.10", "Mesa Turnip v27.0.0-20261229-A8xx"), names(GpuProfile.ADRENO_85X))
+        assertEquals(listOf("Turnip-Banners-A8xx-20261223-r3", "Rutabaga-26.10.10", "Mesa Turnip v27.0.0-20270102-r2-A8xx"), names(GpuProfile.ADRENO_85X))
         assertEquals(listOf("Turnip-Banners-A8xx-20261223-r3-a845", "Turnip Gen8 V41"), names(GpuProfile.ADRENO_845))
         assertEquals(listOf("Turnip v27.0.0-R1", "Turnip v27.0.0-R4"), names(GpuProfile.ADRENO_740))
         assertEquals(names(GpuProfile.ADRENO_740), names(GpuProfile.ADRENO_750))
@@ -29,8 +29,36 @@ class TurnipCatalogTest {
             assertEquals(it, names(GpuProfile.ADRENO_740), names(GpuProfile.forRenderer(it, 34)))
         }
         listOf(GpuProfile.QUEST, GpuProfile.ADRENO_722, GpuProfile.forRenderer("Mali-G715", 34),
-            GpuProfile.forRenderer("Xclipse 940", 34), GpuProfile.forRenderer("PowerVR", 34),
+            GpuProfile.forRenderer("PowerVR", 34),
             GpuProfile.forRenderer("", 34)).forEach { assertTrue(names(it).isEmpty()) }
+    }
+
+    private val xclipseNames = listOf("RADV Xclipse (Mesa 27.0.0-devel-27c7d7c)", "RADV Xclipse (Mesa 27.0.0-devel-1fb017b)")
+    private val otherVendors = listOf(GpuProfile.QUEST, GpuProfile.ADRENO_722, GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_8XX,
+        GpuProfile.ADRENO_830, GpuProfile.ADRENO_840, GpuProfile.ADRENO_845, GpuProfile.ADRENO_85X) +
+        listOf("Adreno (TM) 710", "Mali-G715", "Mali-G78", "Immortalis-G925", "PowerVR D-Series").map { GpuProfile.forRenderer(it, 34) }
+
+    @Test fun xclipseBuildsAreOfferedOnTheModelsTheDriverSupports() {
+        fun names(renderer: String, api: Int = 34, size: Long = 4096) = TurnipCatalog.options(GpuProfile.forRenderer(renderer, api), size, api).map { it.name }
+        for (model in listOf(920, 530, 940, 540, 550, 950, 960)) {
+            for (renderer in listOf("Xclipse $model", "Samsung Xclipse $model", "ANGLE (Samsung Xclipse $model) on Vulkan 1.3.279")) {
+                assertEquals(renderer, xclipseNames, names(renderer))
+                assertEquals(renderer, xclipseNames, names(renderer, size = 16384))
+            }
+        }
+        // Both builds need Android 14. An unknown version doesn't hide them.
+        assertTrue(names("Xclipse 920", api = 33).isEmpty())
+        assertEquals(xclipseNames, names("Xclipse 920", api = 0))
+        listOf("Xclipse", "Xclipse 970", "Xclipse 9500", "", "Unknown").forEach { assertTrue(it, names(it).isEmpty()) }
+        otherVendors.forEach { gpu -> assertTrue(gpu.label, TurnipCatalog.options(gpu, 4096, 34).none { it.name in xclipseNames }) }
+        assertEquals(listOf("JimVulkan"), TurnipCatalog.options(GpuProfile.forRenderer("Xclipse 950", 36), 4096, 36).map { it.source }.distinct())
+    }
+
+    @Test fun xclipseBuildsStayOffOtherVendorsButCanStillBeAddedByHand() {
+        for (name in xclipseNames) {
+            listOf("Xclipse 950", "Xclipse 970", "").forEach { assertTrue(it, TurnipCatalog.matchesProfile(name, GpuProfile.forRenderer(it, 34))) }
+            otherVendors.forEach { assertFalse(it.label, TurnipCatalog.matchesProfile(name, it)) }
+        }
     }
 
     @Test fun gen8BuildsAreOnlyAcceptedOn8xx() {
@@ -101,7 +129,7 @@ class TurnipCatalogTest {
         val path = System.getenv("FOREVERGO_DRIVER_FIXTURES")
         assumeTrue(!path.isNullOrBlank())
         val dir = temp.root
-        for (profile in listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_8XX, GpuProfile.ADRENO_845, GpuProfile.ADRENO_85X)) {
+        for (profile in listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_8XX, GpuProfile.ADRENO_845, GpuProfile.ADRENO_85X, GpuProfile.forRenderer("Xclipse 950", 34))) {
             val builds = TurnipCatalog.options(profile, 4096)
             for (build in builds) {
                 val archive = File(path, build.url.substringAfterLast('/'))
@@ -117,9 +145,25 @@ class TurnipCatalogTest {
         }
     }
 
+    /** Also needs the ZIPs that were offered before, from releases v27.0.0-20261229 and v27.0.0-20261231-r2. */
+    @Test fun theMsaaBuildsOfferedBeforeStayNextToTheNewOne() {
+        val path = System.getenv("FOREVERGO_DRIVER_FIXTURES")
+        assumeTrue(!path.isNullOrBlank())
+        val dir = temp.root
+        fun add(file: String, profile: GpuProfile) = File(path, file).inputStream().use { GraphicsDrivers.import(dir, it, profile) }
+        for (profile in listOf(GpuProfile.ADRENO_85X, GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) for (old in TurnipCatalog.BANNERS_MSAA_OLD_NAMES) {
+            assertEquals(GraphicsDrivers.ImportResult.OK to old, add("${old.removePrefix("Mesa ").replace(' ', '-')}.zip", profile))
+            assertEquals(GraphicsDrivers.ImportResult.OK to TurnipCatalog.BANNERS_MSAA_NAME, add("Turnip-v27.0.0-20270102-r2-A8xx.zip", profile))
+            assertEquals(old, GraphicsDrivers.applyTo(dir, profile, old).driver)
+            assertTrue(GraphicsDrivers.remove(dir, TurnipCatalog.BANNERS_MSAA_NAME))
+            assertEquals(old, GraphicsDrivers.applyTo(dir, profile, old).driver)
+            assertTrue(GraphicsDrivers.remove(dir, old))
+        }
+    }
+
     @Test fun optionalLiveDownloadsMatchCatalogAndIssueReceipts() {
         assumeTrue(System.getenv("FOREVERGO_TEST_DRIVER_DOWNLOADS") == "1")
-        for (profile in listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_8XX, GpuProfile.ADRENO_845, GpuProfile.ADRENO_85X)) {
+        for (profile in listOf(GpuProfile.ADRENO_740, GpuProfile.ADRENO_8XX, GpuProfile.ADRENO_845, GpuProfile.ADRENO_85X, GpuProfile.forRenderer("Xclipse 950", 34))) {
             for (build in TurnipCatalog.options(profile, 4096)) {
                 val name = TurnipCatalog.download(temp.root, profile, build, 4096)
                 assertEquals(build.name, name)

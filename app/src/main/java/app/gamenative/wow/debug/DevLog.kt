@@ -55,7 +55,7 @@ object DevLog {
         val flags = listOf(
             "session" to b.session, "window" to b.window, "uiHover" to b.uiHover, "typing" to b.typing, "edit" to b.edit,
             "padUi" to b.padUi, "combat" to b.combat, "lowHp" to b.lowHp, "noPad" to b.noPad, "cursorItem" to b.cursorItem,
-            "alert" to b.alert, "interact" to b.interact, "hub" to b.hub, "dirty" to b.dirty, "press" to b.press, "error" to b.error,
+            "alert" to b.alert, "interact" to b.interact, "hub" to b.hub, "dirty" to b.dirty, "press" to b.press, "double" to b.double,
             "reload" to b.reload,
         ).filter { (_, on) -> on }.joinToString("+") { (name) -> name }.ifEmpty { "none" }
 

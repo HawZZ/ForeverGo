@@ -170,6 +170,10 @@ fire("PLAYER_REGEN_DISABLED")
 ns.DebugCVar("uiScale")
 fire("CVAR_UPDATE", "uiScale", "0.8")
 fire("CVAR_UPDATE", "uiScale", "0.9")
+-- One of many, which the caller sums up: no line, and the next one has its own again.
+ns.DebugCVar("cameraYawMoveSpeed", true)
+fire("CVAR_UPDATE", "cameraYawMoveSpeed", "111")
+fire("CVAR_UPDATE", "cameraYawMoveSpeed", "112")
 fire("CVAR_UPDATE", "accountName", "elmer@example.com")
 handler("Interface/AddOns/Other/x.lua:3: attempt to index a nil value")
 handler("Interface/AddOns/Other/x.lua:3: attempt to index a nil value")
@@ -185,6 +189,7 @@ local function has(text) return out:find(text, 1, true) ~= nil end
 assert(has("2195256758 state I world entered (login)"), "world entered")
 assert(has("2195256758 blocked E BadAddOn UseAction() (blocked), last button ForeverGoMenu, 0.0 s before"), "blocked, and what was pressed")
 assert(has("2195256758 input I LeftButton down on ForeverGoMenu"), "the press and its target")
+assert(not has("cameraYawMoveSpeed = 111") and has("cameraYawMoveSpeed = 112, by the game"), "an ease has no line for each step")
 assert(has("uiScale = 0.8, by ForeverGo") and has("uiScale = 0.9, by the game"), "who changed a CVar")
 local frames = " < Other/x.lua:7: in function 'Fail' < [string]:1: in main chunk < [C]: in function 'pcall'"
 assert(has("2195256758 lua E error: [Other 1.2.3] Other/x.lua:3: attempt to index a nil value" .. frames), "an addon's error, its version and its stack")
@@ -212,6 +217,28 @@ local saved = table.concat(ForeverGoDebug, "\n")
 assert(ForeverGoDebug[1] == "~5000 2195276500" and saved:find("2195276500 test I last one", 1, true), "the saved copy has its own clock")
 for _ = 1, 4 do ns.Fire("PLAYER_LOGOUT") end
 assert(#ForeverGoDebug <= 1501 and ForeverGoDebug[1]:sub(1, 1) == "~", "the saved copy is limited and starts with a clock")
+
+-- ---- the camera's lines, a session of an hour and more ----
+do
+	local from = clock
+	local function cams()
+		local n, oldest, other = 0, nil, 0
+		for _, text in ipairs(ForeverGoDebug) do
+			if text:find("^%S+ cam ") then n, oldest = n + 1, oldest or text elseif text:sub(1, 1) ~= "~" then other = other + 1 end
+		end
+		return n, oldest, other
+	end
+	local function sample(n, at) ns.Debug("cam", "real 0.60 0.60 fm--hp- 270 15.0 -1.20 0.40 29 on " .. n, "D", true, at) end
+	ForeverGoDebug = nil
+	for n = 1, 18000 do clock = from + n / 5 sample(n, clock - 0.5) end
+	ns.Fire("PLAYER_LOGOUT")
+	local n, oldest, other = cams()
+	assert(n == 18000 and oldest:find(" 1$") and tonumber(oldest:match("^%d+")) == math.floor((from - 0.3) * 1000 + 0.01) and other >= 900, "an hour is whole, with its own times, and the other lines are still there")
+	for more = 18001, 31000 do sample(more) end
+	ForeverGoDebug = nil ns.Fire("PLAYER_LOGOUT") n, oldest = cams() assert(n == 30000 and oldest:find(" 1001$"), "then the oldest go")
+	assert(#table.concat(ForeverGoDebug, '",\n"') < 2.4e6, "the size of the file")
+	ns.Fire("PLAYER_LOGOUT") n = cams() assert(n == 30000 and ForeverGoDebug[1]:sub(1, 1) == "~", "over more loads too")
+end
 
 -- ---- off and on while playing ----
 ns.SetDebug(false)
@@ -264,9 +291,25 @@ do
 	n, all = lines()
 	assert(n == 3 and all:find("item 929 ran", 1, true) and all:find("spell 772 ran", 1, true) and not all:find("Elmer", 1, true), "by number, never by name")
 
+	-- A tap on a form that is on: how it was cast, and whether it ended.
+	local aura = 1238640
+	C_Spell = { GetSpellInfo = function(name) return name == "Elmer" and { spellID = 1238640 } or nil end, GetOverrideSpell = function(id) return id == 2645 and 1238640 or id end }
+	C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return id == aura and {} or nil end }
+	press("spell", 2645) n, all = lines()
+	assert(all:find("runs spell 2645, combat", 1, true) and all:find("ForeverTest: spell 2645 was on and still is", 1, true), "still in the form")
+	press("spell", "Elmer") aura = nil n, all = lines()
+	assert(all:find("runs spell 1238640 by name, combat", 1, true) and all:find("spell 1238640 was on, now off", 1, true) and not all:find("Elmer", 1, true), "left it")
+	press("spell", "Elmer") assert(#timers == 1, "nothing was on: no second line")
+	aura = 1238640 press("spell", "Elmer")
+	C_UnitAuras.GetPlayerAuraBySpellID = function() return SECRET end
+	press("spell", "Elmer") assert(#timers == 4, "secret: no line") n, all = lines()
+	assert(all:find("spell 1238640 was on, now unknown", 1, true), "secret after the tap")
+	C_Spell, C_UnitAuras = nil, nil
+	local before = lines()
+
 	press("spell", 1) ns.SetDebug(false) timers[1]() timers = {}
 	press("spell", 1) assert(#timers == 0, "nothing while it is off")
-	ns.SetDebug(true) assert(lines() == 3, "off before the second was over")
+	ns.SetDebug(true) assert(lines() == before, "off before the second was over")
 end
 
 -- ---- the log itself fails ----

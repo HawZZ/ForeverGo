@@ -1,0 +1,1373 @@
+D3D11: share and release the memory of dynamic upload buffers.
+
+Adapted from https://github.com/ashmerra/wehavephones (patches/dxvk/evict-idle-dynamic-buffers.patch, commits
+74a3e6a and 957630e, MIT License, see THIRD_PARTY_NOTICES), which is for DXVK v2.3.1. This one is for v2.4.1.
+
+WoW fills a 2 MiB constant buffer, copies it into a vertex and index buffer and never frees either. It uses a different
+set in each of three frames, so a crowd needs hundreds of MiB for data of which the GPU only needs a part.
+
+d3d11.evictIdleDynamicBuffers=<frames>, 0 (off) by default, changes three things for these buffers:
+
+- They take their memory from one pool. A buffer gets some when the app writes to it, and returns it after that many idle
+  frames, or at the end of the frame while more than 32 buffers hold memory.
+- The copy from the constant buffer shares the memory instead of copying it.
+- The pool destroys what it has not needed for a while.
+
+The contents of a buffer are lost when it returns its memory, so this is only safe for apps that rewrite such buffers
+before they use them again. Changes to the original:
+
+- The original notices a buffer that is used again without a rewrite only while it still has its memory. Here a bind or a
+  copy from a buffer whose memory is already gone counts as well ("lost read"), as does data added to one ("lost
+  append"). Buffers are then kept for 3 frames, and for as long as the option says if it happens again.
+- The original shares memory whatever the size of the copy, and drops the shared contents if a part of the buffer is
+  written later. Here a partial copy only shares if nothing from the same frame would be replaced, and shared contents
+  are copied before a partial write.
+- The log has one line for the first lost read or append, and a summary every 2048 frames.
+
+diff --git a/src/d3d11/d3d11_buffer.cpp b/src/d3d11/d3d11_buffer.cpp
+index c353380..9ab5ef2 100644
+--- a/src/d3d11/d3d11_buffer.cpp
++++ b/src/d3d11/d3d11_buffer.cpp
+@@ -6,6 +6,36 @@
+ 
+ namespace dxvk {
+   
++  Rc<DxvkBuffer> D3D11BufferEvictor::CreateBuffer(bool Evictable) const {
++    DxvkBufferCreateInfo info = { };
++    info.size   = BufferSize;
++    info.usage  = VK_BUFFER_USAGE_TRANSFER_SRC_BIT
++                | VK_BUFFER_USAGE_TRANSFER_DST_BIT
++                | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
++                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT
++                | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT
++                | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
++    info.stages = VK_PIPELINE_STAGE_TRANSFER_BIT
++                | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT
++                | m_device->GetEnabledShaderStages();
++    info.access = VK_ACCESS_TRANSFER_READ_BIT
++                | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT
++                | VK_ACCESS_INDEX_READ_BIT
++                | VK_ACCESS_UNIFORM_READ_BIT;
++    info.evictable = Evictable;
++
++    Rc<DxvkBuffer> buffer = m_device->GetDXVKDevice()->createBuffer(info,
++      VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT |
++      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
++      VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
++
++    if (!Evictable)
++      std::memset(buffer->mapPtr(0), 0, info.size);
++
++    return buffer;
++  }
++
++
+   D3D11Buffer::D3D11Buffer(
+           D3D11Device*                pDevice,
+     const D3D11_BUFFER_DESC*          pDesc,
+@@ -74,6 +104,16 @@ namespace dxvk {
+                   |  VK_BUFFER_CREATE_SPARSE_ALIASED_BIT;
+     }
+ 
++    // Large upload pages can give up their memory when idle. This does not
++    // work for shared memory or for buffers that can be used with views.
++    m_evictable = m_parent->GetOptions()->evictIdleDynamicBuffers
++      && pDesc->Usage == D3D11_USAGE_DYNAMIC
++      && pDesc->ByteWidth == D3D11BufferEvictor::BufferSize
++      && pDesc->BindFlags && !(pDesc->BindFlags & ~D3D11BufferEvictor::BindFlags)
++      && !pDesc->MiscFlags && !p11on12Info;
++
++    info.evictable = m_evictable;
++
+     // Set host read bit as necessary. We may internally read staging
+     // buffer contents even if the buffer is not marked for reading.
+     if (pDesc->CPUAccessFlags && pDesc->Usage != D3D11_USAGE_DYNAMIC) {
+@@ -115,6 +155,13 @@ namespace dxvk {
+       // so that we only have to update it when invalidating the buffer
+       m_buffer = m_parent->GetDXVKDevice()->createBuffer(info, memoryFlags);
+       m_mapped = m_buffer->getSliceHandle();
++
++      // Do not allocate any memory until the app writes to the buffer
++      if (m_evictable) {
++        m_buffer->setSlicePool(m_parent->GetBufferEvictor()->GetPool());
++        m_buffer->rename(m_parent->GetBufferEvictor()->GetPlaceholder());
++        MarkEvicted();
++      }
+     } else {
+       m_sparseAllocator = m_parent->GetDXVKDevice()->createSparsePageAllocator();
+       m_sparseAllocator->setCapacity(info.size / SparseMemoryPageSize);
+@@ -126,10 +173,18 @@ namespace dxvk {
+     // For Stream Output buffers we need a counter
+     if (pDesc->BindFlags & D3D11_BIND_STREAM_OUTPUT)
+       m_soCounter = CreateSoCounterBuffer();
++
++    if (m_evictable) {
++      MarkUsed();
++      m_parent->GetBufferEvictor()->Register(this);
++    }
+   }
+   
+   
+   D3D11Buffer::~D3D11Buffer() {
++    if (m_evictable)
++      m_parent->GetBufferEvictor()->Unregister(this);
++
+     if (m_desc.CPUAccessFlags && m_11on12.Resource != nullptr)
+       m_11on12.Resource->Unmap(0, nullptr);
+   }
+@@ -196,6 +251,42 @@ namespace dxvk {
+   }
+   
+   
++  void D3D11Buffer::MarkUsed(bool IsRead) {
++    if (!m_evictable)
++      return;
++
++    auto evictor = m_parent->GetBufferEvictor();
++    uint32_t frame = evictor->GetFrame();
++
++    m_lastUse.store(frame, std::memory_order_relaxed);
++
++    // Find out if the app relies on contents from a previous frame
++    if (HasContents()) {
++      if (m_lastWrite.load(std::memory_order_relaxed) != frame)
++        evictor->NotifyReuse();
++    } else if (m_released.exchange(false)) {
++      // The app wants contents that are already gone
++      evictor->NotifyLost(IsRead);
++    }
++  }
++
++
++  void D3D11Buffer::MarkWritten() {
++    if (!m_evictable)
++      return;
++
++    uint32_t frame = m_parent->GetBufferEvictor()->GetFrame();
++    m_lastUse.store(frame, std::memory_order_relaxed);
++    m_lastWrite.store(frame, std::memory_order_relaxed);
++    m_released.store(false, std::memory_order_relaxed);
++  }
++
++
++  bool D3D11Buffer::IsWrittenInFrame() const {
++    return m_lastWrite.load(std::memory_order_relaxed) == m_parent->GetBufferEvictor()->GetFrame();
++  }
++
++
+   bool D3D11Buffer::CheckViewCompatibility(
+           UINT                BindFlags,
+           DXGI_FORMAT         Format) const {
+diff --git a/src/d3d11/d3d11_buffer.h b/src/d3d11/d3d11_buffer.h
+index 6b8c7fd..ac17055 100644
+--- a/src/d3d11/d3d11_buffer.h
++++ b/src/d3d11/d3d11_buffer.h
+@@ -10,11 +10,214 @@
+ #include "d3d11_on_12.h"
+ #include "d3d11_resource.h"
+ 
++#include "../util/util_time.h"
++
++#include <algorithm>
++#include <atomic>
++#include <vector>
++
+ namespace dxvk {
+   
++  class D3D11Buffer;
+   class D3D11Device;
+ 
+ 
++  /**
++   * \brief Tracks dynamic buffers that can be evicted
++   */
++  class D3D11BufferEvictor {
++
++  public:
++
++    /// Size of the buffers to consider
++    static constexpr VkDeviceSize BufferSize = 2ull << 20;
++
++    /// Bind flags that evictable buffers may use
++    static constexpr UINT BindFlags = D3D11_BIND_VERTEX_BUFFER
++      | D3D11_BIND_INDEX_BUFFER | D3D11_BIND_CONSTANT_BUFFER;
++
++    D3D11BufferEvictor(D3D11Device* pDevice)
++    : m_device(pDevice) { }
++
++    void Register(D3D11Buffer* pBuffer) {
++      std::lock_guard lock(m_mutex);
++      m_buffers.push_back(pBuffer);
++    }
++
++    void Unregister(D3D11Buffer* pBuffer) {
++      std::lock_guard lock(m_mutex);
++      auto entry = std::find(m_buffers.begin(), m_buffers.end(), pBuffer);
++
++      if (entry != m_buffers.end()) {
++        *entry = m_buffers.back();
++        m_buffers.pop_back();
++      }
++    }
++
++    /**
++     * \brief Calls a function for each buffer
++     *
++     * Buffers can not be destroyed for the duration of this call.
++     */
++    template<typename Fn>
++    void ForEach(const Fn& fn) {
++      std::lock_guard lock(m_mutex);
++
++      for (auto buffer : m_buffers)
++        fn(buffer);
++    }
++
++    /**
++     * \brief Slice that backs all buffers without memory
++     */
++    DxvkBufferSliceHandle GetPlaceholder() {
++      std::lock_guard lock(m_mutex);
++
++      if (m_placeholder == nullptr)
++        m_placeholder = CreateBuffer(false);
++
++      return m_placeholder->getSliceHandle();
++    }
++
++    /**
++     * \brief Buffer that provides the memory for all buffers
++     *
++     * World of Warcraft writes a different set of buffers in each of three
++     * frames. With a pool, they can all use the same memory in turns.
++     */
++    Rc<DxvkBuffer> GetPool() {
++      std::lock_guard lock(m_mutex);
++
++      if (m_pool == nullptr)
++        m_pool = CreateBuffer(true);
++
++      return m_pool;
++    }
++
++    /**
++     * \brief Notes that a buffer got used without being rewritten first
++     */
++    void NotifyReuse() {
++      m_hasReuse.store(true, std::memory_order_relaxed);
++    }
++
++    /**
++     * \brief Notes that the app needed contents that had been released
++     *
++     * If that still happens when buffers are kept for some frames, they
++     * are only released after the number of frames that the option sets.
++     * \param [in] IsRead Whether the app used the buffer as is. Otherwise,
++     *    it was about to add data to the buffer without discarding it.
++     */
++    void NotifyLost(bool IsRead) {
++      auto& count = IsRead ? m_lostReads : m_lostAppends;
++      uint32_t n = ++count;
++
++      if (IsRead && m_hasReuse.load(std::memory_order_relaxed))
++        m_hasLateReads.store(true, std::memory_order_relaxed);
++
++      NotifyReuse();
++
++      // Log the first one and then less and less often
++      if (!(n & (n - 1u))) {
++        Logger::warn(str::format("D3D11: Upload buffer ", IsRead ? "read" : "appended to",
++          " after its memory was released, ", n, " time(s), frame ", GetFrame()));
++      }
++    }
++
++    /**
++     * \brief Counts copies, and whether they shared memory
++     */
++    void NotifyCopy(bool IsShared) {
++      (IsShared ? m_sharedCopies : m_plainCopies) += 1u;
++    }
++
++    /**
++     * \brief Logs what the option did so far, about once per minute
++     *
++     * "kept for" is the shortest time that a buffer keeps its memory while
++     * many of them hold some. -1 stands for the number that the option sets.
++     */
++    void LogStats(uint32_t Resident) {
++      constexpr uint32_t LogFrames = 2048u;
++
++      if (GetFrame() % LogFrames)
++        return;
++
++      std::lock_guard lock(m_mutex);
++      Logger::info(str::format("D3D11: Upload buffers: frame ", GetFrame(),
++        ", total ", m_buffers.size(), ", with own memory ", Resident,
++        ", shared copies ", m_sharedCopies.load(), ", plain copies ", m_plainCopies.load(),
++        ", lost reads ", m_lostReads.load(), ", lost appends ", m_lostAppends.load(),
++        ", kept for ", int32_t(GetMinIdleFrames()), " frame(s)"));
++    }
++
++    /**
++     * \brief Notes that a deferred context writes to a buffer
++     */
++    void NotifyDeferredWrite() {
++      m_hasDeferredWrites.store(true, std::memory_order_relaxed);
++    }
++
++    /**
++     * \brief Minimum number of frames until a buffer can be released
++     *
++     * Usually, nothing needs a buffer after the end of the frame. Deferred
++     * contexts may already write buffers for the next frame at that point.
++     */
++    uint32_t GetMinIdleFrames() const {
++      if (m_hasLateReads.load(std::memory_order_relaxed))
++        return ~0u;
++
++      if (m_hasReuse.load(std::memory_order_relaxed))
++        return 3u;
++
++      return m_hasDeferredWrites.load(std::memory_order_relaxed) ? 2u : 1u;
++    }
++
++    /**
++     * \brief Number of the current frame
++     *
++     * Idle buffers are found by counting frames rather than time.
++     * Frames can take seconds when the system runs out of memory,
++     * and neither a hitch nor a slow frame says that a buffer is idle.
++     */
++    uint32_t GetFrame() const {
++      return m_frame.load(std::memory_order_relaxed);
++    }
++
++    /**
++     * \brief Advances the frame number
++     * \returns The new frame number
++     */
++    uint32_t NextFrame() {
++      return ++m_frame;
++    }
++
++  private:
++
++    D3D11Device*              m_device;
++
++    dxvk::mutex               m_mutex;
++    std::vector<D3D11Buffer*> m_buffers;
++    Rc<DxvkBuffer>            m_placeholder;
++    Rc<DxvkBuffer>            m_pool;
++
++    std::atomic<uint32_t>     m_frame = { 0u };
++    std::atomic<bool>         m_hasReuse = { false };
++    std::atomic<bool>         m_hasDeferredWrites = { false };
++    std::atomic<bool>         m_hasLateReads = { false };
++
++    std::atomic<uint32_t>     m_lostReads = { 0u };
++    std::atomic<uint32_t>     m_lostAppends = { 0u };
++    std::atomic<uint32_t>     m_sharedCopies = { 0u };
++    std::atomic<uint32_t>     m_plainCopies = { 0u };
++
++    Rc<DxvkBuffer> CreateBuffer(bool Evictable) const;
++
++  };
++
++
+   /**
+    * \brief Buffer map mode
+    */
+@@ -114,14 +317,153 @@ namespace dxvk {
+     }
+     
+     DxvkBufferSliceHandle AllocSlice() {
+-      return m_buffer->allocSlice();
++      MarkWritten();
++      m_evicted = false;
++      m_shared = false;
++
++      DxvkBufferSliceHandle slice = m_buffer->allocSlice();
++      MarkNewContents(slice.mapPtr);
++      return slice;
+     }
+     
+     DxvkBufferSliceHandle DiscardSlice() {
++      MarkWritten();
++      m_evicted = false;
++      m_shared = false;
++      m_mappedEvicted = false;
+       m_mapped = m_buffer->allocSlice();
++      MarkNewContents(m_mapped.mapPtr);
+       return m_mapped;
+     }
+ 
++    /**
++     * \brief Checks whether idle memory of this buffer can be released
++     */
++    bool IsEvictable() const {
++      return m_evictable;
++    }
++
++    /**
++     * \brief Checks whether the buffer needs new memory before a write
++     */
++    bool IsEvicted() const {
++      return m_evicted;
++    }
++
++    /**
++     * \brief Checks whether the mapped slice is gone
++     */
++    bool IsMappedSliceEvicted() const {
++      return m_mappedEvicted;
++    }
++
++    /**
++     * \brief Resets the idle timer
++     *
++     * \param [in] IsRead Whether the app needs the current contents.
++     *    \c false if it is about to add data to them.
++     */
++    void MarkUsed(bool IsRead = true);
++
++    /**
++     * \brief Resets the idle timer for a buffer that gets new contents
++     */
++    void MarkWritten();
++
++    /**
++     * \brief Resets the idle timer for a buffer that stays bound
++     */
++    void MarkBound(uint32_t Frame) {
++      m_lastUse.store(Frame, std::memory_order_relaxed);
++    }
++
++    /**
++     * \brief Checks whether the buffer uses memory, shared or not
++     */
++    bool HasContents() const {
++      return !m_evicted || m_shared;
++    }
++
++    /**
++     * \brief Checks whether the buffer got contents in this frame
++     */
++    bool IsWrittenInFrame() const;
++
++    /**
++     * \brief Marks buffer as written by the GPU
++     *
++     * Its mapped memory does not have the contents until the GPU is done.
++     */
++    void MarkGpuWritten() {
++      if (m_evictable)
++        m_gpuWritten = true;
++    }
++
++    /**
++     * \brief Checks whether all contents came from the CPU
++     */
++    bool IsCpuWritten() const {
++      return !m_gpuWritten;
++    }
++
++    /**
++     * \brief Checks whether the buffer uses the current memory of another
++     * \param [in] pSource The other buffer
++     */
++    bool IsSharing(const D3D11Buffer* pSource) const {
++      return m_shared && m_shareSource == pSource
++          && m_shareVersion == pSource->m_version;
++    }
++
++    /**
++     * \brief Memory of the other buffer, or \c nullptr if none is shared
++     */
++    const void* GetSharedContents() const {
++      return m_shared ? m_contents.load() : nullptr;
++    }
++
++    /**
++     * \brief Notes that the contents were released, rather than never written
++     */
++    void MarkReleased() {
++      MarkEvicted();
++      m_released = true;
++    }
++
++    /**
++     * \brief Marks buffer as evicted
++     *
++     * The memory itself is released on the CS thread.
++     */
++    void MarkEvicted() {
++      m_shared = false;
++      m_evicted = true;
++      m_mappedEvicted = true;
++    }
++
++    /**
++     * \brief Marks buffer as using the memory of another buffer
++     *
++     * Just like an evicted buffer, it needs
++     * new memory before it can be written.
++     */
++    void MarkShared(const D3D11Buffer* pSource) {
++      MarkWritten();
++      m_shareSource = pSource;
++      m_shareVersion = pSource->m_version.load();
++      m_contents = pSource->m_contents.load();
++      m_evicted = true;
++      m_mappedEvicted = true;
++      m_shared = true;
++    }
++
++    /**
++     * \brief Frame of last use
++     */
++    uint32_t GetLastUse() const {
++      return m_lastUse.load(std::memory_order_relaxed);
++    }
++
+     DxvkBufferSliceHandle GetMappedSlice() const {
+       return m_mapped;
+     }
+@@ -187,6 +529,33 @@ namespace dxvk {
+     DxvkBufferSliceHandle         m_mapped;
+     uint64_t                      m_seq = 0ull;
+ 
++    bool                          m_evictable = false;
++    std::atomic<bool>             m_evicted = { false };
++    std::atomic<bool>             m_mappedEvicted = { false };
++    std::atomic<bool>             m_shared = { false };
++    std::atomic<uint32_t>         m_lastUse = { 0u };
++    std::atomic<uint32_t>         m_lastWrite = { 0u };
++    std::atomic<bool>             m_released = { false };
++    std::atomic<bool>             m_gpuWritten = { false };
++
++    // Changes whenever the buffer gets new memory
++    std::atomic<uint32_t>         m_version = { 0u };
++    std::atomic<void*>            m_contents = { nullptr };
++
++    // Only compared, the source may no longer exist
++    std::atomic<const D3D11Buffer*> m_shareSource = { nullptr };
++    std::atomic<uint32_t>         m_shareVersion = { 0u };
++
++    void MarkNewContents(void* pContents) {
++      if (!m_evictable)
++        return;
++
++      m_version += 1u;
++      m_contents = pContents;
++      m_gpuWritten = false;
++    }
++
++
+     D3D11DXGIResource             m_resource;
+     D3D10Buffer                   m_d3d10;
+ 
+diff --git a/src/d3d11/d3d11_context.cpp b/src/d3d11/d3d11_context.cpp
+index ba3dd10..0b499e2 100644
+--- a/src/d3d11/d3d11_context.cpp
++++ b/src/d3d11/d3d11_context.cpp
+@@ -337,6 +337,8 @@ namespace dxvk {
+     if (counterView == nullptr)
+       return;
+ 
++    RestoreEvictedBuffer(buf);
++
+     EmitCs([
+       cDstSlice = buf->GetBufferSlice(DstAlignedByteOffset),
+       cSrcSlice = counterView->slice()
+@@ -1216,6 +1218,9 @@ namespace dxvk {
+     for (uint32_t i = 0; i < NumBuffers; i++) {
+       auto newBuffer = static_cast<D3D11Buffer*>(ppVertexBuffers[i]);
+ 
++      if (newBuffer)
++        newBuffer->MarkUsed();
++
+       if (m_state.ia.vertexBuffers[StartSlot + i].buffer != newBuffer) {
+         m_state.ia.vertexBuffers[StartSlot + i].buffer = newBuffer;
+         m_state.ia.vertexBuffers[StartSlot + i].offset = pOffsets[i];
+@@ -1245,6 +1250,9 @@ namespace dxvk {
+ 
+     auto newBuffer = static_cast<D3D11Buffer*>(pIndexBuffer);
+ 
++    if (newBuffer)
++      newBuffer->MarkUsed();
++
+     if (m_state.ia.indexBuffer.buffer != newBuffer) {
+       m_state.ia.indexBuffer.buffer = newBuffer;
+       m_state.ia.indexBuffer.offset = Offset;
+@@ -3850,6 +3858,60 @@ namespace dxvk {
+   }
+ 
+ 
++  template<typename ContextType>
++  void D3D11CommonContext<ContextType>::RestoreEvictedBuffer(
++          D3D11Buffer*                      pBuffer) {
++    if (!pBuffer->IsEvicted())
++      pBuffer->MarkUsed();
++
++    if (likely(!pBuffer->IsEvicted()))
++      return;
++
++    // The caller may only write a part of the buffer, so contents that the
++    // buffer shares with another one must be kept. The old memory can not be
++    // recycled before the CS thread replaces it, so it is safe to read here.
++    const void* contents = pBuffer->GetSharedContents();
++    DxvkBufferSliceHandle bufferSlice = pBuffer->DiscardSlice();
++
++    if (contents)
++      std::memcpy(bufferSlice.mapPtr, contents, bufferSlice.length);
++
++    EmitCs([
++      cBuffer      = pBuffer->GetBuffer(),
++      cBufferSlice = bufferSlice
++    ] (DxvkContext* ctx) {
++      ctx->invalidateBuffer(cBuffer, cBufferSlice);
++    });
++  }
++
++
++  template<typename ContextType>
++  bool D3D11CommonContext<ContextType>::CanShareBuffer(
++          D3D11Buffer*                      pDstBuffer,
++          VkDeviceSize                      DstOffset,
++          D3D11Buffer*                      pSrcBuffer,
++          VkDeviceSize                      SrcOffset,
++          VkDeviceSize                      ByteCount) const {
++    // World of Warcraft writes each upload page to a constant buffer and then
++    // copies it to a vertex buffer at the same offset. The vertex buffer can
++    // use the memory of the constant buffer until that gets new memory.
++    if (!pDstBuffer->IsEvictable() || !pSrcBuffer->IsEvictable()
++     || DstOffset != SrcOffset || !pSrcBuffer->IsCpuWritten()
++     || pSrcBuffer->Desc()->BindFlags != D3D11_BIND_CONSTANT_BUFFER
++     || (pDstBuffer->Desc()->BindFlags & D3D11_BIND_CONSTANT_BUFFER))
++      return false;
++
++    // Data that the app added since the last copy is already visible
++    if (pDstBuffer->IsSharing(pSrcBuffer))
++      return true;
++
++    // Sharing replaces the entire buffer. If the app only copies a part of
++    // it, the rest must not have contents that belong to the same frame.
++    return !DstOffset && (ByteCount == pDstBuffer->Desc()->ByteWidth
++      || !pDstBuffer->HasContents() || !pDstBuffer->IsWrittenInFrame());
++  }
++
++
+   template<typename ContextType>
+   void D3D11CommonContext<ContextType>::CopyBuffer(
+           D3D11Buffer*                      pDstBuffer,
+@@ -3867,6 +3929,32 @@ namespace dxvk {
+     ByteCount = std::min(dstLength - DstOffset, ByteCount);
+     ByteCount = std::min(srcLength - SrcOffset, ByteCount);
+ 
++    if (CanShareBuffer(pDstBuffer, DstOffset, pSrcBuffer, SrcOffset, ByteCount)) {
++      pSrcBuffer->MarkUsed();
++      pDstBuffer->MarkShared(pSrcBuffer);
++      m_parent->GetBufferEvictor()->NotifyCopy(true);
++
++      EmitCs([
++        cDstBuffer = pDstBuffer->GetBuffer(),
++        cSrcBuffer = pSrcBuffer->GetBuffer()
++      ] (DxvkContext* ctx) {
++        ctx->shareBuffer(cDstBuffer, cSrcBuffer);
++      });
++
++      if (pDstBuffer->HasSequenceNumber())
++        GetTypedContext()->TrackBufferSequenceNumber(pDstBuffer);
++      if (pSrcBuffer->HasSequenceNumber())
++        GetTypedContext()->TrackBufferSequenceNumber(pSrcBuffer);
++      return;
++    }
++
++    RestoreEvictedBuffer(pDstBuffer);
++    pDstBuffer->MarkGpuWritten();
++    pSrcBuffer->MarkUsed();
++
++    if (pDstBuffer->IsEvictable())
++      m_parent->GetBufferEvictor()->NotifyCopy(false);
++
+     EmitCs([
+       cDstBuffer = pDstBuffer->GetBufferSlice(DstOffset, ByteCount),
+       cSrcBuffer = pSrcBuffer->GetBufferSlice(SrcOffset, ByteCount)
+@@ -4767,6 +4855,9 @@ namespace dxvk {
+     for (uint32_t i = 0; i < NumBuffers; i++) {
+       auto newBuffer = static_cast<D3D11Buffer*>(ppConstantBuffers[i]);
+ 
++      if (newBuffer)
++        newBuffer->MarkUsed();
++
+       uint32_t constantCount = newBuffer
+         ? std::min(newBuffer->Desc()->ByteWidth / 16, UINT(D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT))
+         : 0u;
+@@ -4803,6 +4894,9 @@ namespace dxvk {
+     for (uint32_t i = 0; i < NumBuffers; i++) {
+       auto newBuffer = static_cast<D3D11Buffer*>(ppConstantBuffers[i]);
+ 
++      if (newBuffer)
++        newBuffer->MarkUsed();
++
+       UINT constantOffset;
+       UINT constantCount;
+       UINT constantBound;
+@@ -5118,6 +5212,9 @@ namespace dxvk {
+           UINT                              Offset,
+           UINT                              Length,
+     const void*                             pSrcData) {
++    RestoreEvictedBuffer(pDstBuffer);
++    pDstBuffer->MarkGpuWritten();
++
+     DxvkBufferSlice bufferSlice = pDstBuffer->GetBufferSlice(Offset, Length);
+ 
+     if (Length <= 1024 && !(Offset & 0x3) && !(Length & 0x3)) {
+diff --git a/src/d3d11/d3d11_context.h b/src/d3d11/d3d11_context.h
+index 7383507..59d3f7d 100644
+--- a/src/d3d11/d3d11_context.h
++++ b/src/d3d11/d3d11_context.h
+@@ -837,6 +837,16 @@ namespace dxvk {
+             D3D11Buffer*                      pBuffer,
+             UINT                              Offset);
+ 
++    void RestoreEvictedBuffer(
++            D3D11Buffer*                      pBuffer);
++
++    bool CanShareBuffer(
++            D3D11Buffer*                      pDstBuffer,
++            VkDeviceSize                      DstOffset,
++            D3D11Buffer*                      pSrcBuffer,
++            VkDeviceSize                      SrcOffset,
++            VkDeviceSize                      ByteCount) const;
++
+     template<DxbcProgramType ShaderStage>
+     void BindConstantBuffer(
+             UINT                              Slot,
+diff --git a/src/d3d11/d3d11_context_def.cpp b/src/d3d11/d3d11_context_def.cpp
+index a3f740f..77e7c7d 100644
+--- a/src/d3d11/d3d11_context_def.cpp
++++ b/src/d3d11/d3d11_context_def.cpp
+@@ -274,6 +274,9 @@ namespace dxvk {
+     pMappedResource->RowPitch     = pBuffer->Desc()->ByteWidth;
+     pMappedResource->DepthPitch   = pBuffer->Desc()->ByteWidth;
+     
++    if (unlikely(pBuffer->IsEvictable()))
++      m_parent->GetBufferEvictor()->NotifyDeferredWrite();
++
+     if (likely(m_csFlags.test(DxvkCsChunkFlag::SingleUse))) {
+       // For resources that cannot be written by the GPU,
+       // we may write to the buffer resource directly and
+diff --git a/src/d3d11/d3d11_context_imm.cpp b/src/d3d11/d3d11_context_imm.cpp
+index fafdcf5..1791a90 100644
+--- a/src/d3d11/d3d11_context_imm.cpp
++++ b/src/d3d11/d3d11_context_imm.cpp
+@@ -328,6 +328,18 @@ namespace dxvk {
+ 
+     VkDeviceSize bufferSize = pResource->Desc()->ByteWidth;
+ 
++    if (MapType != D3D11_MAP_WRITE_DISCARD)
++      pResource->MarkUsed(false);
++
++    // The previously mapped slice no longer exists if the buffer got
++    // evicted, so any other map type needs to be promoted to a discard
++    if (unlikely(pResource->IsMappedSliceEvicted())) {
++      if (MapType != D3D11_MAP_WRITE_DISCARD && pResource->GetSharedContents())
++        RestoreEvictedBuffer(pResource);
++      else
++        MapType = D3D11_MAP_WRITE_DISCARD;
++    }
++
+     if (likely(MapType == D3D11_MAP_WRITE_DISCARD)) {
+       // Allocate a new backing slice for the buffer and set
+       // it as the 'new' mapped slice. This assumes that the
+@@ -698,7 +710,14 @@ namespace dxvk {
+           UINT                          CopyFlags) {
+     DxvkBufferSliceHandle slice;
+ 
+-    if (likely(CopyFlags != D3D11_COPY_NO_OVERWRITE)) {
++    if (CopyFlags == D3D11_COPY_NO_OVERWRITE) {
++      pDstBuffer->MarkUsed(false);
++
++      if (pDstBuffer->GetSharedContents())
++        RestoreEvictedBuffer(pDstBuffer);
++    }
++
++    if (likely(CopyFlags != D3D11_COPY_NO_OVERWRITE) || pDstBuffer->IsMappedSliceEvicted()) {
+       slice = pDstBuffer->DiscardSlice();
+ 
+       EmitCs([
+@@ -836,6 +855,83 @@ namespace dxvk {
+     EmitCs<false>([] (DxvkContext* ctx) {
+       ctx->endFrame();
+     });
++
++    if (m_parent->GetOptions()->evictIdleDynamicBuffers)
++      EvictIdleBuffers();
++  }
++
++
++  void D3D11ImmediateContext::EvictIdleBuffers() {
++    // Release buffers sooner while more than this many hold memory
++    constexpr uint32_t MaxResidentBuffers = 32u;
++    constexpr uint32_t MinTrimFrames = 3u;
++
++    auto evictor = m_parent->GetBufferEvictor();
++    uint32_t frame = evictor->NextFrame();
++
++    uint32_t maxIdleFrames = m_parent->GetOptions()->evictIdleDynamicBuffers;
++    uint32_t trimFrames = maxIdleFrames;
++    uint32_t residentCount = 0u;
++
++    evictor->ForEach([&] (D3D11Buffer* buffer) {
++      residentCount += buffer->IsEvicted() ? 0u : 1u;
++    });
++
++    if (residentCount > MaxResidentBuffers) {
++      maxIdleFrames = std::min(maxIdleFrames, evictor->GetMinIdleFrames());
++      trimFrames = std::min(trimFrames, MinTrimFrames);
++    }
++
++    evictor->GetPool()->trimSlices(trimFrames);
++    evictor->LogStats(residentCount);
++
++    auto placeholder = evictor->GetPlaceholder();
++
++    evictor->ForEach([&] (D3D11Buffer* buffer) {
++      // Buffers may get marked as used while this is running
++      int32_t idleFrames = int32_t(frame - buffer->GetLastUse());
++
++      if (!buffer->HasContents() || idleFrames < int32_t(maxIdleFrames))
++        return;
++
++      // Apps do not need to bind a buffer again to keep using it
++      if (IsBufferBound(buffer)) {
++        buffer->MarkBound(frame);
++        return;
++      }
++
++      buffer->MarkReleased();
++
++      EmitCs([
++        cBuffer      = buffer->GetBuffer(),
++        cPlaceholder = placeholder
++      ] (DxvkContext* ctx) {
++        ctx->evictBuffer(cBuffer, cPlaceholder);
++      });
++    });
++  }
++
++
++  bool D3D11ImmediateContext::IsBufferBound(
++          D3D11Buffer*                  pBuffer) const {
++    if (m_state.ia.indexBuffer.buffer == pBuffer)
++      return true;
++
++    for (uint32_t i = 0; i < m_state.ia.maxVbCount; i++) {
++      if (m_state.ia.vertexBuffers[i].buffer == pBuffer)
++        return true;
++    }
++
++    for (uint32_t i = 0; i <= uint32_t(DxbcProgramType::ComputeShader); i++) {
++      const auto& cbv = m_state.cbv[DxbcProgramType(i)];
++
++      for (uint32_t j = 0; j < cbv.maxCount; j++) {
++        if (cbv.buffers[j].buffer == pBuffer)
++          return true;
++      }
++    }
++
++    return false;
+   }
+ 
+ 
+diff --git a/src/d3d11/d3d11_context_imm.h b/src/d3d11/d3d11_context_imm.h
+index 3e68325..a6c9a1a 100644
+--- a/src/d3d11/d3d11_context_imm.h
++++ b/src/d3d11/d3d11_context_imm.h
+@@ -154,6 +154,11 @@ namespace dxvk {
+     void SynchronizeDevice();
+ 
+     void EndFrame();
++
++    void EvictIdleBuffers();
++
++    bool IsBufferBound(
++            D3D11Buffer*                pBuffer) const;
+     
+     bool WaitForResource(
+       const Rc<DxvkResource>&           Resource,
+diff --git a/src/d3d11/d3d11_device.cpp b/src/d3d11/d3d11_device.cpp
+index 863a9a3..9f372b8 100644
+--- a/src/d3d11/d3d11_device.cpp
++++ b/src/d3d11/d3d11_device.cpp
+@@ -47,6 +47,7 @@ namespace dxvk {
+     m_d3d11Formats      (m_dxvkDevice),
+     m_d3d11Options      (m_dxvkDevice->instance()->config()),
+     m_dxbcOptions       (m_dxvkDevice, m_d3d11Options),
++    m_bufferEvictor     (this),
+     m_maxFeatureLevel   (GetMaxFeatureLevel(m_dxvkDevice->instance(), m_dxvkDevice->adapter())),
+     m_deviceFeatures    (m_dxvkDevice->instance(), m_dxvkDevice->adapter(), m_d3d11Options, m_featureLevel) {
+     m_initializer = new D3D11Initializer(this);
+diff --git a/src/d3d11/d3d11_device.h b/src/d3d11/d3d11_device.h
+index 662f626..1a1f09e 100644
+--- a/src/d3d11/d3d11_device.h
++++ b/src/d3d11/d3d11_device.h
+@@ -414,6 +414,10 @@ namespace dxvk {
+       return DxvkCsChunkRef(chunk, &m_csChunkPool);
+     }
+     
++    D3D11BufferEvictor* GetBufferEvictor() {
++      return &m_bufferEvictor;
++    }
++
+     const D3D11Options* GetOptions() const {
+       return &m_d3d11Options;
+     }
+@@ -463,6 +467,9 @@ namespace dxvk {
+     
+     DxvkCsChunkPool                 m_csChunkPool;
+     
++    // Must outlive all buffers that the contexts may reference
++    D3D11BufferEvictor              m_bufferEvictor;
++
+     D3D11Initializer*               m_initializer = nullptr;
+     D3D10Device*                    m_d3d10Device = nullptr;
+     Com<D3D11ImmediateContext, false> m_context;
+diff --git a/src/d3d11/d3d11_initializer.cpp b/src/d3d11/d3d11_initializer.cpp
+index 49a4b68..0809c28 100644
+--- a/src/d3d11/d3d11_initializer.cpp
++++ b/src/d3d11/d3d11_initializer.cpp
+@@ -107,6 +107,13 @@ namespace dxvk {
+     // If the buffer is mapped, we can write data directly
+     // to the mapped memory region instead of doing it on
+     // the GPU. Same goes for zero-initialization.
++    if (pBuffer->IsEvicted()) {
++      if (pInitialData == nullptr || pInitialData->pSysMem == nullptr)
++        return;
++
++      pBuffer->GetBuffer()->rename(pBuffer->DiscardSlice());
++    }
++
+     DxvkBufferSlice bufferSlice = pBuffer->GetBufferSlice();
+ 
+     if (pInitialData != nullptr && pInitialData->pSysMem != nullptr) {
+diff --git a/src/d3d11/d3d11_options.cpp b/src/d3d11/d3d11_options.cpp
+index 0829e11..fe2ddfe 100644
+--- a/src/d3d11/d3d11_options.cpp
++++ b/src/d3d11/d3d11_options.cpp
+@@ -41,6 +41,8 @@ namespace dxvk {
+       ? VkDeviceSize(maxImplicitDiscardSize) << 10
+       : VkDeviceSize(~0ull);
+ 
++    this->evictIdleDynamicBuffers = std::max(config.getOption<int32_t>("d3d11.evictIdleDynamicBuffers", 0), 0);
++
+     int32_t maxDynamicImageBufferSize = config.getOption<int32_t>("d3d11.maxDynamicImageBufferSize", -1);
+     this->maxDynamicImageBufferSize = maxDynamicImageBufferSize >= 0
+       ? VkDeviceSize(maxDynamicImageBufferSize) << 10
+diff --git a/src/d3d11/d3d11_options.h b/src/d3d11/d3d11_options.h
+index aabb93c..2d82cde 100644
+--- a/src/d3d11/d3d11_options.h
++++ b/src/d3d11/d3d11_options.h
+@@ -83,6 +83,16 @@ namespace dxvk {
+     /// Limit discardable resource size
+     VkDeviceSize maxImplicitDiscardSize;
+ 
++    /// Number of frames after which the memory of idle 2 MiB
++    /// dynamic vertex, index and constant buffers is released, or
++    /// less while many of them hold memory. The buffers take memory
++    /// from a shared pool, and copies between them share memory.
++    /// The buffer contents are lost, so this is only safe if the app
++    /// always rewrites such buffers before using them again. World
++    /// of Warcraft uses them as a pool of upload pages, which only
++    /// ever grows. Zero disables this.
++    int32_t evictIdleDynamicBuffers;
++
+     /// Limit size of buffer-mapped images
+     VkDeviceSize maxDynamicImageBufferSize;
+ 
+diff --git a/src/dxvk/dxvk_buffer.cpp b/src/dxvk/dxvk_buffer.cpp
+index 0b37a38..8b4eb97 100644
+--- a/src/dxvk/dxvk_buffer.cpp
++++ b/src/dxvk/dxvk_buffer.cpp
+@@ -31,17 +31,26 @@ namespace dxvk {
+         ? MaxBufferSize / m_physSliceStride
+         : 1;
+ 
+-      // Allocate the initial set of buffer slices. Only clear
+-      // buffer memory if there is more than one slice, since
+-      // we expect the client api to initialize the first slice.
+-      m_buffer = allocBuffer(m_physSliceCount, m_physSliceCount > 1);
+-
+-      m_physSlice.handle = m_buffer.buffer;
+-      m_physSlice.offset = m_buffer.getBaseOffset();
+-      m_physSlice.length = m_physSliceLength;
+-      m_physSlice.mapPtr = m_buffer.memory.mapPtr(0);
+-
+-      m_lazyAlloc = m_physSliceCount > 1;
++      if (likely(!m_info.evictable)) {
++        // Allocate the initial set of buffer slices. Only clear
++        // buffer memory if there is more than one slice, since
++        // we expect the client api to initialize the first slice.
++        m_buffer = allocBuffer(m_physSliceCount, m_physSliceCount > 1);
++
++        m_physSlice.handle = m_buffer.buffer;
++        m_physSlice.offset = m_buffer.getBaseOffset();
++        m_physSlice.length = m_physSliceLength;
++        m_physSlice.mapPtr = m_buffer.memory.mapPtr(0);
++
++        m_lazyAlloc = m_physSliceCount > 1;
++      } else {
++        // Start out without memory. The client api must
++        // assign a slice before the buffer can be used.
++        m_physSlice.handle = VK_NULL_HANDLE;
++        m_physSlice.offset = 0;
++        m_physSlice.length = m_physSliceLength;
++        m_physSlice.mapPtr = nullptr;
++      }
+     } else {
+       m_physSliceLength = createInfo.size;
+       m_physSliceStride = createInfo.size;
+@@ -88,6 +97,9 @@ namespace dxvk {
+ 
+ 
+   DxvkBuffer::~DxvkBuffer() {
++    if (m_slicePool != nullptr)
++      m_slicePool->freeSlice(m_physSlice);
++
+     for (const auto& buffer : m_buffers) {
+       if (buffer.buffer != buffer.memory.buffer())
+         m_vkd->vkDestroyBuffer(m_vkd->device(), buffer.buffer, nullptr);
+@@ -119,7 +131,9 @@ namespace dxvk {
+     DxvkMemoryProperties memoryProperties = { };
+     memoryProperties.flags = m_memFlags;
+ 
+-    if (memoryRequirements.dedicated.prefersDedicatedAllocation) {
++    // Evictable buffers need their own memory object, or
++    // releasing them would not return any memory to the system
++    if (memoryRequirements.dedicated.prefersDedicatedAllocation || m_info.evictable) {
+       handle.buffer = createBuffer(info);
+ 
+       memoryProperties.dedicated = { VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO };
+@@ -156,13 +170,123 @@ namespace dxvk {
+       handle.buffer = handle.memory.buffer();
+     }
+     
+-    if (clear && (m_memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
++    // Evictable buffers always get new memory from the system, which is zero
++    if (clear && !m_info.evictable && (m_memFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
+       std::memset(handle.memory.mapPtr(0), 0, info.size);
+ 
+     return handle;
+   }
+ 
+ 
++  void DxvkBuffer::shareSlice(const DxvkBufferSliceHandle& slice) {
++    if (m_slicePool != nullptr) {
++      m_slicePool->shareSlice(slice);
++      return;
++    }
++
++    // Ignore the placeholder that buffers without memory
++    // use, since it does not get freed like other slices
++    std::unique_lock<sync::Spinlock> freeLock(m_freeMutex);
++    DxvkBufferHandle* buffer = findBuffer(slice.handle);
++
++    if (buffer)
++      buffer->shareCount += 1;
++  }
++
++
++  void DxvkBuffer::freeEvictableSlice(const DxvkBufferSliceHandle& slice) {
++    if (m_slicePool != nullptr) {
++      m_slicePool->freeEvictableSlice(slice);
++      return;
++    }
++
++    std::unique_lock<sync::Spinlock> freeLock(m_freeMutex);
++    DxvkBufferHandle* buffer = findBuffer(slice.handle);
++
++    if (!buffer)
++      return;
++
++    if (buffer->shareCount) {
++      buffer->shareCount -= 1;
++      return;
++    }
++
++    std::unique_lock<sync::Spinlock> swapLock(m_swapMutex);
++    m_nextSlices.push_back(slice);
++  }
++
++
++  void DxvkBuffer::trimSlices(uint32_t frameCount) {
++    std::vector<DxvkBufferHandle> buffers;
++
++    { std::unique_lock<sync::Spinlock> freeLock(m_freeMutex);
++      updateUnusedCount();
++
++      if (++m_trimFrame < frameCount)
++        return;
++
++      std::unique_lock<sync::Spinlock> swapLock(m_swapMutex);
++
++      while (m_unusedCount) {
++        auto& slices = m_freeSlices.empty() ? m_nextSlices : m_freeSlices;
++        buffers.push_back(takeBuffer(slices.back().handle));
++        slices.pop_back();
++        m_unusedCount -= 1;
++      }
++
++      m_unusedCount = m_freeSlices.size() + m_nextSlices.size();
++      m_trimFrame = 0;
++    }
++
++    for (auto& buffer : buffers)
++      destroyBuffer(std::move(buffer));
++  }
++
++
++  void DxvkBuffer::updateUnusedCount() {
++    std::unique_lock<sync::Spinlock> swapLock(m_swapMutex);
++    m_unusedCount = std::min(m_unusedCount, m_freeSlices.size() + m_nextSlices.size());
++  }
++
++
++  DxvkBufferHandle* DxvkBuffer::findBuffer(VkBuffer buffer) {
++    if (!buffer)
++      return nullptr;
++
++    for (auto& entry : m_buffers) {
++      if (entry.buffer == buffer)
++        return &entry;
++    }
++
++    return nullptr;
++  }
++
++
++  DxvkBufferHandle DxvkBuffer::takeBuffer(VkBuffer buffer) {
++    for (auto& entry : m_buffers) {
++      if (entry.buffer == buffer) {
++        DxvkBufferHandle result = std::move(entry);
++
++        if (&entry != &m_buffers.back())
++          entry = std::move(m_buffers.back());
++
++        m_buffers.pop_back();
++        return result;
++      }
++    }
++
++    return DxvkBufferHandle();
++  }
++
++
++  void DxvkBuffer::destroyBuffer(DxvkBufferHandle&& handle) const {
++    if (handle.buffer != handle.memory.buffer())
++      m_vkd->vkDestroyBuffer(m_vkd->device(), handle.buffer, nullptr);
++
++    handle.memory = DxvkMemory();
++  }
++
++
+   DxvkBufferHandle DxvkBuffer::createSparseBuffer() const {
+     VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+     info.flags = m_info.flags;
+diff --git a/src/dxvk/dxvk_buffer.h b/src/dxvk/dxvk_buffer.h
+index c278718..963ed35 100644
+--- a/src/dxvk/dxvk_buffer.h
++++ b/src/dxvk/dxvk_buffer.h
+@@ -34,6 +34,11 @@ namespace dxvk {
+     
+     /// Allowed access patterns
+     VkAccessFlags access;
++
++    /// Whether the backing memory may be released while the
++    /// buffer is idle. Only valid for buffers without views
++    /// that are too large to share memory with other slices.
++    VkBool32 evictable = VK_FALSE;
+   };
+   
+   
+@@ -83,6 +88,8 @@ namespace dxvk {
+   struct DxvkBufferHandle {
+     VkBuffer      buffer = VK_NULL_HANDLE;
+     DxvkMemory    memory;
++    /// Number of additional buffers that use this memory
++    uint32_t      shareCount = 0;
+ 
+     VkDeviceSize getBaseOffset() const {
+       return buffer == memory.buffer()
+@@ -268,6 +275,9 @@ namespace dxvk {
+      * \returns The new buffer slice
+      */
+     DxvkBufferSliceHandle allocSlice() {
++      if (unlikely(m_slicePool != nullptr))
++        return m_slicePool->allocSlice();
++
+       std::unique_lock<sync::Spinlock> freeLock(m_freeMutex);
+       
+       // If no slices are available, swap the two free lists.
+@@ -298,6 +308,10 @@ namespace dxvk {
+       // Take the first slice from the queue
+       DxvkBufferSliceHandle result = m_freeSlices.back();
+       m_freeSlices.pop_back();
++
++      if (unlikely(m_info.evictable))
++        updateUnusedCount();
++
+       return result;
+     }
+     
+@@ -310,11 +324,45 @@ namespace dxvk {
+      * \param [in] slice The buffer slice to free
+      */
+     void freeSlice(const DxvkBufferSliceHandle& slice) {
++      if (unlikely(m_info.evictable)) {
++        freeEvictableSlice(slice);
++        return;
++      }
++
+       // Add slice to a separate free list to reduce lock contention.
+       std::unique_lock<sync::Spinlock> swapLock(m_swapMutex);
+       m_nextSlices.push_back(slice);
+     }
+ 
++    /**
++     * \brief Sets buffer that provides all slices
++     *
++     * All buffers that use the same pool must have the same size.
++     * Must be called before the buffer is used for the first time.
++     * \param [in] pool The pool. Must be evictable itself.
++     */
++    void setSlicePool(const Rc<DxvkBuffer>& pool) {
++      m_slicePool = pool;
++    }
++
++    /**
++     * \brief Adds another user to a slice
++     *
++     * The slice will be recycled once
++     * all of its users have freed it.
++     * \param [in] slice The slice to share
++     */
++    void shareSlice(const DxvkBufferSliceHandle& slice);
++
++    /**
++     * \brief Releases memory that has not been needed for a while
++     *
++     * Destroys as many slices as have been unused at all times
++     * since the last trim. To be called on the pool, once per frame.
++     * \param [in] frameCount Number of calls between trims
++     */
++    void trimSlices(uint32_t frameCount);
++
+     /**
+      * \brief Checks whether the buffer is imported
+      * \returns \c true if the buffer is imported
+@@ -335,11 +383,14 @@ namespace dxvk {
+     DxvkBufferHandle        m_buffer;
+     DxvkBufferSliceHandle   m_physSlice;
+     uint32_t                m_vertexStride = 0;
++    Rc<DxvkBuffer>          m_slicePool;
+ 
+     alignas(CACHE_LINE_SIZE)
+     sync::Spinlock          m_freeMutex;
+ 
+     uint32_t                m_lazyAlloc = false;
++    uint32_t                m_trimFrame   = 0;
++    size_t                  m_unusedCount = 0;
+     VkDeviceSize            m_physSliceLength   = 0;
+     VkDeviceSize            m_physSliceStride   = 0;
+     VkDeviceSize            m_physSliceCount    = 1;
+@@ -365,6 +416,20 @@ namespace dxvk {
+             VkDeviceSize          sliceCount,
+             bool                  clear) const;
+ 
++    void freeEvictableSlice(
++      const DxvkBufferSliceHandle& slice);
++
++    void updateUnusedCount();
++
++    DxvkBufferHandle* findBuffer(
++            VkBuffer              buffer);
++
++    DxvkBufferHandle takeBuffer(
++            VkBuffer              buffer);
++
++    void destroyBuffer(
++            DxvkBufferHandle&&    handle) const;
++
+     DxvkBufferHandle createSparseBuffer() const;
+ 
+     VkBuffer createBuffer(const VkBufferCreateInfo& info) const;
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+index b624844..42a2b15 100644
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -1865,6 +1865,27 @@ namespace dxvk {
+   }
+ 
+ 
++  void DxvkContext::evictBuffer(
++    const Rc<DxvkBuffer>&           buffer,
++    const DxvkBufferSliceHandle&    placeholder) {
++    this->invalidateBuffer(buffer, placeholder);
++  }
++
++
++  void DxvkContext::shareBuffer(
++    const Rc<DxvkBuffer>&           dstBuffer,
++    const Rc<DxvkBuffer>&           srcBuffer) {
++    DxvkBufferSliceHandle slice = srcBuffer->getSliceHandle();
++
++    if (dstBuffer->getSliceHandle().eq(slice))
++      return;
++
++    srcBuffer->shareSlice(slice);
++
++    this->invalidateBuffer(dstBuffer, slice);
++  }
++
++
+   void DxvkContext::resolveImage(
+     const Rc<DxvkImage>&            dstImage,
+     const Rc<DxvkImage>&            srcImage,
+diff --git a/src/dxvk/dxvk_context.h b/src/dxvk/dxvk_context.h
+index 3e4d9da..938e90a 100644
+--- a/src/dxvk/dxvk_context.h
++++ b/src/dxvk/dxvk_context.h
+@@ -965,6 +965,32 @@ namespace dxvk {
+       const Rc<DxvkBuffer>&           buffer,
+       const DxvkBufferSliceHandle&    slice);
+     
++    /**
++     * \brief Releases the memory of an idle buffer
++     *
++     * Discards the buffer's contents. Until the buffer is
++     * invalidated again, it is backed by the placeholder.
++     * \param [in] buffer The buffer to evict
++     * \param [in] placeholder Slice of a buffer that is at
++     *    least as large and outlives the evicted buffer
++     */
++    void evictBuffer(
++      const Rc<DxvkBuffer>&           buffer,
++      const DxvkBufferSliceHandle&    placeholder);
++
++    /**
++     * \brief Makes a buffer use the memory of another buffer
++     *
++     * Replaces a copy of the entire source buffer. Later writes that do not
++     * invalidate the source buffer will be visible in both buffers. Both
++     * buffers must be evictable and use the same slice pool.
++     * \param [in] dstBuffer The buffer to update
++     * \param [in] srcBuffer The buffer that provides the memory
++     */
++    void shareBuffer(
++      const Rc<DxvkBuffer>&           dstBuffer,
++      const Rc<DxvkBuffer>&           srcBuffer);
++    
+     /**
+      * \brief Updates push constants
+      * 

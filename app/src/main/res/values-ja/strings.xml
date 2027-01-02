@@ -278,6 +278,8 @@
     <string name="fw_addons_require_game">先に %1$s をインストールするか検索してください。アドオンはゲームのフォルダに入ります。</string>
     <string name="fw_adopted_storage_path_too_long">内部ストレージとして設定された SD カードにアプリがインストールされていると、ゲームを起動できません。パスがゲームのウィンドウには長すぎるためです。アプリを端末本体のストレージに移動して (設定 > アプリ > ForeverGo > ストレージ > 変更)、もう一度お試しください。</string>
     <string name="fw_all_categories">すべてのカテゴリ</string>
+    <string name="fw_made_for_forevergo">ForeverGo向け</string>
+    <string name="fw_addon_official">公式</string>
     <string name="fw_all_game_data_is_on_this_device">ゲームデータはすべてこの端末にあるため、プレイ中にワールドデータをダウンロードしません。ゲームの更新後は、新しいファイルだけがダウンロードされます。</string>
     <string name="fw_allow_app_installs">アプリのインストールを許可</string>
     <string name="fw_allow_file_access">ファイルアクセスを許可</string>
@@ -387,11 +389,11 @@
     <string name="fw_couldn_t_reach_github_to_check_for">更新を確認するための GitHub に接続できませんでした。しばらくしてからもう一度お試しください。</string>
     <string name="fw_creating_prefix">初回起動用の環境を作成中…</string>
     <string name="fw_current_install">現在のインストール</string>
-    <string name="fw_debugging_on">記録中</string>
+    <string name="fw_debugging_on">デバッグ中</string>
     <string name="fw_debug_report_contents">レポートにはログと端末・ゲームの情報が入ります。ログイン情報、チャット、名前は取り除かれます。</string>
     <string name="fw_debug_pictures">画像は端末に残り、レポートには入りません。</string>
     <string name="fw_debug_picture">問題 %1$d</string>
-    <string name="fw_debug_delete_title">記録を削除しますか？</string>
+    <string name="fw_debug_delete_title">デバッグログを削除しますか？</string>
     <string name="fw_debug_delete_text">まだ必要な場合は、先にレポートを共有してください。</string>
     <string name="fw_debug_keep">残す</string>
     <string name="fw_qm_mark_problem">問題をマーク</string>
@@ -544,7 +546,6 @@
     <string name="fw_password">パスワード</string>
     <string name="fw_paste">貼り付け</string>
     <string name="fw_paste_nothing">貼り付けるテキストがクリップボードにありません。</string>
-    <string name="fw_paste_pasting">まもなくゲームに貼り付けます。テキストボックスを選択したままにしてください。</string>
     <string name="fw_pause">一時停止</string>
     <string name="fw_play">プレイ</string>
     <string name="fw_play_anyway">そのままプレイ</string>
@@ -639,6 +640,7 @@
     <string name="fw_touch_group_overlay">画面上の操作</string>
     <string name="fw_touch_haptics">触覚フィードバック：ボタン、スティック最大入力、戦闘、体力低下、警告</string>
     <string name="fw_touch_key_buttons">ジャンプと使用ボタン</string>
+    <string name="fw_touch_addon_interact">他のアドオンのボタンでインタラクト</string>
     <string name="fw_touch_key_size">ジャンプと使用ボタンのサイズ</string>
     <string name="fw_touch_less">少なく</string>
     <string name="fw_touch_mic">ボイスボタン</string>
@@ -669,7 +671,7 @@
     <string name="fw_version_1_s_is_available">バージョン %1$s が利用可能です。</string>
     <string name="fw_version_and_language">"バージョン: %1$s  ·  言語: %2$s"</string>
     <string name="fw_welcome">ようこそ</string>
-    <string name="fw_when_you_press_play_the_app_hands">「プレイ」を押すと、アプリはログイン情報を一時ファイルでゲームに渡し、ゲームが読み取った後すぐに、遅くとも 10 分後に消去します。</string>
+    <string name="fw_when_you_press_play_the_app_hands">「ゲームのログイン」で「プレイ」を押すと、ゲームがそこから読み取るため、アプリはメールアドレスとパスワードを暗号化せずに一時ファイルへ書き込みます。ファイルはログイン後、ゲーム終了時、または約 10 分後に消去されます。その前に Android がアプリを終了した場合、次にアプリを開くまでファイルが残ることがあります。</string>
     <string name="fw_where_s_the_game">ゲームはどこ？</string>
     <string name="fw_working">処理中…</string>
     <string name="fw_wow_forever_has_launched_switch_this_beta">WoW Forever がローンチされました。このベータ版インストールをローンチバージョンに切り替えてください。ゲームデータ、設定、アドオンは再利用されるため、新しいゲームプログラムだけがダウンロードされます。</string>

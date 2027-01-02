@@ -300,11 +300,11 @@
     <string name="fw_about_built_on">Built on</string>
     <string name="fw_about_built_on_note">ForeverGo stands on these open-source projects. Thank you to everyone who built them.</string>
     <string name="fw_controller_test">Controller test</string>
-    <string name="fw_debugging_on">Recording on</string>
+    <string name="fw_debugging_on">Debugging on</string>
     <string name="fw_debug_report_contents">The report has logs and details of your phone and game. Logins, chat and names are taken out.</string>
     <string name="fw_debug_pictures">Pictures stay on your phone. They are not in the report.</string>
     <string name="fw_debug_picture">Problem %1$d</string>
-    <string name="fw_debug_delete_title">Delete the recording?</string>
+    <string name="fw_debug_delete_title">Delete the debug log?</string>
     <string name="fw_debug_delete_text">Share the report first if you still need it.</string>
     <string name="fw_debug_keep">Keep</string>
     <string name="fw_qm_mark_problem">Mark problem</string>
@@ -341,7 +341,6 @@
     <string name="fw_controls">Controls</string>
     <string name="fw_adopted_storage_path_too_long">The game can\'t start while the app is installed on an SD card set up as internal storage: the paths there are too long for the game\'s window. Move the app to the phone\'s own storage (Settings > Apps > ForeverGo > Storage > Change) and try again.</string>
     <string name="fw_paste">Paste</string>
-    <string name="fw_paste_pasting">Pasting into the game in a moment. Keep the text box selected.</string>
     <string name="fw_paste_no_box">Tap a text box in the game first, then paste.</string>
     <string name="fw_paste_nothing">There\'s no text on the clipboard to paste.</string>
     <string name="fw_more_turnip">More Turnip versions</string>
@@ -427,6 +426,8 @@
     <string name="fw_add_addon_explanation">Paste a GitHub repository link, or choose the .zip of a CurseForge or GitHub add-on on this device.</string>
     <string name="fw_choose_a_zip_file">Choose a .zip file</string>
     <string name="fw_all_categories">All categories</string>
+    <string name="fw_made_for_forevergo">Made for ForeverGo</string>
+    <string name="fw_addon_official">Official</string>
     <string name="fw_link">Link</string>
     <string name="fw_reading_your_addons_folder">Reading your AddOns folder…</string>
     <string name="fw_no_addons_installed_yet_switch_to_browse">No addons installed yet. Switch to Browse to find some.</string>
@@ -444,7 +445,7 @@
     <string name="fw_folders">Folders</string>
     <string name="fw_your_email_and_password_are_saved_on">Your email and password are saved on this device, encrypted with the Android keystore. The game logs you in automatically. Authenticator codes are still typed in the game.</string>
     <string name="fw_no_login_saved_save_one_to_skip">No login saved. Save one to skip the login screen, or sign in inside the game each time.</string>
-    <string name="fw_when_you_press_play_the_app_hands">When you press Play the app hands your login to the game in a temporary file, then wipes it shortly after the game has read it, or after ten minutes at most.</string>
+    <string name="fw_when_you_press_play_the_app_hands">When you press Play with Game login, the app writes your email and password unencrypted to a temporary file, because the game reads them there. It wipes the file after the login, when you leave the game, or after about ten minutes. If Android ends the app first, the file can stay until you open the app again.</string>
     <string name="fw_you_can_change_the_region_once_the">You can change the region once the game update finishes.</string>
     <string name="fw_version_1_s_is_available">Version %1$s is available.</string>
     <string name="fw_this_app_installs_blizzard_s_wow_forever">This app installs Blizzard\'s WoW Forever client, keeps it updated, manages your addons and starts the game. You need a Battle.net account with WoW Forever. Nothing here comes from Blizzard: it\'s an unofficial community app.</string>
@@ -616,6 +617,9 @@
     <string name="fw_region_eu">Europe</string>
     <string name="fw_region_kr">Korea</string>
     <string name="fw_region_tw">Taiwan</string>
+    <string name="fw_region_cn">China</string>
+    <string name="fw_syncing_client">Downloading the game client for your region…</string>
+    <string name="fw_client_check_failed">The game client for your region is incomplete. Press Play to try again.</string>
     <string name="fw_game_session_channel">Game running</string>
     <string name="fw_game_session_channel_description">Shown while World of Warcraft is running, so it keeps running when you switch apps.</string>
     <string name="fw_game_session_text">Game is still running</string>
@@ -858,4 +862,9 @@
     <string name="fw_crash_copy">Copy</string>
     <string name="fw_crash_copied">Copied</string>
     <string name="fw_crash_share">Share</string>
+    <string name="fw_other_edition">This folder holds the game of the other ForeverGo edition (mainland China and the rest of the world each have their own app). Pick another folder.</string>
+    <string name="fw_cn_notice_title">Before you start</string>
+    <string name="fw_cn_notice_lead">Your account can be banned.</string>
+    <string name="fw_cn_notice_accept">I understand the risk</string>
+    <string name="fw_cn_notice_close">Close the app</string>
 </resources>

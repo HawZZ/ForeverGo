@@ -1,5 +1,5 @@
 -- Run from the repo root: lua app/src/test/lua/haptics_spec.lua
--- A touch on a spell slot flips the beacon press bit (one tap in the app); a cast failure or red error flips the error bit (two taps). Never rumble. Touch session only.
+-- A touch on a spell slot flips the beacon press bit (one tap in the app); a failed cast or a red error is not felt. Never rumble. Touch session only.
 dofile("app/src/test/lua/guard.lua")
 
 local function eq(a, b, msg)
@@ -7,14 +7,14 @@ local function eq(a, b, msg)
 end
 
 local session, now = true, 1000
-local calls, stops, timers = {}, {}, {}
-local frame
+local calls, stops, timers, frames = {}, {}, {}, {}
 
 CreateFrame = function()
-	frame = { events = {}, unitEvents = {}, scripts = {} }
+	local frame = { events = {}, unitEvents = {}, scripts = {} }
 	function frame:RegisterEvent(event) self.events[event] = true end
 	function frame:RegisterUnitEvent(event, unit) self.unitEvents[event] = unit end
 	function frame:SetScript(name, fn) self.scripts[name] = fn end
+	frames[#frames + 1] = frame
 	return frame
 end
 GetTime = function() return now end
@@ -24,15 +24,15 @@ C_GamePad = {
 }
 C_Timer = { After = function(delay, fn) timers[#timers + 1] = { delay, fn } end }
 
-local presses, errors, strong = 0, 0, 0
-local ns = { app = {}, Session = function() return session end, BeaconPress = function() presses = presses + 1 end, BeaconError = function() errors = errors + 1 end, BeaconStrong = function() strong = strong + 1 end }
+local presses, doubles, strong = 0, 0, 0
+local ns = { app = {}, Session = function() return session end, BeaconPress = function() presses = presses + 1 end, BeaconDouble = function() doubles = doubles + 1 end, BeaconStrong = function() strong = strong + 1 end }
 assert(loadfile("app/src/main/assets/wow/addons/ForeverGo/Haptics.lua"))("ForeverGo", ns)
 
-eq(frame.unitEvents.UNIT_SPELLCAST_SUCCEEDED, nil, "no buzz on success")
-eq(frame.unitEvents.UNIT_SPELLCAST_FAILED, "player", "failure unit")
-eq(frame.events.UI_ERROR_MESSAGE, true, "ui error")
-
-local function fire(event, ...) frame.scripts.OnEvent(frame, event, ...) end
+local function fire(event, ...)
+	for _, frame in ipairs(frames) do
+		if frame.events[event] or frame.unitEvents[event] == "player" then frame.scripts.OnEvent(frame, event, ...) end
+	end
+end
 
 ns.HapticTap()
 eq(presses, 1, "a tap flips the press bit")
@@ -43,14 +43,13 @@ now = 1000.1
 ns.HapticTap()
 eq(presses, 2, "quick taps each flip")
 
-fire("UNIT_SPELLCAST_FAILED", "player", { secret = true })
-eq(errors, 1, "a failed cast flips the error bit")
-now = 1000.2
-fire("UI_ERROR_MESSAGE", 51, "secret")
-eq(errors, 1, "error pair within 0.25 s is one")
-now = 1002
-fire("UI_ERROR_MESSAGE")
-eq(errors, 2, "later error")
+for _, event in ipairs({ "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED", "UI_ERROR_MESSAGE" }) do
+	now = now + 1
+	fire(event, "player", { secret = true })
+	eq(presses + doubles + strong, 2, event .. ": nothing beside the press")
+end
+ns.HapticDouble()
+eq(doubles, 1, "two taps, when another addon asks")
 eq(#calls, 0, "never rumbles")
 
 ns.HapticStrong()
@@ -59,10 +58,8 @@ eq(strong, 1, "the strong one")
 session = false
 now = 1010
 ns.HapticTap()
-fire("UNIT_SPELLCAST_FAILED")
 ns.HapticStrong()
 eq(strong, 1, "no session: no strong one")
 eq(presses, 2, "no session: no tap")
-eq(errors, 2, "no session: no error")
 
 print("haptics_spec: ok")

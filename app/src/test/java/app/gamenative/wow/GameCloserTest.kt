@@ -219,6 +219,16 @@ class GameCloserTest {
         assertTrue("no session was ended", GameSessionService.running)
     }
 
+    @Test
+    fun leavingWipesTheLoginFileWhileTheGameStillCloses() {
+        startGame()
+        GameCloser.close { stops += "stop" }
+        val giveUp = System.currentTimeMillis() + 2_000
+        while (loginFile.exists() && System.currentTimeMillis() < giveUp) Thread.sleep(20)
+        assertFalse(loginFile.exists())
+        assertTrue("the game is still saving", GameCloser.closing && PluviaApp.keepAlive)
+    }
+
     private val game by lazy { File(app.cacheDir, "closing-game").apply { deleteRecursively() }.also { DebugReport.gameFolder = it } }
 
     private val loginFile by lazy {

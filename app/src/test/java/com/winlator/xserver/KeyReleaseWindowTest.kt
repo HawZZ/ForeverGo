@@ -5,7 +5,7 @@ import android.os.Looper
 import app.gamenative.wow.debug.DebugTimeline
 import app.gamenative.wow.touch.Chord
 import app.gamenative.wow.touch.Control
-import app.gamenative.wow.touch.FISH_CHORD
+import app.gamenative.wow.touch.KeyButton
 import app.gamenative.wow.touch.LatchMode
 import app.gamenative.wow.touch.TouchSpec
 import app.gamenative.wow.touch.XServerTouchSink
@@ -106,7 +106,7 @@ class KeyReleaseWindowTest {
 
     @Test
     fun `the turn of the log leaves no key held`() {
-        turn(Control.FISH_OFF)
+        turn(Control.UPRIGHT_OFF)
         assertEquals(listOf("+CTRL_L", "+SHIFT_L", "+F7", "-F7", "-SHIFT_L", "-CTRL_L"), game.got())
         assertEquals("Wine's desktop never saw the press", emptyList<String>(), desktop.got())
         assertEquals(0L, server.keyboard.modifiersMask.bits)
@@ -122,7 +122,7 @@ class KeyReleaseWindowTest {
 
     @Test
     fun `letters after the turn arrive without modifiers`() {
-        turn(Control.FISH_ON)
+        turn(Control.UPRIGHT_ON)
         sink.tap(Chord(emptyList(), XKeycode.KEY_R))
         assertEquals(setOf("R"), game.held())
         pass(100)
@@ -132,7 +132,7 @@ class KeyReleaseWindowTest {
     @Test
     fun `a turn while a letter is held`() {
         server.injectKeyPress(XKeycode.KEY_R, 'r'.code, false)
-        turn(Control.FISH_ON)
+        turn(Control.UPRIGHT_ON)
         assertEquals(setOf("R"), game.held())
         hide()
         server.injectKeyRelease(XKeycode.KEY_R)
@@ -142,10 +142,10 @@ class KeyReleaseWindowTest {
 
     @Test
     fun `two turns in quick succession`() {
-        sink.control(Control.FISH_ON)
+        sink.control(Control.UPRIGHT_ON)
         pass(20)
         hide()
-        sink.control(Control.FISH_OFF)
+        sink.control(Control.UPRIGHT_OFF)
         settle()
         show()
         pass(100)
@@ -158,22 +158,22 @@ class KeyReleaseWindowTest {
         for (key in listOf(CTRL, SHIFT, XKeycode.KEY_ALT_L)) {
             val name = key.name.removePrefix("KEY_")
             sink.latch(key, LatchMode.LOCK)
-            turn(Control.FISH_ON)
-            turn(Control.FISH_OFF)
+            turn(Control.UPRIGHT_ON)
+            turn(Control.UPRIGHT_OFF)
             assertEquals("held on purpose", setOf(name), game.held())
             assertEquals(LatchMode.LOCK, sink.latchOf(key))
             sink.latch(key, LatchMode.OFF)
             assertEquals(emptySet<String>(), game.held())
 
             val before = game.got().size
-            turn(Control.FISH_ON)
+            turn(Control.UPRIGHT_ON)
             assertEquals("$name: the next turn has both modifiers again", listOf("+CTRL_L", "+SHIFT_L", "+F6"), game.got().drop(before).take(3))
         }
     }
 
     @Test
     fun `a modifier button pressed during the turn key stays down`() {
-        sink.control(Control.FISH_ON)
+        sink.control(Control.UPRIGHT_ON)
         pass(20)
         sink.latch(CTRL, LatchMode.LOCK)
         pass(100)
@@ -185,9 +185,9 @@ class KeyReleaseWindowTest {
     @Test
     fun `a real keyboard's modifier stays down across a turn and a tap`() {
         server.injectKeyPress(SHIFT, 0, false)
-        turn(Control.FISH_ON)
+        turn(Control.UPRIGHT_ON)
         assertEquals(setOf("SHIFT_L"), game.held())
-        sink.tap(FISH_CHORD)
+        sink.tap(KeyButton.USE.chord)
         pass(100)
         assertEquals(setOf("SHIFT_L"), game.held())
         server.injectKeyRelease(SHIFT)
@@ -197,7 +197,7 @@ class KeyReleaseWindowTest {
     @Test
     fun `into the background and back in the middle of a turn`() {
         sink.latch(CTRL, LatchMode.LOCK)
-        sink.control(Control.FISH_ON)
+        sink.control(Control.UPRIGHT_ON)
         hide()
         sink.enabled = false
         show()
@@ -229,7 +229,7 @@ class KeyReleaseWindowTest {
 
     @Test
     fun `when the pressed window is gone the release goes where keys go now`() {
-        sink.control(Control.FISH_ON)
+        sink.control(Control.UPRIGHT_ON)
         settle()
         manager.destroyWindow(game.window.id)
         val next = Client(9003, desktop.window)
@@ -242,7 +242,7 @@ class KeyReleaseWindowTest {
     fun `the log follows control keys and modifiers, and never a typed key`() {
         val dir = folder.newFolder()
         DebugTimeline.start(dir) { { it } }
-        turn(Control.FISH_OFF)
+        turn(Control.UPRIGHT_OFF)
         turn(Control.SESSION_TOUCH)
         server.injectKeyPress(XKeycode.KEY_R, 'r'.code, false)
         server.injectKeyRelease(XKeycode.KEY_R)

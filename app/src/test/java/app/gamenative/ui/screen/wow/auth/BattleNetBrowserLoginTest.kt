@@ -246,7 +246,7 @@ class BattleNetBrowserLoginTest {
             BattleNetBrowserLogin.start(RuntimeEnvironment.getApplication(), withAccount)
             val lines = request(withAccount).readLines()
             assertEquals(4, lines.size)
-            assertEquals("EU", lines[2])
+            assertEquals(if (app.gamenative.BuildConfig.CHINA) "CN" else "EU", lines[2])
             assertEquals("LELLON", lines[3])
         } finally {
             GameAccounts.chosen = previous
@@ -283,7 +283,7 @@ class BattleNetBrowserLoginTest {
         val game = File(root, "game").apply { mkdirs() }
         File(game, ".build.info").writeText(
             "Branch!STRING:0|Active!DEC:1|Version!STRING:0|Product!STRING:0\n" +
-                "eu|1|1.60.1.70938|wowf\n",
+                "${if (app.gamenative.BuildConfig.CHINA) "cn" else "eu"}|1|1.60.1.70938|wowf\n",
         )
         File(game, "_forever_").mkdirs()
         return Container(name).apply {

@@ -50,6 +50,48 @@ class TouchAddonInstallerTest {
         assertEquals("-- wow/addons/ForeverGo_Controller/Controller.lua", File(addOns, "ForeverGo_Controller/Controller.lua").readText())
     }
 
+    /** Heal mode's preview is an asset of a Dev build only, and only then the .toc names it, once however often the addon is copied. */
+    @Test fun theHealPreviewLoadsOnlyWhereItsFileIs() {
+        fun toc(vararg files: String): String {
+            val addOns = Files.createTempDirectory("addons").toFile()
+            val assets = mockk<android.content.res.AssetManager>()
+            every { assets.list(any()) } returns emptyArray()
+            every { assets.list("wow/addons/ForeverGo_Touch") } returns arrayOf(*files)
+            every { assets.open(any()) } answers { "Hub.lua".byteInputStream() }
+            val context = mockk<android.content.Context> { every { this@mockk.assets } returns assets }
+            repeat(2) { TouchAddonInstaller.installFolders(context, addOns) }
+            return File(addOns, "ForeverGo_Touch/ForeverGo_Touch.toc").readText()
+        }
+
+        assertEquals("Hub.lua\nHealPreview.lua\n", toc("ForeverGo_Touch.toc", "HealPreview.lua"))
+        assertEquals("Hub.lua", toc("ForeverGo_Touch.toc", "Hub.lua"))
+        assertFalse("not in the release's assets", listOf("src/main", "app/src/main").any { File("$it/assets/wow/addons/ForeverGo_Touch/HealPreview.lua").exists() })
+    }
+
+    /** The folder as the app wrote it goes; anything of the player's in it, or a file gone, and it all stays. */
+    @Test fun theOldFishingFolderGoesOnlyUnchanged() {
+        fun addOns() = Files.createTempDirectory("addons").toFile().also { File(it, "ForeverGo_Fishing").mkdirs() }.also { addOns ->
+            listOf("Button.lua", "ForeverGo_Fishing.toc").forEach { File(addOns, "ForeverGo_Fishing/$it").writeText("-- $it") }
+            File(addOns, "ForeverGo").mkdirs()
+        }
+        val ours = setOf(TouchAddonInstaller.folderSum(File(addOns(), "ForeverGo_Fishing"))!!)
+        fun left(ours: Set<String>, change: (File) -> Unit = {}): List<String>? {
+            val addOns = addOns()
+            change(File(addOns, "ForeverGo_Fishing"))
+            TouchAddonInstaller.removeOldFishing(addOns, ours)
+            assertTrue("nothing else goes", File(addOns, "ForeverGo").exists())
+            return File(addOns, "ForeverGo_Fishing").list()?.sorted()
+        }
+
+        assertEquals(null, left(ours))
+        assertEquals("a version we never shipped", 2, left(setOf("other"))!!.size)
+        assertEquals("changed", 2, left(ours) { File(it, "Button.lua").appendText(" mine") }!!.size)
+        assertEquals("a file of the player's", 3, left(ours) { File(it, "Mine.lua").writeText("") }!!.size)
+        assertEquals("a folder in it", 3, left(ours) { File(it, "Art").mkdirs() }!!.size)
+        assertEquals("a file gone", 1, left(ours) { File(it, "Button.lua").delete() }!!.size)
+        TouchAddonInstaller.removeOldFishing(Files.createTempDirectory("none").toFile(), ours)
+    }
+
     @Test fun existingForeverGoFileIsNeverOverwritten() {
         val accounts = Files.createTempDirectory("wtf").toFile()
         val account = File(accounts, "ME")

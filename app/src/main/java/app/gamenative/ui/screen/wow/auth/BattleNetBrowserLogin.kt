@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gamenative.PluviaApp
+import app.gamenative.BuildConfig
 import app.gamenative.R
 import app.gamenative.events.AndroidEvent
 import app.gamenative.ui.screen.wow.BattleNetSignIn
@@ -17,6 +18,7 @@ import app.gamenative.ui.screen.wow.installPortal
 import app.gamenative.wow.debug.DebugTimeline
 import app.gamenative.wow.product.BuildInfo
 import app.gamenative.wow.product.GameAccounts
+import app.gamenative.wow.product.GameRegion
 import app.gamenative.wow.product.WowProduct
 import app.gamenative.wow.product.detectProduct
 import com.winlator.container.Container
@@ -99,7 +101,7 @@ internal object BattleNetBrowserLogin {
         val portal = runCatching { configPortal(File(gameRoot, "${product.flavorDir}/WTF/Config.wtf").readLines()) }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: installPortal(gameRoot, product)
         val locale = installLocale(gameRoot, product)
-        BattleNetSignIn.removeLoginFile(gameRoot)
+        BattleNetSignIn.removeLoginFile(context, gameRoot)
         check(!File(gameRoot, "${product.flavorDir}/login.txt").exists()) {
             context.getString(R.string.fw_browser_login_remove_file)
         }
@@ -120,7 +122,11 @@ internal object BattleNetBrowserLogin {
             }
             val log = File(gameRoot, "${product.flavorDir}/Logs/BrowserLogin.log")
             val localizedContext = context.applicationContext.createConfigurationContext(context.resources.configuration)
-            val attempt = Attempt(localizedContext, bridge, request, "${portal.lowercase()}.actual.battle.net", build, locale, log)
+            // China's game auth host lives under battlenet.com.cn; every other region uses {portal}.actual.battle.net.
+            val isChina = portal.equals(GameRegion.CN.portal, ignoreCase = true)
+            check(isChina == BuildConfig.CHINA) { context.getString(R.string.fw_other_edition) }
+            val loginHost = if (BuildConfig.CHINA) "cn.actual.battlenet.com.cn" else "${portal.lowercase()}.actual.battle.net"
+            val attempt = Attempt(localizedContext, bridge, request, loginHost, build, locale, log)
             diag(attempt, "browser login started (app ${app.gamenative.BuildConfig.VERSION_NAME}, portal $portal, $locale, build $build)")
             active = attempt
             mutableUi.value = Ui.Waiting(context.getString(R.string.fw_browser_login_starting))

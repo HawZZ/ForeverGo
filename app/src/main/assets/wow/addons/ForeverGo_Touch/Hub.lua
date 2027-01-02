@@ -1,22 +1,24 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
 
--- The ForeverGo settings hub: a full-height side sheet in the Game Settings chrome (Forever Controller Tweaks' window look),
--- docked per ns.Dock and laid out in dp. One side-tab column on the sheet's inner edge; pages register with AddPage and build
--- their rows with the widgets below. Own frames only: no UISpecialFrames, StaticPopup, Blizzard menus or SetCVar. Opens out of
--- combat only; combat closes it and offers to resume after.
+-- The ForeverGo settings hub: the game's own Options window in dp, docked per ns.Dock. Words on the left, the open group on the right;
+-- upright and on a narrow screen the list comes first, then the page with a way back. Pages register with AddPage and build their rows
+-- with the widgets below. Own frames only: no UISpecialFrames, StaticPopup, Blizzard menus or SetCVar. Opens out of combat only; combat
+-- closes it and offers to resume after.
 --
---   ns.Hub.AddPage(id, { title, icon, order, hint, badge, hidden, build = function(page, ui) end })  registers or replaces a
---   page; badge() true shows a "new" dot on its tab (read on open and on Refresh). A hidden page has no tab and opens only by id.
---   ns.Hub.Open(id?)  the page id, else the last page, else the first. False in combat.
---   ns.Hub.Close(), ns.Hub.IsOpen(), ns.Hub.Refresh() (re-reads every row of the open page).
---   ns.Hub.Track(down, over, y)  one swipe poll of the body (the rail's pattern), y in UIParent units.
+--   ns.Hub.AddPage(id, { title, order, parent, badge, hidden, stamp, build = function(page, ui) end })  registers or replaces a page;
+--   badge() true shows a "new" dot in the list (read on open and on Refresh). A page with a parent opens from that page's ui.Link and has
+--   the way back to it. A hidden page opens only by id. stamp(): when its result changes, the page is built again.
+--   ns.Hub.Open(id?)  the page id, else the last group, else the first (upright: the list). False in combat.
+--   ns.Hub.Close(), ns.Hub.IsOpen(), ns.Hub.Back(), ns.Hub.Refresh() (re-reads every row of the open page).
+--   ns.Hub.Track(down, over, y, x)  one poll of the finger on the page, in UIParent units.
 --
--- ui widgets (each returns its row; opts.desc a one-line description, opts.parent a key whose off greys the row,
+-- ui widgets (each returns its row; opts.desc a short note, opts.parent a key whose off greys the row, opts.sub sets it in,
 -- opts.disabled() a reason string that greys it, opts.get / opts.set in place of ns.Get / ns.Set; a set returning false, why
 -- leaves the value and shows why):
---   ui.Section(title)  ui.Toggle(key, label, opts)  ui.Stepper(key, label, { min, max, step, unit, fmt })
---   ui.Choice(key, label, ids, labels, opts) with opts.new the id marked "New"  ui.Button(label, fn, opts)  ui.Info(label, valueFn, opts)
+--   ui.Section(title, note)  ui.Toggle(key, label, opts)  ui.Stepper(key, label, { min, max, step, unit, fmt, slide })
+--   ui.Choice(key, label, ids, labels, opts)  ui.Button(label, fn, opts) with opts.beside next to the button before it
+--   ui.Link(label, page id or fn, { value, badge, icon })  ui.Info(label, valueFn, opts)
 -- A key the app owns (ns.OWNER) renders as Info, as does a row whose Set was refused.
 --
 --   ns.Confirm(text, onAccept, accept?, cancel?)  ForeverGo's own yes/no dialog, centred on screen.
@@ -24,66 +26,67 @@ if not (ns and ns.app) then return end
 local Hub = {}
 ns.Hub = Hub
 
--- dp: board phone40 asked for the tabs 1.4x the Social window's (26 x 28 at a 31 pitch).
-local TAB_W, TAB_H, TAB_PITCH, TAB_TOP, TAB_ICON, TAB_BADGE, TAB_REACH = 36, 40, 43, 21, 22, 14, 11
--- common-sidetab is 55 wide with its lip on the right; Blizzard centres the icon 3 left of the art (SidePanelTabButtonMixin),
--- which is 2 dp on a 36 dp tab.
-local TAB_ICON_X = -2
--- dp: Blizzard's 24 close button (Mainline UIPanelCloseButtonDefaultAnchorsMixin), 15% under Camelot's 28; 44 dp target.
-local CLOSE, CLOSE_REACH = 24, 10
--- PortraitFrameFlatBaseTemplate's Bg insets: the fill reaches under the portrait border's inner edge.
-local BG_L, BG_T, BG_R, BG_B = 2, 20, 2, 3
--- Blizzard's Settings stepper arrows (MinimalSliderWithSteppersTemplate): 11 x 19 and 9 x 18 art drawn 4/3 in whole dp,
--- greyed at STEPPER_DISABLED_ALPHA.
-local ARROW_LEFT, ARROW_RIGHT, ARROW_OFF, VALUE_W = { 15, 25 }, { 12, 24 }, 0.5, 64
--- The glyphs are white; #f8d14a on the open page, #c9a64a on the others.
-local GOLD, GOLD_DIM = { 0.973, 0.82, 0.29 }, { 0.788, 0.651, 0.29 }
-local ART = "Interface\\AddOns\\ForeverGo\\Art\\tab_"
--- The hub draws at 80% (text, rows, buttons) in a window 20% wider on screen: 465 units x 0.8 = 372 dp, was 310 dp at 1.0.
-local HUB_SCALE = 0.8
-local BODY_W, TOP, INSET, PAD, ROW, GAP, BTN, CHECK, SECTION, LABEL_H = 465, 60, 8, 8, 44, 4, 40, 30, 40, 18
-local ROW_W = BODY_W - 2 * (INSET + PAD)
-local SLOP, BAR, MIN_THUMB, RESUME_SECONDS = 8, 4, 24, 10
+-- dp. SIDE: all of the window's width that is not the page, with the list beside it; EDGE: without.
+local PAGE_W, PAGE_MIN, SIDE, EDGE, MAX_H, TITLE = 388, 300, 186, 24, 500, 24
+local LIST_X, LIST_Y, LIST_W, PAGE_Y, BOTTOM = 8, 30, 150, 26, 8
+local ROW, INFO, SECTION, BTN, BTN_ROW, PAD, INDENT, CHECK, DOT = 44, 32, 36, 44, 52, 8, 16, 28, 14
+-- A slider: arrow, bar, arrow, value. The bar gives way on a narrow page.
+local ARROW, BAR_MAX, BAR_MIN, THUMB, VALUE_W = 28, 114, 60, 20, 46
+local SEG, SEG_GAP, SEG_MIN, SEG_SHORT = 36, 4, 72, 44
+-- Blizzard's close button with a 44 dp target.
+local CLOSE, CLOSE_REACH = 28, 8
+-- Blizzard's Settings stepper arrows (MinimalSliderWithSteppersTemplate): 11 x 19 and 9 x 18 art, greyed at its own alpha.
+local ARROW_LEFT, ARROW_RIGHT, ARROW_OFF = { 11, 19 }, { 9, 18 }, 0.5
+-- The black and bronze of Edit Mode's bar (EditBar.lua), gold when chosen.
+local GOLD, EDGE_COLOR, FILL, FILL_ON, INK_OFF, NOTE = { 1, 0.82, 0 }, { 0.49, 0.42, 0.35 }, { 0.02, 0.02, 0.02 }, { 0.17, 0.13, 0.03 }, { 0.47, 0.44, 0.42 }, { 0.72, 0.69, 0.64 }
+local SLOP, MIN_THUMB, RESUME_SECONDS = 8, 24, 10
 local APP_NOTE = "Change in the ForeverGo app"
-local DEFAULT_HINT = "Tap a row to change it. Changes apply now."
+-- The pages before the groups: Edit Mode, the saved last page and a player's habit still use these names.
+local OLD = { layout = "controls", wheel = "buttons", party = "screen", feel = "game" }
 
-local PLACEHOLDERS = {
-	{ "layout", "Layout" }, { "wheel", "Spellwheel" }, { "buttons", "Buttons" }, { "windows", "Windows/HUD" },
-	{ "party", "Party" }, { "feel", "Feel" }, { "whatsnew", "What's new" }, { "app", "App link" },
-}
-
-local pages, hub, layer, scroll, column, offer = {}, nil, nil, nil, nil, nil
+local pages, hub, layer, scroll, list, offer = {}, nil, nil, nil, nil, nil
 local current, resume, soon = nil, nil, false
-local tabs = {}
+-- As last placed: the list beside the page, and the page's width.
+local wide, width = true, PAGE_W
+
+local function find(id) return pages[id or ""] or pages[OLD[id or ""] or ""] end
 
 local function sorted()
-	local list = {}
-	for _, page in pairs(pages) do if not page.spec.hidden then list[#list + 1] = page end end
-	table.sort(list, function(a, b) return (a.spec.order or 0) < (b.spec.order or 0) end)
+	local out = {}
+	for _, page in pairs(pages) do if not (page.spec.hidden or page.spec.parent) then out[#out + 1] = page end end
+	table.sort(out, function(a, b) return (a.spec.order or 0) < (b.spec.order or 0) end)
 
-	return list
+	return out
 end
 
--- The Social window's side tab art (LargeSideTabButtonTemplate), stretched to the tab.
-local function art(tab, layer, atlas)
-	local tex = tab:CreateTexture(nil, layer)
-	tex:SetAtlas(atlas)
-	tex:SetAllPoints()
+-- The entry of the list a page belongs to.
+local function group(page)
+	while page and find(page.spec.parent) do page = find(page.spec.parent) end
 
-	return tex
+	return page
 end
 
-local function tip(tab)
-	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
-	GameTooltip:SetText(tab.page.spec.title)
+local function lastGroup()
+	local page = group(find(ns.db.hub.page))
+
+	return page and not page.spec.hidden and page or sorted()[1]
 end
 
 local function font(parent, template, text)
 	local fs = parent:CreateFontString(nil, "ARTWORK", template)
 	fs:SetJustifyH("LEFT")
-	fs:SetText(text or "")
+	fs:SetText(ns.L(text or ""))
 
 	return fs
+end
+
+local function fill(parent, layer, color, inset)
+	local t = parent:CreateTexture(nil, layer)
+	t:SetColorTexture(color[1], color[2], color[3], 1)
+	t:SetPoint("TOPLEFT", inset or 0, -(inset or 0))
+	t:SetPoint("BOTTOMRIGHT", -(inset or 0), inset or 0)
+
+	return t
 end
 
 -- Rows -------------------------------------------------------------------------------------------------------------------
@@ -96,49 +99,74 @@ local function blocked(opts)
 	if opts.parent and not ns.Get(opts.parent) then return "" end
 end
 
-local function newRow(page, height, kind)
+-- beside: the row it shares a line with.
+local function newRow(page, height, kind, beside)
 	local row = CreateFrame("Button", nil, page.content)
-	row:SetSize(ROW_W, height)
-	row:SetPoint("TOPLEFT", 0, -page.y)
-	row.kind = kind
-	page.y = page.y + height + GAP
+	local y = beside and beside.y or page.y
+	if beside then beside:SetWidth(page.width / 2) end
+	row:SetSize(beside and page.width / 2 or page.width, height)
+	row:SetPoint("TOPLEFT", beside and page.width / 2 or 0, -y)
+	row.kind, row.y = kind, y
+	if not beside then page.y = y + height end
 	page.content:SetHeight(page.y)
 	page.rows[#page.rows + 1] = row
 
 	return row
 end
 
-local function labels(row, label, desc, right)
-	row.label = font(row, "GameFontNormal", label)
-	row.label:SetPoint("TOPLEFT", 8, desc and -6 or -(row:GetHeight() - LABEL_H) / 2)
-	row.label:SetPoint("RIGHT", row, "RIGHT", -right, 0)
-	row.label:SetHeight(LABEL_H)
-	row.desc = font(row, "GameFontDisableSmall", desc)
-	row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, 0)
-	row.desc:SetPoint("RIGHT", row, "RIGHT", -right, 0)
-	row.descText = desc
+-- The whole row takes the tap; white at 10% while it is pressed, as Blizzard's HoverBackgroundTemplate.
+local function tappable(row, onClick)
+	row:SetPushedTexture([[Interface\Buttons\WHITE8X8]])
+	local wash = row:GetPushedTexture()
+	if wash then wash:SetVertexColor(1, 1, 1, 0.1) end
+	row:SetScript("OnClick", function() if not swiping() then onClick() end end)
 end
 
--- desc line: the reason in red when blocked or refused, else the row's description.
+-- The note under the label: the reason in red when blocked or refused, else the row's own. The two stand in the middle of the row.
 local function paint(row, enabled, reason)
-	row.label:SetFontObject(enabled and "GameFontNormal" or "GameFontDisable")
-	row.desc:SetFontObject(reason and reason ~= "" and "GameFontRed" or "GameFontDisableSmall")
-	row.desc:SetText(reason and reason ~= "" and reason or row.descText or "")
+	local why = reason and reason ~= "" and reason
+	local text = ns.L(why or row.descText or "")
+	row.label:SetFontObject(enabled and "GameFontNormalMed2" or "GameFontDisableMed2")
+	row.desc:SetFontObject(why and "GameFontRed" or "GameFontHighlight")
+	if not why then row.desc:SetTextColor(NOTE[1], NOTE[2], NOTE[3]) end
+	row.desc:SetText(text)
+	row.label:SetPoint("LEFT", row.left, text ~= "" and (row.desc:GetStringHeight() or 0) / 2 or 0)
+end
+
+-- right: what the control takes. A long label takes a second line, and the row grows when label and note need it.
+local function labels(page, row, label, opts, right)
+	row.left = PAD + (opts.sub and INDENT or 0)
+	row.descText = opts.desc
+	row.label, row.desc = font(row, "GameFontNormalMed2", label), font(row, "GameFontHighlight", opts.desc)
+	for _, fs in ipairs({ row.label, row.desc }) do fs:SetWidth(page.width - row.left - right - PAD) end
+	row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, 0)
+	local need = (row.label:GetStringHeight() or 0) + (opts.desc and row.desc:GetStringHeight() or 0) + PAD
+	local more = need - row:GetHeight()
+	if more > 0 then
+		row:SetHeight(need)
+		page.y = page.y + more
+		page.content:SetHeight(page.y)
+	end
+	paint(row, true)
 end
 
 local function info(page, label, valueFn, opts)
-	local row = newRow(page, ROW, "info")
+	local row = newRow(page, opts.desc and label ~= "" and ROW or INFO, "info")
 	row:EnableMouse(false)
-	labels(row, label, opts.desc, valueFn and 120 or 8)
-	row.value = font(row, "GameFontHighlight")
-	row.value:SetPoint("RIGHT", -8, 0)
+	labels(page, row, label ~= "" and label or opts.desc, label ~= "" and opts or {}, valueFn and page.width / 2 or 0)
+	if label == "" then
+		row.label:SetFontObject("GameFontHighlight")
+		row.label:SetTextColor(NOTE[1], NOTE[2], NOTE[3])
+	end
+	row.value = font(row, "GameFontHighlightMed2")
+	row.value:SetPoint("RIGHT", -PAD, 0)
 	row.value:SetJustifyH("RIGHT")
 	function row.refresh() row.value:SetText(valueFn and tostring(valueFn()) or "") end
 
 	return row
 end
 
-local function onOff(v) return v and "On" or "Off" end
+local function onOff(v) return v and ns.L("On") or ns.L("Off") end
 
 local function readOnly(page, key, label, show)
 	return info(page, label, function() return show(ns.Get(key)) end, { desc = APP_NOTE })
@@ -163,24 +191,23 @@ local function toggle(page, key, label, opts)
 
 	local get, set = binding(key, opts)
 	local row = newRow(page, ROW, "toggle")
-	labels(row, label, opts.desc, CHECK + 16)
-	local box = row:CreateTexture(nil, "BACKGROUND")
+	labels(page, row, label, opts, CHECK + PAD)
+	local box = row:CreateTexture(nil, "BORDER")
 	box:SetAtlas("checkbox-minimal")
 	box:SetSize(CHECK, CHECK)
-	box:SetPoint("RIGHT", -8, 0)
+	box:SetPoint("RIGHT", -PAD, 0)
 	local check = row:CreateTexture(nil, "ARTWORK")
-	check:SetAtlas("checkmark-minimal")
 	check:SetAllPoints(box)
 	row.check = check
 	function row.refresh()
 		local reason = row.refused or blocked(opts)
-		row:SetEnabled(not row.locked and not reason)
-		paint(row, not row.locked and not reason, reason)
+		local live = not row.locked and not reason
+		row:SetEnabled(live)
+		paint(row, live, reason)
+		check:SetAtlas(live and "checkmark-minimal" or "checkmark-minimal-disabled")
 		check:SetShown(not not get())
 	end
-	row:SetScript("OnClick", function()
-		if swiping() then return end
-
+	tappable(row, function()
 		local ok, why = set(not get())
 		if ok == false then return refuse(row, why) end
 
@@ -199,10 +226,10 @@ function Hub.Format(v, unit, fmt, step)
 	return string.format(fmt or (step < 1 and "%.2f" or "%.0f"), v) .. unit
 end
 
--- One native stepper arrow: normal, pushed (dimmed) and disabled (greyed, Blizzard's alpha); a thumb-sized hit rect.
-local function arrow(row, atlas, size)
-	local b = CreateFrame("Button", nil, row)
-	b:SetSize(BTN, BTN)
+-- One native stepper arrow: normal, pushed (dimmed) and disabled (greyed, Blizzard's alpha).
+local function arrow(parent, atlas, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(ARROW, ROW)
 	for _, state in ipairs({ "Normal", "Pushed", "Disabled" }) do
 		b["Set" .. state .. "Atlas"](b, atlas)
 		local tex = b["Get" .. state .. "Texture"](b)
@@ -222,38 +249,49 @@ local function arrow(row, atlas, size)
 	return b
 end
 
+-- The bar between the arrows. A finger that leaves it sideways drags the thumb, one that leaves it up or down scrolls (Hub.Track).
+local function newBar(row, size, onShare)
+	local bar = CreateFrame("Button", nil, row)
+	bar:SetSize(size, ROW)
+	local left, right, middle = bar:CreateTexture(nil, "ARTWORK"), bar:CreateTexture(nil, "ARTWORK"), bar:CreateTexture(nil, "ARTWORK")
+	left:SetAtlas("Minimal_SliderBar_Left", true)
+	left:SetPoint("LEFT")
+	right:SetAtlas("Minimal_SliderBar_Right", true)
+	right:SetPoint("RIGHT")
+	middle:SetAtlas("_Minimal_SliderBar_Middle", true)
+	middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
+	middle:SetPoint("TOPRIGHT", right, "TOPLEFT")
+	local thumb = bar:CreateTexture(nil, "OVERLAY")
+	thumb:SetAtlas("Minimal_SliderBar_Button", true)
+	function bar.Paint(share, live)
+		thumb:SetPoint("CENTER", bar, "LEFT", THUMB / 2 + share * (size - THUMB), 0)
+		bar:SetEnabled(live)
+		bar:SetAlpha(live and 1 or ARROW_OFF)
+	end
+	-- x: the cursor in UIParent units.
+	function bar.Slide(x)
+		local at = x * UIParent:GetEffectiveScale() / bar:GetEffectiveScale() - bar:GetLeft() - THUMB / 2
+		onShare(math.max(0, math.min(1, at / (size - THUMB))))
+	end
+	bar:SetScript("OnMouseDown", function() hub.slide = bar:IsEnabled() and bar or nil end)
+	bar:SetScript("OnClick", function() if not swiping() then bar.Slide((GetCursorPosition()) / UIParent:GetEffectiveScale()) end end)
+
+	return bar
+end
+
+-- opts.slide false: arrows only, for a value that is costly to run past.
 local function stepper(page, key, label, opts)
 	if ns.OWNER[key] == "app" then return readOnly(page, key, label, tostring) end
 
 	local get, set = binding(key, opts)
 	local min, max, step, unit = opts.min or 0, opts.max or 1, opts.step or 1, opts.unit or ""
+	local size = opts.slide ~= false and math.max(BAR_MIN, math.min(BAR_MAX, page.width - 250)) or 0
 	local row = newRow(page, ROW, "stepper")
-	labels(row, label, opts.desc, 2 * BTN + VALUE_W)
-	local minus = arrow(row, "Minimal_SliderBar_Button_Left", ARROW_LEFT)
-	local plus = arrow(row, "Minimal_SliderBar_Button_Right", ARROW_RIGHT)
-	plus:SetPoint("RIGHT", 0, 0)
-	row.value = font(row, "GameFontHighlight")
-	row.value:SetJustifyH("CENTER")
-	row.value:SetSize(VALUE_W, LABEL_H)
-	row.value:SetPoint("RIGHT", plus, "LEFT", 0, 0)
-	minus:SetPoint("RIGHT", row.value, "LEFT", 0, 0)
-	row.minus, row.plus = minus, plus
 	row:EnableMouse(false)
-	function row.refresh()
-		local v = tonumber(get()) or min
-		local reason = row.refused or row.why or blocked(opts)
-		local live = not row.locked and not blocked(opts)
-		minus:SetEnabled(live and v > min)
-		plus:SetEnabled(live and v < max)
-		paint(row, live, reason)
-		row.value:SetText(Hub.Format(v, unit, opts.fmt, step))
-	end
-	local function nudge(dir)
-		if swiping() then return end
-
-		local v = tonumber(get()) or min
-		local to = math.max(min, math.min(max, min + round(v + dir * step - min, step)))
-		if to == v then return end
+	labels(page, row, label, opts, 2 * ARROW + size + VALUE_W + PAD)
+	local function apply(to)
+		to = math.max(min, math.min(max, min + round(to - min, step)))
+		if math.abs(to - (tonumber(get()) or min)) < step / 1000 then return end
 
 		local ok, why = set(to)
 		if ok == false and not opts.set then return refuse(row, why) end
@@ -261,31 +299,85 @@ local function stepper(page, key, label, opts)
 		row.why = ok == false and (why or "") or nil
 		row.refresh()
 	end
+	local minus = arrow(row, "Minimal_SliderBar_Button_Left", ARROW_LEFT)
+	local plus = arrow(row, "Minimal_SliderBar_Button_Right", ARROW_RIGHT)
+	row.value = font(row, "GameFontHighlightMed2")
+	row.value:SetWidth(VALUE_W)
+	row.minus, row.plus = minus, plus
+	minus:SetHitRectInsets(-PAD, 0, 0, 0)
+	plus:SetHitRectInsets(0, -PAD, 0, 0)
+	if size > 0 then
+		row.bar = newBar(row, size, function(share) apply(min + share * (max - min)) end)
+		row.value:SetJustifyH("RIGHT")
+		row.value:SetPoint("RIGHT", -PAD, 0)
+		plus:SetPoint("RIGHT", -PAD - VALUE_W, 0)
+		row.bar:SetPoint("RIGHT", -PAD - VALUE_W - ARROW, 0)
+	else
+		row.value:SetJustifyH("CENTER")
+		row.value:SetPoint("RIGHT", -PAD - ARROW, 0)
+		plus:SetPoint("RIGHT", -PAD, 0)
+	end
+	minus:SetPoint("RIGHT", -PAD - VALUE_W - ARROW - size, 0)
+	function row.refresh()
+		local v = tonumber(get()) or min
+		local stop = blocked(opts)
+		local live = not row.locked and not stop
+		minus:SetEnabled(live and v > min)
+		plus:SetEnabled(live and v < max)
+		paint(row, live, row.refused or row.why or stop)
+		row.value:SetFontObject(live and "GameFontHighlightMed2" or "GameFontDisableMed2")
+		row.value:SetText(Hub.Format(v, unit, opts.fmt, step))
+		if row.bar then row.bar.Paint(max > min and math.max(0, math.min(1, (v - min) / (max - min))) or 0, live) end
+	end
+	local function nudge(dir) if not swiping() then apply((tonumber(get()) or min) + dir * step) end end
 	minus:SetScript("OnClick", function() nudge(-1) end)
 	plus:SetScript("OnClick", function() nudge(1) end)
 
 	return row
 end
 
+local function segment(parent, text, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	local edge, back = fill(b, "BACKGROUND", EDGE_COLOR), fill(b, "BORDER", FILL, 1)
+	b.label = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	b.label:SetPoint("LEFT", 4, 0)
+	b.label:SetPoint("RIGHT", -4, 0)
+	b.label:SetText(ns.L(text))
+	b:SetScript("OnClick", onClick)
+	function b.Paint(on, live)
+		local rim, ink, body = on and GOLD or EDGE_COLOR, not live and INK_OFF or on and GOLD or { 1, 1, 1 }, on and FILL_ON or FILL
+		b.lit = on
+		b:SetEnabled(live)
+		edge:SetColorTexture(rim[1], rim[2], rim[3], live and 1 or ARROW_OFF)
+		back:SetColorTexture(body[1], body[2], body[3], 1)
+		b.label:SetTextColor(ink[1], ink[2], ink[3])
+	end
+
+	return b
+end
+
+-- Beside the label when there is room, else on a line of their own.
 local function choice(page, key, label, ids, names, opts)
 	if ns.OWNER[key] == "app" then return readOnly(page, key, label, tostring) end
 
 	local get, set = binding(key, opts)
-	local top = label and LABEL_H + GAP or 0
-	local row = newRow(page, top + BTN, "choice")
-	row:EnableMouse(false)
-	row.label = font(row, "GameFontNormal", label)
-	row.label:SetPoint("TOPLEFT", 8, 0)
-	row.desc = font(row, "GameFontDisableSmall")
-	row.desc:SetPoint("TOPRIGHT", -8, 0)
-	row.buttons = {}
-	local w = (ROW_W - (#ids - 1) * GAP) / #ids
+	local sizes, total = {}, SEG_GAP * (#ids - 1)
 	for i, id in ipairs(ids) do
-		local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-		button:SetSize(w, BTN)
-		button:SetPoint("TOPLEFT", (i - 1) * (w + GAP), -top)
-		button:SetText(names[i] or tostring(id))
-		button:SetScript("OnClick", function()
+		local text = tostring(names[i] or id)
+		local probe = font(page.content, "GameFontHighlight", text)
+		sizes[i] = math.max(#text < 3 and SEG_SHORT or SEG_MIN, (probe:GetStringWidth() or 0) + 2 * PAD)
+		total = total + sizes[i]
+		probe:Hide()
+	end
+	local stacked = total > page.width * 0.6
+	local row = newRow(page, stacked and ROW + SEG or ROW, "choice")
+	row:EnableMouse(false)
+	labels(page, row, label, opts, stacked and 0 or total)
+	row.buttons = {}
+	local x = stacked and PAD or page.width - PAD - total
+	for i, id in ipairs(ids) do
+		local w = stacked and (page.width - 2 * PAD - SEG_GAP * (#ids - 1)) / #ids or sizes[i]
+		local b = segment(row, names[i] or tostring(id), function()
 			if swiping() or get() == id then return end
 
 			local ok, why = set(id)
@@ -293,33 +385,36 @@ local function choice(page, key, label, ids, names, opts)
 
 			row.refresh()
 		end)
-		if opts.new == id then
-			button.mark = font(button, "GameFontGreenSmall", "New")
-			button.mark:SetPoint("RIGHT", -10, 0)
-		end
-		row.buttons[i] = button
+		b:SetSize(w, SEG)
+		b:SetHitRectInsets(0, 0, (SEG - ROW) / 2, (SEG - ROW) / 2)
+		if stacked then b:SetPoint("BOTTOMLEFT", x, (ROW - SEG) / 2) else b:SetPoint("LEFT", x, 0) end
+		x = x + w + SEG_GAP
+		row.buttons[i] = b
 	end
 	function row.refresh()
 		local reason = row.refused or blocked(opts)
-		local value = get()
-		for i, button in ipairs(row.buttons) do
-			button:SetEnabled(not row.locked and not reason)
-			if ids[i] == value then button:LockHighlight() else button:UnlockHighlight() end
+		local live, value = not row.locked and not reason, get()
+		for i, b in ipairs(row.buttons) do b.Paint(ids[i] == value, live) end
+		paint(row, live, reason)
+		if stacked then
+			row.label:ClearAllPoints()
+			row.label:SetPoint("TOPLEFT", row.left, -PAD)
 		end
-		row.label:SetFontObject(reason and "GameFontDisable" or "GameFontNormal")
-		row.desc:SetFontObject("GameFontRed")
-		row.desc:SetText(reason or "")
 	end
 
 	return row
 end
 
 local function button(page, label, fn, opts)
-	local row = newRow(page, BTN, "button")
+	local row = newRow(page, BTN_ROW, "button", opts.beside and page.rows[#page.rows])
 	row:EnableMouse(false)
 	local b = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-	b:SetAllPoints()
-	b:SetText(label)
+	b:SetPoint("TOPLEFT", PAD / 2, -(BTN_ROW - BTN) / 2)
+	b:SetPoint("BOTTOMRIGHT", -PAD / 2, (BTN_ROW - BTN) / 2)
+	b:SetNormalFontObject("GameFontNormalMed2")
+	b:SetHighlightFontObject("GameFontHighlightMed2")
+	b:SetDisabledFontObject("GameFontDisableMed2")
+	b:SetText(ns.L(label))
 	b:SetScript("OnClick", function() if not swiping() then fn() end end)
 	row.button = b
 	function row.refresh() b:SetEnabled(not blocked(opts)) end
@@ -327,15 +422,54 @@ local function button(page, label, fn, opts)
 	return row
 end
 
-local function section(page, title)
+local function newDot(parent, label)
+	local dot = parent:CreateTexture(nil, "OVERLAY")
+	dot:SetAtlas("communities-icon-notification")
+	dot:SetSize(DOT, DOT)
+	dot:SetPoint("LEFT", label, "RIGHT", 6, 0)
+
+	return dot
+end
+
+-- A way to a further page. to: its id, or a function.
+local function link(page, label, to, opts)
+	local row = newRow(page, ROW, "link")
+	local icon = opts.icon and ROW - PAD or 0
+	row.left = PAD + icon
+	row.label = font(row, "GameFontNormalMed2", label)
+	row.label:SetPoint("LEFT", row.left + (icon > 0 and PAD or 0), 0)
+	if opts.icon then
+		row.icon = row:CreateTexture(nil, "ARTWORK")
+		row.icon:SetSize(icon, icon)
+		row.icon:SetPoint("LEFT", PAD, 0)
+	end
+	local go = row:CreateTexture(nil, "ARTWORK")
+	go:SetAtlas("Minimal_SliderBar_Button_Right")
+	go:SetSize(ARROW_RIGHT[1], ARROW_RIGHT[2])
+	go:SetPoint("RIGHT", -PAD - 4, 0)
+	row.value = font(row, "GameFontHighlightMed2")
+	row.value:SetPoint("RIGHT", go, "LEFT", -PAD, 0)
+	row.badge = newDot(row, row.label)
+	function row.refresh()
+		row.badge:SetShown(not not (opts.badge and opts.badge()))
+		row.value:SetText(opts.value and opts.value() or "")
+		if opts.icon then opts.icon(row.icon) end
+	end
+	tappable(row, type(to) == "function" and to or function() Hub.Open(to) end)
+
+	return row
+end
+
+local function section(page, title, note)
 	local row = newRow(page, SECTION, "section")
 	row:EnableMouse(false)
-	local bg = row:CreateTexture(nil, "BACKGROUND")
-	bg:SetAtlas("UI-Character-Info-Title")
-	bg:SetAllPoints()
-	row.text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	row.text:SetPoint("CENTER", 0, 1)
-	row.text:SetText(title)
+	row.text = font(row, "GameFontHighlightLarge", title)
+	row.text:SetPoint("BOTTOMLEFT", PAD, 4)
+	if note then
+		row.note = font(row, "GameFontHighlight", note)
+		row.note:SetTextColor(NOTE[1], NOTE[2], NOTE[3])
+		row.note:SetPoint("BOTTOMLEFT", row.text, "BOTTOMRIGHT", PAD, 1)
+	end
 	function row.refresh() end
 
 	return row
@@ -343,74 +477,87 @@ end
 
 local function newUi(page)
 	return {
-		Section = function(title) return section(page, title) end,
+		Section = function(title, note) return section(page, title, note) end,
 		Toggle = function(key, label, opts) return toggle(page, key, label, opts or {}) end,
 		Stepper = function(key, label, opts) return stepper(page, key, label, opts or {}) end,
-		Choice = function(key, label, ids, names, opts) return choice(page, key, label, ids, names or ids, opts or {}) end,
+		Choice = function(key, label, ids, names, opts) return choice(page, key, label or "", ids, names or ids, opts or {}) end,
 		Button = function(label, fn, opts) return button(page, label, fn, opts or {}) end,
+		Link = function(label, to, opts) return link(page, label, to, opts or {}) end,
 		Info = function(label, valueFn, opts) return info(page, label, valueFn, opts or {}) end,
 	}
 end
 
--- Body scroll ------------------------------------------------------------------------------------------------------------
+-- Scroll -----------------------------------------------------------------------------------------------------------------
+-- The page, and the list beside it where it does not fit.
 
-local function maxScroll() return math.max(0, (current and current.content:GetHeight() or 0) - (scroll:GetHeight() or 0)) end
+local function maxScroll(pane)
+	local content = pane == list and list.body or pane == scroll and current and current.content
+	return math.max(0, (content and content:GetHeight() or 0) - (pane:GetHeight() or 0))
+end
 
-local function paintBar()
-	local room, max = scroll:GetHeight() or 0, maxScroll()
-	scroll.strip:SetShown(max > 0)
+local function paintBar(pane)
+	local room, max = pane:GetHeight() or 0, maxScroll(pane)
+	pane.strip:SetShown(max > 0)
 	if max <= 0 then return end
 
 	local size = math.min(room, math.max(MIN_THUMB, room * room / (room + max)))
-	local drop = -(scroll:GetVerticalScroll() or 0) / max * (room - size)
-	scroll.thumb:SetHeight(size)
-	scroll.thumb:ClearAllPoints()
-	scroll.thumb:SetPoint("TOPLEFT", scroll.strip, "TOPLEFT", 0, drop)
-	scroll.thumb:SetPoint("TOPRIGHT", scroll.strip, "TOPRIGHT", 0, drop)
+	pane.thumb:SetHeight(size)
+	pane.thumb:SetPoint("TOP", 0, -(pane:GetVerticalScroll() or 0) / max * (room - size))
 end
 
-local function scrollTo(y)
-	scroll:SetVerticalScroll(math.max(0, math.min(y, maxScroll())))
-	paintBar()
+local function scrollTo(pane, y)
+	pane:SetVerticalScroll(math.max(0, math.min(y, maxScroll(pane))))
+	paintBar(pane)
 end
 
--- A tap leaves the rows alone; past SLOP dp the body follows the finger and rows ignore taps until one frame after it lifts
--- (the lift's click can arrive before this poll sees the button up).
-function Hub.Track(down, over, y)
+-- A tap leaves the rows alone; past SLOP dp the page follows the finger and rows ignore taps until one frame after it lifts
+-- (the lift's click can arrive before this poll sees the button up). A finger that went down on a slider and leaves it sideways
+-- moves its thumb instead. beside: it is on the list.
+function Hub.Track(down, over, y, x, beside)
 	if not hub then return end
 	if not (down and (hub.drag or over)) then
 		hub.moved = hub.moved == true and "lift" or false
-		hub.drag = nil
+		hub.drag, hub.slide, hub.sliding = nil, nil, nil
 		return
 	end
 	if not hub.drag then
-		hub.drag = { y = y, from = scroll:GetVerticalScroll() or 0 }
+		local pane = beside and list or scroll
+		hub.drag = { y = y, x = x, pane = pane, from = pane:GetVerticalScroll() or 0 }
 		return
 	end
-	if not hub.moved and math.abs(y - hub.drag.y) < ns.Dp(SLOP) then return end
+	local across, along = math.abs((x or 0) - (hub.drag.x or 0)), math.abs(y - hub.drag.y)
+	if not hub.moved then
+		if math.max(along, hub.slide and across or 0) < ns.Dp(SLOP) then return end
 
-	hub.moved = true
-	scrollTo(hub.drag.from + ns.Unit(y - hub.drag.y))
+		hub.moved, hub.sliding = true, hub.slide and across > along
+	end
+	if hub.sliding then return hub.slide.Slide(x) end
+
+	scrollTo(hub.drag.pane, hub.drag.from + (y - hub.drag.y) / hub.unit)
 end
 
 -- Frame ------------------------------------------------------------------------------------------------------------------
 
-local function addPortrait()
-	local nine = hub.NineSlice
-	if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then NineSliceUtil.ApplyLayoutByName(nine, "PortraitFrameTemplate") end
-	local holder = CreateFrame("Frame", nil, hub)
-	holder:SetSize(1, 1)
-	holder:SetPoint("TOPLEFT")
-	holder:SetFrameLevel(hub:GetFrameLevel() + 1)
-	nine:SetFrameLevel(hub:GetFrameLevel() + 2)
-	hub.ClosePanelButton:SetFrameLevel(nine:GetFrameLevel() + 1)
-	hub.crest = ns.CrestPortrait(holder)
-	local title = nine.Text
-	title:ClearAllPoints()
-	title:SetPoint("TOP", 0, -5)
-	title:SetPoint("RIGHT", -24, 0)
-	title:SetPoint("LEFT", 58, 0)
-	hub.title = title
+-- Visual only: the finger scrolls the pane itself.
+local function newStrip(pane, parent, x, from, to)
+	local strip = CreateFrame("Frame", nil, parent)
+	strip:SetWidth(6)
+	strip:SetPoint("TOPRIGHT", x, from)
+	strip:SetPoint("BOTTOMRIGHT", x, to)
+	local track = strip:CreateTexture(nil, "BACKGROUND")
+	track:SetColorTexture(0, 0, 0, 0.4)
+	track:SetAllPoints()
+	local thumb = CreateFrame("Frame", nil, strip)
+	thumb:SetWidth(8)
+	local top, bottom, middle = thumb:CreateTexture(nil, "ARTWORK"), thumb:CreateTexture(nil, "ARTWORK"), thumb:CreateTexture(nil, "ARTWORK")
+	top:SetAtlas("minimal-scrollbar-small-thumb-top", true)
+	top:SetPoint("TOP")
+	bottom:SetAtlas("minimal-scrollbar-small-thumb-bottom", true)
+	bottom:SetPoint("BOTTOM")
+	middle:SetAtlas("minimal-scrollbar-small-thumb-middle")
+	middle:SetPoint("TOPLEFT", top, "BOTTOMLEFT")
+	middle:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT")
+	pane.strip, pane.thumb = strip, thumb
 end
 
 local function build()
@@ -421,145 +568,152 @@ local function build()
 	hub:SetFrameLevel(150)
 	hub:EnableMouse(true)
 	hub:Hide()
-	-- The template's fill is translucent; the black underlay and the Bank frame's tiled body keep the sheet readable over the world.
-	local bg = hub.Bg or hub
-	if hub.Bg then
-		bg:ClearAllPoints()
-		bg:SetPoint("TOPLEFT", BG_L, -BG_T)
-		bg:SetPoint("BOTTOMRIGHT", -BG_R, BG_B)
-	end
-	local underlay = bg:CreateTexture(nil, "BACKGROUND", nil, -8)
-	underlay:SetColorTexture(0, 0, 0, 1)
-	underlay:SetAllPoints()
-	local body = bg:CreateTexture(nil, "BACKGROUND", nil, 1)
-	body:SetAtlas("bank-frame-background")
-	body:SetHorizTile(true)
-	body:SetVertTile(true)
-	body:SetAllPoints()
-	body:SetAlpha(0.5)
-	body:SetDesaturation(0.6)
-	addPortrait()
+	-- The template's fill is translucent; black under it keeps the text readable over the world.
+	local under = (hub.Bg or hub):CreateTexture(nil, "BACKGROUND", nil, -8)
+	under:SetColorTexture(0, 0, 0, 1)
+	under:SetAllPoints()
+	hub.title = hub.NineSlice.Text
+	hub.title:SetFontObject("GameFontNormalMed2")
 	local close = hub.ClosePanelButton
 	close:SetScript("OnClick", function() Hub.Close() end)
 	close:SetSize(CLOSE, CLOSE)
 	close:ClearAllPoints()
-	close:SetPoint("TOPRIGHT", 1, 0)
+	close:SetPoint("TOPRIGHT", 1, 2)
 	close:SetHitRectInsets(-CLOSE_REACH, -CLOSE_REACH, -CLOSE_REACH, -CLOSE_REACH)
-	hub.hint = font(hub, "GameFontDisableSmall")
-	hub.hint:SetPoint("TOPLEFT", 64, -33)
-	hub.hint:SetPoint("RIGHT", -12, 0)
+	hub.back = arrow(hub, "Minimal_SliderBar_Button_Left", ARROW_LEFT)
+	hub.back:SetSize(ROW, TITLE)
+	hub.back:SetPoint("TOPLEFT", 4, 0)
+	hub.back:SetHitRectInsets(0, 0, -(ROW - TITLE) / 2, -(ROW - TITLE) / 2)
+	hub.back:SetFrameLevel(close:GetFrameLevel() + 1)
+	hub.back:SetScript("OnClick", function() Hub.Back() end)
 
-	local inset = CreateFrame("Frame", nil, hub, "InsetFrameTemplate")
-	inset:SetPoint("TOPLEFT", INSET, -TOP)
-	inset:SetPoint("BOTTOMRIGHT", -INSET, INSET)
-	if inset.Bg then inset.Bg:SetAlpha(0.55) end
+	list = CreateFrame("ScrollFrame", nil, hub)
+	list:SetPoint("TOPLEFT", LIST_X, -LIST_Y)
+	list:EnableMouse(true)
+	list:EnableMouseWheel(true)
+	list:SetScript("OnMouseWheel", function(_, delta) scrollTo(list, (list:GetVerticalScroll() or 0) - delta * ROW) end)
+	list.body = CreateFrame("Frame", nil, list)
+	list:SetScrollChild(list.body)
+	newStrip(list, list, 0, 0, 0)
+	list.strip:SetFrameLevel(list:GetFrameLevel() + 5)
+	list.entries = {}
+	hub.line = hub:CreateTexture(nil, "ARTWORK")
+	hub.line:SetColorTexture(0.42, 0.32, 0.21, 0.8)
+	hub.line:SetWidth(1)
+	hub.line:SetPoint("TOPLEFT", LIST_X + LIST_W + 4, -PAGE_Y - 4)
+	hub.line:SetPoint("BOTTOMLEFT", LIST_X + LIST_W + 4, BOTTOM + 4)
 
-	scroll = CreateFrame("ScrollFrame", nil, inset)
-	scroll:SetPoint("TOPLEFT", PAD, -PAD)
-	scroll:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+	scroll = CreateFrame("ScrollFrame", nil, hub)
 	scroll:EnableMouse(true)
 	scroll:EnableMouseWheel(true)
-	scroll:SetScript("OnMouseWheel", function(_, delta) scrollTo((scroll:GetVerticalScroll() or 0) - delta * ROW) end)
+	scroll:SetScript("OnMouseWheel", function(_, delta) scrollTo(scroll, (scroll:GetVerticalScroll() or 0) - delta * ROW) end)
 	scroll:SetScript("OnUpdate", function()
 		layer.settle()
-		local _, y = GetCursorPosition()
-		Hub.Track(IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false, scroll:IsMouseOver() and layer.touched(), y / UIParent:GetEffectiveScale())
+		local x, y = GetCursorPosition()
+		local unit = UIParent:GetEffectiveScale()
+		local beside = wide and list:IsMouseOver()
+		Hub.Track(IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false, (beside or scroll:IsMouseOver()) and layer.touched(), y / unit, x / unit, beside)
 	end)
-	-- A thin gold thumb in the padding right of the rows, visual only (as the rail's).
-	local strip = CreateFrame("Frame", nil, inset)
-	strip:SetWidth(BAR)
-	strip:SetPoint("TOPRIGHT", -2, -PAD)
-	strip:SetPoint("BOTTOMRIGHT", -2, PAD)
-	local track = strip:CreateTexture(nil, "ARTWORK")
-	track:SetColorTexture(0, 0, 0, 0.4)
-	track:SetAllPoints()
-	scroll.thumb = strip:CreateTexture(nil, "OVERLAY")
-	scroll.thumb:SetColorTexture(0.78, 0.6, 0.2, 0.5)
-	scroll.strip = strip
+	newStrip(scroll, hub, -8, -PAGE_Y - 8, BOTTOM + 4)
 
-	column = CreateFrame("Frame", nil, hub)
 	-- Escape through a binding: with the keyboard enabled here, the app's Reload key did nothing while the hub was open.
 	CreateFrame("Button", "ForeverGoHubEscape", hub):SetScript("OnClick", Hub.Close)
 	hub:SetScript("OnShow", function() ns.BindEscape(hub, "ForeverGoHubEscape") end)
-	hub:SetScript("OnHide", function() ns.BindEscape(hub) end)
+	hub:SetScript("OnHide", function()
+		ns.BindEscape(hub)
+		-- Still shown itself: only the whole interface went (a movie).
+		if not hub:IsShown() then ns.Fire("FWT_HUB_CLOSED") end
+	end)
 end
 
--- Tabs hang off the sheet's right edge; a short sheet packs them closer. The tap area reaches into the gap below and outward.
-local function layoutTabs()
-	local list = sorted()
-	local pitch = math.min(TAB_PITCH, math.floor(((hub:GetHeight() or 0) - TAB_TOP) / math.max(1, #list)))
-	column:ClearAllPoints()
-	column:SetSize(TAB_W, pitch * #list)
-	column:SetPoint("TOPLEFT", hub, "TOPRIGHT", 0, -TAB_TOP)
-	for i, page in ipairs(list) do
-		local tab = tabs[i]
-		if not tab then
-			tab = CreateFrame("Button", nil, column)
-			art(tab, "BACKGROUND", "common-sidetab")
-			tab.selected = art(tab, "OVERLAY", "common-sidetab-selected")
-			art(tab, "HIGHLIGHT", "common-sidetab-hover")
-			tab.icon = tab:CreateTexture(nil, "ARTWORK")
-			tab.icon:SetSize(TAB_ICON, TAB_ICON)
-			tab.icon:SetPoint("CENTER", TAB_ICON_X, 0)
-			tab.badge = tab:CreateTexture(nil, "OVERLAY", nil, 2)
-			tab.badge:SetAtlas("communities-icon-notification")
-			tab.badge:SetSize(TAB_BADGE, TAB_BADGE)
-			tab.badge:SetPoint("CENTER", tab.icon, "TOPRIGHT", 0, 0)
-			tab:SetScript("OnEnter", tip)
-			tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
-			tabs[i] = tab
-		end
-		local open = page == current
-		local tint = open and GOLD or GOLD_DIM
-		tab.icon:SetTexture(page.spec.icon or ART .. page.id)
-		tab.icon:SetVertexColor(tint[1], tint[2], tint[3])
-		tab:SetSize(TAB_W, TAB_H)
-		tab:SetHitRectInsets(0, -TAB_REACH, 0, TAB_H - pitch)
-		tab:ClearAllPoints()
-		tab:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -(i - 1) * pitch)
-		tab.selected:SetShown(open)
-		tab:SetScript("OnClick", function() Hub.Open(page.id) end)
-		tab.id, tab.page = page.id, page
-		tab:Show()
-	end
-	for i = #list + 1, #tabs do tabs[i]:Hide() end
+local function newEntry()
+	local entry = CreateFrame("Button", nil, list.body)
+	entry.active = entry:CreateTexture(nil, "BACKGROUND")
+	entry.active:SetAtlas("Options_List_Active")
+	entry.active:SetAllPoints()
+	entry:SetPushedAtlas("Options_List_Hover")
+	entry.label = font(entry, "GameFontNormalMed2")
+	entry.label:SetPoint("LEFT", PAD * 2, 0)
+	entry.badge = newDot(entry, entry.label)
+	entry:SetScript("OnClick", function() if not swiping() then Hub.Open(entry.id) end end)
+
+	return entry
 end
 
-local function badges()
-	for _, tab in ipairs(tabs) do
-		local badge = tab.page and tab.page.spec.badge
-		tab.badge:SetShown(not not (badge and badge()))
+-- The list beside the page, every entry as high as a finger needs. Where they do not fit it scrolls, apart from the page. The open one comes
+-- into view when it opens; after that the list stays where the finger left it.
+local function paintList()
+	list:SetShown(wide)
+	hub.line:SetShown(wide)
+	if not wide then return end
+
+	local groups, open = sorted(), group(current)
+	local room = (hub:GetHeight() or 0) - LIST_Y - BOTTOM
+	list:SetSize(LIST_W, math.min(room, ROW * #groups))
+	list.body:SetSize(LIST_W, ROW * #groups)
+	local at = list:GetVerticalScroll() or 0
+	for i, page in ipairs(groups) do
+		local entry = list.entries[i] or newEntry()
+		local badge, on = page.spec.badge, page == open
+		list.entries[i], entry.id = entry, page.id
+		if on and (list.open ~= page.id or list.room ~= room) then at = math.max(i * ROW - room, math.min(at, (i - 1) * ROW)) end
+		entry:SetSize(LIST_W, ROW)
+		entry:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
+		entry.label:SetText(ns.L(page.spec.title))
+		entry.label:SetFontObject(on and "GameFontHighlightMed2" or "GameFontNormalMed2")
+		entry.active:SetShown(on)
+		entry.badge:SetShown(not not (badge and badge()))
+		entry:Show()
 	end
+	for i = #groups + 1, #list.entries do list.entries[i]:Hide() end
+	list.open, list.room = open and open.id, room
+	scrollTo(list, at)
 end
 
 local function place()
 	local dock = ns.Dock()
-	-- The tabs hang off the sheet's right side, so the width counts them too.
-	local scale = math.min(ns.Dp(HUB_SCALE), (dock.edge - dock.left) / (BODY_W + TAB_W))
-	local top = ns.CrestTop(dock.top, scale)
+	local across = dock.edge - dock.left
+	local scale = math.min(ns.Dp(1), across / (PAGE_MIN + EDGE))
+	local room = across / scale
+	wide = not ns.Upright() and room >= SIDE + PAGE_MIN
+	width = math.min(PAGE_W, room - (wide and SIDE or EDGE))
+	local w = width + (wide and SIDE or EDGE)
+	local left = wide and dock.left or dock.left + (across - w * scale) / 2
+	hub.unit = scale
 	hub:SetScale(scale)
-	hub:SetSize(BODY_W, (dock.bottom - top) / scale)
+	hub:SetSize(w, math.min(MAX_H, (dock.bottom - dock.top) / scale))
 	hub:ClearAllPoints()
-	hub:SetPoint("TOPLEFT", UIParent, "TOPLEFT", dock.left / scale, -top / scale)
-	layoutTabs()
+	hub:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left / scale, -dock.top / scale)
+	scroll:ClearAllPoints()
+	scroll:SetPoint("TOPLEFT", wide and SIDE - 18 or LIST_X, -PAGE_Y)
+	scroll:SetSize(width, hub:GetHeight() - PAGE_Y - BOTTOM)
 end
 
-local function showPage(page)
-	if current and current ~= page then current.content:Hide() end
-	if not page.content then
+local function stampOf(page) return page.spec.stamp and page.spec.stamp() end
+
+local function stale(page) return not page.content or page.width ~= width or page.stamp ~= stampOf(page) end
+
+-- back: to where the page was scrolled when it was left.
+local function showPage(page, back)
+	if current and current.content then
+		current.at = scroll:GetVerticalScroll() or 0
+		if current ~= page then current.content:Hide() end
+	end
+	if stale(page) then
+		if page.content then page.content:Hide() end
+		page.width, page.stamp = width, stampOf(page)
 		page.content = CreateFrame("Frame", nil, scroll)
-		page.content:SetWidth(ROW_W)
+		page.content:SetWidth(width)
 		page.y, page.rows = 0, {}
 		page.spec.build(page, newUi(page))
 	end
 	current = page
-	ns.db.hub.page = page.id
+	if page.id ~= "list" then ns.db.hub.page = group(page).id end
 	scroll:SetScrollChild(page.content)
 	page.content:Show()
-	hub.title:SetText("ForeverGo · " .. page.spec.title)
-	hub.hint:SetText(page.spec.hint or DEFAULT_HINT)
-	scrollTo(0)
-	layoutTabs()
+	hub.title:SetText((page.spec.parent or not wide) and ns.L(page.spec.title) or "ForeverGo")
+	hub.back:SetShown(page.id ~= "list" and (page.spec.parent ~= nil or not wide))
+	scrollTo(scroll, back and page.at or 0)
 	Hub.Refresh()
 end
 
@@ -567,19 +721,20 @@ end
 
 function Hub.AddPage(id, spec)
 	local old = pages[id]
+	local page = { id = id, spec = spec, at = old and old == current and scroll:GetVerticalScroll() or 0 }
 	if old and old.content then old.content:Hide() end
-	pages[id] = { id = id, spec = spec }
-	if old and old == current then current = nil end
-	if hub and hub:IsShown() then
-		if current then layoutTabs() else showPage(pages[id]) end
-	end
+	pages[id] = page
+	if not old or old ~= current then return Hub.Refresh() end
+
+	current = nil
+	if Hub.IsOpen() then showPage(page, true) end
 end
 
 function Hub.IsOpen() return not not (hub and hub:IsShown()) end
 
 function Hub.Open(id)
 	if InCombatLockdown() then
-		ns.Print("Settings open out of combat")
+		ns.Print(ns.L("Settings open out of combat"))
 		return false
 	end
 	if not ns.db then return false end
@@ -588,14 +743,20 @@ function Hub.Open(id)
 	build()
 	resume = nil
 	if offer then offer:Hide() end
-	local last = pages[ns.db.hub.page or ""]
-	local page = pages[id or ""] or (last and not last.spec.hidden and last) or sorted()[1]
+	if not Hub.IsOpen() then list.open = nil end
 	hub:Show()
 	layer.front()
 	place()
+	local page = find(id)
+	if not page or page == pages.list then page = wide and lastGroup() or pages.list end
 	showPage(page)
 
 	return true
+end
+
+function Hub.Back()
+	local page = current and find(current.spec.parent) or not wide and pages.list
+	if page then showPage(page, true) end
 end
 
 function Hub.Close()
@@ -604,67 +765,44 @@ end
 
 function Hub.Refresh()
 	if not (Hub.IsOpen() and current) then return end
+	if stale(current) then return showPage(current, true) end
 
 	for _, row in ipairs(current.rows) do row.refresh() end
-	badges()
-	paintBar()
+	paintList()
+	paintBar(scroll)
 end
 
-for i, p in ipairs(PLACEHOLDERS) do
-	Hub.AddPage(p[1], { title = p[2], order = i * 10, build = function(_, ui) ui.Info("This page comes in a later ForeverGo update.") end })
-end
+Hub.AddPage("list", { title = "ForeverGo", hidden = true,
+	stamp = function()
+		local out = {}
+		for i, page in ipairs(sorted()) do out[i] = page.id .. page.spec.title end
+
+		return table.concat(out, "\n")
+	end,
+	build = function(_, ui) for _, page in ipairs(sorted()) do ui.Link(page.spec.title, page.id, { badge = function() return page.spec.badge and page.spec.badge() end }) end end,
+})
 
 -- Confirm --------------------------------------------------------------------------------------------------------------
 -- Not a StaticPopup: those are Blizzard's frames, Windows.lua docks them under the top row, and showing one from addon code
--- taints it. Same look: the Dialog nine-slice with the dark dialog fill, in dp.
+-- taints it.
 
-local DIALOG_W, DIALOG_PAD, DIALOG_BTN_W = 320, 16, 128
 local dialog
 
-local function buildDialog()
-	dialog = CreateFrame("Frame", "ForeverGoConfirm", UIParent)
-	dialog:SetFrameStrata("FULLSCREEN_DIALOG")
-	dialog:SetToplevel(true)
-	dialog:EnableMouse(true)
-	dialog:Hide()
-	CreateFrame("Frame", nil, dialog, "DialogBorderDarkTemplate"):SetAllPoints()
-	dialog.text = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	dialog.text:SetWidth(DIALOG_W - 2 * DIALOG_PAD)
-	dialog.text:SetPoint("TOP", 0, -DIALOG_PAD)
-	dialog.yes = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
-	dialog.no = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
-	dialog.yes:SetSize(DIALOG_BTN_W, BTN)
-	dialog.no:SetSize(DIALOG_BTN_W, BTN)
-	dialog.yes:SetPoint("BOTTOMRIGHT", dialog, "BOTTOM", -GAP, DIALOG_PAD)
-	dialog.no:SetPoint("BOTTOMLEFT", dialog, "BOTTOM", GAP, DIALOG_PAD)
-	dialog.no:SetScript("OnClick", function() dialog:Hide() end)
-	-- The secure reload cover must leave before combat: hiding a parent of a protected frame in combat is blocked.
-	dialog:SetScript("OnHide", function() if ns.UncoverReload then ns.UncoverReload() end end)
-	ns.Listen("PLAYER_REGEN_DISABLED", function() if dialog:IsShown() then dialog:Hide() end end)
-	dialog:EnableKeyboard(true)
-	dialog:SetScript("OnKeyDown", function(self, key)
-		if InCombatLockdown() then return end
-
-		self:SetPropagateKeyboardInput(key ~= "ESCAPE")
-		if key == "ESCAPE" then self:Hide() end
-	end)
-end
-
 function ns.Confirm(text, onAccept, accept, cancel)
-	if not dialog then buildDialog() end
-
-	dialog.text:SetText(text)
+	if not dialog then
+		dialog = ns.Dialog("ForeverGoConfirm")
+		dialog.no:SetScript("OnClick", function() dialog:Hide() end)
+		-- The secure reload cover must leave before combat: hiding a parent of a protected frame in combat is blocked.
+		dialog:SetScript("OnHide", function() if ns.UncoverReload then ns.UncoverReload() end end)
+		ns.Listen("PLAYER_REGEN_DISABLED", function() if dialog:IsShown() then dialog:Hide() end end)
+	end
 	dialog.yes:SetText(accept or YES)
 	dialog.no:SetText(cancel or NO)
 	dialog.yes:SetScript("OnClick", function()
 		dialog:Hide()
 		onAccept()
 	end)
-	dialog:SetScale(ns.Dp(1))
-	dialog:SetSize(DIALOG_W, math.ceil(dialog.text:GetStringHeight() or 0) + 3 * DIALOG_PAD + BTN)
-	dialog:ClearAllPoints()
-	dialog:SetPoint("CENTER", UIParent, "CENTER")
-	dialog:Show()
+	dialog.Ask(text)
 	-- ReloadUI itself is forbidden to addons here: the secure /reload button takes the tap instead.
 	if onAccept == ReloadUI and ns.CoverReload then ns.CoverReload(dialog.yes) end
 end
@@ -677,7 +815,7 @@ local function showOffer()
 		offer:SetFrameStrata("DIALOG")
 		offer:SetFrameLevel(150)
 		offer:SetSize(240, BTN)
-		offer:SetText("Resume ForeverGo settings")
+		offer:SetText(ns.L("Resume ForeverGo settings"))
 		offer:SetScript("OnClick", function(self)
 			self:Hide()
 			Hub.Open(self.page)
@@ -708,16 +846,22 @@ end)
 ns.Listen("PLAYER_REGEN_ENABLED", function()
 	if not resume then return end
 
-	ns.Print("Resume settings: /ftui")
+	ns.Print(ns.L("Resume settings: /ftui"))
 	showOffer()
 end)
 
 ns.Listen("GLOBAL_MOUSE_DOWN", function() if Hub.IsOpen() and not InCombatLockdown() and layer.touched() then layer.front() end end)
 ns.Listen("FWT_ENABLED", function(on) if not on then Hub.Close() end end)
-ns.Listen("FWT_SCREEN", function() if Hub.IsOpen() then place() end end)
+-- Turned or folded: the page is built again for its new width. The list alone is only for a narrow window.
+ns.Listen("FWT_SCREEN", function()
+	if not Hub.IsOpen() then return end
+
+	place()
+	showPage(wide and current == pages.list and lastGroup() or current, true)
+end)
 
 -- One redraw per frame however many settings change in it.
-ns.Listen("FWT_SETTING", function()
+local function refreshSoon()
 	if soon or not Hub.IsOpen() then return end
 	if not (C_Timer and C_Timer.After) then return Hub.Refresh() end
 
@@ -726,4 +870,5 @@ ns.Listen("FWT_SETTING", function()
 		soon = false
 		Hub.Refresh()
 	end)
-end)
+end
+for _, event in ipairs({ "FWT_SETTING", "FWT_GRID", "FWT_MENU_ORDER", "FWT_INTERACT_ASKED" }) do ns.Listen(event, refreshSoon) end

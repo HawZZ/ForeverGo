@@ -28,13 +28,7 @@
     <string name="fw_set_voice_chat_note">Mic is open while you play</string>
     <string name="fw_set_vibration">Vibration</string>
     <string name="fw_set_vibration_tip">Buttons, combat and alerts</string>
-    <string name="fw_fishing_mode_tip">Adds a button to the Quick Menu and the gear menu: play upright, with Fishing on the main button</string>
-    <string name="fw_fishing_warning">This may break Blizzard\'s terms. We are not sure. You use it at your own risk.</string>
-    <string name="fw_fishing_ask">Turn on Fishing mode?</string>
-    <string name="fw_fishing_understand">I understand the risk and take responsibility</string>
-    <string name="fw_fishing_turn_on">Turn on</string>
-    <string name="fw_fishing_start">Start game in fishing mode</string>
-    <string name="fw_fishing_bite">Vibrate on a bite</string>
+    <string name="fw_portrait_start">Start game in Portrait mode</string>
 
     <!-- Game -->
     <string name="fw_set_region_tip">The Battle.net region you play in</string>
@@ -62,9 +56,9 @@
     <string name="fw_set_reset_graphics_title">Reset graphics?</string>
     <string name="fw_set_reset_graphics_done">Done. Now on automatic</string>
     <string name="fw_set_reset">Reset</string>
-    <string name="fw_set_record">Record a problem</string>
+    <string name="fw_set_record">Debug a problem</string>
     <string name="fw_set_record_hint">Play until it happens</string>
-    <string name="fw_set_record_on">Recording. Tap to stop</string>
+    <string name="fw_set_record_on">Debugging on. Tap to stop</string>
     <string name="fw_set_share">Share the report</string>
     <string name="fw_set_share_hint">Your login and names removed</string>
     <string name="fw_set_device_report">Device report</string>

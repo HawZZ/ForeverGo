@@ -113,7 +113,7 @@ object GameCloser {
     fun onScreenGone() {
         if (closing || PluviaApp.keepAlive || PluviaApp.isBootingSplashShowing) return close(screenGone = true, stop = ::exitWithoutScreen)
         // Swiped away while Play was still preparing: there is no game yet, but its login file can be there.
-        BattleNetSignIn.removeLoginFile(File(GamePath.load(PluviaApp.instance)))
+        BattleNetSignIn.removeLoginFile(PluviaApp.instance, File(GamePath.load(PluviaApp.instance)))
     }
 
     /** "Close now", and the end of every close the game didn't finish itself. */
@@ -133,6 +133,8 @@ object GameCloser {
     }
 
     private suspend fun closeGame() {
+        // Not at the end: Android can end the app while the game is still saving.
+        BattleNetSignIn.removeLoginFile(PluviaApp.instance, File(GamePath.load(PluviaApp.instance)))
         val startedAt = SystemClock.uptimeMillis()
         val rules = CloseRules(startedAt)
         var state = saveState(DebugReport.gameFolder)

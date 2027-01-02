@@ -1,6 +1,7 @@
 package app.gamenative.wow
 
 import android.content.Context
+import app.gamenative.BuildConfig
 import app.gamenative.ui.screen.wow.ADRENO_8XX_DRIVER
 import app.gamenative.ui.screen.wow.DEFAULT_DRIVER
 import app.gamenative.ui.screen.wow.GpuProfile
@@ -25,8 +26,11 @@ object GraphicsDrivers {
     /** The bundled Adreno 8xx V32 driver plus memory fixes. Only a choice: Automatic stays on V32. */
     const val V32_FGFIX = "Turnip-V32-FGfix"
 
+    /** V32 from tools/turnip/build.sh, with a shader scheduler to measure. Its archive is only in Dev builds. */
+    const val V32_LAB = "Turnip-V32-lab1"
+
     /** The drivers the app ships or the device has, in the order Settings lists them. */
-    val BUILT_IN = listOf(DEFAULT_DRIVER, ADRENO_8XX_DRIVER, V32_FGFIX, PANVK, SYSTEM)
+    val BUILT_IN = listOfNotNull(DEFAULT_DRIVER, ADRENO_8XX_DRIVER, V32_FGFIX, V32_LAB.takeIf { BuildConfig.DEV }, PANVK, SYSTEM)
 
     enum class ImportResult {
         OK, INCOMPATIBLE, NEEDS_NEWER_ANDROID, WRONG_ARCHITECTURE, WRONG_PAGE_SIZE, NOT_A_DRIVER, NAME_TAKEN, TOO_LARGE, FAILED
@@ -69,6 +73,7 @@ object GraphicsDrivers {
             name == PANVK -> canUsePanVk(gpu)
             name == DEFAULT_DRIVER -> gpu.driver == DEFAULT_DRIVER
             name == ADRENO_8XX_DRIVER || name == V32_FGFIX -> gpu.driver == ADRENO_8XX_DRIVER
+            name == V32_LAB -> BuildConfig.DEV && gpu.driver == ADRENO_8XX_DRIVER
             !TurnipCatalog.matchesProfile(declared, gpu) -> false
             library == PanVk.LIBRARY -> canUsePanVk(gpu)
             // PanVK's Wayland build, made for another launcher, names its library like Turnip's.

@@ -213,8 +213,12 @@ internal object GraphicsRecovery {
                 RenderSizes.save(context, RenderSize.fromKey(setup.resolution))
             }
             RecoveryChoice.AUTOMATIC, RecoveryChoice.SYSTEM -> {
+                // Automatic would share copied buffers again, so what just failed stays off.
+                val noSharing = GraphicsTuning.load(context)[GraphicsOption.SHARE_COPIES] == "off" ||
+                    resolveGraphics(context, gpu, GraphicsDrivers.chosen(context), WrapperSettings.chosen(context)).sharesCopies
                 WrapperSettings.reset(context, gpu)
                 GraphicsTuning.reset(context)
+                if (noSharing) GraphicsTuning.choose(context, GraphicsOption.SHARE_COPIES, "off")
                 if (choice == RecoveryChoice.SYSTEM) WrapperSettings.chooseDriver(context, gpu, GraphicsDrivers.SYSTEM)
             }
             RecoveryChoice.KEEP -> Unit

@@ -5,6 +5,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -67,6 +68,33 @@ class SelectionManagerTest {
         selections.offerClipboardText("second", window)
         convert("TARGETS")
         assertNotEquals(first.toList(), written.bytes.toList())
+    }
+
+    /** Wine takes no second change within 2 seconds: Ctrl+V would paste the text before. */
+    @Test
+    fun theFirstTextIsReadyAtOnceAndTheNextOneWaitsForWine() {
+        val now = System.nanoTime() / 1_000_000
+        selections.offerClipboardText("first", window)
+        assertTrue(selections.pasteReady(now, 0))
+        convert("TARGETS")
+        selections.offerClipboardText("first", window)
+        assertTrue("the same text again is there already", selections.pasteReady(now, now))
+
+        selections.offerClipboardText("second", window)
+        assertFalse(selections.pasteReady(now, 0))
+        assertTrue(selections.pasteReady(now + 3_000, 0))
+        assertFalse("a program that pasted since asks later", selections.pasteReady(now + 3_000, now + 2_000))
+        convert("TARGETS")
+        assertTrue("Wine looked by itself", selections.pasteReady(now, now))
+    }
+
+    @Test
+    fun aProgramsOwnCopyGoesOnlyOnceWineHasLooked() {
+        selections.setSelection(clipboard, window, mockk(relaxed = true), 0)
+        selections.offerClipboardText("text", window)
+        assertFalse(selections.pasteReady(System.nanoTime() / 1_000_000, 0))
+        convert("TARGETS")
+        assertTrue(selections.pasteReady(System.nanoTime() / 1_000_000, 0))
     }
 
     @Test

@@ -16,17 +16,19 @@
  * 127.0.0.1) while keeping the name as canonical name.  Without the variable
  * the behaviour above is unchanged.
  *
- * This shim is preloaded for every bionic launch.
+ * This shim is preloaded for every bionic launch, so it also keeps Android's
+ * fdsan from closing the game, see keep_fdsan_from_aborting().
  *
  * Gradle does not build it. After a change, build it with the NDK's clang and
  * commit the library:
- *   clang --target=aarch64-linux-android26 -O2 -fPIC -shared -s \
+ *   clang --target=aarch64-linux-android29 -femulated-tls -O2 -fPIC -shared -s \
  *       -Wl,-z,max-page-size=16384 gamenative_dns_v4mapped.c -ldl \
  *       -o ../jniLibs/arm64-v8a/libgamenative_dns_v4mapped.so
  */
 
 #define _GNU_SOURCE
 
+#include <android/fdsan.h>
 #include <arpa/inet.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -43,6 +45,21 @@
 
 #define DNS_LOG(format, ...) \
     dprintf(STDERR_FILENO, "[GameNativeDNS] " format "\n", ##__VA_ARGS__)
+
+/*
+ * Wine's NtClose() can close a descriptor that a FILE* in the same process
+ * owns.  Since Android 11 fdsan aborts the process for that, which closed the
+ * game 2 to 4 seconds after its window appeared.  The bad close itself has to
+ * be fixed in Wine.  The level is per process and exec resets it; one that is
+ * already lower, for example through debug.fdsan, stays.
+ * From grutamu's pull request 120 for YoruDev-Ryland/WoWForeverywhere, GPL-3.0.
+ */
+__attribute__((constructor))
+static void keep_fdsan_from_aborting(void)
+{
+    if (android_fdsan_get_error_level() == ANDROID_FDSAN_ERROR_LEVEL_FATAL)
+        android_fdsan_set_error_level(ANDROID_FDSAN_ERROR_LEVEL_WARN_ONCE);
+}
 
 typedef uint64_t android_net_handle_t;
 

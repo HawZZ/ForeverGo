@@ -5,6 +5,8 @@ local ADDON = "app/src/main/assets/wow/addons/ForeverGo/"
 local TOUCH = "app/src/main/assets/wow/addons/ForeverGo_Touch/"
 
 local combat = false
+local stickyFocus
+EventRegistry = { RegisterCallback = function(_, event, fn) if event == "UI.QueryStickyFocusFrames" then stickyFocus = fn end end }
 local function fail(msg) error(msg, 3) end
 local function eq(a, b, msg) if a ~= b then fail((msg or "") .. " expected " .. tostring(b) .. " got " .. tostring(a)) end end
 
@@ -166,7 +168,7 @@ GetMacroInfo = function(i) return "macro" .. i end
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 local handlers, jobs, elements, byId, layout, fired = {}, {}, {}, {}, {}, {}
 local ns = {
-	Fishing = function() return false end, ScreenSettled = function() return true end,
+	Upright = function() return false end, ScreenSettled = function() return true end,
 	char = { quick = { n = 2 }, layout = layout },
 	db = {},
 	app = { keysStamp = 4, keys = {
@@ -320,7 +322,7 @@ do
 	ForeverGoUI = real
 	assert(loadfile(TOUCH .. "Slotless.lua"))("ForeverGo", real)
 	ns.Slotless.FromSlot, ns.Slotless.BarsLoaded, ns.Slotless.Release, ns.Slotless.HoldTip = real.Slotless.FromSlot, real.Slotless.BarsLoaded, real.Slotless.Release, real.Slotless.HoldTip
-	ns.Slotless.TellGone = real.Slotless.TellGone
+	ns.Slotless.TellGone, ns.Slotless.ByName = real.Slotless.TellGone, real.Slotless.ByName
 	ns.Slotless.Macro, ns.Slotless.MacroEntry, ns.Slotless.Castable = real.Slotless.Macro, real.Slotless.MacroEntry, real.Slotless.Castable
 end
 local chunk = assert(loadfile(TOUCH .. "Buttons.lua"))
@@ -585,6 +587,45 @@ ns.db.keys = nil
 ns.app.keysStamp = 4
 ns.Fire("FWT_READY")
 
+-- The hub's Size moves the wheel, Jump with it, and the app's touch area for Jump only after a reload: closing the hub asks for it, once the
+-- fight is over, and not when Jump is back where the app has it.
+do
+	local asked, later, oldTimer, oldCombat, oldX = {}, {}, C_Timer, ns.AfterCombat, center[1]
+	local editing, fight, oldSession, oldReload = false, nil, ns.Session, ReloadUI
+	ns.Session, ReloadUI = function() return true end, function() end
+	C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+	ns.AfterCombat = function(key, fn) if fight then fight = fn else oldCombat(key, fn) end end
+	ns.Confirm = function(text, accept) asked[#asked + 1] = { text, accept } end
+	ns.EditMode = { IsOpen = function() return editing end, ReloadText = function(names) return table.concat(names, "+") end }
+	local function wheelTo(dp)
+		center[1] = oldX - ns.Dp(dp)
+		ns.Fire("FWT_LAYOUT", "key:JUMP")
+	end
+	local function closeHub()
+		ns.Fire("FWT_HUB_CLOSED")
+		local run = later
+		later = {}
+		for _, fn in ipairs(run) do fn() end
+	end
+	wheelTo(10) wheelTo(20) wheelTo(0) closeHub()
+	eq(#asked, 0, "moved and moved back: nothing to ask")
+	wheelTo(10) wheelTo(28)
+	near(ns.db.keys.JUMP.x, 168.5 + 28, "the last place is saved for the app")
+	eq(#asked, 0, "no question while the hub is open")
+	editing = true closeHub() editing = false
+	eq(#asked, 0, "none over Edit Mode")
+	fight = true closeHub()
+	eq(#asked, 0, "none in a fight")
+	local after = fight
+	fight = nil
+	after()
+	eq(#asked, 1, "one after it") eq(asked[#asked][1], "Jump") eq(asked[#asked][2], ReloadUI, "the reload")
+	wheelTo(0) closeHub()
+	eq(#asked, 1, "back at the app's place")
+	C_Timer, ns.AfterCombat, ns.Confirm, ns.EditMode, ns.db.keys = oldTimer, oldCombat, nil, nil, nil
+	ns.Session, ReloadUI = oldSession, oldReload
+end
+
 -- One source of truth for the linked keys. Screen places saved before the wheel link (the S26's .45 state: Jump 196.2 / 29,
 -- the mic 164.3 / 17, stamp 2) go once per account; Use is not linked and keeps its place.
 ns.db.keysLinked = nil
@@ -722,6 +763,37 @@ combat = true ns.Fire("PLAYER_REGEN_DISABLED")
 eq(ns.railOpen, false, "marked closed") eq(ns.menuOpen, false) eq(alphaWrites, 0)
 endCombat()
 eq(rail.shown, false, "stays closed after combat") eq(ns.railOpen, false)
+
+-- Paste for a box of another addon: the gear and Quick Options leave it the focus. press is the client's own rule for a left press
+-- (Blizzard_Game/Mainline/EventImplementation.lua, ClearCurrentKeyboardFocus): true when the box loses the focus.
+do
+	local function press(frame)
+		local asked = {}
+		local request = { AddFrame = function(_, f) asked[#asked + 1] = f end }
+		GetMouseFoci = function() return { frame } end
+		stickyFocus(nil, request)
+		for _, f in ipairs(asked) do
+			local at = frame
+			while at do
+				if at == f and f.shown then return false end
+				at = rawget(at, "parent")
+			end
+		end
+		eq(#asked, 0, "a press that clears the focus got no frame of ours")
+		return true
+	end
+	eq(press(menuBtn), false, "the gear")
+	tapMenu()
+	local cover
+	for _, f in ipairs(frames) do if f.parent == rail and f.attrs.clickbutton == menuBtn then cover = f end end
+	eq(press(cover), false, "the gear under the open column")
+	eq(press(api.railEntries.quickoptions), false, "Quick Options")
+	eq(press(api.railEntries.character), true, "another entry")
+	eq(press(api.railOutside), true, "beside the column")
+	eq(press(_G.ForeverywhereTouchBags), true, "another button")
+	tapMenu()
+	GetMouseFoci = nil
+end
 
 -- No secure action of their own.
 local PLAIN = { forevergo = true, quickoptions = true, spellbook = true }
@@ -1090,13 +1162,12 @@ do
 	ns.Fire("FWT_EDIT", false)
 	eq(petSeen(1), false, "saved state back") eq(ns.char.petCollapsed, true) eq(visible(hold), true)
 
-	-- A right-button camera drag (auto-run) turns the camera; the engine sends no click after a drag.
-	local look = {}
-	MouselookStart = function() look[#look + 1] = "start" end
-	MouselookStop = function() look[#look + 1] = "stop" end
-	hold.scripts.OnHide(hold) eq(#look, 0, "hiding leaves the player's own mouselook alone")
-	eq(hold.drags[1], "RightButton") hold.scripts.OnDragStart(hold) hold.scripts.OnDragStop(hold) hold.scripts.OnHide(hold)
-	eq(table.concat(look, " "), "start stop") eq(ns.char.petCollapsed, true, "a drag is not a hold")
+	-- A right-button camera drag that lands here all the same is no hold, and never an addon's mouselook (Heal.lua).
+	local look = 0
+	MouselookStart, MouselookStop = function() look = look + 1 end, function() look = look + 1 end
+	eq(hold.drags[1], "RightButton")
+	for _, script in ipairs({ "OnDragStart", "OnDragStop", "OnHide" }) do if hold.scripts[script] then hold.scripts[script](hold) end end
+	eq(look, 0) eq(ns.petHold, hold, "the app is told when the pointer is here")
 
 	assert(petHoldOnce())
 	GetPetActionInfo = function(i) if i <= 6 then return "act" .. i end end
@@ -1133,6 +1204,15 @@ eq(api.stance[1].points[1][4], -2 * (ns.Dp(30) + ns.Dp(8)))
 local rootPt = stanceRoot.points[#stanceRoot.points]
 eq(rootPt[1], "BOTTOMRIGHT") eq(rootPt[2], UIParent) eq(rootPt[3], "TOPLEFT")
 near(rootPt[4], 1664 - ns.Dp(246)) near(rootPt[5], -(768 - ns.Dp(66)), "row's corner where it was, linked to the wheel")
+-- By name, so that a second tap leaves the form (#54); the hold tooltip still finds it by number.
+do
+	local old = C_Spell
+	C_Spell = setmetatable({ GetSpellInfo = function(name) return { spellID = tonumber(name:match("%d+")) } end }, { __index = old })
+	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, "spell5487") eq(api.stance[4].attrs.spell, nil)
+	ns.Fire("UPDATE_SHAPESHIFT_FORMS") eq(api.stance[1].attrs.spell, "spell5487", "the forms came in again")
+	C_Spell = old
+	ns.Fire("FWT_SPELLS") eq(api.stance[1].attrs.spell, 5487)
+end
 -- Vertical: a column up from the same corner, first form on top; a change in combat waits for its end.
 do
 	eq(stanceDef.option.place, "vertical") eq(stancePlace.vertical, nil, "a row by default")

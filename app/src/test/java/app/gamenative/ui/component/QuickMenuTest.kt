@@ -58,7 +58,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.util.ScreenEffectsConfig
-import app.gamenative.wow.FishingMode
+import app.gamenative.wow.PortraitMode
 import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.touch.Control
 import app.gamenative.wow.touch.TouchOption
@@ -139,13 +139,13 @@ open class QuickMenuTest {
     @After
     fun tearDown() {
         TouchSession.detach()
-        fishing(ready = false)
+        portrait(ready = false)
     }
 
     /** What a game's start with the setting on leaves. */
-    private fun fishing(ready: Boolean) {
-        FishingMode.setWanted(context, ready)
-        FishingMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, ready)
+    private fun portrait(ready: Boolean) {
+        PortraitMode.setWanted(context, ready)
+        PortraitMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, ready)
     }
 
     /** By touch buttons don't take focus. */
@@ -503,42 +503,44 @@ open class QuickMenuTest {
     }
 
     @Test
-    fun theFishingTileIsNotThereOverTheVirtualPad() {
-        fishing(ready = true)
+    fun thePortraitTileIsNotThereOverTheVirtualPad() {
+        portrait(ready = true)
         TouchSettings.setVirtualPad(context, true)
         TouchSettings.setUiMode(context, UiMode.VIRTUAL_PAD)
         VirtualPadMode.follow(context)
         show()
-        text("Fishing mode").assertDoesNotExist()
+        text("Portrait mode").assertDoesNotExist()
         VirtualPadMode.end()
         TouchSettings.setVirtualPad(context, false)
     }
 
     @Test
-    fun theFishingTileIsThereForAGameWithRoomForIt() {
-        FishingMode.setWanted(context, true)
+    fun thePortraitTileIsThereForAGameWithRoomForIt() {
+        PortraitMode.setWanted(context, true)
         show()
-        text("Fishing mode").assertDoesNotExist()
-        FishingMode.set(true)
-        assertFalse("not in this game", FishingMode.on)
+        text("Portrait mode").assertDoesNotExist()
+        PortraitMode.set(true)
+        assertFalse("not in this game", PortraitMode.on)
     }
 
     @Test
-    fun theFishingTileTurnsTheScreenAndTheSettingEndsIt() {
-        fishing(ready = true)
+    fun thePortraitTileTurnsTheScreenAndTheSettingEndsIt() {
+        portrait(ready = true)
         var turned = 0
         val listener: (AndroidEvent.SetAllowedOrientation) -> Unit = { turned++ }
         PluviaApp.events.on<AndroidEvent.SetAllowedOrientation, Unit>(listener)
         show()
-        text("Fishing mode").assertIsOff().performClick()
-        assertTrue(FishingMode.on && turned == 1 && dismissed == 1)
+        text("Landscape mode").assertDoesNotExist()
+        text("Portrait mode").performClick()
+        assertTrue(PortraitMode.on && turned == 1 && dismissed == 1)
         rule.runOnIdle { open = true }
-        text("Fishing mode").assertIsOn().performClick()
-        assertTrue(!FishingMode.on && turned == 2)
+        text("Portrait mode").assertDoesNotExist()
+        text("Landscape mode").performClick()
+        assertTrue(!PortraitMode.on && turned == 2)
 
-        FishingMode.set(true)
-        rule.runOnIdle { open = true; FishingMode.setWanted(context, false) }
-        assertFalse(FishingMode.on)
+        PortraitMode.set(true)
+        rule.runOnIdle { open = true; PortraitMode.setWanted(context, false) }
+        assertFalse(PortraitMode.on)
         PluviaApp.events.off<AndroidEvent.SetAllowedOrientation, Unit>(listener)
     }
 
@@ -554,7 +556,7 @@ open class QuickMenuTest {
         }
     }
 
-    private fun assertGridWithoutFishing(qualifiers: String) {
+    private fun assertGridWithoutPortrait(qualifiers: String) {
         RuntimeEnvironment.setQualifiers("+$qualifiers")
         show()
         assertGrid(TILE_LABELS, columns = 4)
@@ -565,61 +567,68 @@ open class QuickMenuTest {
         }
     }
 
-    @Test fun theGridIsEvenWithoutTheFishingTile() = assertGridWithoutFishing("en")
+    @Test fun theGridIsEvenWithoutThePortraitTile() = assertGridWithoutPortrait("en")
 
-    @Test fun theGridIsEvenWithoutTheFishingTileUpright() = assertGridWithoutFishing("w384dp-h832dp-port")
+    @Test fun theGridIsEvenWithoutThePortraitTileUpright() = assertGridWithoutPortrait("w384dp-h832dp-port")
 
-    @Test fun theGridIsEvenWithoutTheFishingTileOnANarrowUprightScreen() = assertGridWithoutFishing("w360dp-h640dp-port")
+    @Test fun theGridIsEvenWithoutThePortraitTileOnANarrowUprightScreen() = assertGridWithoutPortrait("w360dp-h640dp-port")
 
-    private fun assertFishingTileFits(qualifiers: String) {
+    private fun assertPortraitTileFits(qualifiers: String) {
         RuntimeEnvironment.setQualifiers("+$qualifiers")
-        fishing(ready = true)
+        portrait(ready = true)
         lsfg = LsfgQuickMenuState(isAvailable = true)
         show()
-        (TILE_LABELS + R.string.fw_fishing_mode).forEach { id ->
+        assertTilesFit(qualifiers, R.string.fw_portrait_mode)
+        rule.runOnIdle { open = false; PortraitMode.set(true) }
+        rule.runOnIdle { open = true }
+        assertTilesFit(qualifiers, R.string.fw_landscape_mode)
+    }
+
+    private fun assertTilesFit(qualifiers: String, turn: Int) {
+        (TILE_LABELS + turn).forEach { id ->
             val layout = mutableListOf<TextLayoutResult>()
             text(context.getString(id)).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
             val label = "$qualifiers: ${context.getString(id)}"
             val result = layout.single()
             assertFalse("$label is cut", result.hasVisualOverflow || (0 until result.lineCount).any(result::isLineEllipsized))
         }
-        assertGrid(TILE_LABELS + R.string.fw_fishing_mode, columns = 3)
+        assertGrid(TILE_LABELS + turn, columns = 3)
         val scroll = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode()
         assertEquals("$qualifiers scrolls", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(), 0f)
         text(context.getString(R.string.exit_game)).assertIsDisplayed()
     }
 
-    @Test fun theFishingTileFitsInEnglish() = assertFishingTileFits("en")
+    @Test fun thePortraitTileFitsInEnglish() = assertPortraitTileFits("en")
 
-    @Test fun theFishingTileFitsInGerman() = assertFishingTileFits("de")
+    @Test fun thePortraitTileFitsInGerman() = assertPortraitTileFits("de")
 
-    @Test fun theFishingTileFitsInRussian() = assertFishingTileFits("ru")
+    @Test fun thePortraitTileFitsInRussian() = assertPortraitTileFits("ru")
 
-    @Test fun theFishingTileFitsInFrench() = assertFishingTileFits("fr")
+    @Test fun thePortraitTileFitsInFrench() = assertPortraitTileFits("fr")
 
-    @Test fun theFishingTileFitsInItalian() = assertFishingTileFits("it")
+    @Test fun thePortraitTileFitsInItalian() = assertPortraitTileFits("it")
 
-    @Test fun theFishingTileFitsInPolish() = assertFishingTileFits("pl")
+    @Test fun thePortraitTileFitsInPolish() = assertPortraitTileFits("pl")
 
-    @Test fun theFishingTileFitsInUkrainian() = assertFishingTileFits("uk")
+    @Test fun thePortraitTileFitsInUkrainian() = assertPortraitTileFits("uk")
 
-    @Test fun theFishingTileFitsInSpanish() = assertFishingTileFits("es")
+    @Test fun thePortraitTileFitsInSpanish() = assertPortraitTileFits("es")
 
-    @Test fun theFishingTileFitsInRomanian() = assertFishingTileFits("ro")
+    @Test fun thePortraitTileFitsInRomanian() = assertPortraitTileFits("ro")
 
-    @Test fun theFishingTileFitsInDanish() = assertFishingTileFits("da")
+    @Test fun thePortraitTileFitsInDanish() = assertPortraitTileFits("da")
 
-    @Test fun theFishingTileFitsInPortuguese() = assertFishingTileFits("pt-rBR")
+    @Test fun thePortraitTileFitsInPortuguese() = assertPortraitTileFits("pt-rBR")
 
-    @Test fun theFishingTileFitsInJapanese() = assertFishingTileFits("ja")
+    @Test fun thePortraitTileFitsInJapanese() = assertPortraitTileFits("ja")
 
-    @Test fun theFishingTileFitsInKorean() = assertFishingTileFits("ko")
+    @Test fun thePortraitTileFitsInKorean() = assertPortraitTileFits("ko")
 
-    @Test fun theFishingTileFitsInChinese() = assertFishingTileFits("zh-rCN")
+    @Test fun thePortraitTileFitsInChinese() = assertPortraitTileFits("zh-rCN")
 
-    @Test fun theFishingTileFitsUpright() = assertFishingTileFits("w384dp-h832dp-port")
+    @Test fun thePortraitTileFitsUpright() = assertPortraitTileFits("w384dp-h832dp-port")
 
-    @Test fun theFishingTileFitsANarrowUprightScreen() = assertFishingTileFits("w360dp-h640dp-port")
+    @Test fun thePortraitTileFitsANarrowUprightScreen() = assertPortraitTileFits("w360dp-h640dp-port")
 
     @Test
     fun exitStaysOnScreenWithLargeText() {

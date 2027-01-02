@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">La version corrigée résout un écran noir sur Pixel 10 et 11, et Automatique l\'utilise déjà. DXVK traduit les graphismes du jeu en quelque chose que votre téléphone comprend.</string>
     <string name="fw_tuning_dxvk_patched">Corrigé pour Pixel</string>
     <string name="fw_tuning_dxvk_failed">Impossible d\'extraire le DXVK corrigé. Libérez de l\'espace, puis appuyez de nouveau sur Jouer.</string>
+    <string name="fw_tuning_share_copies">Partager les tampons copiés</string>
+    <string name="fw_tuning_share_copies_detail">Le jeu copie moins de données graphiques, donc le téléphone travaille moins. Automatique ne l\'utilise que sur les téléphones où cela a été testé. Désactivez-le si des objets clignotent ou manquent.</string>
     <string name="fw_device_test_hint">Choisissez ce qui correspond, ajoutez quelques mots, puis copiez le rapport. L\'application n\'envoie rien.</string>
     <string name="fw_device_test_result">Résultat</string>
     <string name="fw_device_test_works">Fonctionne</string>
@@ -206,9 +208,9 @@
     <string name="fw_set_reset_graphics_title">Réinitialiser les graphismes ?</string>
     <string name="fw_set_reset_graphics_done">Terminé. Sur automatique</string>
     <string name="fw_set_reset">Réinitialiser</string>
-    <string name="fw_set_record">Enregistrer un problème</string>
+    <string name="fw_set_record">Déboguer un problème</string>
     <string name="fw_set_record_hint">Jouez jusqu\'à ce qu\'il arrive</string>
-    <string name="fw_set_record_on">Enregistrement. Touchez pour arrêter</string>
+    <string name="fw_set_record_on">Débogage activé. Touchez pour arrêter</string>
     <string name="fw_set_share">Partager le rapport</string>
     <string name="fw_set_share_hint">Identifiants et noms retirés</string>
     <string name="fw_set_device_report">Rapport d\'appareil</string>

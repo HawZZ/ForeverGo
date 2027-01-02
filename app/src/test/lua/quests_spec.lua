@@ -85,7 +85,7 @@ GetQuestLogSpecialItemCooldown = function() return 5, 30, 1 end
 local handlers, waiting = {}, {}
 local screenW, screenH = 1734, 768
 local ns = {
-	Fishing = function() return false end,
+	Upright = function() return false end,
 	app = {},
 	app = {}, db = { hud = {} }, char = {},
 	flags = { hud = true, hudTracker = true, questBox = true, hudUnitFrames = true, touch = true },

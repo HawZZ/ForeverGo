@@ -109,18 +109,22 @@ class BeaconLineTest {
         assertEquals(32 / 63f, state(1 shl 10).dockRight, 0.001f)
     }
 
-    @Test fun hubDirtyPressErrorAndReloadBits() {
+    @Test fun hubDirtyPressDoubleAndReloadBits() {
         val hub = state(1 shl 20)
         assertTrue(hub.hub && hub.window)
         assertFalse(hub.dirty)
         val dirty = state(1 shl 21)
         assertTrue(dirty.dirty)
         assertFalse(dirty.hub || dirty.window)
-        assertTrue(state(1 shl 22).press && state(1 shl 23).error)
+        assertTrue(state(1 shl 22).press && state(1 shl 23).double)
         val reload = state(1 shl 24)
         assertTrue(reload.reload)
-        assertFalse(reload.dirty || reload.error || reload.session)
+        assertFalse(reload.dirty || reload.double || reload.session)
         assertFalse(state(1 shl 23).reload)
+        assertTrue(state(1 shl 26).healArch && !state(1 shl 26).petPortrait && state(1 shl 27).petPortrait && !state(1 shl 24).healArch)
+        assertTrue(state(1 shl 28).nudge && !state(1 shl 27).nudge)
+        assertEquals(1 or (1 shl 28), BeaconLine.decode(LinePicture.message(1 or (1 shl 28)))?.bits)
+        assertEquals(1 or (1 shl 26) or (1 shl 27), BeaconLine.decode(LinePicture.message(1 or (1 shl 26) or (1 shl 27)))?.bits)
     }
 
     @Test fun uiPayload() {
@@ -129,7 +133,7 @@ class BeaconLineTest {
         assertNull(movie.edit)
         // Flags 0x3f, left 0x1234, top 0xabcd, right 0xffff, bottom 0x0001.
         val all = BeaconUi.of(LinePicture.cases[2].payload)
-        assertTrue(all.movie && all.fishing && all.chat && all.strong)
+        assertTrue(all.movie && all.upright && all.chat && all.strong)
         val box = all.edit!!
         assertEquals(0x1234 / 65535f, box.left, 1e-6f)
         assertEquals(0xabcd / 65535f, box.top, 1e-6f)

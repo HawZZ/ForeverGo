@@ -4,6 +4,8 @@
     <string name="fw_tuning_dxvk_choice_detail">Die gepatchte Version behebt einen schwarzen Bildschirm auf Pixel 10 und 11, und Automatisch nutzt sie bereits. DXVK übersetzt die Grafik des Spiels in etwas, das dein Handy versteht.</string>
     <string name="fw_tuning_dxvk_patched">Für Pixel gepatcht</string>
     <string name="fw_tuning_dxvk_failed">Das gepatchte DXVK konnte nicht entpackt werden. Gib Speicherplatz frei und tippe dann erneut auf Spielen.</string>
+    <string name="fw_tuning_share_copies">Kopierte Puffer teilen</string>
+    <string name="fw_tuning_share_copies_detail">Das Spiel kopiert weniger Grafikdaten, also hat das Handy weniger zu tun. Automatisch nutzt das nur auf Handys, auf denen es getestet wurde. Schalte es aus, wenn Objekte flackern oder fehlen.</string>
     <string name="fw_device_test_hint">Wähle aus, was passt, schreib ein paar Worte und kopiere den Bericht. Die App sendet nichts.</string>
     <string name="fw_device_test_result">Ergebnis</string>
     <string name="fw_device_test_works">Läuft</string>
@@ -206,9 +208,9 @@
     <string name="fw_set_reset_graphics_title">Grafik zurücksetzen?</string>
     <string name="fw_set_reset_graphics_done">Fertig. Jetzt auf Automatisch</string>
     <string name="fw_set_reset">Zurücksetzen</string>
-    <string name="fw_set_record">Problem aufzeichnen</string>
+    <string name="fw_set_record">Problem untersuchen</string>
     <string name="fw_set_record_hint">Spiele, bis es passiert</string>
-    <string name="fw_set_record_on">Aufnahme läuft. Zum Stoppen tippen</string>
+    <string name="fw_set_record_on">Fehlersuche aktiv. Zum Stoppen tippen</string>
     <string name="fw_set_share">Bericht teilen</string>
     <string name="fw_set_share_hint">Login und Namen entfernt</string>
     <string name="fw_set_device_report">Gerätebericht</string>

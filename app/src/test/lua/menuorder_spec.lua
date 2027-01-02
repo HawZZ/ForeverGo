@@ -27,7 +27,9 @@ local function boot(char, extras, screen)
 	for _, name in ipairs(EXTRAS) do _G[name] = nil end
 	ns = world.boot({ char = char, forms = 3, files = files, screen = screen, setup = function(new)
 		if extras then for _, name in ipairs(EXTRAS) do CreateFrame("Button", name, UIParent) end end
-		new.Hub = { AddPage = function(_, spec) page = spec end, Open = function() return true end, Close = function() end, IsOpen = function() return false end, Refresh = function() page.refreshed = (page.refreshed or 0) + 1 end }
+		new.Hub = { AddPage = function(_, spec) page = spec end, Open = function() return true end, Close = function() end, IsOpen = function() return false end, Refresh = function() end }
+		new.HubRow = function() end
+		new.Listen("FWT_MENU_ORDER", function() page.refreshed = (page.refreshed or 0) + 1 end)
 	end })
 	api = ns.Buttons
 end
@@ -124,7 +126,7 @@ end
 local function reset()
 	local button, opts
 	local none = function() end
-	page.build({ content = CreateFrame("Frame", nil, CreateFrame("ScrollFrame")) }, { Section = none, Choice = none, Info = none, Stepper = none,
+	page.build({ content = CreateFrame("Frame", nil, CreateFrame("ScrollFrame")) }, { Section = none, Choice = none, Toggle = none,
 		Button = function(label, fn, o) if label == "Reset menu order" then button, opts = fn, o end return { button = CreateFrame("Button") } end })
 	return button, not opts.disabled()
 end

@@ -1,5 +1,6 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
+local translate = ns.L or function(text) return text end
 -- Quick buttons (real action buttons, per character), pet cluster, stance row, Menu and Bags buttons and the menu rail, and
 -- the Blizzard icons drawn under the Android Jump / Use keys. Every control is registered as an ns.Element (EditMode
 -- moves them); Menu, Bags, the stance row, Jump and the mic are linked to the wheel cluster (ns.Link). Every round button
@@ -198,15 +199,15 @@ local function applyQuick(i, place)
 
 	sizeSlot(button, ns.Dp(api.QuickGrid().slot))
 	anchor(button, place)
-	-- With the grid the buttons hold its own actions, which have no place on the fishing mode's screen.
-	button:SetShown(not (ns.Fishing() and ns.char.mode == "grid") and ns.On("wheel") and ns.On("quickButtons") and i <= quickCount() and place.visible ~= false)
+	-- With the grid the buttons hold its own actions, which have no place on the upright screen.
+	button:SetShown(not (ns.Upright() and ns.char.mode == "grid") and ns.On("wheel") and ns.On("quickButtons") and i <= quickCount() and place.visible ~= false)
 end
 
 local function registerQuick(i)
 	local def = quickDefs[i]
 	if not def then
 		def = {
-			id = quickId(i), name = "Quick button " .. i, frame = quick[i], removable = true, minScale = 0.6, maxScale = 1.4,
+			id = quickId(i), name = translate("Quick button ") .. i, frame = quick[i], removable = true, minScale = 0.6, maxScale = 1.4,
 			default = api.quickDefault(i), apply = function(place) applyQuick(i, place) end,
 		}
 		quickDefs[i] = def
@@ -226,7 +227,7 @@ end
 function api.SwitchLayout()
 	for i, button in ipairs(quick) do
 		local grid = gridSpot(quickId(i))
-		if button.fgOnGrid and ns.Fishing() then
+		if button.fgOnGrid and ns.Upright() then
 			applyQuick(i, { visible = false })
 		elseif grid or button.fgOnGrid then
 			ns.Slotless.Set(button, quickList()[i])
@@ -268,7 +269,7 @@ end
 
 -- Inverse of a quick-to-wheel move. Put each later entry back at its previous number and preserve its screen position.
 function api.RestoreQuick(i, entry, place)
-	if i < 1 or i > quickCount() + 1 or not place or ns.Fishing() then return false end
+	if i < 1 or i > quickCount() + 1 or not place or ns.Upright() then return false end
 	local last = ns.AddQuick()
 	if not last then return false end
 	for j = last, i, -1 do
@@ -297,7 +298,7 @@ function ns.RemoveQuick(i)
 	end
 
 	local n = quickCount()
-	if not ns.char or type(i) ~= "number" or i < 1 or i > n or InCombatLockdown() or ns.Fishing() then return false end
+	if not ns.char or type(i) ~= "number" or i < 1 or i > n or InCombatLockdown() or ns.Upright() then return false end
 
 	local list = quickList()
 	for j = i, n - 1 do
@@ -422,22 +423,11 @@ petHold:HookScript("PostClick", function()
 end)
 ns.AfterCombat("pet:hold", function() petHold:SetPassThroughButtons("LeftButton") end)
 
--- A camera drag during auto-run, and a two-finger turn, hold the right button down: the drag cancels the click, and the
--- mouselook this button kept from the world starts here.
-local petTurning = false
-local function stopTurn()
-	if not petTurning then return end
-
-	petTurning = false
-	MouselookStop()
-end
+-- A camera drag during auto-run, and a two-finger turn, hold the right button down, which this button keeps from the world: the app is told
+-- that the pointer is here (Beacon.lua) and presses in the middle of the screen instead. Should one land here all the same, the drag cancels
+-- the click. No MouselookStart: see Heal.lua.
 petHold:RegisterForDrag("RightButton")
-petHold:SetScript("OnDragStart", function()
-	petTurning = true
-	MouselookStart()
-end)
-petHold:SetScript("OnDragStop", stopTurn)
-petHold:SetScript("OnHide", stopTurn)
+ns.petHold = petHold
 
 -- Pet action buttons are protected: an empty slot goes by alpha at once (allowed in combat) and is hidden after combat.
 local function showPetSlots()
@@ -512,7 +502,7 @@ local function applyPet(place)
 end
 
 ns.Element({
-	id = "pet", name = "Pet", frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
+	id = "pet", name = translate("Pet"), frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
 	default = { point = "TOPRIGHT", x = 8, y = 120, scale = 1, visible = true },
 })
 
@@ -600,7 +590,7 @@ if menu.icon:GetAtlas() == MENU_ATLAS then menu.iconDy = MENU_DY end
 local menuLevel = menu:GetFrameLevel()
 linkAdd("menu")
 ns.Element({
-	id = "menu", name = "Menu", frame = menu, minScale = 0.6, maxScale = 1.4, link = "wheel",
+	id = "menu", name = translate("Menu"), frame = menu, minScale = 0.6, maxScale = 1.4, link = "wheel",
 	default = { link = "wheel", x = LINKED.menu[1], y = LINKED.menu[2], scale = 1, visible = true },
 	gridPlace = { point = "BOTTOMRIGHT", x = 16, y = 10, scale = 1, visible = true },
 	apply = function(place)
@@ -615,15 +605,15 @@ ns.Element({
 -- SocialsMicroButton is absent and QuickJoin is mainline-only; GuildMicroButton is the social button. The micro menu has no
 -- map button, so that one clicks ForeverGoToggleWorldMap (ToggleWorldMap), and Professions falls back to ForeverGoToggleProfessions.
 local PANELS = {
-	{ id = "character", frame = "Character", name = "Character", icon = [[Interface\Icons\INV_Misc_Head_Human_01]], names = { "CharacterMicroButton" } },
-	{ id = "spellbook", frame = "Spellbook", name = "Spellbook", icon = [[Interface\Icons\INV_Misc_Book_09]], names = { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
-	{ id = "professions", frame = "Professions", name = "Professions", icon = [[Interface\Icons\Trade_BlackSmithing]], names = { "ProfessionMicroButton", "ForeverGoToggleProfessions" } },
-	{ id = "talents", frame = "Talents", name = "Talents", icon = [[Interface\Icons\Ability_Marksmanship]], names = { "TalentMicroButton" } },
+	{ id = "character", frame = "Character", name = translate("Character"), icon = [[Interface\Icons\INV_Misc_Head_Human_01]], names = { "CharacterMicroButton" } },
+	{ id = "spellbook", frame = "Spellbook", name = translate("Spellbook"), icon = [[Interface\Icons\INV_Misc_Book_09]], names = { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
+	{ id = "professions", frame = "Professions", name = translate("Professions"), icon = [[Interface\Icons\Trade_BlackSmithing]], names = { "ProfessionMicroButton", "ForeverGoToggleProfessions" } },
+	{ id = "talents", frame = "Talents", name = translate("Talents"), icon = [[Interface\Icons\Ability_Marksmanship]], names = { "TalentMicroButton" } },
 	{ id = "map", frame = "Map", name = "Map", icon = [[Interface\Icons\INV_Misc_Map_01]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },
-	{ id = "quest", frame = "Quest", name = "Quest Log", icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
-	{ id = "social", frame = "Social", name = "Social", icon = [[Interface\Icons\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
+	{ id = "quest", frame = "Quest", name = translate("Quest Log"), icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
+	{ id = "social", frame = "Social", name = translate("Social"), icon = [[Interface\Icons\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
 	{ id = "lfg", frame = "LFG", name = "LFG", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton" } },
-	{ id = "gamemenu", frame = "GameMenu", name = "Game Menu", icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
+	{ id = "gamemenu", frame = "GameMenu", name = translate("Game Menu"), icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
 }
 
 local bags = roundButton("ForeverywhereTouchBags", function() end, "SecureActionButtonTemplate")
@@ -638,7 +628,7 @@ local ALL_BAGS_MACRO = "/click " .. ALL_BAGS .. " LeftButton 1"
 bindSecure(bags, _G[ALL_BAGS] and {} or { "MainMenuBarBackpackButton" }, ALL_BAGS_MACRO)
 -- The same press as macro text, for Bags.lua.
 api.BAGS_MACRO = _G[ALL_BAGS] and ALL_BAGS_MACRO or "/click MainMenuBarBackpackButton"
-linkedElement("bags", "Bags", bags, SIZE, LINKED.bags)
+linkedElement("bags", translate("Bags"), bags, SIZE, LINKED.bags)
 api.bags = bags
 
 -- Menu rail ----------------------------------------------------------------------------------------------------------------
@@ -664,25 +654,23 @@ api.bags = bags
 --   Game Menu: ForeverGoGameMenu (below).
 --   Spellbook: no secure action; PostClick opens our touch spellbook (ns.Book, Spellbook.lua). Blizzard's stays on its key.
 --   ForeverGo (the crest): no secure action; PostClick opens the settings hub (ns.Hub.Open, its last page).
---   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu). Fishing mode: the same (ns.BeaconFishing).
+--   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu).
 local EXTRAS = {
-	collections = { id = "collections", frame = "Collections", name = "Collections", icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
-	shop = { id = "shop", frame = "Shop", name = "Shop", icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
-	achievements = { id = "achievements", frame = "Achievements", name = "Achievements", icon = [[Interface\Icons\Achievement_General]], names = { "AchievementMicroButton" } },
-	guide = { id = "guide", frame = "Guide", name = "Adventure Guide", icon = [[Interface\Icons\INV_Misc_Book_11]], names = { "EJMicroButton" } },
+	collections = { id = "collections", frame = "Collections", name = translate("Collections"), icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
+	shop = { id = "shop", frame = "Shop", name = translate("Shop"), icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
+	achievements = { id = "achievements", frame = "Achievements", name = translate("Achievements"), icon = [[Interface\Icons\Achievement_General]], names = { "AchievementMicroButton" } },
+	guide = { id = "guide", frame = "Guide", name = translate("Adventure Guide"), icon = [[Interface\Icons\INV_Misc_Book_11]], names = { "EJMicroButton" } },
 }
 -- ForeverGo crest (from the launcher icon), 64x64 uncompressed 32-bit TGA.
 local CREST = [[Interface\AddOns\ForeverGo\Crest]]
 local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", icon = CREST, names = {} }
 -- The app's Quick Menu, over the game.
-local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "Quick Options", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
--- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too.
-local FISHING = { id = "fishing", frame = "Fishing", name = "Fishing mode", icon = [[Interface\Icons\Trade_Fishing]], names = {} }
-local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, fishing = ns.app.fishing and FISHING or nil }
+local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = translate("Quick Options"), icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
+local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
-local NO_BINDING = { forevergo = true, quickoptions = true, fishing = true, spellbook = true }
+local NO_BINDING = { forevergo = true, quickoptions = true, spellbook = true }
 for i = 1, #PANELS do specs[PANELS[i].id] = PANELS[i] end
-local LABELS = { map = "World Map", lfg = "Group Finder" }
+local LABELS = { map = translate("World Map"), lfg = translate("Group Finder") }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
 -- slop = drag distance that turns a tap into a scroll, bar = scrollbar width, minThumb = its shortest thumb, edge = how near the
 -- column's ends a dragged entry scrolls it, speed = dp a second right at the end.
@@ -691,7 +679,6 @@ local RAIL = {
 	scrim = 0.45, fade = 0.73, strata = "DIALOG", level = 20,
 }
 local RAIL_IDS = { "gamemenu", "forevergo", "quickoptions", "character", "spellbook", "professions", "talents", "map", "quest", "achievements", "social", "lfg", "guide", "collections", "shop" }
-if ns.app.fishing then table.insert(RAIL_IDS, 4, "fishing") end
 local HIDE_SNIPPET = "control:Hide()"
 local ENTRY_LEVEL = RAIL.level + 5
 
@@ -705,7 +692,8 @@ local function railOrder()
 	local saved = ns.char and ns.char.menuOrder
 	local order = {}
 	for _, id in ipairs(type(saved) == "table" and saved or {}) do
-		if specs[id] and not indexOf(order, id) then order[#order + 1] = id end
+		-- One of another addon keeps its place while that addon is missing.
+		if (specs[id] or tostring(id):find("^addon:")) and not indexOf(order, id) then order[#order + 1] = id end
 	end
 	for i, id in ipairs(RAIL_IDS) do
 		if not indexOf(order, id) then table.insert(order, (indexOf(order, RAIL_IDS[i - 1]) or 0) + 1, id) end
@@ -722,6 +710,20 @@ local function saveOrder(order)
 	ns.Fire("FWT_MENU_ORDER")
 end
 
+-- The entry of an addon we don't know (API.lua), in the order they came after ours: { id = "addon:...", frame, name, icon, active, dimmed,
+-- onClick or make }. A later one with the same id replaces it, false takes it away; its button stays, the game can't delete one.
+function api.SetEntry(id, spec)
+	specs[id], NO_BINDING[id] = spec or nil, true
+	if not indexOf(RAIL_IDS, id) then
+		local at = indexOf(RAIL_IDS, "quickoptions") + 1
+		while RAIL_IDS[at]:find("^addon:") do at = at + 1 end
+		table.insert(RAIL_IDS, at, id)
+	end
+	if not (spec and api.railEntries[id] and api.railEntries[id]:IsShown()) then return api.QueueRail() end
+
+	api.PaintEntry(id)
+end
+
 function api.MenuReordered() return not isDefault(railOrder()) end
 function api.ResetMenuOrder() saveOrder(nil) end
 
@@ -734,11 +736,10 @@ gameMenu:SetAttribute("_onclick", [[
 	local menu = self:GetFrameRef("gamemenu")
 	if menu and not PlayerInCombat() then menu:Show(true) end
 ]])
-local function tellCombat() if InCombatLockdown() then ns.Print("Game Menu: press Back in combat.") end end
+local function tellCombat() if InCombatLockdown() then ns.Print(translate("Game Menu: press Back in combat.")) end end
 gameMenu:HookScript("PostClick", tellCombat)
 
--- The fishing layout has a gear too, and hides ns.Secure.
-local railParent = CreateFrame("Frame", "ForeverywhereTouchMenuRailParent", ns.app.fishing and UIParent or ns.Secure, "SecureHandlerStateTemplate")
+local railParent = CreateFrame("Frame", "ForeverywhereTouchMenuRailParent", ns.app.portrait and UIParent or ns.Secure, "SecureHandlerStateTemplate")
 railParent:SetAllPoints(UIParent)
 RegisterStateDriver(railParent, "visibility", "[combat] hide; show")
 
@@ -1020,15 +1021,25 @@ local function makeEntry(spec)
 	onRelease(button)
 	button:HookScript("OnMouseDown", function(_, mouse) if mouse == "RightButton" then startLift(spec.id) end end)
 	SecureHandlerWrapScript(button, "OnClick", rail, "return nil, true", HIDE_SNIPPET)
+	if spec.make then spec.make(button) end
 	button:HookScript("PostClick", function()
 		mirror(false)
 		if spec.id == "forevergo" and ns.Hub then ns.Hub.Open() end
 		if spec.id == "quickoptions" then ns.BeaconMenu() end
-		if spec.id == "fishing" then ns.BeaconFishing() end
 		if spec.id == "spellbook" and ns.Book then ns.Book.Open() end
+		local now = specs[spec.id]
+		if now and now.onClick then now.onClick() end
 	end)
 
 	return button
+end
+
+function api.PaintEntry(id)
+	local spec, button = specs[id], railEntries[id]
+	paintIcon(button.icon, spec)
+	button.icon:SetDesaturated(not not spec.dimmed)
+	button.text:SetText(spec.name)
+	Slot.Selected(button, spec.active)
 end
 
 local function exists(names)
@@ -1043,14 +1054,11 @@ local function layoutRail()
 	shownIds = {}
 	for _, id in ipairs(railOrder()) do
 		local spec = specs[id]
-		if not EXTRAS[id] or exists(spec.names) then
+		if spec and (not EXTRAS[id] or exists(spec.names)) then
 			railEntries[id] = railEntries[id] or makeEntry(spec)
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
-			if id == "fishing" then
-				railEntries[id].text:SetText(spec.name .. (ns.Fishing() and ": on" or ""))
-				Slot.Selected(railEntries[id], ns.Fishing())
-			end
+			if id:find("^addon:") then api.PaintEntry(id) end
 			shownIds[#shownIds + 1] = id
 		else
 			if railEntries[id] then railEntries[id]:Hide() end
@@ -1160,6 +1168,16 @@ cover:SetAttribute("useOnKeyDown", false)
 cover:SetAttribute("type", "click")
 cover:SetAttribute("clickbutton", menu)
 
+-- The client takes the keyboard from an edit box at every left press beside it, but for a press on a frame it is given here. The gear and
+-- Quick Options are the way to the app's Paste, so the box keeps it. Only for a press on one of them: a frame of ours taints the rest of that
+-- handler, which then has nothing left to do. Any other press must clear the focus untainted.
+if EventRegistry then
+	EventRegistry:RegisterCallback("UI.QueryStickyFocusFrames", function(_, request)
+		local pressed = (GetMouseFoci() or {})[1]
+		if pressed and (pressed == menu or pressed == cover or pressed == railEntries.quickoptions) then request:AddFrame(pressed) end
+	end, "ForeverGo")
+end
+
 ns.Listen("FWT_MENU", function(open)
 	if open ~= true and open ~= false then return end
 
@@ -1170,6 +1188,7 @@ ns.Listen("FWT_MENU", function(open)
 end)
 
 local function queueRail() ns.AfterCombat("menurail:build", layoutRail) end
+api.QueueRail = queueRail
 queueRail()
 for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, queueRail) end
 
@@ -1181,7 +1200,7 @@ for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) d
 -- logout, and moves its rect. Until the app has applied the stamp (Settings.lua keysStamp) the holder keeps the saved place.
 
 -- Use follows the actual main button through Beacon.lua. It has no separate Edit Mode position.
-local KEY_NAMES = { JUMP = "Jump", MIC = "Voice", STICK = "Movement stick", LATCH = "Shift, Ctrl, Alt", CHAT = "Chat" }
+local KEY_NAMES = { JUMP = translate("Jump"), MIC = translate("Voice"), STICK = translate("Movement stick"), LATCH = translate("Shift, Ctrl, Alt"), CHAT = translate("Chat") }
 local keyFrames = {}
 api.keyFrames = keyFrames
 
@@ -1213,9 +1232,9 @@ end
 -- A Button for its highlight layer; no mouse, the app owns the touch.
 local function keyFace(holder, art)
 	local face = CreateFrame("Button", nil, holder)
-	face:EnableMouse(false)
 	face:SetPoint("CENTER")
 	local icon = Slot.Skin(face).icon
+	face:EnableMouse(false)
 	if art.atlas and (hasAtlas(art.atlas) or not art.texture) then icon:SetAtlas(art.atlas) else icon:SetTexture(art.texture) crop(icon) end
 
 	return face
@@ -1257,6 +1276,9 @@ end
 -- rect is (an old screen place, the wheel moved or reshaped from the hub), the drawn place goes to the app like an Edit Mode
 -- save. Edit Mode itself hands places off on Save.
 local function close(a, b) return math.abs((tonumber(a) or 0) - b) < 0.5 end
+local function samePlace(have, want) return have.point == want.point and close(have.x, want.x) and close(have.y, want.y) and close(have.scale or 1, want.scale) and (have.visible ~= false) == want.visible end
+-- key -> the place the app still has for a key that moved with the wheel since the UI load.
+local stale = {}
 local keysSynced = false
 -- The screen's size in dp when the places were read. A phone that is folded while playing changes it: a linked key then sits another
 -- distance from the left edge, which is no move of the key and must not be saved as one.
@@ -1276,15 +1298,30 @@ local function screenMoved()
 end
 
 function api.keyDrift(key, place)
-	if not (keysSynced and place.link and ns.ScreenSettled()) or ns.Fishing() or screenMoved() or (ns.EditMode and ns.EditMode.IsOpen()) then return end
+	if not (keysSynced and place.link and ns.ScreenSettled()) or ns.Upright() or screenMoved() or (ns.EditMode and ns.EditMode.IsOpen()) then return end
 
 	local want = api.keyScreen(key, place)
 	local pending = api.pendingKeys()
 	local have = pending and type(pending[key.key]) == "table" and pending[key.key] or key.app
-	if have.point == want.point and close(have.x, want.x) and close(have.y, want.y) and close(have.scale or 1, want.scale) and (have.visible ~= false) == want.visible then return end
+	if samePlace(have, want) then return end
 
+	local before = stale[key.key] or have
 	api.saveKey(key.key, want)
+	stale[key.key] = not samePlace(before, want) and before or nil
 end
+
+-- The hub's wheel size, rows and shape move Jump and the mic too. The app takes their new place only after a reload, and until then a
+-- finger on the icon misses it: the same question as after Edit Mode's Save.
+local function askReload()
+	if not ns.Session() or ns.EditMode.IsOpen() then return end
+
+	local names = {}
+	for _, key in ipairs(keyFrames) do if stale[key.key] then names[#names + 1] = key.def.name end end
+	if #names > 0 then ns.Confirm(ns.EditMode.ReloadText(names), ReloadUI, RELOADUI or translate("Reload UI"), CANCEL) end
+end
+
+-- A frame later: a fight that closes the hub has no lockdown yet, and the way into Edit Mode closes it first.
+ns.Listen("FWT_HUB_CLOSED", function() C_Timer.After(0, function() ns.AfterCombat("keys:reload", askReload) end) end)
 
 local function applyKey(key, place)
 	local size = ns.Dp(key.size)
@@ -1326,12 +1363,20 @@ for _, entry in ipairs(type(appKeys) == "table" and appKeys or {}) do
 		key.def = ns.Element({
 			id = "key:" .. entry.key, name = name, frame = holder, icon = key.face, shape = key.face ~= nil, default = default, link = default.link,
 			minScale = tonumber(entry.minScale) or 0.7, maxScale = tonumber(entry.maxScale) or 1.2,
-			option = entry.key == "STICK" and { key = "stickLock", label = "Lock stick" } or nil,
+			option = entry.key == "STICK" and { key = "stickLock", label = translate("Lock stick") } or nil,
 			apply = function(place) applyKey(key, place) end, onSave = function(place)
 				if not (place.link and (screenMoved() or not ns.ScreenSettled())) then api.saveKey(entry.key, api.keyScreen(key, place)) end
 			end,
 		})
 		keyFrames[#keyFrames + 1] = key
+	end
+end
+
+-- Another addon has the app's controls hidden (API.lua): their icons go with them. Textures only, so in a fight too.
+function api.HideKeys(stick, buttons)
+	for _, key in ipairs(keyFrames) do
+		local hide = key.key == "CHAT" and stick or key.key == "JUMP" and buttons
+		if key.face then key.face:SetAlpha(hide and 0 or 1) end
 	end
 end
 
@@ -1386,8 +1431,8 @@ end
 
 local function syncKeyPlaces()
 	local char = ns.char
-	-- A UI load in the fishing mode: the places are for the screen the player comes back to (syncKeysForScreen).
-	if not char or ns.Fishing() then return end
+	-- A UI load in portrait mode: the places are for the screen the player comes back to (syncKeysForScreen).
+	if not char or ns.Upright() then return end
 
 	local pending = api.pendingKeys()
 	latchMoved = pending and type(pending.LATCH) == "table" and keyPlace(pending.LATCH) or nil
@@ -1408,7 +1453,7 @@ end
 
 -- The phone was folded: the app's places again, for the new screen. The stick zone, a share of it, has another size too.
 local function syncKeysForScreen()
-	if ns.Fishing() or not ns.char or not ns.ScreenSettled() or keysSynced and not screenMoved() then return end
+	if ns.Upright() or not ns.char or not ns.ScreenSettled() or keysSynced and not screenMoved() then return end
 
 	for _, key in ipairs(keyFrames) do
 		key.size = tonumber(key.entry.size) or key.size
@@ -1445,14 +1490,14 @@ end)
 -- Stance row ---------------------------------------------------------------------------------------------------------------
 -- Stances, forms, auras, presences and stealth: a row of 30 dp slots just above the chat, ending where the chat ends (left of
 -- the wheel), or a column up from that corner (place.vertical, first form on top), hidden with fewer than two. Each button
--- casts its form's spell (SecureActionButton type "spell" with the spell ID, as /cast <form>), on release (Slotless.Release).
+-- casts its form's spell (SecureActionButton type "spell", as /cast <form>: Slotless.ByName), on release (Slotless.Release).
 -- The spells, the count and the bar's place change only out of combat (Core applies FWT_LAYOUT after combat); active form,
 -- cooldown and usable tint are display only.
 -- Blizzard's StanceBar is parked with the other bars by Hud.lua.
 local STANCE = { slot = 30, max = 10, chatH = 48, cluster = 16 }
 local stanceRoot = CreateFrame("Frame", "ForeverywhereTouchStance", ns.Secure, "SecureHandlerStateTemplate")
 stanceRoot:SetSize(1, 1)
-local stance = {}
+local stance, formSpells = {}, {}
 api.stance, api.stanceRoot = stance, stanceRoot
 
 for i = 1, STANCE.max do
@@ -1464,7 +1509,7 @@ for i = 1, STANCE.max do
 	Slot.Cooldown(button, button.cooldown, 3, true)
 	Slot.Empty(button, false)
 	ns.Slotless.HoldTip(button, function(self)
-		local spell = self:GetAttribute("spell")
+		local spell = formSpells[self]
 		if not spell then return false end
 
 		GameTooltip:SetSpellByID(spell)
@@ -1516,14 +1561,14 @@ end
 
 local function applyStance(place)
 	local forms = api.stanceForms()
-	local d, gap = ns.Dp(STANCE.slot), ns.Fishing() and ns.Dp(ns.FISHING_DP.gap) or ns.Grid().gap
+	local d, gap = ns.Dp(STANCE.slot), ns.Upright() and ns.Dp(ns.UPRIGHT_DP.gap) or ns.Grid().gap
 	local n = #forms
 	local long, vertical = math.max(1, n * d + math.max(0, n - 1) * gap), place.vertical
 	stanceRoot:SetSize(vertical and d or long, vertical and long or d)
 	for i, button in ipairs(stance) do
 		local form = forms[i]
-		button.formIndex = form and form.index
-		button:SetAttribute("spell", form and form.spell)
+		button.formIndex, formSpells[button] = form and form.index, form and form.spell
+		button:SetAttribute("spell", ns.Slotless.ByName(formSpells[button]))
 		Slot.Shape(button, place.square)
 		sizeSlot(button, d)
 		button:ClearAllPoints()
@@ -1539,8 +1584,9 @@ end
 
 linkAdd("stance")
 ns.Element({
-	id = "stance", name = "Stances", frame = stanceRoot, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
-	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = "Vertical layout" },
+	id = "stance", name = translate("Stances"), frame = stanceRoot, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
+	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = translate("Vertical layout") },
+	inside = function() return { unpack(stance, 1, #api.stanceForms()) } end,
 })
 
 for _, event in ipairs({ "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" }) do ns.Listen(event, function() ns.Fire("FWT_LAYOUT", "stance") end) end
@@ -1626,6 +1672,7 @@ ns.Listen("FWT_MACROS", function()
 end)
 
 ns.Listen("FWT_SPELLS", function()
+	for _, button in ipairs(stance) do button:SetAttribute("spell", ns.Slotless.ByName(formSpells[button])) end
 	for id, button in pairs(CUSTOM) do
 		local cfg = buttonConfig()[id]
 		if cfg and cfg.kind == "spell" then button:SetAttribute("spell", ns.Slotless.Castable(cfg)) end

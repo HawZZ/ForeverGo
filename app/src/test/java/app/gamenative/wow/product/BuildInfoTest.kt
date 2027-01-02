@@ -13,7 +13,7 @@ class BuildInfoTest {
             "CDN Hosts!STRING:0|CDN Servers!STRING:0|Tags!STRING:0|Armadillo!STRING:0|Last Activated!STRING:0|Version!STRING:0|" +
             "KeyRing!HEX:16|Product!STRING:0"
     private val row =
-        "us|1|84bea4233331e390fda8724c6f91ffa5|f065eade5276a5ac05606e60a4c5a1f7|aaaa|1234|tpr/wow|" +
+        "${GameRegion.available.first().code}|1|84bea4233331e390fda8724c6f91ffa5|f065eade5276a5ac05606e60a4c5a1f7|aaaa|1234|tpr/wow|" +
             "level3.blizzard.com us.cdn.blizzard.com||Windows arm64 enUS||2026-10-17T00:00:00Z|1.60.1.70450||wow_classic_beta"
     private val text = "$header\n$row\n"
 

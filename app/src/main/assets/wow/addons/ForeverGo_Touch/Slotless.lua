@@ -7,7 +7,7 @@ if not (ns and ns.app) then return end
 -- exact rank by ID; an item "item:ID"; a macro by name (Go actions are character macros by name), or by its live index while
 -- others share its name (S.Macro). "worn" uses whatever is in that inventory slot (a trinket). { kind = "action", id = slot }
 -- only shows what the game itself puts on a vehicle, override or possess bar (the wheel's page 1 while one is up); nothing of
--- ours is ever written to a slot.
+-- ours is ever written to a slot. heal = { place, stay, again } on an entry: a tap opens the friends to cast it on (Heal.lua).
 -- Visuals are ours: icon, cooldown, usable / no mana, out of range (polled every 0.2 s), item count, the current spell ring.
 -- Wheel buttons (S.Make with action = true) wear ActionButtonTemplate, the visual-only template under Blizzard's action
 -- buttons (as LibActionButton): its range dot, attack flash, proc glow (SPELL_ACTIVATION_OVERLAY_GLOW_*, the native alert
@@ -21,7 +21,9 @@ local S = { buttons = {} }
 ns.Slotless = S
 
 local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.2, 1, 3, 1.4
-local KEYS = { "type", "spell", "item", "macro", "action" }
+local KEYS = { "type", "spell", "item", "macro", "action", "fgheal" }
+-- What the wheel and the grid store for each button and page.
+S.STORED = { "type", "spell", "item", "macro", "fgheal" }
 local NO_MANA, UNUSABLE, OUT = { 0.5, 0.5, 1 }, { 0.4, 0.4, 0.4 }, { 0.8, 0.1, 0.1 }
 -- The retail-style alert (ActionButtonSpellAlertManager's) first, then the classic overlay glow (ActionButton_ShowOverlayGlow's).
 local ALERT_TEMPLATES = { "ActionButtonSpellAlertTemplate", "ActionBarButtonSpellActivationAlert" }
@@ -62,6 +64,7 @@ local function spellNamed(name)
 	local info = name and call(C_Spell and C_Spell.GetSpellInfo, name)
 	return info and info.spellID or nil
 end
+S.SpellNamed = spellNamed
 
 -- Macros --------------------------------------------------------------------------------------------------------------------------
 -- Names needn't be unique and indexes move whenever a macro is added, deleted or renamed. So an entry also keeps the macro's
@@ -176,10 +179,10 @@ end
 -- What a tap on a spell entry casts now: the version a talent or a form gives of what the button holds, for a Max spell the
 -- highest known rank. The stored ID can be a version the player no longer has: grey, or with another form's icon.
 local casts = setmetatable({}, { __mode = "k" })
+local castID
 local function castOf(entry)
 	if not casts[entry] then
-		local cast = entry.max and spellNamed(entry.name) or S.Castable(entry)
-		casts[entry] = type(cast) == "number" and cast or entry.id or entry.spell
+		casts[entry] = entry.max and spellNamed(entry.name) or castID(entry)
 	end
 
 	return casts[entry]
@@ -249,14 +252,14 @@ local function knownRank(id)
 	return now
 end
 
--- What a "spell" attribute holds to cast an entry's spell (a fixed button's config, Buttons.lua, holds the ID as spell): the ID,
--- but a mount's name (the stored one, if the client has none yet), and for a talent's version of a spell the spell it replaced.
--- The game ignores a mount or a talent's version cast by ID, without an error. The replaced spell casts whichever version is
--- active, so the entry keeps it (base) for when the talent is gone and the client no longer tells.
-function S.Castable(entry)
+local function isMount(id) return call(C_MountJournal and C_MountJournal.GetMountFromSpell, id) end
+
+-- The spell a spell entry casts (a fixed button's config, Buttons.lua, holds the ID as spell): its own, or for a talent's version
+-- the one it replaced, as the game ignores the version cast by ID. The replaced spell casts whichever version is active, so the
+-- entry keeps it (base) for when the talent is gone and the client no longer tells.
+function castID(entry)
 	local id = entry.id or entry.spell
-	if not id then return nil end
-	if call(C_MountJournal and C_MountJournal.GetMountFromSpell, id) then return spellName(id) or entry.name or id end
+	if not id or isMount(id) then return id end
 
 	local base = baseSpell(id)
 	if base and base ~= entry.base then
@@ -266,6 +269,41 @@ function S.Castable(entry)
 	if entry.base then note(("spell %s casts as %s%s"):format(id, entry.base, base and "" or ", remembered"), "I", true) end
 
 	return knownRank(entry.base or id)
+end
+
+-- What a "spell" attribute holds to cast this spell: its name with its rank. A secure button casts a number with CastSpellByID and
+-- leaves out that function's third argument, "try to toggle": it starts a form, stealth or an aspect and never ends it (Ghost
+-- Wolf, #54). A name does both, as /cast does. The number stays for a harmful spell, which has nothing to end: a second tap
+-- must not take back a queued Heroic Strike or stop Auto Shot. It also stays while the name leads to another spell.
+local waiting, asked = {}, {}
+function S.ByName(id)
+	local spells = C_Spell or {}
+	if not (id and spells.GetSpellInfo) or call(spells.IsSpellHarmful, id) then return id end
+	-- The rank reads as empty until the client has loaded it, and a bare name casts the highest one.
+	if spells.IsSpellDataCached and spells.RequestLoadSpellData and not spells.IsSpellDataCached(id) then
+		if not asked[id] then
+			waiting[id], asked[id] = true, true
+			spells.RequestLoadSpellData(id)
+		end
+		return id
+	end
+
+	local name, rank = spellName(id), call(spells.GetSpellSubtext, id)
+	-- Only a rank ("Rank 2"): "Shapeshift" or "Racial" is no part of what a macro needs.
+	local full = name and rank and rank:find("%d") and ("%s(%s)"):format(name, rank) or name
+	local found = spellNamed(full)
+	if found and (found == id or baseSpell(found) == id or call(spells.GetOverrideSpell, id) == found) then return full end
+
+	note(("spell %s casts by its number, its name leads to %s"):format(id, tostring(found)), "W", true)
+	return id
+end
+
+-- For an entry. A mount by its name alone (the stored one, if the client has none yet): the game ignores one cast by ID.
+function S.Castable(entry)
+	local id = entry.id or entry.spell
+	if id and isMount(id) then return spellName(id) or entry.name or id end
+
+	return S.ByName(castID(entry))
 end
 
 -- A tap on something the player no longer has: the game mostly says nothing, so we do, in its red text. What only can't be used
@@ -326,10 +364,7 @@ function S.Bare(entry)
 	return not secret(icon) and not icon
 end
 
--- Attribute values for an entry (nil clears them all).
-function S.Attributes(entry)
-	if not entry then return {} end
-
+local function attributes(entry)
 	local kind, id = entry.kind, entry.id
 	if kind == "spell" then return { type = "spell", spell = entry.max and entry.name or S.Castable(entry) } end
 	if kind == "item" then return { type = "item", item = "item:" .. id } end
@@ -339,6 +374,15 @@ function S.Attributes(entry)
 	if kind == "action" then return { type = "action", action = id } end
 
 	return {}
+end
+
+-- Attribute values for an entry (nil clears them all).
+function S.Attributes(entry)
+	if not entry then return {} end
+
+	local attrs = attributes(entry)
+	attrs.fgheal = ns.Heal and ns.Heal.Code(entry) or nil
+	return attrs
 end
 
 -- The placed marker's key (Actions.EntryKey / SlotKey): "max:<name>", "id:<spell>", "item:<id>", "macro:<name>", with
@@ -542,22 +586,42 @@ function S.Update(button)
 		local flash = flashOn(entry, spell)
 		if flash ~= nil then ns.Slot.Flash(button, flash) end
 	end
+	if ns.Heal and ns.Heal.Badge then ns.Heal.Badge(button) end
 	if button.fgAfter then button.fgAfter(button) end
 end
 
--- In range of the target or not; nil without a target or a range. Secret values read as nil.
+-- The unit a tap would go to, for the range only. As the client's own rule (Blizzard_GamepadTargeting, TargetLogic.lua): a harmful spell goes to
+-- the soft enemy while there is no living target it can hit. The client makes that one the target only once a cast is on its way, so an enemy too
+-- far for the first one never becomes it. A spell that also helps goes to a friend who is the target.
+local function aimedAt(harmful, helpful)
+	local there, dead, foe, friend = UnitExists("target"), call(UnitIsDeadOrGhost, "target"), call(UnitCanAttack, "player", "target"), call(UnitCanAssist, "player", "target")
+	local soft = UnitExists("softenemy")
+	if secret(harmful, helpful, there, dead, foe, friend, soft) or not harmful or not soft then return "target" end
+
+	return there and not dead and (foe or helpful and friend) and "target" or "softenemy"
+end
+
+-- In range of the unit a tap would go to or not; nil without one or without a range. Secret values read as nil.
 local function inRange(entry)
-	local target = UnitExists("target")
-	if not entry or secret(target) or not target then return nil end
+	if not entry then return nil end
 
 	local kind, id = entry.kind, entry.id
 	local spell, item, out = spellOf(entry), itemOf(entry), nil
-	if kind == "action" then
-		out = call(api(C_ActionBar, "IsActionInRange"), id)
-	elseif spell then
-		out = call(api(C_Spell, "IsSpellInRange"), spell, "target")
+	local unit = "target"
+	if spell then
+		unit = aimedAt(call(api(C_Spell, "IsSpellHarmful"), spell), call(api(C_Spell, "IsSpellHelpful"), spell))
 	elseif item then
-		out = call(api(C_Item, "IsItemInRange"), item, "target")
+		unit = aimedAt(call(api(C_Item, "IsHarmfulItem"), item), call(api(C_Item, "IsHelpfulItem"), item))
+	end
+	local there = UnitExists(unit)
+	if secret(there) or not there then return nil end
+
+	if kind == "action" then
+		out = call(api(C_ActionBar, "IsActionInRange"), id, unit)
+	elseif spell then
+		out = call(api(C_Spell, "IsSpellInRange"), spell, unit)
+	elseif item then
+		out = call(api(C_Item, "IsItemInRange"), item, unit)
 	end
 	if ns.Slot.Secret(out) then return nil end
 	if out == 0 then return false end
@@ -655,8 +719,9 @@ function S.HoldTip(button, fill)
 	button:HookScript("OnDragStart", hideTip)
 end
 
--- LibActionButton's cast frame wiring: a hidden cast clears the reticle, the end burst's finish hides the cast frame.
-local function wireCast(button)
+-- LibActionButton's cast frame wiring: a hidden cast clears the reticle, the end burst's finish hides the cast frame. Every button made from
+-- ActionButtonTemplate needs it: the template's own scripts call methods that only Blizzard's action buttons have.
+function S.WireCast(button)
 	local anim = button.SpellCastAnimFrame
 	if not anim then return end
 
@@ -686,7 +751,7 @@ function S.Make(name, parent, onSet, action)
 		local overlay = button.TextOverlayContainer
 		button.fgCooldown, button.fgCount = button.cooldown, button.Count or (overlay and overlay.Count)
 		button.fgName, button.fgAction = button.Name, true
-		wireCast(button)
+		S.WireCast(button)
 	else
 		button = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
 		local s = Slot.Skin(button)
@@ -705,7 +770,7 @@ function S.Make(name, parent, onSet, action)
 		if InCombatLockdown() then return end
 		if GetCursorInfo() then
 			if not receive(self) then return end
-		elseif not (mouse == "LeftButton" and self.fwtIndex and ns.Book and ns.Book.ChooseSlot(self)) then
+		elseif not (mouse == "LeftButton" and (self.fwtIndex and ns.Book and ns.Book.ChooseSlot(self) or self.fgQuick and ns.HealEdit and ns.HealEdit.Tap(self))) then
 			return
 		end
 
@@ -718,6 +783,7 @@ function S.Make(name, parent, onSet, action)
 
 		-- For the Debug Log: this click ran nothing.
 		self.fgDropped, self.fgIdleAt = nil, GetTime()
+		if self.fwtIndex and ns.HealEdit then ns.HealEdit.Chosen(self) end
 		if not InCombatLockdown() then self:SetAttribute("type", S.Attributes(self.fgEntry).type) end
 	end)
 	-- Our own enter and leave, replacing ActionButtonTemplate's (Blizzard's tooltip at touch-down): the press look only.
@@ -877,6 +943,8 @@ for event, how in pairs(CASTS) do
 		if secret(unit) or unit ~= "player" then return end
 
 		eachWithSpell(spell, function(button) if button.fgAction then how[1](button, how[2], how[3]) end end)
+		-- The friend healed last shows the cast too (HealView.lua).
+		if S.follower and S.follower.fgEntry and S.follower:IsVisible() and spellName(spellOf(S.follower.fgEntry)) == spellName(spell) then how[1](S.follower, how[2], how[3]) end
 	end)
 end
 
@@ -915,6 +983,7 @@ local function syncMacros()
 		if entry and entry.kind == "macro" then
 			-- Only this one: Edit Mode and a dropping click clear "type" for a while.
 			button:SetAttribute("macro", S.Macro(entry))
+			button:SetAttribute("fgheal", S.Attributes(entry).fgheal)
 			S.Show(button, entry)
 		end
 	end
@@ -935,6 +1004,13 @@ end
 ns.Listen("SPELLS_CHANGED", function()
 	casts = setmetatable({}, { __mode = "k" })
 	ns.AfterCombat("slotless:spells", syncSpells)
+end)
+ns.Listen("SPELL_DATA_LOAD_RESULT", function(id)
+	if secret(id) or not waiting[id] then return end
+
+	waiting[id] = nil
+	-- Not inside the request, which can answer at once, and once for all of them.
+	if not next(waiting) then C_Timer.After(0, function() ns.AfterCombat("slotless:spells", syncSpells) end) end
 end)
 
 -- Another trinket in the slot, or none. FWT_WORN: as FWT_MACROS.

@@ -605,6 +605,10 @@ https://github.com/racha/ForeverGo/releases/tag/components-v2. The last patch ad
 https://github.com/whitebelyash/mesa-unified/pull/12 by Aydar Kamaltdinov. Mesa is MIT licensed. The complete
 notices ship as NOTICE.txt inside the driver ZIP.
 
+turnip-gen8-lab1.zip, only in Dev builds, is the same source built by tools/turnip/build.sh without the last patch and with
+tools/turnip/sched-adaptive.patch, adapted from https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu (MIT
+License).
+
 ## DXVK 2.6.2 (patched for PowerVR)
 
 dxvk-2.6.2-wow-aarch64-powervr2.wcp is DXVK v2.6.2 (https://github.com/doitsujin/dxvk, zlib/libpng license)
@@ -618,12 +622,52 @@ which doesn't have this change.
 
 ## DXVK 2.4.1 (persistent VkPipelineCache)
 
-dxvk-2.4.1-wow-aarch64-vkcache1.wcp is DXVK v2.4.1 (https://github.com/doitsujin/dxvk, zlib/libpng license) built for
+dxvk-2.4.1-wow-aarch64-vkcache3.wcp is DXVK v2.4.1 (https://github.com/doitsujin/dxvk, zlib/libpng license) built for
 Windows ARM64 by tools/dxvk/build.sh with tools/dxvk/vk-pipeline-cache.patch, contributed to ForeverGo by Valkhes in
 https://github.com/racha/ForeverGo/pull/8. The DXVK 2.6.2 above has the same patch. When DXVK_VK_PIPELINE_CACHE=1 is
 set (used on proprietary/System Vulkan drivers that do not use Mesa's disk shader cache under Wine), it persists the
 Vulkan binary VkPipelineCache alongside the DXVK state cache. Turnip and PanVK keep using
-dxvk-2.4.1-wow-aarch64-test.wcp, which doesn't have this change.
+dxvk-2.4.1-wow-aarch64-test.wcp, which doesn't have this change. tools/dxvk/arm-release-command-pools.patch, which stops a leak with
+Arm's Mali driver, is from a finding of https://github.com/ashmerra/wehavephones (commit 4653d15, WeHavePhones, MIT License, below).
+
+## DXVK 2.4.1 (shared buffer copies)
+
+dxvk-2.4.1-wow-aarch64-lab3.wcp is DXVK v2.4.1 (https://github.com/doitsujin/dxvk, zlib/libpng license) built for Windows
+ARM64 by tools/dxvk/build.sh. The licenses of DXVK and the libraries built into it are in licenses/ inside the archive. Its
+patches do nothing until they are switched on, except the second, which only acts on Arm GPUs. The app uses it on the Adreno
+830 and 840, with share-copies.patch on:
+
+- tools/dxvk/share-upload-buffers.patch, adapted from https://github.com/ashmerra/wehavephones (WeHavePhones, MIT License).
+- tools/dxvk/arm-release-command-pools.patch, from a finding of the same project.
+- tools/dxvk/small-memory-chunks.patch, the rule of https://github.com/Droid-Deck/DroidDeck/pull/5083 by Kurt Himebauch
+  (xXJSONDeruloXx, GPL-3.0), written again for this version.
+- tools/dxvk/share-copies.patch, adapted from
+  https://github.com/YoruDev-Ryland/WoWForeverywhere/pull/122 by grutamu (zlib/libpng license).
+
+The WeHavePhones patch is under this license:
+
+MIT License
+
+Copyright (c) 2023 BrunoSX
+Copyright (c) 2026 ashmerra
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ## Proton Wine 11.0-3 (arm64ec)
 
@@ -636,7 +680,7 @@ tools/trim_proton_i386.py.
 
 ## Optional driver downloads
 
-Settings can download more Turnip builds when the player asks for one. They are not part of the APK. They come from
+Settings can download more drivers when the player asks for one. They are not part of the APK. The Turnip builds come from
 https://github.com/StevenMXZ/Adreno-Tools-Drivers and https://github.com/arusiasotto/wow-forever-a840.
 
 Turnip-Banners-A8xx-20261223-r3, for the Adreno 850, comes from https://github.com/jaredgei/wow-forever-android (GPL-3.0),
@@ -645,9 +689,13 @@ https://github.com/The412Banner/Banners-Turnip (GPL-3.0). The build script is to
 ZIP carries the licence texts. Turnip-Banners-A8xx-20261223-r3-a845, for the Adreno 845, is the same build with a chip entry added,
 from commit f1f941082c3e22240192edf8f8f2d82f87c91d52 with the script in that commit.
 
-Mesa Turnip v27.0.0-20261229-A8xx, for the Adreno 850, comes from https://github.com/The412Banner/Banners-Turnip (GPL-3.0),
-release v27.0.0-20261229. It is Mesa 44a9ebb (mostly MIT) with that repository's Adreno 8xx patches. The build script is
+Mesa Turnip v27.0.0-20270102-r2-A8xx, for the Adreno 850, comes from https://github.com/The412Banner/Banners-Turnip (GPL-3.0),
+release v27.0.0-20270102-r2. It is Mesa 0a72b89 (mostly MIT) with that repository's Adreno 8xx patches. The build script is
 build_turnip.sh at that tag.
+
+RADV Xclipse 1.9.5 and 2.0.0, for Samsung Xclipse GPUs, come from https://github.com/JimVulkan/radv-xclipse, releases v1.9.5
+(commit 1fb017b) and v2.0.0 (commit 27c7d7c). They are Mesa 27.0.0-devel with changes by JimVulkan (MIT). Files from Mesa keep their
+own licences, mostly MIT. The complete notices are in NOTICE.txt inside each ZIP, and the source and build scripts are in that repository.
 
 ## We Have Phones
 
@@ -702,6 +750,8 @@ From DroidDeck, read at the mirror https://github.com/The412Banner/DroidDeck:
 
 - The412Banner: commit 41a46c1a (which motion the LSFG delta passes read, `app/src/main/cpp/lsfg/`, its test, and
   `tools/patches/lsfg-vk-delta-motion.patch`). Its message credits Camille LaVey for reporting the fault.
+- Kurt Himebauch (xXJSONDeruloXx): commits 531d1015 and 55e19ada, https://gitlab.com/droiddeck/DroidDeck (even spacing of generated pictures,
+  `app/src/main/cpp/framegen/framegen_spacing.h`, and the patterns in `framegen_rhythm_test.cpp`)
 - MaxsTechReview: pull request 4994, commit 0617416f (`RegistryRepair.kt`)
 
 From gi4c0's wow-forever-android, https://github.com/gi4c0/wow-forever-android: commit 6ac53e0 (Caps Lock and Num Lock, `Keyboard.java`,
@@ -709,3 +759,6 @@ From gi4c0's wow-forever-android, https://github.com/gi4c0/wow-forever-android: 
 
 From jaredgei's wow-forever-android, https://github.com/jaredgei/wow-forever-android: pull request 114 by Bryan Furia (bryfur)
 (`GameBooster.kt`, `SelfInstaller.kt`).
+
+From YoruDev-Ryland's WoWForeverywhere, https://github.com/YoruDev-Ryland/WoWForeverywhere: pull request 120 by grutamu (fdsan no longer closes the
+game, `gamenative_dns_v4mapped.c`).

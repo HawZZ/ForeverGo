@@ -87,8 +87,10 @@ _G.ForeverGoHub = {
 	GetRight = function() return (live.hubLeft or 0) + 416 end,
 }
 
+local focusTold = {}
 local ns = {
-	app = {}, Fishing = function() return live.fishing or false end,
+	Fire = function(event, box) if event == "FWT_FOCUS" then focusTold[#focusTold + 1] = box or "none" end end,
+	app = {}, Upright = function() return live.upright or false end,
 	Hub = { IsOpen = function() return hubOpen end, Open = function() hubOpen = true end, Close = function() hubOpen = false end },
 	Book = { Right = function() return live.bookRight or 0 end },
 	IsDirty = function() return live.dirty or false end,
@@ -171,7 +173,7 @@ local function message(values)
 
 	local state = {}
 	for n = 0, 25 do state[n + 1] = math.floor(bytes[3 + math.floor(n / 8)] / 2 ^ (n % 8)) % 2 end
-	return { state = table.concat(state, "", 1, 25):gsub("%.0", ""), up = state[26] == 1, payload = { unpack(bytes, 7, 17) } }
+	return { state = table.concat(state, "", 1, 25):gsub("%.0", ""), last = bytes[6], up = state[26] == 1, payload = { unpack(bytes, 7, 17) } }
 end
 local function decode() return message().state end
 
@@ -248,6 +250,36 @@ check("idle before hover", { 0 })
 live.foci = { {} }
 sampler.scripts.OnUpdate(nil, 0.03)
 assert(decode() == expect({ 0, 2 }), "UIHOVER on the sampler tick")
+
+-- A frame the camera turns through counts as the world.
+local through = {}
+ns.seeThrough[through] = true
+reset({ foci = { through } })
+check("heal mode's layer around the friends", { 0 })
+
+-- Bits 26 and 27, in the byte that says the interface is on the screen: the arch is open, the pointer is on the pet portrait.
+do
+	local open, seen, over = false, true, false
+	ns.Heal = { IsOpen = function() return open end }
+	ns.petHold = { IsVisible = function() return seen end, IsMouseOver = function() return over end }
+	for _, case in ipairs({ { false, true, false, 2 }, { true, true, false, 6 }, { true, true, true, 14 }, { false, true, true, 10 }, { false, false, true, 2 } }) do
+		open, seen, over = case[1], case[2], case[3]
+		sampler.scripts.OnUpdate(nil, 0.03)
+		assert(message().last == case[4], "bits 26 and 27: " .. message().last .. " want " .. case[4])
+	end
+	-- Bit 28: a drag only nudges the view.
+	local camera, nudge = ns.Camera, true
+	ns.Camera = { Nudging = function() return nudge end }
+	sampler.scripts.OnUpdate(nil, 0.03)
+	assert(message().last == 18, "bit 28: " .. message().last)
+	nudge = false sampler.scripts.OnUpdate(nil, 0.03)
+	assert(message().last == 2, "and gone")
+	ns.Camera = camera
+	over, seen, live.session = true, true, false
+	fire("FWT_ENABLED", false)
+	assert(message().last == 2, "nothing in a controller session")
+	ns.Heal, ns.petHold = nil, nil
+end
 
 -- Session off stops the sampler and clears UIHOVER.
 reset({ session = false })
@@ -419,7 +451,7 @@ for row in io.lines("app/src/test/lua/beacon_line_fixture.txt") do
 		local bits, bytes = {}, {}
 		for n = 0, 24 do bits[n] = math.floor(tonumber(state, 16) / 2 ^ n) % 2 end
 		for byte in ui:gmatch("%x%x") do bytes[#bytes + 1] = tonumber(byte, 16) end
-		local got = table.concat(ns.BeaconCells(bits, up == "1", bytes)):gsub("%.0", "")
+		local got = table.concat((ns.BeaconCells(bits, up == "1", bytes))):gsub("%.0", "")
 		assert(got == want, "fixture " .. state .. ": " .. got)
 		fixtures = fixtures + 1
 	end
@@ -444,9 +476,9 @@ assert(idle.up and idle.payload[1] == 0, "idle payload")
 ns.BeaconPress()
 assert(decode():sub(23, 23) == "1", "a press is on the line when the call returns")
 ns.BeaconPress()
-ns.BeaconError()
-assert(decode():sub(24, 24) == "1", "so is an error")
-ns.BeaconError()
+ns.BeaconDouble()
+assert(decode():sub(24, 24) == "1", "so is a double")
+ns.BeaconDouble()
 ns.BeaconStrong()
 assert(message().payload[1] == 32, "and the strong one")
 ns.BeaconStrong()
@@ -469,6 +501,18 @@ assert(decode():sub(4, 4) == "1", "TYPING bit still set")
 reset({})
 fire("FWT_SETTING", "line")
 assert(message().payload[1] == 0, "rect gone when focus goes")
+
+-- The gear's column over a box that keeps the focus: not typing for the app, so its keyboard makes room. Typing again when it closes.
+reset({ keyFocus = box })
+fire("FWT_SETTING", "line")
+ns.railOpen = true
+fire("FWT_MENU", true)
+assert(decode():sub(4, 4) == "0" and message().payload[1] == 0, "no typing under the gear's column")
+ns.railOpen = false
+fire("FWT_MENU", false)
+assert(decode():sub(4, 4) == "1" and message().payload[1] == 2, "typing again")
+reset({})
+fire("FWT_SETTING", "line")
 
 -- Quick Options: 0 until the first tap, one more per tap whatever else the line says, 255 goes round to 1 and never to "none".
 -- An app that doesn't know byte 10 reads the same flags and rect.
@@ -545,5 +589,140 @@ assert(decode():sub(25, 25) == "1", "reload wanted sets bit 24")
 ns.reloadWanted = nil
 fire("FWT_ENABLED")
 assert(decode():sub(25, 25) == "0", "no reload wanted clears bit 24")
+
+-- What other addons ask for is a block of its own, pixels 378 to 417: only for an app that says it knows it, and only while there is something.
+-- The message before it is the same, pixel for pixel. The rows are the fixture's, from the same independent encoder.
+local function asked()
+	local out, all = {}, pixels()
+	for i = 1, 40 do
+		local t = all[377 + i]
+		out[i] = t and math.floor((t.r * 4 + t.g * 2 + t.b) * 255 / 16 + 0.5) or 0
+	end
+	return table.concat(out), all[378] ~= nil
+end
+local rows = {}
+for row in io.lines("app/src/test/lua/ask_line_fixture.txt") do
+	local bytes, cells, want = row:match("^(%x+) (%d+) (%d+)$")
+	if bytes then rows[#rows + 1] = { bytes = bytes, cells = cells, want = want } end
+end
+assert(#rows == 5, "all rows read")
+reset({})
+fire("FWT_SETTING", "line")
+local plain = table.concat(digits())
+local wish
+ns.Asks = function() return wish end
+wish = { 0x41, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+for _, signal in ipairs({ "none", { asks = 2 }, { controls = true } }) do
+	ns.app.signal = type(signal) == "table" and signal or nil
+	fire("FWT_SETTING", "line")
+	assert(select(2, asked()) == false and table.concat(digits()) == plain, "an app that does not know it: not even a pixel made")
+end
+ns.app.signal = { asks = 1, controls = true }
+wish = nil
+fire("FWT_SETTING", "line")
+assert(select(2, asked()) == false, "nobody asks: no pixel made either")
+local idleRow
+for _, row in ipairs(rows) do
+	if row.cells == plain then
+		idleRow, wish = true, {}
+		for byte in row.bytes:gmatch("%x%x") do wish[#wish + 1] = tonumber(byte, 16) end
+		fire("FWT_SETTING", "line")
+		assert(asked() == row.want, "row " .. row.bytes .. ": " .. asked())
+		assert(table.concat(digits()) == plain, "the message is as it was")
+	end
+end
+assert(idleRow, "the rows hold for this message: " .. plain)
+wish = nil
+fire("FWT_SETTING", "line")
+assert(asked() == ("0"):rep(40) and lineFrame.shown, "dark again")
+screenWidth = 417
+wish = { 0x41, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+fire("FWT_SETTING", "line")
+assert(asked() == ("0"):rep(40), "no room in the picture")
+screenWidth, wish, ns.Asks, ns.app.signal = 1920, nil, nil, nil
+
+-- Where a finger is Interact is one more block, pixels 418 to 465, by the same rules.
+local function keyed()
+	local out, all = {}, pixels()
+	for i = 1, 48 do
+		local t = all[417 + i]
+		out[i] = t and math.floor((t.r * 4 + t.g * 2 + t.b) * 255 / 16 + 0.5) or 0
+	end
+	return table.concat(out), all[418] ~= nil
+end
+local spot
+ns.InteractKey = { Bytes = function() return spot end }
+local lines = {}
+for row in io.lines("app/src/test/lua/key_line_fixture.txt") do
+	local bytes, cells, want = row:match("^(%x+) (%d+) (%d+)$")
+	if bytes then lines[#lines + 1] = { bytes = bytes, cells = cells, want = want } end
+end
+assert(#lines == 3, "all rows read")
+local function spotOf(row)
+	local out = {}
+	for byte in row.bytes:gmatch("%x%x") do out[#out + 1] = tonumber(byte, 16) end
+	return out
+end
+fire("FWT_SETTING", "line")
+plain = table.concat(digits())
+for _, signal in ipairs({ { asks = 1 }, { asks = 1, interact = false } }) do
+	ns.app.signal, spot = signal, spotOf(lines[1])
+	fire("FWT_SETTING", "line")
+	assert(select(2, keyed()) == false and not ns.CanKey(), "an app that does not send the key: not even a pixel made")
+end
+ns.app.signal, spot = { asks = 1, interact = true }, nil
+fire("FWT_SETTING", "line")
+assert(select(2, keyed()) == false and ns.CanKey(), "no place: no pixel made either")
+local matched = 0
+for _, row in ipairs(lines) do
+	if row.cells == plain then
+		matched, spot = matched + 1, spotOf(row)
+		fire("FWT_SETTING", "line")
+		assert(keyed() == row.want, "row " .. row.bytes .. ": " .. keyed())
+		assert(table.concat(digits()) == plain, "the message is as it was")
+	end
+end
+assert(matched == 2, "the rows hold for this message: " .. plain)
+screenWidth = 465
+fire("FWT_SETTING", "line")
+assert(keyed() == ("0"):rep(48) and not ns.CanKey(), "no room in the picture")
+screenWidth, ns.InteractKey, ns.app.signal = 1920, nil, nil
+
+-- Any edit box is noticed within one sample, also a change from one to another; told once each.
+local other = { HasFocus = function() return true end, GetRect = function() return 0, 0, 192, 108 end, GetEffectiveScale = function() return 1 end }
+reset({})
+fire("FWT_SETTING", "line")
+focusTold = {}
+local counted = ns.focusCount
+local function sample() sampler.scripts.OnUpdate(sampler, 0.03) end
+live.keyFocus = box
+sample()
+assert(decode():sub(4, 4) == "1" and close(u16(message().payload, 6), 0.3), "a box got the focus without an event")
+live.keyFocus = other
+sample()
+assert(close(u16(message().payload, 6), 0.1), "the next box: its place")
+live.keyFocus = nil
+sample()
+assert(decode():sub(4, 4) == "0" and message().payload[1] == 0)
+assert(ns.focusCount == counted + 3, "each change counts")
+assert(#focusTold == 3 and focusTold[1] == box and focusTold[2] == other and focusTold[3] == "none", "told once each")
+
+-- What that costs: one more read a sample, and with nothing changed no paint and no memory.
+local reads, read = 0, GetCurrentKeyBoardFocus
+function GetCurrentKeyBoardFocus() reads = reads + 1 return read() end
+local nothing = {}
+live.foci = nothing
+sample()
+local painted, ticks = lineFrame.textures[10].colours, 1000
+reads = 0
+ns.AnyBagShown = function() return false end
+collectgarbage() collectgarbage("stop")
+local before = collectgarbage("count")
+for _ = 1, ticks do sample() end
+local grown = collectgarbage("count") - before
+collectgarbage("restart")
+assert(reads == ticks, "one read a sample: " .. reads)
+assert(lineFrame.textures[10].colours == painted, "nothing painted")
+assert(grown < 0.1, "no garbage: " .. grown .. " KB")
 
 print("beacon_spec: ok")
