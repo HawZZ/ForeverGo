@@ -56,13 +56,14 @@ internal object TurnipCatalog {
         "35b0e2a56c2329b749563fe2b1f4050c41222277a90017074a671788068e00c7")
 
     // Banners-Turnip's own later build. It fixes characters drawn black with MSAA on the 850. It has no entry for the 845.
-    const val BANNERS_MSAA_NAME = "Mesa Turnip v27.0.0-20261231-r2-A8xx"
+    const val BANNERS_MSAA_NAME = "Mesa Turnip v27.0.0-20270102-r2-A8xx"
     private val bannersMsaa = Build(BANNERS_MSAA_NAME,
-        "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261231-r2/Turnip-v27.0.0-20261231-r2-A8xx.zip",
-        "d30c69b721c4fb7202776796208d7ff0515329ac39a7cca9b8d9516f857fc15f")
+        "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20270102-r2/Turnip-v27.0.0-20270102-r2-A8xx.zip",
+        "5392813466b748ebc6e6737a993ed03d47fa94af435ea3b1fdb64cf878c81b57")
 
-    // The build offered before it. No longer a download, but a player who has it keeps it, with the same flags.
-    const val BANNERS_MSAA_OLD_NAME = "Mesa Turnip v27.0.0-20261229-A8xx"
+    // The builds offered before it. No longer downloads, but a player who has one keeps it, with the same flags.
+    // The 31 Dec one can jump to address 0: it reuses its own small buffers, with a race between threads.
+    val BANNERS_MSAA_OLD_NAMES = setOf("Mesa Turnip v27.0.0-20261231-r2-A8xx", "Mesa Turnip v27.0.0-20261229-A8xx")
 
     // JimVulkan's RADV for Samsung Xclipse, the plain Android packages. The names are the ones their meta.json declares.
     const val XCLIPSE_195_NAME = "RADV Xclipse (Mesa 27.0.0-devel-1fb017b)"
@@ -78,7 +79,7 @@ internal object TurnipCatalog {
     )
 
     private val flushed = setOf(banners.name, banners845.name)
-    private val flushedOn850 = setOf(BANNERS_MSAA_NAME, BANNERS_MSAA_OLD_NAME)
+    private val flushedOn850 = BANNERS_MSAA_OLD_NAMES + BANNERS_MSAA_NAME
 
     // Use the original profile. Its driver can change after the player makes a selection.
     // An [api] of 0 is unknown, as in [DriverDevice].
@@ -94,7 +95,7 @@ internal object TurnipCatalog {
         else -> emptyList()
     }
 
-    // Without bannersMsaa and the one before it: they are made for every 8xx, so a player on another GPU can still add them by hand.
+    // Without bannersMsaa and the ones before it: they are made for every 8xx, so a player on another GPU can still add them by hand.
     fun isKnown(name: String): Boolean = name == previous.name || name == rutabaga.name || name == banners.name ||
         name == banners845.name || gen8.any { it.name == name } || older.any { it.name == name }
 

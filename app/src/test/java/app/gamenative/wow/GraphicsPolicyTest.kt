@@ -326,8 +326,8 @@ class GraphicsPolicyTest {
     }
 
     @Test fun theMsaaBuildsAreFlushedOnTheAdreno850Only() {
-        // The second one was the download before. Players keep it, picked or not.
-        val builds = listOf("Mesa Turnip v27.0.0-20261231-r2-A8xx", "Mesa Turnip v27.0.0-20261229-A8xx")
+        // The first is the download. The others were downloads before it. Players keep it, picked or not.
+        val builds = listOf("Mesa Turnip v27.0.0-20270102-r2-A8xx", "Mesa Turnip v27.0.0-20261231-r2-A8xx", "Mesa Turnip v27.0.0-20261229-A8xx")
         val automatic = all.associateWith { plan(it) }
         val ids = builds.flatMap { build -> listOf(build, "$build-0123456789ab").onEach { addDriver(it, declared = build) } }
         val gpu = GpuProfile.ADRENO_85X
