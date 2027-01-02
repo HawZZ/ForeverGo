@@ -7,6 +7,8 @@ if not (ns and ns.app) then return end
 local EM, Hub, Buttons = ns.EditMode, ns.Hub, ns.Buttons
 if not (EM and Hub) then return end
 
+-- Greyed on portrait mode's screen: every saved place is the other screen's (Portrait.lua).
+local function upright() return ns.Upright() and "" or nil end
 local function onGrid() return ns.GridEdit ~= nil and ns.Grid.On() end
 local RESET_TEXT = "Reset every touch button to its default place, size and visibility?"
 local COPY_TEXT = "Copy the spells on your action bars to the Spellwheel? They replace the spells in the same places on the wheel. Empty bar slots change nothing."
@@ -34,8 +36,9 @@ local function build(_, ui)
 	ui.Section("Action bars")
 	ns.HubRow(ui, "wheel")
 	if ns.GridEdit then ui.Choice("gridMode", "Layout", { "wheel", "grid" }, { "Wheel", "Grid" }, { get = function() return onGrid() and "grid" or "wheel" end, set = ns.Grid.SetMode }) end
-	ui.Button("Edit Mode", function() EM.Enter() end)
+	ui.Button("Edit Mode", function() EM.Enter() end, { disabled = upright })
 	ui.Button("Assign spells", function() ns.Book.Open() end, { beside = true, parent = not grid and "wheel" or nil })
+	if ns.Upright() then ui.Info("", nil, { desc = "Edit Mode works in Landscape mode only." }) end
 
 	ui.Section("Spells")
 	ns.HubRow(ui, "wheelHoldMove")
@@ -61,7 +64,7 @@ local function build(_, ui)
 	ui.Section("Reset")
 	ui.Button("Reset menu order", Buttons.ResetMenuOrder, { disabled = function() if not Buttons.MenuReordered() then return "" end end })
 	-- Size, gap, places and pages of the grid are in its Edit Mode.
-	if not grid then ui.Button("Reset layout", function() ns.Confirm(RESET_TEXT, resetAll) end, { beside = true }) end
+	if not grid then ui.Button("Reset layout", function() ns.Confirm(RESET_TEXT, resetAll) end, { beside = true, disabled = upright }) end
 end
 
-Hub.AddPage("controls", { title = "Controls", order = 1, build = build, stamp = function() return tostring(onGrid()) .. #answers() end })
+Hub.AddPage("controls", { title = "Controls", order = 1, build = build, stamp = function() return tostring(onGrid()) .. tostring(ns.Upright()) .. #answers() end })

@@ -122,6 +122,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(not ns.Upright() and ns.Secure:IsVisible(), what .. ": a game starts without it")
 	-- The game's picture is a rounded share of the phone's.
 	world.resize(1360, 628)
+	ns.char.hudGroupScale = 120
 	local before, places = saved(), snapshot()
 
 	turn(true)
@@ -177,6 +178,9 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	ns.SetPlace("wheel", { point = "CENTER", x = 1, y = 2 })
 	ns.EditMode.Enter()
 	assert(not ns.EditMode.IsOpen() and saved() == before, "no moves")
+	ns.EditMode.ResetAll()
+	ns.HudReset()
+	assert(saved() == before, what .. ": a reset here would take the other screen's places")
 
 	turn(false)
 	assert(not ns.Upright(), what .. ": all back")

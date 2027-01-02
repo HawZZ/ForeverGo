@@ -459,7 +459,7 @@ end
 
 -- The hub's "Reset whole layout": EM.ResetAll already cleared the "blz:*" moves; the group scale goes back too.
 function ns.HudReset()
-	if not ns.char then return end
+	if not ns.char or ns.Upright() then return end
 
 	ns.char.hudGroupScale = nil
 	request()

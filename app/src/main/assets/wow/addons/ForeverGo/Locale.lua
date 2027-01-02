@@ -419,6 +419,7 @@ local zhCN = {
 	["Blizzard interact"] = "暴雪交互键",
 	["Experimental"] = "实验性",
 	["Add, size and remove buttons in Edit Mode."] = "请在编辑模式下添加、缩放或移除按钮。",
+	["Edit Mode works in Landscape mode only."] = "编辑模式仅可在横屏模式下使用。",
 	["Addons that may press Interact"] = "可使用交互键的插件",
 	["Change these in the ForeverGo app: Settings > Touch controls"] = "请在 ForeverGo 应用的「设置 › 触控操作」中修改",
 	["Combat, low health and alerts"] = "战斗、低生命值和警报",

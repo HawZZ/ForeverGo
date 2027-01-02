@@ -866,11 +866,17 @@ end
 
 local function leave(back) if back then back() elseif ns.Hub then ns.Hub.Open("layout") end end
 
+-- Said on the screen: the chat is closed on portrait mode's screen.
+local function upright(what)
+	if ns.Upright() then UIErrorsFrame:AddMessage(ns.UprightRefuses(what), 1, 0.1, 0.1) end
+	return ns.Upright()
+end
+
 -- Edit Mode replaces the settings hub on screen. back runs on Exit in place of reopening the hub's Controls group.
 function EM.Enter(back)
 	if S.open or not ns.char then return end
 	if InCombatLockdown() then return ns.Print(COMBAT_MSG) end
-	if ns.Upright() then return ns.Print(ns.UprightRefuses("Edit Mode")) end
+	if upright("Edit Mode") then return end
 
 	S.back = back
 	build()
@@ -1088,9 +1094,10 @@ local function replaceLayout(layout)
 	writeIndex()
 end
 
--- Reset also brings the account-wide keys home: their default place goes to the module (and so to the app) once.
+-- Reset also brings the account-wide keys home: their default place goes to the module (and so to the app) once. Not on portrait mode's
+-- screen: the places are the other screen's, and a key's place there would be saved for it.
 function EM.ResetAll()
-	if S.open or not ns.char then return end
+	if S.open or not ns.char or upright("Reset layout") then return end
 	if InCombatLockdown() then return ns.Print(COMBAT_MSG) end
 
 	replaceLayout({})
@@ -1103,7 +1110,7 @@ function EM.ResetAll()
 end
 
 function EM.CopyFrom(key)
-	if S.open or not ns.char then return end
+	if S.open or not ns.char or upright("another character's layout") then return end
 	if InCombatLockdown() then return ns.Print(COMBAT_MSG) end
 
 	local entry = ns.db and ns.db.layouts and ns.db.layouts[key]

@@ -314,6 +314,14 @@ near(saved.top, H - b.h * b.scale, "bottom edge stops at the screen bottom")
 
 -- Double-tap the title strip: back to the default spot.
 cursorX, cursorY = 500, 400
+-- On portrait mode's screen the place is the other screen's: a double-tap leaves it.
+do
+	local wasUpright, kept = ns.Upright, ns.char.bagPos
+	ns.Upright = function() return true end
+	for _ = 1, 2 do h.scripts.OnMouseDown(h) h.scripts.OnMouseUp(h) end
+	assert(kept and ns.char.bagPos == kept, "no reset upright")
+	ns.Upright = wasUpright
+end
 h.scripts.OnMouseDown(h) h.scripts.OnMouseUp(h)
 now = now + 0.2
 h.scripts.OnMouseDown(h) h.scripts.OnMouseUp(h)

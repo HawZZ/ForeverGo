@@ -159,7 +159,7 @@ local function released(handle)
 end
 
 local function pressed(handle)
-	if not ns.char or ns.bagsLeft or InCombatLockdown() then return end
+	if not ns.char or ns.bagsLeft or ns.Upright() or InCombatLockdown() then return end
 
 	local first = ns.BagsShown()[1]
 	if not first then return end

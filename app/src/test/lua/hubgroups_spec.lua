@@ -153,6 +153,13 @@ ns.Fire("FWT_MENU_ORDER")
 tap("Reset menu order")
 assert(ns.char.menuOrder == nil and not row("Reset menu order").button:IsEnabled())
 
+-- On portrait mode's screen Edit Mode and Reset layout are off, and a note says where they work.
+local NOTE = "Edit Mode works in Landscape mode only."
+assert(row("Edit Mode").button:IsEnabled() and row("Reset layout").button:IsEnabled() and not row(NOTE))
+boot(true)
+ns.Hub.Open("controls")
+assert(not row("Edit Mode").button:IsEnabled() and not row("Reset layout").button:IsEnabled() and row(NOTE) and row("Assign spells").button:IsEnabled(), "upright")
+
 -- 4. A page that is none of the groups, as another addon's: under them, with its own rows, read again when asked.
 for _, upright in ipairs({ false, true }) do
 	boot(upright)
