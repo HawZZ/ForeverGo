@@ -239,6 +239,10 @@ def relative(page, target):
 	return posixpath.relpath(target, posixpath.dirname(page) or '.')
 
 
+def is_canonical(node):
+	return node.tag == 'link' and node.attrs.get('rel') == 'canonical'
+
+
 def address(lang, name):
 	folder = '' if lang == 'en' else f'{lang}/'
 	return URL + folder + ('' if name == 'index.html' else name)
@@ -309,9 +313,12 @@ class Site:
 		)
 		label = escape(self.ui(lang, 'label'))
 		hints = lambda other: f' data-hint="{escape(self.ui(other, "hint"))}" data-close="{escape(self.ui(other, "close"))}"'
-		head = [f'<link rel="canonical" href="{address(lang, name)}">']
-		head += [f'<link rel="alternate" hreflang="{other}" href="{address(other, name)}">' for other in LANGUAGES]
-		head += [f'<link rel="alternate" hreflang="x-default" href="{address("en", name)}">']
+		head = []
+		# The legacy guide redirects to the install page, which owns the language alternates.
+		if not any(is_canonical(node) for node in self.pages[name].tree.walk()):
+			head.append(f'<link rel="canonical" href="{address(lang, name)}">')
+			head += [f'<link rel="alternate" hreflang="{other}" href="{address(other, name)}">' for other in LANGUAGES]
+			head += [f'<link rel="alternate" hreflang="x-default" href="{address("en", name)}">']
 		head += [f'<script defer src="{relative(here, "js/lang.js")}"></script>']
 
 		desktop = ''.join(f'<li>{item(other, hints(other))}</li>' for other in LANGUAGES)
@@ -348,6 +355,8 @@ def check(site, built):
 	for (lang, name), html in built.items():
 		here = name if lang == 'en' else f'{lang}/{name}'
 		tags, code, nodes = shape(html, here)
+		if sum(is_canonical(node) for node in nodes) != 1:
+			errors.append(f'{here}: expected exactly one canonical link')
 		found = [node.attrs['id'] for node in nodes if 'id' in node.attrs]
 		if len(found) != len(set(found)): errors.append(f'{here}: an id is used twice')
 		ids[here] = set(found)
