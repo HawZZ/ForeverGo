@@ -67,7 +67,7 @@
 
 			<div class="panel">
 				<h2>Check Your Download</h2>
-				<p>Each release lists the APK's SHA-256 in a <code>.sha256</code> file next to it. Compare:</p>
+				<p>Each release lists each APK's SHA-256 in a <code>.sha256</code> file next to it. Compare, with the name of the file you downloaded:</p>
 				<pre><code>shasum -a 256 ForeverGo-&lt;tag&gt;.apk</code></pre>
 				<p>Then check who signed it. The certificate fingerprint must match:</p>
 				<pre><code>apksigner verify --print-certs ForeverGo-&lt;tag&gt;.apk</code></pre>

@@ -67,3 +67,4 @@ AYN Thor, 8 GB
 GPT-6.3 Astra
 GPT-6.2 Sol
 <a>lsfg-vk</a> (MIT / GPL-3.0)
+ForeverGo Fishing

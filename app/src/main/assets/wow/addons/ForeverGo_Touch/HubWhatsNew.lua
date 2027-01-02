@@ -5,6 +5,17 @@ if not (ns and ns.app) then return end
 -- seen once the page is opened (ns.db.whatsNewSeen); until then About and its link show the "new" dot (HubSettings.lua). A version
 -- with no items is never new.
 local NEWS = {
+	{ version = "0.8.0", date = "2027-01-02", items = {
+		"Heal friends with two taps: hold a heal on your buttons, let go and choose Heal mode.",
+		"Action camera: see your character from over the shoulder. Turn it on under Camera in the settings.",
+		"Play the whole game upright with Portrait mode, and fish with ForeverGo Fishing. Turn each on in the app under Settings, Controls, Extra modes.",
+		"Spells show when the enemy the game has picked for you is out of range.",
+		"Paste copied text with the button beside a text box.",
+		"Remove a buff: hold it, then tap Remove. Works outside fights.",
+		"End Stealth, a form or an aspect with a second tap.",
+		"Your target's target has a frame beside the target frame.",
+		"Reset layout in Portrait mode no longer clears your landscape layout.",
+	} },
 	{ version = "0.7.0", date = "2026-12-30", items = {
 		"Portrait mode: play upright with one hand. Turn it on in the app under Settings, Controls, Extra modes, then tap it in the quick menu.",
 		"Virtual pad: the game above, an on-screen controller below. Turn it on in the same place.",
