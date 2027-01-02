@@ -250,9 +250,14 @@ hub.scripts.OnShow(hub)
 assert(binds[hub].ESCAPE == "ForeverGoHubEscape", "Escape is bound while the hub shows")
 for _, f in ipairs(made) do if f.name == "ForeverGoHubEscape" then f:Click() end end
 assert(not Hub.IsOpen(), "Escape closes the hub")
+local closes = 0
+ns.Listen("FWT_HUB_CLOSED", function() closes = closes + 1 end)
 hub.scripts.OnHide(hub)
 assert(next(binds[hub]) == nil, "Escape goes back to the game")
+assert(closes == 1, "the others hear that the hub closed")
 Hub.Open()
+hub.scripts.OnHide(hub)
+assert(closes == 1, "a movie hides the whole interface: the hub is not closed")
 
 -- Close, then reopen on the last page.
 Hub.Close()

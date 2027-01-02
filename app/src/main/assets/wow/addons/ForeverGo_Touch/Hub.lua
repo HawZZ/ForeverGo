@@ -619,7 +619,11 @@ local function build()
 	-- Escape through a binding: with the keyboard enabled here, the app's Reload key did nothing while the hub was open.
 	CreateFrame("Button", "ForeverGoHubEscape", hub):SetScript("OnClick", Hub.Close)
 	hub:SetScript("OnShow", function() ns.BindEscape(hub, "ForeverGoHubEscape") end)
-	hub:SetScript("OnHide", function() ns.BindEscape(hub) end)
+	hub:SetScript("OnHide", function()
+		ns.BindEscape(hub)
+		-- Still shown itself: only the whole interface went (a movie).
+		if not hub:IsShown() then ns.Fire("FWT_HUB_CLOSED") end
+	end)
 end
 
 local function newEntry()

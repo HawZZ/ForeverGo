@@ -587,6 +587,45 @@ ns.db.keys = nil
 ns.app.keysStamp = 4
 ns.Fire("FWT_READY")
 
+-- The hub's Size moves the wheel, Jump with it, and the app's touch area for Jump only after a reload: closing the hub asks for it, once the
+-- fight is over, and not when Jump is back where the app has it.
+do
+	local asked, later, oldTimer, oldCombat, oldX = {}, {}, C_Timer, ns.AfterCombat, center[1]
+	local editing, fight, oldSession, oldReload = false, nil, ns.Session, ReloadUI
+	ns.Session, ReloadUI = function() return true end, function() end
+	C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+	ns.AfterCombat = function(key, fn) if fight then fight = fn else oldCombat(key, fn) end end
+	ns.Confirm = function(text, accept) asked[#asked + 1] = { text, accept } end
+	ns.EditMode = { IsOpen = function() return editing end, ReloadText = function(names) return table.concat(names, "+") end }
+	local function wheelTo(dp)
+		center[1] = oldX - ns.Dp(dp)
+		ns.Fire("FWT_LAYOUT", "key:JUMP")
+	end
+	local function closeHub()
+		ns.Fire("FWT_HUB_CLOSED")
+		local run = later
+		later = {}
+		for _, fn in ipairs(run) do fn() end
+	end
+	wheelTo(10) wheelTo(20) wheelTo(0) closeHub()
+	eq(#asked, 0, "moved and moved back: nothing to ask")
+	wheelTo(10) wheelTo(28)
+	near(ns.db.keys.JUMP.x, 168.5 + 28, "the last place is saved for the app")
+	eq(#asked, 0, "no question while the hub is open")
+	editing = true closeHub() editing = false
+	eq(#asked, 0, "none over Edit Mode")
+	fight = true closeHub()
+	eq(#asked, 0, "none in a fight")
+	local after = fight
+	fight = nil
+	after()
+	eq(#asked, 1, "one after it") eq(asked[#asked][1], "Jump") eq(asked[#asked][2], ReloadUI, "the reload")
+	wheelTo(0) closeHub()
+	eq(#asked, 1, "back at the app's place")
+	C_Timer, ns.AfterCombat, ns.Confirm, ns.EditMode, ns.db.keys = oldTimer, oldCombat, nil, nil, nil
+	ns.Session, ReloadUI = oldSession, oldReload
+end
+
 -- One source of truth for the linked keys. Screen places saved before the wheel link (the S26's .45 state: Jump 196.2 / 29,
 -- the mic 164.3 / 17, stamp 2) go once per account; Use is not linked and keeps its place.
 ns.db.keysLinked = nil

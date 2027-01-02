@@ -1276,6 +1276,9 @@ end
 -- rect is (an old screen place, the wheel moved or reshaped from the hub), the drawn place goes to the app like an Edit Mode
 -- save. Edit Mode itself hands places off on Save.
 local function close(a, b) return math.abs((tonumber(a) or 0) - b) < 0.5 end
+local function samePlace(have, want) return have.point == want.point and close(have.x, want.x) and close(have.y, want.y) and close(have.scale or 1, want.scale) and (have.visible ~= false) == want.visible end
+-- key -> the place the app still has for a key that moved with the wheel since the UI load.
+local stale = {}
 local keysSynced = false
 -- The screen's size in dp when the places were read. A phone that is folded while playing changes it: a linked key then sits another
 -- distance from the left edge, which is no move of the key and must not be saved as one.
@@ -1300,10 +1303,25 @@ function api.keyDrift(key, place)
 	local want = api.keyScreen(key, place)
 	local pending = api.pendingKeys()
 	local have = pending and type(pending[key.key]) == "table" and pending[key.key] or key.app
-	if have.point == want.point and close(have.x, want.x) and close(have.y, want.y) and close(have.scale or 1, want.scale) and (have.visible ~= false) == want.visible then return end
+	if samePlace(have, want) then return end
 
+	local before = stale[key.key] or have
 	api.saveKey(key.key, want)
+	stale[key.key] = not samePlace(before, want) and before or nil
 end
+
+-- The hub's wheel size, rows and shape move Jump and the mic too. The app takes their new place only after a reload, and until then a
+-- finger on the icon misses it: the same question as after Edit Mode's Save.
+local function askReload()
+	if not ns.Session() or ns.EditMode.IsOpen() then return end
+
+	local names = {}
+	for _, key in ipairs(keyFrames) do if stale[key.key] then names[#names + 1] = key.def.name end end
+	if #names > 0 then ns.Confirm(ns.EditMode.ReloadText(names), ReloadUI, RELOADUI or translate("Reload UI"), CANCEL) end
+end
+
+-- A frame later: a fight that closes the hub has no lockdown yet, and the way into Edit Mode closes it first.
+ns.Listen("FWT_HUB_CLOSED", function() C_Timer.After(0, function() ns.AfterCombat("keys:reload", askReload) end) end)
 
 local function applyKey(key, place)
 	local size = ns.Dp(key.size)

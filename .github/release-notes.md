@@ -60,6 +60,7 @@ Fishing is now an addon that comes with the app. Turn on **Fishing** in **Settin
 - The camera turns with a thumb that rested first, and no longer jumps when you turn right after tapping a spell.
 - The character stops when you lift your thumb from the move stick, also with another finger on the screen.
 - With Game login, the login file is also wiped when Android ends the app.
+- After you change the wheel's size in the game, **Jump** could stop working until the next reload. ForeverGo now asks for that reload when you close the settings.
 - **Update all** no longer covers the tabs on narrow screens.
 
 Everything in the last update is in the [Beta 6 release notes](https://github.com/racha/ForeverGo/releases/tag/v0.0.1-beta.6%2B600).
