@@ -53,6 +53,7 @@ Fishing is now an addon that comes with the app. Turn on **Fishing** in **Settin
 ## Fixes
 
 - The red out-of-range mark also shows for the enemy the game has picked for you, before you target it.
+- Pasting text into the game is instant, and ForeverGo's messages now show above the keyboard instead of behind it.
 - **Reset layout** in Portrait mode no longer clears your landscape layout. Edit Mode works in Landscape mode only, and the settings now say so.
 - On some phones the game closed a few seconds after its window appeared.
 - On Mali phones with the phone's own driver, the game no longer holds on to memory it is done with. Tell us how long you can play now.
