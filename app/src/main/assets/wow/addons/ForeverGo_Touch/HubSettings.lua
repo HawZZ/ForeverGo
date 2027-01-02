@@ -59,7 +59,10 @@ local function noFrames() if not (ns.On("hud") and ns.On("hudUnitFrames")) then 
 local function blizzardButton(ui, scroll)
 	if not EditModeManagerFrame then return end
 
-	local row = ui.Button("Blizzard Edit Mode", function() end)
+	-- Greyed on portrait mode's screen, as our own Edit Mode (HubLayout.lua).
+	local row = ui.Button("Blizzard Edit Mode", function() end, { disabled = function() return ns.Upright() and "" or nil end })
+	if ns.Upright() then return ui.Info("", nil, { desc = "Edit Mode works in Landscape mode only." }) end
+
 	row.button:Hide()
 	local b = CreateFrame("Button", nil, row, "SecureActionButtonTemplate,UIPanelButtonTemplate")
 	b:SetAllPoints(row.button)
@@ -74,7 +77,7 @@ local function blizzardButton(ui, scroll)
 	b:SetScript("PostClick", function() if b:GetAttribute("type") then Hub.Close() end end)
 end
 
-Hub.AddPage("screen", { title = "Screen", order = 4, build = function(page, ui)
+Hub.AddPage("screen", { title = "Screen", order = 4, stamp = function() return ns.Upright() end, build = function(page, ui)
 	ui.Section("Touch layout")
 	rows(ui, { "hud", "hudTracker", "questBox", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudUnitFrames", "hudOneBox", "hudHideBars" })
 

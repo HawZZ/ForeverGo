@@ -153,12 +153,19 @@ ns.Fire("FWT_MENU_ORDER")
 tap("Reset menu order")
 assert(ns.char.menuOrder == nil and not row("Reset menu order").button:IsEnabled())
 
--- On portrait mode's screen Edit Mode and Reset layout are off, and a note says where they work.
-local NOTE = "Edit Mode works in Landscape mode only."
+-- On portrait mode's screen Edit Mode, Reset layout and Blizzard's Edit Mode are off, and a note says where they work.
+local NOTE, BLIZZ = "Edit Mode works in Landscape mode only.", "Blizzard Edit Mode"
 assert(row("Edit Mode").button:IsEnabled() and row("Reset layout").button:IsEnabled() and not row(NOTE))
 boot(true)
 ns.Hub.Open("controls")
 assert(not row("Edit Mode").button:IsEnabled() and not row("Reset layout").button:IsEnabled() and row(NOTE) and row("Assign spells").button:IsEnabled(), "upright")
+-- Blizzard's is a secure button over the row's own, which is hidden; upright there is only the grey one.
+local function secure() for _, f in ipairs(world.frames) do if f:IsVisible() and f:GetAttribute("macrotext") == "/editmode" then return f end end end
+ns.Hub.Open("screen")
+assert(not secure() and row(BLIZZ).button:IsVisible() and not row(BLIZZ).button:IsEnabled() and row(NOTE), "Blizzard's, upright")
+boot()
+ns.Hub.Open("screen")
+assert(secure() and not row(BLIZZ).button:IsVisible() and not row(NOTE), "Blizzard's, landscape")
 
 -- 4. A page that is none of the groups, as another addon's: under them, with its own rows, read again when asked.
 for _, upright in ipairs({ false, true }) do
