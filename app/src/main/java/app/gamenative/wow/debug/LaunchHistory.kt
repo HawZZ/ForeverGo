@@ -41,6 +41,8 @@ internal object LaunchHistory {
         val ended: String? = null,
         /** [GamePlace] as text, and missing in launches from before Beta 4.3. */
         val place: String? = null,
+        /** Matches a retained recording, never a command line or absolute path. */
+        val recording: String? = null,
     )
 
     const val KEEP = 5
@@ -56,6 +58,31 @@ internal object LaunchHistory {
     /** The application context while this process has a launch open. Tests clear it to stand in for a new process. */
     @SuppressLint("StaticFieldLeak")
     internal var live: Context? = null
+
+    @Volatile private var bridgeStatus: M80BridgeStatus? = null
+    @Volatile private var startTime = 0L
+
+    @Synchronized
+    fun beforeHelper(context: Context, expected: Mate80Evidence?) {
+        if (expected == null || expected !== evidence || live == null) return
+        bridgeStatus = M80BridgeStatus.before(context, startTime)
+        expected.clientMarkers = M80ClientStatus.before(context, startTime)
+    }
+
+    /** Read the helper's numeric result off the UI thread, before the guest exit event. */
+    fun noteGuestEnd(expected: Mate80Evidence?) {
+        if (expected == null || expected !== evidence || live == null || expected.displayTest) return
+        val at = startTime
+        val result = bridgeStatus?.describe(at)
+        if (result?.startsWith("helper saw game exit") == true && expected.allowSurface()) {
+            expected.logResult = expected.clientMarkers?.summary()
+        }
+        if (result != null && expected === evidence && at == startTime) expected.helperResult = result
+    }
+
+    @Volatile
+    internal var evidence: Mate80Evidence? = null
+        private set
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -74,7 +101,18 @@ internal object LaunchHistory {
     /** Call before [DriverEvidence.start], which clears what the previous launch's driver was. */
     @Synchronized
     fun start(context: Context, launch: Launch) {
-        save(context, (list(context) + launch).takeLast(KEEP))
+        val recording = if (DebugTimeline.on) DebugTimeline.session?.name else null
+        save(context, (list(context) + launch.copy(recording = recording)).takeLast(KEEP))
+        bridgeStatus = null
+        startTime = launch.at
+        evidence?.frames?.close()
+        val flags = launch.options.split("+")
+        evidence = Mate80Evidence(
+            displayTest = M80Display.OPTION in flags,
+            displayMode = M80Display.mode(flags),
+            followApp = "m80_sync:app" in flags,
+            runtime = app.gamenative.wow.M80Runtime.parse(flags),
+        )
         live = context.applicationContext
     }
 
@@ -92,6 +130,9 @@ internal object LaunchHistory {
     fun complete(reason: String, avgFps: Float?, seconds: Float?) {
         val context = live ?: return
         live = null
+        val current = evidence
+        current?.frames?.close()
+        evidence = null
         val launches = list(context)
         val launch = launches.lastOrNull() ?: return
         // Any other exit comes before the game is stopped, so a status then is an older launch's.
@@ -102,14 +143,29 @@ internal object LaunchHistory {
             launches.dropLast(1) + launch.copy(
                 avgFps = avgFps?.roundToInt()?.takeIf { it > 0 },
                 seconds = seconds?.roundToInt()?.takeIf { it > 0 },
-                ended = ended,
+                ended = listOfNotNull(ended, current?.summary(status)).joinToString(", "),
             ),
         )
     }
 
     /** One line per launch, newest first, not redacted: an added driver can have any name. */
-    fun lines(context: Context, running: Boolean = live != null && PluviaApp.xEnvironment != null): List<String> =
-        list(context).asReversed().mapIndexed { index, launch -> line(launch, running && index == 0) }
+    fun lines(
+        context: Context,
+        running: Boolean = live != null && PluviaApp.xEnvironment != null,
+        withRecordedExit: Boolean = false,
+    ): List<String> = list(context).asReversed().mapIndexed { index, launch ->
+        val row = line(launch, running && index == 0)
+        if (!withRecordedExit || index != 0 || running || launch.ended == null) return@mapIndexed row
+        val text = if ("helper " in row) row else bridgeStatus?.describe(launch.at)?.let { "$row, $it" } ?: row
+        if (launch.recording == null) return@mapIndexed text
+        // The device report runs off the UI thread. Never borrow an earlier launch's signal file.
+        val session = DebugSessions.list(DebugSessions.root(context)).firstOrNull {
+            it.game && it.app == launch.app && it.dir.name == launch.recording
+        } ?: return@mapIndexed text
+        val exit = RecordedExit.read(java.io.File(session.dir, SignalLog.FILE), launch.at)
+        val extra = exit?.split(", ").orEmpty().filterNot { it in text }
+        (listOf(text) + extra).joinToString(", ")
+    }
 
     fun report(context: Context): String =
         "Launches ($LEGEND)\n" + lines(context).ifEmpty { listOf("none recorded") }.joinToString("\n") + "\n"

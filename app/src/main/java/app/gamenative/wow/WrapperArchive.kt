@@ -14,6 +14,9 @@ internal enum class WrapperArchive(val asset: String, private val librarySha256:
     STANDARD("wrapper-20261204.tzst", "b598a54166790a6fc071f08495f141f92dc192f1eb339e029bfc7a303c7486ce", "wrapper.tzst"),
     GAMENATIVE("wrapper-gamenative-20261212.tzst", "ebd7a1e4d67c1735bc92322a8cfd378edce749e713a830ce01c924b5dc464618"),
 
+    /** Local M80 build: the five companion libraries and ICD are identical to GameNative Next. */
+    M80_LOCAL("wrapper-m80-08.tzst", "9162da078f1b1302ab25be27b234ffb0ebe2b0e60b72716ece002f2e590ede9f"),
+
     /** Dev builds only: in src/dev/assets, see tools/dev-components.sha256. */
     GAMENATIVE_NEXT("wrapper-gamenative-20261227.1.tzst", "dd1f9ce213b5a4f95362fd07977c651500a421f657b1065860db2cf22b28d6cc");
 

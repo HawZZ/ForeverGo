@@ -304,6 +304,12 @@ fun PluviaMain(
 
             val loginUi by BattleNetBrowserLogin.ui.collectAsStateWithLifecycle()
             val loginStatus = (loginUi as? BattleNetBrowserLogin.Ui.Waiting)?.text
+            // Never send the browser object or its URL to diagnostics.
+            val browserVisible = loginUi is BattleNetBrowserLogin.Ui.Browser
+            val launchRequested = loginStatus == context.getString(R.string.fw_browser_login_launching)
+            LaunchedEffect(browserVisible, launchRequested) {
+                app.gamenative.wow.debug.LaunchHistory.evidence?.webStage(browserVisible, launchRequested)
+            }
             Box(modifier = Modifier.zIndex(10f)) {
                 BootingSplash(
                     visible = state.showBootingSplash || state.launchPreparation != null || initialSplash || loginStatus != null,

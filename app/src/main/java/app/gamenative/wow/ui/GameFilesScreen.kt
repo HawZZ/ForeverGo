@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +20,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,15 +33,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.gamenative.PluviaApp
 import app.gamenative.R
-import app.gamenative.ui.screen.wow.GamePath
-import app.gamenative.utils.StorageUtils
 import app.gamenative.wow.install.FullDownloader
 import app.gamenative.wow.install.GameData
 import app.gamenative.wow.install.InstallController
 import app.gamenative.wow.install.InstallRequest
 import app.gamenative.wow.install.InstallUiState
-import app.gamenative.wow.product.GameInstall
-import app.gamenative.wow.product.InstallScanner
 import app.gamenative.wow.ui.components.DownloadPaused
 import app.gamenative.wow.ui.components.DownloadReadout
 import app.gamenative.wow.ui.components.FwButton
@@ -58,7 +52,6 @@ import app.gamenative.wow.ui.components.rememberDownloadSpeed
 import app.gamenative.wow.ui.theme.Fw
 import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -68,35 +61,13 @@ fun GameFilesScreen(
     onInstall: () -> Unit,
     onOpenOvernight: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val install by InstallController.state.collectAsState()
-    var scanning by remember { mutableStateOf(false) }
-    var found by remember { mutableStateOf<List<GameInstall>?>(null) }
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val path = StorageUtils.getPathFromTreeUri(context, uri) ?: return@rememberLauncherForActivityResult
-        val root = GamePath.findGameRoot(File(path))
-        if (root == null) {
-            launcher.errorMessage = context.getString(R.string.fw_no_install_in_folder_pick, launcher.version.displayName, path)
-        } else {
-            launcher.useGameRoot(root.absolutePath)
-        }
-    }
 
     LaunchedEffect(launcher.gamePath) {
         if (!launcher.isClearingData) withContext(Dispatchers.IO) { runCatching { GameData.finishClearing(File(launcher.gamePath)) } }
     }
 
     val group = remember { FocusRequester() }
-    val scan: () -> Unit = {
-        scanning = true
-        scope.launch {
-            found = withContext(Dispatchers.IO) { InstallScanner.scan(InstallScanner.storageRoots(context) + InstallScanner.appRoots(context)) }
-            scanning = false
-        }
-    }
-
     Column(Modifier.fillMaxSize()) {
         FwTopBar(stringResource(R.string.fw_files)) {
             val meta = listOfNotNull(launcher.files.product?.displayName, launcher.versionStatus?.localVersion?.takeIf { it.isNotBlank() })
@@ -114,10 +85,9 @@ fun GameFilesScreen(
 
                 InstallOrRepairRow(launcher, install, onInstall)
 
-                FindExistingRow(scanning, onSearch = scan, onChoose = { picker.launch(null) })
+                Text(stringResource(R.string.m80_private_install), style = Fw.Secondary, modifier = Modifier.padding(14.dp))
             }
 
-            found?.let { FoundInstalls(launcher, it) }
 
             if (!launcher.filesMissing) {
                 FwGroup {
@@ -230,38 +200,6 @@ private fun InstallOrRepairRow(launcher: LauncherController, install: InstallUiS
             )
         },
     )
-}
-
-@Composable
-private fun FindExistingRow(scanning: Boolean, onSearch: () -> Unit, onChoose: () -> Unit) {
-    FilesRow(stringResource(R.string.fw_find_an_existing_copy), FwIcons.Search, actions = {
-        FwButton(
-            if (scanning) stringResource(R.string.fw_searching) else stringResource(R.string.fw_search_this_device),
-            onSearch,
-            kind = FwButtonKind.Ghost,
-            enabled = !scanning,
-            small = true,
-        )
-
-        FwButton(stringResource(R.string.fw_choose_folder), onChoose, kind = FwButtonKind.Ghost, small = true)
-    })
-}
-
-@Composable
-private fun FoundInstalls(launcher: LauncherController, installs: List<GameInstall>) {
-    if (installs.isEmpty()) return Text(stringResource(R.string.fw_no_installs_found_on_internal_storage_or), style = Fw.Secondary)
-
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        installs.forEach { install ->
-            val (root, product, version) = install
-            val current = root == launcher.gamePath
-            RadioCard(selected = current, onClick = { launcher.selectInstall(install) }, modifier = Modifier.fillMaxWidth()) {
-                InstallTexts("${product.displayName} · $version", root, current)
-
-                RadioDot(current)
-            }
-        }
-    }
 }
 
 /** The full download behind [state], if that's what is running, paused or failed. */

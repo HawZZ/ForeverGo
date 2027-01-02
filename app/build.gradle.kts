@@ -57,7 +57,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.wowforeverytouch"
+        applicationId = "app.wowforeverytouch.m80"
 
         minSdk = 26
 
@@ -66,7 +66,7 @@ android {
         val githubRepo = providers.gradleProperty("foreverGoRepo").orNull ?: "racha/ForeverGo"
         buildConfigField("String", "GITHUB_REPO", "\"${javaString(githubRepo)}\"")
 
-        versionCode = 134
+        versionCode = 26811
         versionName = "0.0.1-beta.6"
 
         // Key wins (direct), else proxy, else GitHub only.
@@ -74,21 +74,13 @@ android {
         buildConfigField("String", "CURSEFORGE_API_KEY", "\"${javaString(curseForgeKey)}\"")
         val curseForgeProxy = apiKey("CURSEFORGE_PROXY").trim().trimEnd('/')
         buildConfigField("String", "CURSEFORGE_PROXY", "\"${javaString(curseForgeProxy)}\"")
-        // -Pdev: the dev build, installed next to the normal app with its own package and logcat logging.
-        val dev = providers.gradleProperty("dev").isPresent
+        // Private installation. Keep the release settings, including web debugging off.
+        versionNameSuffix = "-cn-m80.11-dev"
         buildConfigField("boolean", "DEV", "false")
-        // Package of the renamed app allowed to import these settings. -Pdev installs beside it.
-        val newPackage = if (dev) "app.forevergo.dev" else "app.forevergo"
-        buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
-        manifestPlaceholders["appLabel"] = if (dev) "ForeverGo (CN)" else "@string/app_name"
-        if (dev) {
-            applicationIdSuffix = ".dev"
-            versionCode = 268
-            versionName = "0.0.1-beta.6"
-            versionNameSuffix = "-cn-dev"
-        }
-        val iconValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher"
-        val iconRoundValue = if (dev) "@mipmap/ic_launcher_dev" else "@mipmap/ic_launcher_round"
+        buildConfigField("String", "NEW_PACKAGE", "\"app.wowforeverytouch.m80.next\"")
+        manifestPlaceholders["appLabel"] = "ForeverGo M80"
+        val iconValue = "@mipmap/ic_launcher_dev"
+        val iconRoundValue = "@mipmap/ic_launcher_dev"
         manifestPlaceholders.putAll(
             mapOf(
                 "icon" to iconValue,

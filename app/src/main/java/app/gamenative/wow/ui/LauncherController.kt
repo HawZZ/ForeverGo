@@ -331,6 +331,8 @@ class LauncherController(
     }
 
     private suspend fun fetchAppUpdate() {
+        // A separately signed local build cannot be upgraded by an upstream release.
+        if (AppUpdater.isTestBuild()) return
         isCheckingAppUpdate = true
         try {
             appUpdate = AppUpdater.check()
@@ -384,6 +386,46 @@ class LauncherController(
         // Android's own answer: GPUHelper's native one crashes where the driver lists no device.
         val api = GameConfigSnapshot.vulkanHardwareVersion(context)
         return if (isDriverTooOld(driver, api)) "${api shr 22}.${(api shr 12) and 0x3FF}" else null
+    }
+
+    /** The display check has its own explicit GPU warning. No credentials, update or account flow. */
+    internal fun checkM80Display(mode: Int) {
+        if (mode !in 0..3) return
+        val product = files.product ?: return
+        if (!canPlay || !files.hasStorageAccess || !app.gamenative.wow.isMaleoon920(gpu) ||
+            GameTransferController.isRunning || app.gamenative.PluviaApp.xEnvironment != null) return
+        if (findOldDriver() != null || DeviceMemory.warns(context) ||
+            DeviceClock.needsRestart(SystemClock.elapsedRealtime())) {
+            errorMessage = context.getString(R.string.m80_display_unavailable)
+            return
+        }
+        WoWLauncherState.shouldAutoLaunch = false
+        isLaunching = true
+        errorMessage = null
+        val root = File(gamePath)
+        statusText = context.getString(R.string.m80_display)
+        onPreparation(statusText, -1f)
+        launchJob = scope.launch {
+            try {
+                val size = fitScreenSizeToWindow(context, gpu.screenSize)
+                val id = withContext(Dispatchers.IO) {
+                    launchPreparationLock.withLock {
+                        check(!GameTransferController.isRunning)
+                        prepareLaunch(context, root, product, gpu, size, displayTest = true, displayMode = mode) { _, _ -> }
+                    }
+                }
+                coroutineContext.ensureActive()
+                onLaunch(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                errorMessage = context.getString(R.string.m80_display_unavailable)
+                statusText = READY
+                isLaunching = false
+            } finally {
+                if (coroutineContext.job.isActive) onPreparation(null, -1f)
+            }
+        }
     }
 
     fun launchGame(

@@ -37,10 +37,20 @@ class WrapperArchiveTest {
         }
     }
 
+    @Test fun localRebuildIsDistinctAndKeepsTheFullArchiveChecks() {
+        val local = WrapperArchive.M80_LOCAL
+        val dir = unpack(local)
+        assertTrue(local.installed(dir))
+        assertFalse(WrapperArchive.GAMENATIVE_NEXT.installed(dir))
+        assertNull(WrapperArchive.forSelection(local.asset))
+        File(dir, "usr/lib/libadrenotools.so").writeText("wrong companion")
+        assertFalse(local.installed(dir))
+    }
+
     @Test fun everyArchiveIsFetchedAndHasAChecksum() {
         fun checksums(file: String) = File("../tools/$file").readLines().map { it.substringAfter("  ") }
         val fetched = File("../tools/fetch_components.sh").readLines().map { it.trim() }
-        for (archive in WrapperArchive.entries - WrapperArchive.GAMENATIVE_NEXT) {
+        for (archive in WrapperArchive.entries - setOf(WrapperArchive.GAMENATIVE_NEXT, WrapperArchive.M80_LOCAL)) {
             assertTrue(archive.asset, archive.asset in checksums("components.sha256") && archive.asset in fetched)
         }
         // Public builds pack everything the first list fetches, so the Dev archive must not be on it.

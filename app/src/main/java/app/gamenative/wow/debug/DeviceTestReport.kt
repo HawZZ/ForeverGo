@@ -93,7 +93,7 @@ internal class DeviceTestReport(
                     "controller ${if (controller) "connected" else "not connected"}",
                 graphics = "$wrapper (${plan.wrapper}), ${driver ?: "Automatic"} (${plan.driver}), options $options",
                 display = "${RenderSizes.selected.label}, frame generation $frameGeneration",
-                launches = LaunchHistory.lines(context),
+                launches = LaunchHistory.lines(context, withRecordedExit = true),
                 redactor = DebugReport.redactor(context),
             )
         }

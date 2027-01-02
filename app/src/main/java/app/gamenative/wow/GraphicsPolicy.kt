@@ -10,15 +10,19 @@ import app.gamenative.ui.screen.wow.graphicsEnvironment
 import java.io.File
 import org.json.JSONObject
 
+internal val mate80Build get() = BuildConfig.APPLICATION_ID == "app.wowforeverytouch.m80"
+private val MALEOON_920 = Regex("""\bMaleoon\s+920\b""", RegexOption.IGNORE_CASE)
+internal fun isMaleoon920(gpu: GpuProfile) = mate80Build && MALEOON_920.containsMatchIn(gpu.label)
+
 /** The Vulkan wrapper the game's DXVK talks to. Automatic picks per GPU, see [resolveWrapper]. */
 enum class GraphicsWrapper {
     AUTO, STANDARD, GAMENATIVE,
 
-    /** GameNative's build of 27 December 2026, to try before it replaces [GAMENATIVE]. Its archive is only in Dev builds. */
+    /** GameNative's build of 27 December 2026, to try before it replaces [GAMENATIVE]. The CN 268 archive is also bundled in the local M80 package. */
     GAMENATIVE_NEXT;
 
     companion object {
-        fun choices(dev: Boolean = BuildConfig.DEV) = if (dev) entries else entries - GAMENATIVE_NEXT
+        fun choices(dev: Boolean = BuildConfig.DEV || mate80Build) = if (dev) entries else entries - GAMENATIVE_NEXT
     }
 }
 
@@ -32,12 +36,16 @@ internal fun isGameNativeWrapper(id: String) = id.equals(GAMENATIVE_WRAPPER, tru
 // Labels of non-Adreno, non-Mali profiles are the GL renderer string, see GpuProfile.forRenderer.
 private val GAMENATIVE_VENDORS = Regex("""\b(Xclipse|PowerVR)\b""", RegexOption.IGNORE_CASE)
 
-/** Adreno keeps the standard wrapper; Mali, Immortalis, Xclipse and PowerVR get GameNative's; anything unknown stays standard. */
+/** Default to the newer GameNative only on the measured Maleoon 920 system driver. */
 internal fun resolveWrapper(gpu: GpuProfile, choice: GraphicsWrapper): String = when (choice) {
     GraphicsWrapper.STANDARD -> STANDARD_WRAPPER
     GraphicsWrapper.GAMENATIVE -> GAMENATIVE_WRAPPER
     GraphicsWrapper.GAMENATIVE_NEXT -> GAMENATIVE_NEXT_WRAPPER
-    GraphicsWrapper.AUTO -> if (!gpu.isAdreno && (gpu.isMali || gpu.isPowerVr || GAMENATIVE_VENDORS.containsMatchIn(gpu.label))) GAMENATIVE_WRAPPER else STANDARD_WRAPPER
+    GraphicsWrapper.AUTO -> when {
+        isMaleoon920(gpu) && gpu.driver == GraphicsDrivers.SYSTEM -> GAMENATIVE_NEXT_WRAPPER
+        !gpu.isAdreno && (gpu.isMali || gpu.isPowerVr || GAMENATIVE_VENDORS.containsMatchIn(gpu.label)) -> GAMENATIVE_WRAPPER
+        else -> STANDARD_WRAPPER
+    }
 }
 
 /**
@@ -45,6 +53,7 @@ internal fun resolveWrapper(gpu: GpuProfile, choice: GraphicsWrapper): String = 
  * Automatic. Turnip and PanVK keep compiled shaders themselves, so only the other drivers get the DXVK that does it for them.
  */
 internal fun resolveDxvk(gpu: GpuProfile, choice: String?, kind: DriverKind): String {
+    if (choice == "standard" && isMaleoon920(gpu) && gpu.driver == GraphicsDrivers.SYSTEM) return DXVK_STANDARD
     if (choice == "patched" || (choice != "standard" && gpu.isPowerVr)) return DXVK_PATCHED
 
     return if (kind == DriverKind.OTHER) DXVK_CACHED else DXVK_STANDARD
@@ -107,7 +116,11 @@ internal enum class GraphicsOption(val key: String, vararg values: String) {
     MEMORY("memory", "1024", "1536", "2048", "3072", "4096"),
     SHADER_CACHE("shader_cache", "off"),
     SHADER_HUD("shader_hud", "on"),
-    DXVK("dxvk", "standard", "patched");
+    DXVK("dxvk", "standard", "patched"),
+    M80_SYNC("m80_sync", "on", "off", "fixed", "app"),
+    M80_BCN("m80_bcn", "wrapper"),
+    M80_TRANSFER("m80_transfer", "blit", "release", "bgra"),
+    M80_MAP("m80_map", "swap", "plain");
 
     val overrides: List<String> = values.toList()
 }
@@ -123,6 +136,7 @@ internal fun supportedOverrides(
     manufacturer: String,
 ): List<String> {
     val turnip = kind == DriverKind.TURNIP
+    val m80 = isMaleoon920(gpu) && driver == GraphicsDrivers.SYSTEM && kind == DriverKind.OTHER && isGameNativeWrapper(wrapper)
     return option.overrides.filter { value ->
         when (option) {
             // The 8xx profiles need sysmem, and the launch forces gmem on the 710, 720 and 732. Other chips are unknown.
@@ -135,8 +149,9 @@ internal fun supportedOverrides(
             GraphicsOption.MEMORY -> gpu.maxDeviceMemory == 0 || value.toInt() < gpu.maxDeviceMemory
             // Mesa's own cache, or DXVK's for the other drivers.
             GraphicsOption.SHADER_CACHE, GraphicsOption.SHADER_HUD -> true
-            // The patched build has only run on PowerVR.
-            GraphicsOption.DXVK -> gpu.isPowerVr
+            // Only offer the bundled newer build here as an explicit comparison. Keep auto unchanged.
+            GraphicsOption.DXVK -> gpu.isPowerVr || m80
+            GraphicsOption.M80_BCN, GraphicsOption.M80_SYNC, GraphicsOption.M80_TRANSFER, GraphicsOption.M80_MAP -> m80
         }
     }
 }
@@ -179,15 +194,45 @@ internal fun planGraphics(
     val (used, unused) = saved.entries.partition { (option, value) -> value in choices.getValue(option) }
     val overrides = used.associate { it.key to it.value }
     val dxvk = resolveDxvk(selected, overrides[GraphicsOption.DXVK], kind)
+    val m80 = choices.getValue(GraphicsOption.M80_SYNC).isNotEmpty()
+    val sync = m80 && when (overrides[GraphicsOption.M80_SYNC]) {
+        "on", "fixed" -> true
+        "off", "app" -> false
+        else -> wrapperId == GAMENATIVE_NEXT_WRAPPER
+    }
+    val wrapperOnly = overrides[GraphicsOption.M80_BCN] == "wrapper"
+    val config = graphicsDriverConfig(selected, wrapper, overrides, ramCapMb)
+    // These are stock options of the bundled GameNative wrapper. Never carry them between launches.
+    val env = graphicsEnvironment(selected, manufacturer, overrides, kind) + when (overrides[GraphicsOption.M80_TRANSFER]) {
+        "blit" -> " WRAPPER_BLIT=1"
+        "release" -> " WRAPPER_AHB_OWNERSHIP_RELEASE=true"
+        "bgra" -> " WRAPPER_EMULATE_BGRA8=1"
+        else -> ""
+    } + when (overrides[GraphicsOption.M80_MAP]) {
+        "swap" -> " WRAPPER_BYPASS_SWAPCHAIN_PLACED=1"
+        "plain" -> " WRAPPER_DISABLE_PLACED=1"
+        else -> ""
+    }
+    // The container environment is applied after the renderer sets the driver flags.
+    // Set matching values in both places and rebuild the entire plan on every launch.
+    // Request the normal DXVK non-dynamic present path only for this specific manual test.
+    val fixed = m80 && overrides[GraphicsOption.M80_SYNC] == "fixed"
+    val display = if (sync) ",syncFrame=1,presentMode=fifo,disablePresentWait=1" +
+        (if (fixed) ",blacklistedExtensions=VK_EXT_swapchain_maintenance1" else "") else ""
+    val report = if (m80) " m80Sync=$sync m80WrapperOnly=$wrapperOnly" else ""
     fun label(entries: List<Map.Entry<GraphicsOption, String>>) =
         entries.sortedBy { it.key }.joinToString(",") { "${it.key.key}:${it.value}" }.ifEmpty { "none" }
     return GraphicsPlan(
         driver = selected.driver,
         wrapper = wrapperId,
         dxvk = dxvk,
-        env = graphicsEnvironment(selected, manufacturer, overrides, kind),
-        config = graphicsDriverConfig(selected, wrapper, overrides, ramCapMb),
-        summary = "driver=${selected.driver} kind=$kind wrapper=$wrapperId dxvk=$dxvk overrides=${label(used)} unused=${label(unused)}",
+        env = if (sync) {
+            env.replace("MESA_VK_WSI_PRESENT_MODE=mailbox", "MESA_VK_WSI_PRESENT_MODE=fifo") + " MESA_VK_WSI_DEBUG=forcesync"
+        } else if (m80 && overrides[GraphicsOption.M80_SYNC] == "app") {
+            env.split(" ").filterNot { it.startsWith("MESA_VK_WSI_PRESENT_MODE=") }.joinToString(" ")
+        } else env,
+        config = (if (wrapperOnly) config.replace(",bcnEmulationType=compute", "") else config) + display,
+        summary = "driver=${selected.driver} kind=$kind wrapper=$wrapperId dxvk=$dxvk overrides=${label(used)} unused=${label(unused)}$report",
         choices = choices,
         overrides = overrides,
         kind = kind,

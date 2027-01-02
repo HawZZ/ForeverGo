@@ -16,7 +16,13 @@ class GamePathVersionTest {
 
     @Test
     fun defaultFolderIsWowForever() {
-        assertEquals(File(Environment.getExternalStorageDirectory(), "WoW Forever").absolutePath, GamePath.load(context))
+        val expected = if (app.gamenative.wow.mate80Build) {
+            context.getExternalFilesDir(null) ?: context.filesDir
+        } else Environment.getExternalStorageDirectory()
+        assertEquals(File(expected, "WoW Forever").absolutePath, GamePath.load(context))
+        if (app.gamenative.wow.mate80Build) {
+            org.junit.Assert.assertNotEquals(File(Environment.getExternalStorageDirectory(), "WoW Forever").absolutePath, GamePath.load(context))
+        }
     }
 
     @Test

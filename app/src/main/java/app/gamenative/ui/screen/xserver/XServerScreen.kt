@@ -1902,6 +1902,9 @@ fun XServerScreen(
                     getxServer().windowManager.removeOnWindowModificationListener(it)
                 }
                 val wmListener = object : WindowManager.OnWindowModificationListener {
+                        private var waitingForGameContent = -1
+                        private val frameSession = app.gamenative.wow.debug.LaunchHistory.evidence
+                        private var mappedTarget = -1
                         private fun describeFrameRatingWindow(window: Window): String {
                             return "id=${window.id}, name=${window.name}, class=${window.className}, pid=${window.processId}"
                         }
@@ -1954,6 +1957,10 @@ fun XServerScreen(
                         }
 
                         override fun onUpdateWindowContent(window: Window) {
+                            if (waitingForGameContent == window.id) {
+                                waitingForGameContent = -1
+                                frameSession?.gameContent()
+                            }
                             if (!xServerState.value.winStarted && window.isApplicationWindow()) {
                                 if (shouldShowMouseCursor()) renderer?.setCursorVisible(true)
                                 xServerState.value.winStarted = true
@@ -1990,7 +1997,15 @@ fun XServerScreen(
                             val targetExecutable = extractExecutableBasename(container.executablePath)
                             val isGameExecutable = windowMatchesExecutable(window, targetExecutable)
                             // After a browser sign-in this is where the game itself starts; the sign-in helper has another name.
-                            if (isGameExecutable) GraphicsRecovery.begin(context)
+                            if (isGameExecutable) {
+                                waitingForGameContent = window.id
+                                mappedTarget = window.id
+                                frameSession?.let { session ->
+                                    session.mapped()
+                                    session.frames.map(xServerViewInstance as? android.view.SurfaceView, window.id, session)
+                                }
+                                if (frameSession?.displayTest != true) GraphicsRecovery.begin(context)
+                            }
                             val isGameWindow = isGameExecutable ||
                                     (window.isApplicationWindow() && !window.name.equals("shell", ignoreCase = true) && !window.className.contains("explorer", ignoreCase = true))
                             if (isGameWindow) {
@@ -2007,6 +2022,11 @@ fun XServerScreen(
                                         "\n\thasParent: ${window.parent != null}" +
                                         "\n\tchildrenSize: ${window.children.size}",
                             )
+                            if (mappedTarget == window.id) {
+                                frameSession?.frames?.unmap(window.id)
+                                frameSession?.unmapped()
+                                mappedTarget = -1
+                            }
                             refreshFrameRatingTracking("unmap-window")
                             startExitWatchForUnmappedGameWindow(window)
                             onWindowUnmapped?.invoke(window)
@@ -2708,6 +2728,9 @@ private fun setupXEnvironment(
     // explicitly enable or disable Wine debug channels
     // Settings, Debug logging: Wine's error messages, captured with the rest of the game's output.
     val foreverGoDebug = app.gamenative.wow.debug.DebugLog.isEnabled(context)
+    val m80Evidence = app.gamenative.wow.debug.LaunchHistory.evidence
+    val markersOnly = m80Evidence != null && !foreverGoDebug && !enableWineDebug
+    val localTrace = m80Evidence?.lab?.takeIf { markersOnly }
     envVars.put(
         "WINEDEBUG",
         if (enableWineDebug && wineDebugChannels.isNotEmpty())
@@ -2715,6 +2738,10 @@ private fun setupXEnvironment(
         else if (foreverGoDebug)
             // Each DLL load too, so a start-up that hangs without an error shows how far it got (issue #9).
             "-all,+timestamp,+pid,+tid,err+all,+loaddll"
+        else if (localTrace != null)
+            "-all,err+all,warn+vulkan,trace+vulkan,trace+seh"
+        else if (markersOnly)
+            "-all,err+virtual,err+vulkan,err+service,err+ole,err+rpc,err+wineboot,err+seh"
         else
             "-all",
     )
@@ -2723,6 +2750,14 @@ private fun setupXEnvironment(
     app.gamenative.wow.debug.WineFlightRecorder.start(context, captureFullDebug = captureLogs)
 
     ProcessHelper.addDebugCallback { line ->
+        if (localTrace != null) {
+            localTrace.observe(line)
+            if (line.contains(":trace:")) return@addDebugCallback
+        }
+        m80Evidence?.observe(line)
+        if (localTrace != null && (line.startsWith("[info]") || line.startsWith("[error]"))) return@addDebugCallback
+        // Only fixed markers for the additional Wine channels ever leave this callback.
+        if (markersOnly && line.contains(":err:")) return@addDebugCallback
         app.gamenative.wow.debug.LaunchProbe.onOutput()
         app.gamenative.wow.debug.DriverEvidence.observe(line)
         app.gamenative.wow.debug.WineFlightRecorder.observe(line)
@@ -2755,14 +2790,32 @@ private fun setupXEnvironment(
         guestProgramLauncherComponent.setWineInfo(xServerState.value.wineInfo)
         val execArgs = if (container.execArgs.isNotEmpty()) " " + container.execArgs else ""
         // Always built: it also sets up the environment the game runs in.
+        val m80Test = app.gamenative.wow.mate80Build && app.gamenative.wow.debug.M80Display.route(
+            container.executablePath, execArgs, m80Evidence?.displayTest,
+        )
+        val testOutput = if (m80Test) app.gamenative.wow.debug.M80Display.stage(context, container.rootDir) else null
         val directCommand = getWineStartCommand(context, appId, container, envVars, guestProgramLauncherComponent) + execArgs
         // Browser login starts the game through its helper, with the same arguments (-d3d11 and any others) after its own.
-        val browserLogin = if (BattleNetBrowserLogin.enabled(context)) {
+        val browserLogin = if (!m80Test && BattleNetBrowserLogin.enabled(context)) {
+            app.gamenative.wow.debug.LaunchHistory.beforeHelper(context, m80Evidence)
             BattleNetBrowserLogin.start(context, container)
         } else {
             null
         }
-        val launchCommand = browserLogin?.let { it.command + execArgs } ?: directCommand
+        if (browserLogin != null && guestProgramLauncherComponent is BionicProgramLauncherComponent && xServerState.value.wineInfo.isArm64EC) {
+            guestProgramLauncherComponent.setM80StartRecovery(
+                app.gamenative.wow.M80EarlyWine.prepare(context, launch, container.rootDir, browserLogin.command),
+            )
+        }
+        if (testOutput != null && guestProgramLauncherComponent is BionicProgramLauncherComponent && xServerState.value.wineInfo.isArm64EC) {
+            guestProgramLauncherComponent.setM80StartRecovery(
+                app.gamenative.wow.M80EarlyWine.display(context, launch, testOutput),
+            )
+        }
+        val launchCommand = if (m80Test) {
+            check(testOutput != null && browserLogin == null && directCommand == app.gamenative.wow.debug.M80Display.COMMAND)
+            app.gamenative.wow.debug.M80Display.COMMAND
+        } else browserLogin?.let { it.command + execArgs } ?: directCommand
         val gameExecutable = "wine explorer /desktop=shell," + xServer.screenInfo + " " + launchCommand
         guestProgramLauncherComponent.guestExecutable = gameExecutable
         guestProgramLauncherComponent.isWoW64Mode = wow64Mode
@@ -2774,8 +2827,12 @@ private fun setupXEnvironment(
         envVars.remove("VKD3D_FRAME_RATE")
         if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1")
         // DriverEvidence reads the driver DXVK names. The log goes to Wine's output only, with no files beside the game.
-        envVars.put("DXVK_LOG_LEVEL", "info")
+        envVars.put("DXVK_LOG_LEVEL", if (localTrace != null) "debug" else "info")
         envVars.put("DXVK_LOG_PATH", "none")
+        if (m80Test && localTrace != null) {
+            envVars.put("WRAPPER_LOG_FILE", "stdout")
+            envVars.put("WRAPPER_LOG_LEVEL", "info,error")
+        }
 
         // The graphics plan already put every driver flag in the container, including nolrz for Gen8 builds (planGraphics).
         // Only drop what extractGraphicsDriverFiles may have added for a driver that has no such flags.
@@ -2785,7 +2842,10 @@ private fun setupXEnvironment(
             envVars.remove("TU_DEBUG")
             envVars.remove("FD_DEV_FEATURES")
         }
-        if (mali) envVars.remove("MESA_VK_WSI_PRESENT_MODE")
+        if (mali || m80Evidence?.followApp == true) envVars.remove("MESA_VK_WSI_PRESENT_MODE")
+        m80Evidence?.runtime?.apply(context, envVars)
+        envVars.remove("M80_DISPLAY_MODE")
+        if (m80Test) envVars.put("M80_DISPLAY_MODE", checkNotNull(m80Evidence).displayMode.toString())
 
         // Timber.d("3 Container drives: ${container.drives}")
         val bindingPaths = mutableListOf<String>()
@@ -2900,6 +2960,11 @@ private fun setupXEnvironment(
         app.gamenative.wow.debug.GameLog.ended("guest_exit_$status")
         app.gamenative.wow.debug.WineFlightRecorder.finish("guest_exit", status)
         // Record the status for this launch before error handling or screen cleanup cancels sign-in.
+        if (testOutput != null) {
+            m80Evidence?.displayResult = app.gamenative.wow.debug.M80Display.result(testOutput)
+        } else if (browserLogin != null) {
+            app.gamenative.wow.debug.LaunchHistory.noteGuestEnd(m80Evidence)
+        }
         browserLogin?.onExit?.invoke(status)
         if (status != 0) {
             Timber.e("Guest program terminated with status: $status")
@@ -2940,7 +3005,7 @@ private fun setupXEnvironment(
 
     // Before the start, so a game that dies at once is followed too. A browser sign-in runs its helper first: that launch
     // begins with the game's own window instead.
-    if (browserLogin == null) GraphicsRecovery.begin(context)
+    if (!m80Test && browserLogin == null) GraphicsRecovery.begin(context)
     try {
         environment.startEnvironmentComponents()
     } catch (e: Exception) {
@@ -3176,6 +3241,15 @@ private suspend fun setupWineSystemFiles(
         xServerState.value = xServerState.value.copy(
             dxwrapper = "vkd3d-" + xServerState.value.dxwrapperConfig?.get("vkd3dVersion"),
         )
+    }
+
+    // Before Wine starts. "Release only" is the non-repairing control for the offline probe.
+    app.gamenative.wow.debug.LaunchHistory.evidence?.let { run ->
+        if (run.runtime.entry == app.gamenative.wow.M80Runtime.Entry.RECOVER) {
+            run.registryState = app.gamenative.wow.M80Registry.prepare(
+                context, container.rootDir, observe = run.displayTest && run.displayMode == 3,
+            )
+        }
     }
 
     // Before anything below edits the registry: an edit could make a file that was cut short look whole.
@@ -3973,7 +4047,8 @@ private suspend fun extractGraphicsDriverFiles(
             envVars.put("TU_DEBUG", tuDebug)
         }
 
-        val archive = WrapperArchive.forSelection(graphicsDriver)
+        val upstream = WrapperArchive.forSelection(graphicsDriver)
+        val archive = app.gamenative.wow.debug.LaunchHistory.evidence?.runtime?.archive(upstream) ?: upstream
         val installId = archive?.installId ?: graphicsDriver
         val lastInstalled = container.getExtra("lastInstalledMainWrapper")
         val root = requireNotNull(rootDir)
@@ -4014,11 +4089,19 @@ private suspend fun extractGraphicsDriverFiles(
 
         val vendorId = GPUInformation.getVendorID(null, null)
         val isPowerVr = vendorId == 0x1010
-        // Let the Mali driver expose its real version instead of overriding it with the host patch.
-        // An unset vulkanVersion gives a malformed ".<patch>". Only PowerVR skips it: the other GPUs are known to run with it.
-        val vulkanVersion = graphicsDriverConfig.get("vulkanVersion") ?: "1.0"
-        if (!graphicsDriverConfig.getBoolean("mali", false) && !(isPowerVr && vulkanVersion.isEmpty())) {
-            envVars.put("WRAPPER_VK_VERSION", "$vulkanVersion.${GPUHelper.vkVersionPatch()}")
+        // The stock native version query dereferences a null physical device on the ARM64 AVD.
+        // On the system driver use the same Android metadata as LauncherController. When no
+        // explicit override was requested, leave the actual Vulkan version alone.
+        val vulkanVersion = graphicsDriverConfig.get("vulkanVersion").orEmpty()
+        if (!graphicsDriverConfig.getBoolean("mali", false)) {
+            if (adrenoToolsDriverId == GraphicsDrivers.SYSTEM) {
+                val api = app.gamenative.wow.debug.GameConfigSnapshot.vulkanHardwareVersion(context)
+                if (vulkanVersion.isNotBlank() && api > 0) {
+                    envVars.put("WRAPPER_VK_VERSION", "$vulkanVersion.${api and 0xfff}")
+                }
+            } else if (!(isPowerVr && vulkanVersion.isEmpty())) {
+                envVars.put("WRAPPER_VK_VERSION", "$vulkanVersion.${GPUHelper.vkVersionPatch()}")
+            }
         }
 
         val blacklistedExtensions: String? = graphicsDriverConfig.get("blacklistedExtensions")

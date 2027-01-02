@@ -84,7 +84,6 @@ private data class StorageOverview(
     val bytes: Long?,
     val places: List<StoragePlace>,
     val copies: List<StorageCopy>,
-    val sharedAccess: Boolean,
     /** Space on the volume the game is on. */
     val free: Long,
     val total: Long,
@@ -92,27 +91,26 @@ private data class StorageOverview(
 
 /** Reads folders, so never on the main thread. Counting the [sizes] takes seconds, the rest doesn't. */
 private fun readStorage(context: Context, gamePath: String, sizes: Boolean): StorageOverview {
-    val shared = InstallScanner.storageRoots(context)
+    // M80 only lists and copies installations owned by this package.
     val app = InstallScanner.appRoots(context)
     fun inApp(folder: File) = app.any { folder.canonicalFile.startsWith(it.canonicalFile) }
     fun label(folder: File): Int {
-        val internal = folder.canonicalFile.startsWith(shared.first().canonicalFile)
+        val internal = app.firstOrNull()?.let { folder.canonicalFile.startsWith(it.canonicalFile) } == true
         if (inApp(folder)) return if (internal) R.string.fw_storage_app else R.string.fw_storage_app_sd
         return if (internal) R.string.fw_storage_shared else R.string.fw_storage_shared_sd
     }
     fun size(folder: File) = if (sizes) runCatching { GameTransfer.sizeOf(folder) }.getOrNull() else null
 
-    val places = (shared + app).map { File(it, GameVersion.FOREVER.defaultFolder) }
+    val places = app.map { File(it, GameVersion.FOREVER.defaultFolder) }
     GameTransfer.removeLeftovers(GameTransfer.ledger(context))
     val current = File(gamePath)
     return StorageOverview(
         label = label(current),
         bytes = size(current),
         places = places.map { StoragePlace(it, label(it), inApp(it), GameTransfer.isTaken(it), it.parentFile!!.usableSpace) },
-        copies = InstallScanner.scan(shared + app)
+        copies = InstallScanner.scan(app)
             .filter { File(it.root).canonicalFile != current.canonicalFile }
             .map { File(it.root).let { folder -> StorageCopy(it, label(folder), inApp(folder), size(folder)) } },
-        sharedAccess = StorageUtils.hasStoragePermission(context, shared.first().path),
         free = current.usableSpace,
         total = current.totalSpace,
     )
@@ -445,12 +443,6 @@ private fun OtherCopiesSection(launcher: LauncherController, overview: StorageOv
                 if (inApp) FwButton(stringResource(R.string.fw_storage_delete), { deleting = install }, kind = FwButtonKind.Danger, enabled = blocked == null, small = true)
             }
         }
-    }
-
-    if (overview?.sharedAccess == false) {
-        Text(stringResource(R.string.fw_find_game_permission), style = Fw.Secondary)
-
-        FwButton(stringResource(R.string.fw_allow_file_access), launcher::openStorageSettings, kind = FwButtonKind.Ghost)
     }
 
     deleting?.let { install ->

@@ -90,7 +90,8 @@ object GamePath {
     private const val PREFS = "wow_forever"
     private const val KEY_GAME_PATH = "game_path"
 
-    private val defaultPath get() = File(Environment.getExternalStorageDirectory(), GameVersion.FOREVER.defaultFolder)
+    private fun appRoot(context: Context) =
+        File(context.getExternalFilesDir(null) ?: context.filesDir, GameVersion.FOREVER.defaultFolder)
 
     data class Status(
         val exeExists: Boolean = false,
@@ -119,8 +120,8 @@ object GamePath {
 
     fun load(context: Context): String {
         val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAME_PATH, null)?.let(::File)
-        val usable = listOfNotNull(saved, defaultPath).firstOrNull { detectProduct(it) != null }
-        return (usable ?: saved ?: defaultPath).absolutePath
+        // Do not adopt a game folder owned by one of the two existing launchers.
+        return (saved ?: appRoot(context)).absolutePath
     }
 
     fun save(context: Context, path: String) {
@@ -408,9 +409,12 @@ internal suspend fun prepareLaunch(
     product: WowProduct,
     gpu: GpuProfile,
     screenSize: String,
+    displayTest: Boolean = false,
+    displayMode: Int = 0,
     onProgress: (String, Float) -> Unit,
 ): String {
     val onStatus: (String) -> Unit = { onProgress(it, -1f) }
+    if (displayTest) check(app.gamenative.wow.isMaleoon920(gpu) && displayMode in 0..3) else check(displayMode == 0)
     app.gamenative.wow.debug.DebugSessions.gameStarts(context)
     app.gamenative.wow.FishingMode.gameStarts(context)
     app.gamenative.wow.VirtualPadMode.gameStarts(context)
@@ -443,7 +447,7 @@ internal suspend fun prepareLaunch(
     val wasTouch = TouchModes.lastLaunchWasTouch(context)
     // Touch mode moves through the virtual pad's analog stick, which WoW only reads with gamepad input on.
     val gamePadEnable = if (touch || wasTouch) "1" else null
-    try {
+    if (!displayTest) try {
         ensureGameConfig(gameRoot, product, GameScreen.startSize(context, screenSize), gamePadEnable)
         if (GameGraphicsPresets.applyPendingIfAny(context, gameRoot, product) == GameGraphicsPresets.Result.FAILED) {
             app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.fw_preset_failed))
@@ -458,7 +462,7 @@ internal suspend fun prepareLaunch(
     }
 
     val arm64Exe = File(gameRoot, "${product.flavorDir}/${product.armExe}")
-    if (!arm64Exe.exists()) {
+    if (!displayTest && !arm64Exe.exists()) {
         try {
             WowClientDownloader.download(context, gameRoot, product, onProgress)
         } catch (e: CancellationException) {
@@ -479,17 +483,22 @@ internal suspend fun prepareLaunch(
         val driverVersion = log.driverVersion(context, plan.driver)
         log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$PROTON_VERSION dxvk=${plan.dxvk}")
     }
-    val config = containerConfig(gameRoot, product, plan, screenSize, GameMicrophone.opensAtLaunch(context))
+    val config = containerConfig(gameRoot, product, plan, screenSize, !displayTest && GameMicrophone.opensAtLaunch(context))
+    if (displayTest) {
+        config.put("executablePath", app.gamenative.wow.debug.M80Display.COMMAND)
+        config.put("execArgs", "")
+    }
     val graphicsSummary = "profile=${gpu.label} chosenWrapper=$wrapper chosenDriver=${selectedDriver ?: "Automatic"} requested=${requested.driver} " +
         "archive=${app.gamenative.wow.WrapperArchive.forSelection(plan.wrapper)?.asset} ${plan.summary} config=${plan.config} env=[${plan.env}]"
     app.gamenative.wow.debug.DebugReport.recordGraphics(context, graphicsSummary)
-    val blocker = if (FrameGeneration.isArmed(context)) FrameGeneration.blocker(context, gpu, FrameGeneration.gxLog(File(gameRoot, product.flavorDir))) else null
-    val frameGeneration = FrameGeneration.isArmed(context) && blocker == null
+    val blocker = if (!displayTest && FrameGeneration.isArmed(context)) FrameGeneration.blocker(context, gpu, FrameGeneration.gxLog(File(gameRoot, product.flavorDir))) else null
+    val frameGeneration = !displayTest && FrameGeneration.isArmed(context) && blocker == null
     val engine = FrameGeneration.engine(context)
     blocker?.let {
         FrameGenReport.note("refused engine=\"${engine.fullName}\" reason=${it.name.lowercase()}")
         app.gamenative.ui.util.SnackbarManager.show(context.getString(it.message))
     }
+    val m80Runtime = app.gamenative.wow.M80Runtime.prepare(context, gpu).forPlan(plan.wrapper, displayTest)
     val place = app.gamenative.wow.debug.GamePlace.of(context, gameRoot)?.toString()
     app.gamenative.wow.debug.LaunchHistory.start(
         context,
@@ -501,14 +510,20 @@ internal suspend fun prepareLaunch(
             planned = plan.driver,
             dxvk = plan.dxvk,
             resolution = screenSize,
-            options = plan.overrides.entries.joinToString("+") { "${it.key.key}:${it.value}" }.ifEmpty { "none" },
+            options = plan.overrides.entries.map { "${it.key.key}:${it.value}" }.plus(
+                if (displayTest) listOf(app.gamenative.wow.debug.M80Display.OPTION, "m80_lab:$displayMode") else emptyList()
+            ).plus(
+                if (app.gamenative.wow.M80Wine.selected(context)) listOf("m80_wine:minimal") else emptyList()
+            ).plus(
+                if (app.gamenative.wow.M80EarlyWine.enabled(context)) listOf("m80_recovery:on") else emptyList()
+            ).plus(m80Runtime.flags()).joinToString("+").ifEmpty { "none" },
             frameGeneration = frameGeneration,
             place = place,
             engine = engine.fullName.takeIf { frameGeneration },
         ),
     )
     app.gamenative.wow.debug.DriverEvidence.start(context, plan.driver, gpu.isAdreno, plan.kind)
-    app.gamenative.wow.debug.GameLog.starting(
+    if (!displayTest) app.gamenative.wow.debug.GameLog.starting(
         context, File(gameRoot, product.flavorDir),
         mapOf(
             "chosen by the player" to "wrapper $wrapper, driver ${selectedDriver ?: "automatic"}, options ${plan.overrides.entries.joinToString { "${it.key.key}=${it.value}" }.ifEmpty { "none" }}",
@@ -534,7 +549,7 @@ internal suspend fun prepareLaunch(
         // A preset variant is rewritten so the keyboard-swipe toggle takes effect; a config the player customised stays.
         if (container == null || !container.isTouchscreenMode || container.gestureConfig.isBlank() || TouchGesturePreset.isPreset(container.gestureConfig)) config.put("gestureConfig", TouchGesturePreset.json(context))
     } else if (wasTouch) config.put("touchscreenMode", false)
-    TouchModes.markLaunch(context, touch)
+    if (!displayTest) TouchModes.markLaunch(context, touch)
     if (container == null) {
         onStatus(context.getString(R.string.fw_creating_prefix))
         containerManager.createContainer(CONTAINER_ID, config)
@@ -546,7 +561,7 @@ internal suspend fun prepareLaunch(
     // Frame generation follows Settings; the in-game menu's other choices stay in the container.
     containerManager.getContainerById(CONTAINER_ID)?.apply {
         // Only LSFG can have its layer inside the game, and only that died in the game's device rebuild.
-        FrameGeneration.setUsedLastLaunch(context, frameGeneration && engine == FrameGenEngine.LSFG)
+        if (!displayTest) FrameGeneration.setUsedLastLaunch(context, frameGeneration && engine == FrameGenEngine.LSFG)
         putExtra(LsfgVkManager.EXTRA_ARMED, frameGeneration.toString())
         putExtra(LsfgVkManager.EXTRA_ENGINE, engine.key)
         putExtra(LsfgVkManager.EXTRA_OTHER_GPU, (!gpu.isAdreno).toString())
@@ -591,7 +606,8 @@ internal fun graphicsEnvironment(
 /** DXVK's settings. Only the patched build gets the memory cap; Standard never had one, and other GPUs keep it that way. */
 internal fun dxwrapperConfig(plan: GraphicsPlan): String {
     val memory = if (plan.dxvk == DXVK_PATCHED) KeyValueSet(plan.config).get("maxDeviceMemory") else ""
-    return "version=${plan.dxvk}-1" + if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory"
+    val vSync = if (KeyValueSet(plan.config).get("syncFrame") == "1") ",m80Vsync=1" else ""
+    return "version=${plan.dxvk}-1$vSync" + if (memory.isEmpty()) "" else ",maxDeviceMemory=$memory"
 }
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {

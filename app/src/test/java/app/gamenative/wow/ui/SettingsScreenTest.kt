@@ -119,6 +119,8 @@ open class SettingsScreenTest {
     private var font by mutableFloatStateOf(1f)
     private var left = 0
     private var rootBack by mutableStateOf(false)
+    private val isTestBuild get() = app.gamenative.utils.AppUpdater.isTestBuild()
+    private val locationHint get() = if (app.gamenative.wow.mate80Build) "Deleted with the app" else "Kept if you uninstall"
     private val pill get() = rule.onNodeWithText("Saved for next Play")
 
     @Before
@@ -181,7 +183,7 @@ open class SettingsScreenTest {
             "Game" to listOf("Americas", "Europe", "Korea", "Taiwan", "Game language", "Start WoW when ForeverGo opens", "Layout backups"),
             "Storage" to listOf("Copy the game", "Other copies"),
             "Fix a problem" to listOf("Test controller", "Restore layout", "Reset graphics", "Record a problem", "Share the report", "Device report"),
-            "App" to listOf("Check for updates", "App language", "Show the touch tour", "Made by HouseLegend", "Credits and licenses"),
+            "App" to listOf(if (isTestBuild) "Get release" else "Check for updates", "App language", "Show the touch tour", "Made by HouseLegend", "Credits and licenses"),
         )
         rows.forEach { (name, titles) ->
             open(name).assertIsSelected()
@@ -267,7 +269,13 @@ open class SettingsScreenTest {
         open("App")
         rule.onNodeWithText("Up to date", substring = true).assertDoesNotExist()
         rule.runOnIdle { launcher.appUpdateChecked = true }
-        rule.onNodeWithText("Up to date", substring = true).assertExists()
+        if (isTestBuild) {
+            rule.onNodeWithText("Test build, no updates", substring = true).assertExists()
+            rule.onNodeWithText("Check for updates").assertDoesNotExist()
+            rule.onNodeWithText("Up to date", substring = true).assertDoesNotExist()
+        } else {
+            rule.onNodeWithText("Up to date", substring = true).assertExists()
+        }
     }
 
     @Test
@@ -324,7 +332,7 @@ open class SettingsScreenTest {
             font = scale
             rows.forEach { (name, titles) ->
                 open(name)
-                if (name == "Storage") rule.waitUntil(5_000) { rule.onAllNodesWithText("Kept if you uninstall").fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("Counting the size…").fetchSemanticsNodes().isEmpty() }
+                if (name == "Storage") rule.waitUntil(5_000) { rule.onAllNodesWithText(locationHint).fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("Counting the size…").fetchSemanticsNodes().isEmpty() }
                 fun bounds() = titles.map { row(it).getUnclippedBoundsInRoot() }
                 tips.assertIsOff()
                 val before = bounds()

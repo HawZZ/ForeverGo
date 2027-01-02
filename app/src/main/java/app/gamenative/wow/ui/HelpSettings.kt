@@ -56,6 +56,7 @@ import app.gamenative.wow.debug.DebugMark
 import app.gamenative.wow.debug.DebugReport
 import app.gamenative.wow.debug.DebugSessions
 import app.gamenative.wow.debug.DeviceTestReport
+import app.gamenative.wow.debug.LaunchHistory
 import app.gamenative.wow.ui.components.FwButton
 import app.gamenative.wow.ui.components.FwButtonKind
 import app.gamenative.wow.ui.components.FwChevron
@@ -75,6 +76,52 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
+/** A local summary of observed milestones. Never display the raw history entry here. */
+internal fun m80StageLabel(ended: String?): Int = when {
+    ended == null -> R.string.m80_incomplete
+    "RGB end finished 0x00000000" in ended && "test colors 7" in ended && "cycles 2" in ended &&
+        "RGB error" !in ended && "vkDestroySwapchainKHR" !in ended -> R.string.m80_rgb_pass
+    "RGB " in ended -> R.string.m80_rgb_details
+    "vkDestroySwapchainKHR exception 0xC0000005" in ended -> R.string.m80_teardown
+    "VK_ERROR_DEVICE_LOST" in ended -> R.string.m80_lost
+    "VK_ERROR_SURFACE_LOST_KHR" in ended -> R.string.m80_surface_lost
+    "vk_default_alloc MAX_ALIGN" in ended -> R.string.m80_alignment
+    "Wine shared data 0xC0000018" in ended -> R.string.m80_shared
+    "game window mapped" in ended -> R.string.m80_mapped
+    "swapchain" in ended || "D3D11" in ended -> R.string.m80_rendering
+    "Wine address conflict after request" in ended -> R.string.m80_child_conflict
+    "game launch requested" in ended -> R.string.m80_requested
+    "browser opened" in ended -> R.string.m80_browser
+    else -> R.string.m80_unknown
+}
+
+@Composable
+private fun M80LastLaunch() {
+    val context = LocalContext.current
+    val last by produceState<LaunchHistory.Launch?>(null) {
+        value = withContext(Dispatchers.IO) { LaunchHistory.list(context).lastOrNull() }
+    }
+    last?.let { launch ->
+        val status = launch.ended?.substringBefore(',')?.removePrefix("Wine status ")?.toIntOrNull()
+        val heading = stringResource(R.string.m80_latest)
+        val offline = app.gamenative.wow.debug.M80Display.OPTION in launch.options.split("+")
+        var details by remember(launch.at) { mutableStateOf(false) }
+        if (details && offline) {
+            FwDialog(title = stringResource(R.string.m80_lab_report),
+                message = launch.ended, confirm = stringResource(R.string.m80_lab_close), dismiss = null,
+                onConfirm = { details = false }, onDismiss = { details = false }, wide = true)
+        }
+        FwGroup {
+            FwSettingRow(
+                title = if (status == null) heading else "$heading  ·  Wine $status",
+                subtitle = stringResource(m80StageLabel(launch.ended)),
+                onClick = if (offline) ({ details = true }) else null,
+                icon = FwIcons.Phone,
+            )
+        }
+    }
+}
+
 /** Settings, Fix a problem: tests, resets, and recording a problem for a report to the maintainers. */
 @Composable
 internal fun HelpPane(launcher: LauncherController, onOpenControllerTest: () -> Unit, onOpen: (SettingsPage) -> Unit) {
@@ -87,6 +134,8 @@ internal fun HelpPane(launcher: LauncherController, onOpenControllerTest: () -> 
     var marks by remember { mutableStateOf(emptyList<File>()) }
     var building by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    M80LastLaunch()
+    M80WineControls(launcher)
     val backup = newestBackup(launcher)
     LaunchedEffect(Unit) { marks = withContext(Dispatchers.IO) { DebugMark.pictures(context) } }
     fun report(use: suspend (File) -> Unit) {
@@ -140,6 +189,7 @@ internal fun HelpPane(launcher: LauncherController, onOpenControllerTest: () -> 
         },
     )
 
+    M80WineRecoveryControl(launcher)
     if (marks.isNotEmpty()) MarkedPictures(marks)
 
     SettingsNote(stringResource(R.string.fw_debug_report_contents))

@@ -313,7 +313,10 @@ int wmain(int argc, WCHAR **argv) {
     peer = INVALID_SOCKET;
     focus_game(child.hProcess, child.dwProcessId);
     /* The outer Wine launcher tracks this helper, so keep it alive for the game. */
-    WaitForSingleObject(child.hProcess, INFINITE);
+    DWORD exit_code;
+    if (WaitForSingleObject(child.hProcess, INFINITE) == WAIT_OBJECT_0 &&
+        GetExitCodeProcess(child.hProcess, &exit_code))
+        diag("game exit code 0x%08lX", (unsigned long)exit_code);
     result = 0;
 
 done:

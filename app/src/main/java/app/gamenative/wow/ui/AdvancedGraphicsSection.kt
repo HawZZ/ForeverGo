@@ -27,6 +27,7 @@ import app.gamenative.wow.GraphicsOption
 import app.gamenative.wow.GraphicsPlan
 import app.gamenative.wow.GraphicsTuning
 import app.gamenative.wow.GraphicsWrapper
+import app.gamenative.wow.isMaleoon920
 import app.gamenative.wow.resolveGraphics
 import app.gamenative.wow.ui.components.FwChevron
 import app.gamenative.wow.ui.components.FwChoiceRow
@@ -72,7 +73,7 @@ internal fun AdvancedGraphicsSection(gpu: GpuProfile, driver: String?, wrapper: 
             TuningRow(
                 icon = option.icon,
                 title = option.title,
-                detail = option.detail,
+                detail = if (option == GraphicsOption.DXVK && isMaleoon920(gpu)) R.string.m80_dxvk_detail else option.detail,
                 labels = choices.map { stringResource(valueLabel(option, it)) },
                 selected = choices.indexOf(overrides[option]),
                 onSelect = {
@@ -92,6 +93,14 @@ private fun PlanFacts(gpu: GpuProfile, plan: GraphicsPlan) {
         Text(stringResource(R.string.fw_tuning_gpu, gpu.label), style = Fw.Data)
         Text(stringResource(R.string.fw_tuning_driver, driverName, wrapperTitle(plan.wrapper)), style = Fw.Data)
         Text(stringResource(R.string.fw_tuning_dxvk, plan.dxvk), style = Fw.Data)
+        if (plan.choices[GraphicsOption.M80_SYNC].orEmpty().isNotEmpty()) {
+            val mode = when {
+                plan.overrides[GraphicsOption.M80_SYNC] == "app" -> R.string.m80_follow_fact
+                plan.config.contains(",syncFrame=1") -> R.string.m80_sync_fifo
+                else -> R.string.m80_sync_mailbox
+            }
+            Text(stringResource(mode), style = Fw.Data)
+        }
         if (flags.isNotEmpty()) Text(stringResource(R.string.fw_tuning_flags, flags), style = Fw.Data)
 
         if (plan.kind == DriverKind.PANVK) Text(stringResource(R.string.fw_tuning_panvk), style = Fw.Secondary, modifier = Modifier.padding(top = 8.dp))
@@ -117,6 +126,8 @@ private val GraphicsOption.icon: ImageVector
         GraphicsOption.TEXTURE_CACHE, GraphicsOption.SHADER_CACHE -> FwIcons.Storage
         GraphicsOption.MEMORY -> FwIcons.Chip
         GraphicsOption.SHADER_HUD -> FwIcons.Stats
+        GraphicsOption.M80_SYNC -> FwIcons.FrameGen
+        GraphicsOption.M80_BCN, GraphicsOption.M80_TRANSFER, GraphicsOption.M80_MAP -> FwIcons.Picture
         GraphicsOption.DXVK -> FwIcons.Addons
     }
 
@@ -130,6 +141,10 @@ private val GraphicsOption.title: Int
         GraphicsOption.MEMORY -> R.string.fw_tuning_memory
         GraphicsOption.SHADER_CACHE -> R.string.fw_tuning_shader_cache
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud
+        GraphicsOption.M80_SYNC -> R.string.m80_sync
+        GraphicsOption.M80_BCN -> R.string.m80_bcn
+        GraphicsOption.M80_TRANSFER -> R.string.m80_transfer
+        GraphicsOption.M80_MAP -> R.string.m80_map
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice
     }
 
@@ -143,6 +158,10 @@ private val GraphicsOption.detail: Int
         GraphicsOption.MEMORY -> R.string.fw_tuning_memory_detail
         GraphicsOption.SHADER_CACHE -> R.string.fw_tuning_shader_cache_detail
         GraphicsOption.SHADER_HUD -> R.string.fw_tuning_shader_hud_detail
+        GraphicsOption.M80_SYNC -> R.string.m80_sync_detail
+        GraphicsOption.M80_BCN -> R.string.m80_bcn_detail
+        GraphicsOption.M80_TRANSFER -> R.string.m80_transfer_help
+        GraphicsOption.M80_MAP -> R.string.m80_map_help
         GraphicsOption.DXVK -> R.string.fw_tuning_dxvk_choice_detail
     }
 
@@ -150,6 +169,14 @@ private val GraphicsOption.detail: Int
 private fun valueLabel(option: GraphicsOption, value: String?): Int = when (value) {
     null -> if (option == GraphicsOption.SHADER_HUD) R.string.fw_off else R.string.fw_wrapper_automatic
     "on" -> R.string.fw_on
+    "fixed" -> R.string.m80_sync_fixed
+    "app" -> R.string.m80_follow
+    "blit" -> R.string.m80_blit
+    "release" -> R.string.m80_release
+    "bgra" -> R.string.m80_bgra
+    "swap" -> R.string.m80_swap
+    "plain" -> R.string.m80_plain
+    "wrapper" -> R.string.m80_wrapper_only
     "sysmem" -> R.string.fw_tuning_sysmem
     "gmem" -> R.string.fw_tuning_gmem
     "full" -> R.string.fw_tuning_always

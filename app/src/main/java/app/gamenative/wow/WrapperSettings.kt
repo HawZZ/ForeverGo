@@ -13,7 +13,7 @@ internal object WrapperSettings {
 
     fun chosen(context: Context): GraphicsWrapper = decode(prefs(context).getString(WRAPPER, null))
 
-    internal fun decode(value: String?, dev: Boolean = BuildConfig.DEV): GraphicsWrapper =
+    internal fun decode(value: String?, dev: Boolean = BuildConfig.DEV || mate80Build): GraphicsWrapper =
         GraphicsWrapper.choices(dev).firstOrNull { it.name == value } ?: GraphicsWrapper.AUTO
 
     fun choose(context: Context, wrapper: GraphicsWrapper) {

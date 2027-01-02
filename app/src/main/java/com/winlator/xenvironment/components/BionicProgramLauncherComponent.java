@@ -80,6 +80,8 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
     private File workingDir;
     private File signalLog;
     private String[] gameEnvironment;
+    private app.gamenative.wow.M80EarlyWine startRecovery;
+    public void setM80StartRecovery(app.gamenative.wow.M80EarlyWine value) { startRecovery = value; }
 
     public void setWineInfo(WineInfo wineInfo) {
         this.wineInfo = wineInfo;
@@ -97,7 +99,8 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
     // W^X kernel) and legacy preloads nothing. Returns null to preload nothing.
     private String resolveLibredirectPreload(ImageFs imageFs) {
         com.winlator.xenvironment.ImageFsInstaller.ensureBionicLib(environment.getContext(), imageFs.getRootDir());
-        if (container != null && container.isDisableLibredirect()) {
+        if ((container != null && container.isDisableLibredirect())
+                || app.gamenative.wow.M80Wine.preferMinimal(environment.getContext(), imageFs.getLibDir())) {
             if (BuildConfig.MODERN_ANDROID) {
                 return imageFs.getLibDir() + "/libredirect-bionic-wx-minimal.so";
             }
@@ -457,7 +460,10 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         app.gamenative.wow.debug.GameLog.launch(command, envVars);
         gameEnvironment = envVars.toStringArray();
         final int launch = ++launches;
-        return ProcessHelper.exec(command, envVars.toStringArray(), workingDir != null ? workingDir : rootDir, (status) -> guestExited(launch, status));
+        app.gamenative.wow.M80EarlyWine startup = startRecovery;
+        startRecovery = null;
+        return ProcessHelper.exec(command, envVars.toStringArray(), workingDir != null ? workingDir : rootDir,
+                (status) -> guestExited(launch, status), startup);
     }
 
     void guestExited(int launch, int status) {

@@ -4,6 +4,7 @@ import android.os.Process;
 import android.util.Log;
 
 import app.gamenative.BuildConfig;
+import app.gamenative.wow.M80EarlyWine;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -294,6 +295,11 @@ public abstract class ProcessHelper {
     }
 
     public static int exec(String command, String[] envp, File workingDir, Callback<Integer> terminationCallback) {
+        return exec(command, envp, workingDir, terminationCallback, null);
+    }
+
+    public static int exec(String command, String[] envp, File workingDir, Callback<Integer> terminationCallback,
+                           M80EarlyWine recovery) {
         int pid = -1;
         java.lang.Process process = null;
         try {
@@ -303,14 +309,31 @@ public abstract class ProcessHelper {
                 Log.d("ProcessHelper", "Executing: " + Arrays.toString(splitCommand(command)) + ", " + Arrays.toString(envp) + ", " + workingDir);
             }
 
-            process = Runtime.getRuntime().exec(splitCommand(command), envp, workingDir);
+            final String[] args = splitCommand(command);
+            final boolean watchStart = recovery != null && !debugCallbacks.isEmpty()
+                    && android.os.Looper.myLooper() != android.os.Looper.getMainLooper();
+            if (watchStart) {
+                process = recovery.start(output -> {
+                    java.lang.Process child = Runtime.getRuntime().exec(args, envp, workingDir);
+                    try {
+                        createDebugThread(child.getInputStream(), output);
+                        createDebugThread(child.getErrorStream(), output);
+                        return child;
+                    } catch (RuntimeException e) {
+                        child.destroyForcibly();
+                        throw e;
+                    }
+                });
+            } else {
+                process = Runtime.getRuntime().exec(args, envp, workingDir);
+            }
 
             pid = extractPid(process);
             if (pid <= 0) {
                 Log.w("ProcessHelper", "Could not determine PID for started process: " + process);
             }
 
-            if (!debugCallbacks.isEmpty()) {
+            if (!watchStart && !debugCallbacks.isEmpty()) {
                 createDebugThread(process.getInputStream());
                 createDebugThread(process.getErrorStream());
             }
@@ -403,10 +426,16 @@ public abstract class ProcessHelper {
     });
 
     private static void createDebugThread(final InputStream inputStream) {
+        createDebugThread(inputStream, null);
+    }
+
+    private static void createDebugThread(final InputStream inputStream, M80EarlyWine.Output output) {
         processIoExecutor.execute(() -> {
+            boolean clean = false;
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
+                    if (output != null) output.line(line);
                     if (PRINT_DEBUG) System.out.println(line);
                     synchronized (debugCallbacks) {
                         if (!debugCallbacks.isEmpty()) {
@@ -414,12 +443,15 @@ public abstract class ProcessHelper {
                         }
                     }
                 }
+                clean = true;
             }
             catch (java.io.InterruptedIOException e) {
                 // Expected when process.destroy() is called - silently ignore
             }
             catch (IOException e) {
                 Log.e("ProcessHelper", "Error on debug thread: " + e);
+            } finally {
+                if (output != null) output.end(clean);
             }
         });
     }

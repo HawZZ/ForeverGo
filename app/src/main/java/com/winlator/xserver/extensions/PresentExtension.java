@@ -450,6 +450,7 @@ public class PresentExtension implements Extension {
         if (window == null) throw new BadWindow(windowId);
 
         final Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
+        app.gamenative.wow.debug.M80LabTrace.presented(pixmap != null);
         if (pixmap == null) throw new BadPixmap(pixmapId);
 
         Drawable content = window.getContent();

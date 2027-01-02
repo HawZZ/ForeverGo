@@ -217,7 +217,12 @@ fun FwChevron(icon: ImageVector = FwIcons.Next) = Icon(
     modifier = Modifier.layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
         val (start, end) = if (icon == FwIcons.Next) 6.dp.roundToPx() to 4.dp.roundToPx() else 0 to 0
-        layout(placeable.width - start - end, placeable.height) { placeable.placeRelative(-start, 0) }
+        // On rotation the home shortcuts may briefly have no room, even for this icon.
+        // Do not subtract padding that the parent did not allocate.
+        val crop = (placeable.width - constraints.minWidth).coerceIn(0, start + end)
+        layout(placeable.width - crop, placeable.height) {
+            if (placeable.width > crop) placeable.placeRelative(-minOf(start, crop), 0)
+        }
     }.size(20.dp),
 )
 
