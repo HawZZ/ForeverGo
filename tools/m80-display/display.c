@@ -68,7 +68,7 @@ static void dropTarget(void) {
     if (view) { ID3D11RenderTargetView_Release(view); view=NULL; }
     if (immediate) ID3D11DeviceContext_Flush(immediate);
 }
-static unsigned paint(UINT variant, UINT size, UINT interval) {
+static unsigned paint(UINT variant, UINT size, UINT interval, BOOL pacing) {
     ID3D11Texture2D *back=NULL;
     HRESULT hr=IDXGISwapChain_GetBuffer(swap,0,&textureId,(void**)&back);
     writeStatus("buffer",hr);
@@ -79,7 +79,8 @@ static unsigned paint(UINT variant, UINT size, UINT interval) {
     if (FAILED(hr)) return 6;
     ID3D11DeviceContext_OMSetRenderTargets(immediate,1,&view,NULL);
     writeStatus("presentInterval",interval);
-    for (int i=0; i<48; i++) {
+    /* Game-size test: supply up to 240 frames, paced by the launcher instead of a 30 ms sleep. */
+    for (int i=0; i<(pacing ? 240 : 48); i++) {
         pump();
         const unsigned color=(variant+size+i/16)%3;
         if (!i) writeStatus("beginClear", 0);
@@ -91,7 +92,7 @@ static unsigned paint(UINT variant, UINT size, UINT interval) {
             writeStatus("device",ID3D11Device_GetDeviceRemovedReason(device));
             return 7;
         }
-        Sleep(30);
+        Sleep(pacing ? 8 : 30);
     }
     dropTarget();
     return 0;
@@ -120,7 +121,7 @@ static unsigned run(HWND w,UINT variant,BOOL fit) {
     writeStatus("create",hr);
     if (FAILED(hr)) return 3;
     writeStatus("feature",feature);
-    unsigned result=paint(variant,0,0);
+    unsigned result=paint(variant,0,0,fit);
     if (result) return result;
     if (fit) return 0;
     BOOL changed=SetWindowPos(w,NULL,0,0,960,450,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
@@ -130,7 +131,7 @@ static unsigned run(HWND w,UINT variant,BOOL fit) {
     hr=IDXGISwapChain_ResizeBuffers(swap,0,960,450,DXGI_FORMAT_UNKNOWN,0);
     writeStatus("resize",hr);
     if (FAILED(hr)) return 4;
-    return paint(variant,1,1);
+    return paint(variant,1,1,FALSE);
 }
 static void releaseAll(void) {
     dropTarget();

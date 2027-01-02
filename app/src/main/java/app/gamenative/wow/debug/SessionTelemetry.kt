@@ -133,6 +133,7 @@ object SessionTelemetry {
         }
 
         val fps = runCatching { fpsFn?.invoke() }.getOrNull()?.takeIf { it.isFinite() && it >= 0f }
+        val m80 = LaunchHistory.evidence
         val heat = HeatReader.phone.read(ctx.getSystemService(PowerManager::class.java))
         val battery = runCatching { ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
         val battTempC = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
@@ -157,6 +158,9 @@ object SessionTelemetry {
             proc.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
         }.getOrNull()
 
+        if (foreground == true && m80 != null && m80 === LaunchHistory.evidence && m80.allowSurface()) {
+            m80.frames.sensors(heat?.status, battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0))
+        }
         val line = formatSample(
             clock = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()),
             elapsedSec = elapsedSec,

@@ -47,6 +47,7 @@ import app.gamenative.ui.screen.wow.GpuProfile
 import app.gamenative.ui.screen.wow.fitScreenSizeToWindow
 import app.gamenative.wow.FrameGenEngine
 import app.gamenative.wow.FrameGeneration
+import app.gamenative.wow.M80Power
 import app.gamenative.wow.GameGraphicsPresets
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsPreset
@@ -91,6 +92,16 @@ internal fun GraphicsPane(launcher: LauncherController, onOpen: (SettingsPage) -
 
         val context = LocalContext.current
         var saver by remember { mutableStateOf(TouchSettings.batterySaver(context)) }
+        if (app.gamenative.wow.isMaleoon920(launcher.gpu)) {
+            var power60 by remember { mutableStateOf(M80Power.enabled(context)) }
+            FwGroup {
+                FwSwitchRow(stringResource(R.string.m80_power), power60, {
+                    M80Power.setEnabled(context, it)
+                    power60 = it
+                    NextPlay.pending = true
+                }, tip = stringResource(R.string.m80_power_tip), icon = FwIcons.CoolDown)
+            }
+        }
         SettingsPair(
             {
                 FwGroup {

@@ -516,6 +516,8 @@ internal suspend fun prepareLaunch(
                 if (app.gamenative.wow.M80Wine.selected(context)) listOf("m80_wine:minimal") else emptyList()
             ).plus(
                 if (app.gamenative.wow.M80EarlyWine.enabled(context)) listOf("m80_recovery:on") else emptyList()
+            ).plus(
+                app.gamenative.wow.M80Power.flags(context, gpu, plan, frameGeneration)
             ).plus(m80Runtime.flags()).joinToString("+").ifEmpty { "none" },
             frameGeneration = frameGeneration,
             place = place,

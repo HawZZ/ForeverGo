@@ -109,6 +109,7 @@ internal object LaunchHistory {
         val flags = launch.options.split("+")
         evidence = Mate80Evidence(
             displayTest = M80Display.OPTION in flags,
+            power60 = app.gamenative.wow.M80Power.FLAG in flags,
             displayMode = M80Display.mode(flags),
             followApp = "m80_sync:app" in flags,
             runtime = app.gamenative.wow.M80Runtime.parse(flags),

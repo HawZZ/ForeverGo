@@ -531,6 +531,13 @@ fun XServerScreen(
     var fpsLimiterEnabled by rememberSaveable(container.id) { mutableStateOf(initialFpsLimiterEnabled(container)) }
     var fpsLimiterTarget by rememberSaveable(container.id) { mutableIntStateOf(initialFpsLimiterTarget(container)) }
 
+    // Only supply a default for the game. Leave the login helper and any saved choice alone.
+    var pendingM80Limit by rememberSaveable(container.id) {
+        mutableStateOf(app.gamenative.wow.M80Power.supplyDefault(
+            app.gamenative.wow.M80Power.active(), container.getExtra(FPS_LIMITER_ENABLED_EXTRA),
+        ))
+    }
+
     // LSFG tab in QuickMenu only visible when enabled in container settings
     val isLsfgAvailable = LsfgQuickMenuHelper.isAvailable(container)
     val initialLsfgSettings = remember(container.id) { LsfgQuickMenuHelper.readSettings(container) }
@@ -650,6 +657,7 @@ fun XServerScreen(
     }
 
     fun applyFpsLimiterEnabled(enabled: Boolean) {
+        pendingM80Limit = false
         fpsLimiterEnabled = enabled
         applyFpsLimiterToEngines(effectiveFpsLimit())
         persistFpsLimiterState()
@@ -659,6 +667,7 @@ fun XServerScreen(
     }
 
     fun applyFpsLimiterTarget(target: Int) {
+        pendingM80Limit = false
         val sanitized = target.coerceAtLeast(5).coerceAtMost(detectedMaxRefreshRateHz)
         fpsLimiterTarget = sanitized
         if (fpsLimiterEnabled) {
@@ -2002,6 +2011,14 @@ fun XServerScreen(
                                 mappedTarget = window.id
                                 frameSession?.let { session ->
                                     session.mapped()
+                                    if (session.power60) (xServerViewInstance as? View)?.post {
+                                        if (pendingM80Limit && session === app.gamenative.wow.debug.LaunchHistory.evidence) {
+                                            pendingM80Limit = false
+                                            fpsLimiterTarget = minOf(DEFAULT_FPS_LIMITER_TARGET_HZ, detectedMaxRefreshRateHz)
+                                            fpsLimiterEnabled = true
+                                            applyFpsLimiterToEngines(effectiveFpsLimit())
+                                        }
+                                    }
                                     session.frames.map(xServerViewInstance as? android.view.SurfaceView, window.id, session)
                                 }
                                 if (frameSession?.displayTest != true) GraphicsRecovery.begin(context)

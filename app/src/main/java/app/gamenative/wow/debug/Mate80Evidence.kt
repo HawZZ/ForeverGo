@@ -7,6 +7,7 @@ package app.gamenative.wow.debug
 internal class Mate80Evidence(
     val displayTest: Boolean = false,
     val displayMode: Int = 0,
+    val power60: Boolean = false,
     val followApp: Boolean = false,
     val runtime: app.gamenative.wow.M80Runtime.Config = app.gamenative.wow.M80Runtime.Config(),
 ) {

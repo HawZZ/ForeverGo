@@ -69,4 +69,6 @@
     <string name="m80_original">原版</string>
     <string name="m80_hold">预留</string>
     <string name="m80_reexec">恢复</string>
+    <string name="m80_power">M80 · 60 帧节能</string>
+    <string name="m80_power_tip">下次启动按游戏尺寸合成画面，默认上限 60 帧。保留快捷菜单设置和过热保护。需关闭帧生成。</string>
 </resources>

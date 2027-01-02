@@ -11,7 +11,7 @@ internal object M80Display {
     const val OPTION = "m80_test:rgb"
     const val FILE = "M80DisplayARM64.exe"
     const val COMMAND = "C:\\M80Lab\\$FILE"
-    private const val DIGEST = "8963e8ed6943c3bb2672fab5bdf24293152965ab4393a18dca6e6bc629adde71"
+    private const val DIGEST = "78bf1b9d8a46f1b5408704c776415b97602036616da3deea4d221dc8977af695"
 
     fun mode(flags: List<String>): Int {
         val requested = flags.filter { it.startsWith("m80_lab:") }

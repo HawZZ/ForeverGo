@@ -24,7 +24,7 @@ class Mate80ProfileTest {
         planGraphics(root.root, gpu, null, which, values, "HUAWEI", GpuProfile.ramMemoryCapMb(12_200_000_000L))
 
     @Test fun localPackageIsNotAnUpdateOrDeveloperBuild() {
-        assertEquals(26811, BuildConfig.VERSION_CODE)
+        assertEquals(26812, BuildConfig.VERSION_CODE)
         assertEquals("app.wowforeverytouch.m80", BuildConfig.APPLICATION_ID)
         assertNotEquals(BuildConfig.APPLICATION_ID, BuildConfig.NEW_PACKAGE)
         assertTrue(AppUpdater.isTestBuild())

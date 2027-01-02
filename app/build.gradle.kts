@@ -66,7 +66,7 @@ android {
         val githubRepo = providers.gradleProperty("foreverGoRepo").orNull ?: "racha/ForeverGo"
         buildConfigField("String", "GITHUB_REPO", "\"${javaString(githubRepo)}\"")
 
-        versionCode = 26811
+        versionCode = 26812
         versionName = "0.0.1-beta.6"
 
         // Key wins (direct), else proxy, else GitHub only.
@@ -75,7 +75,7 @@ android {
         val curseForgeProxy = apiKey("CURSEFORGE_PROXY").trim().trimEnd('/')
         buildConfigField("String", "CURSEFORGE_PROXY", "\"${javaString(curseForgeProxy)}\"")
         // Private installation. Keep the release settings, including web debugging off.
-        versionNameSuffix = "-cn-m80.11-dev"
+        versionNameSuffix = "-cn-m80.12-dev"
         buildConfigField("boolean", "DEV", "false")
         buildConfigField("String", "NEW_PACKAGE", "\"app.wowforeverytouch.m80.next\"")
         manifestPlaceholders["appLabel"] = "ForeverGo M80"

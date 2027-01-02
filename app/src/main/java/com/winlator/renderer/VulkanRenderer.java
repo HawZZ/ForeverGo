@@ -100,6 +100,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
 
     // The Dev build's trial switches as they were when the game started, null in a normal build.
     private final RendererSwitches.Choice switches;
+    private final boolean m80Power = app.gamenative.wow.M80Power.active();
 
     public VulkanRenderer(XServerView xServerView, XServer xServer) {
         this.xServerView = xServerView;
@@ -112,7 +113,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     }
 
     /** Dev trial refresh_vote: the FPS limit as the surface's frame rate, so a panel that can slows down with the game. */
-    public boolean votesRefresh() { return isOn("refresh_vote"); }
+    public boolean votesRefresh() { return m80Power || isOn("refresh_vote"); }
 
     private boolean isOn(String name) { return switches != null && switches.isOn(name); }
 
@@ -222,6 +223,9 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                     setEvenFrameSpacing(evenFrameSpacing);
                     nativeCountPlainFrames(PlainFrames.start(this));
                     nativeSetGameSizeSwapchain(isOn("renderer_game_size"));
+                } else if (app.gamenative.wow.M80Power.supported()) {
+                    // Process-wide native flag. Reset it on the next ordinary launch too.
+                    nativeSetGameSizeSwapchain(m80Power);
                 }
                 nativeHandle = nativeInit(surface, xServer.screenInfo.width, xServer.screenInfo.height, driverPath, driverLibraryName, nativeLibDir, frameGenArmed);
                 if (nativeHandle != 0) {

@@ -69,4 +69,6 @@
     <string name="m80_original">Stock</string>
     <string name="m80_hold">Reserve</string>
     <string name="m80_reexec">Recover</string>
+    <string name="m80_power">M80 · Efficient 60 FPS</string>
+    <string name="m80_power_tip">Use game-size composition on next launch and default to 60 FPS. Quick menu choices and thermal limits take priority. Requires frame generation off.</string>
 </resources>
