@@ -37,7 +37,7 @@ Fishing is now an addon that comes with the app. Turn on **Fishing** in **Settin
 - **Buffs:** hold a buff, then tap **Remove**. This works outside fights.
 - A second tap ends Stealth, a form or an aspect, on every button.
 - **Folding phones:** in **Auto**, ForeverGo can switch to the Virtual pad when you half-fold the phone. Turn it on in the Virtual pad settings. [lucasvllima](https://github.com/lucasvllima) made this in [#63](https://github.com/racha/ForeverGo/pull/63).
-- **Samsung Xclipse:** two RADV drivers to download, for Android 14 or later. **Adreno 850:** a newer Turnip driver to download.
+- **Samsung Xclipse:** two RADV drivers to download, for Android 14 or later. **Adreno 850:** the Turnip driver from 2 January to download.
 - **Addons:** a **Made for ForeverGo** filter, and a mark on our own addons.
 - [forevergo.app](https://forevergo.app) is translated into 14 languages.
 - Addon makers can put their own buttons and windows into ForeverGo.
@@ -61,6 +61,7 @@ Fishing is now an addon that comes with the app. Turn on **Fishing** in **Settin
 - The character stops when you lift your thumb from the move stick, also with another finger on the screen.
 - With Game login, the login file is also wiped when Android ends the app.
 - After you change the wheel's size in the game, **Jump** could stop working until the next reload. ForeverGo now asks for that reload when you close the settings.
+- Your buff and debuff rows no longer jump for a moment when a game setting changes.
 - **Update all** no longer covers the tabs on narrow screens.
 
 Everything in the last update is in the [Beta 6 release notes](https://github.com/racha/ForeverGo/releases/tag/v0.0.1-beta.6%2B600).

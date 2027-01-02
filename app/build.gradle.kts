@@ -80,8 +80,8 @@ android {
         val githubRepo = providers.gradleProperty("foreverGoRepo").orNull ?: "racha/ForeverGo"
         buildConfigField("String", "GITHUB_REPO", "\"${javaString(githubRepo)}\"")
 
-        versionCode = 134
-        versionName = "0.0.1-beta.6"
+        versionCode = 135
+        versionName = "0.0.1-beta.6.1"
         // China has the same version and code as World, and its name says "cn". AppUpdater and tools/release_checks.sh go by that.
         if (china) versionName += "-cn"
         if (chinaTest != null) {
